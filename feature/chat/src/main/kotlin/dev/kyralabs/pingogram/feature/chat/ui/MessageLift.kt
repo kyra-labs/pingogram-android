@@ -38,6 +38,8 @@ internal data class LiftAnchor(
     val privacy: () -> PrivacyHiding = { PrivacyHiding.None },
     val pressedAt: Float? = null,
     val row: LiftedRow? = null,
+    /** How the row's bubble showed the press, which fades in the copy as it does in the row. */
+    val press: BubblePress? = null,
 )
 
 /**
@@ -62,6 +64,9 @@ internal class MessageLiftState(
     private val minWindowHeight: Int = 0,
     val showsPartMenus: Boolean = false,
 ) {
+    /** The text selected in the list, by holding a word of it. */
+    val textSelection = MessageTextSelection()
+
     /** The link whose menu a long press opened ([showLink]), until it closes; null for none. */
     var link by mutableStateOf<PressedPart.Link?>(null)
         private set
@@ -109,7 +114,7 @@ internal class MessageLiftState(
     ) {
         val lifted =
             row?.takeIf { canLift() }?.let {
-                LiftAnchor(messageId, it.bounds, privacy, it.at, rowAt?.invoke(it.bounds))
+                LiftAnchor(messageId, it.bounds, privacy, it.at, rowAt?.invoke(it.bounds), it.press)
             }
         anchor = lifted
         this.takesFocus = lifted != null && takesFocus

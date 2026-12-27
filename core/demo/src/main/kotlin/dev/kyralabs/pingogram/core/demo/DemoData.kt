@@ -564,6 +564,7 @@ internal class DemoData(
         date = now - minutesAgo * MINUTE
         this.content = content
         isOutgoing = outgoing
+        canBeSaved = true
         unreadReactions = emptyArray()
         senderTag = ""
         summaryLanguageCode = ""

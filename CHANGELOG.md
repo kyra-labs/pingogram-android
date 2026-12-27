@@ -15,13 +15,16 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   meanwhile. It then goes to the first unread message, or stays if you've begun to read or write. Nothing is marked as
   read before that.
 - The menu of a message now says when the message was sent, with the day and the time.
+- Hold a code block in a message to copy all of it.
+- Hold a message's text to select it right in the chat, then copy the part you need. Hold the message beside its text
+  to open its menu, or just tap it.
 - A profile picture in full screen follows your finger in every direction when you pull it up or down, getting smaller
   on the way. Let go far enough out, and it closes; otherwise it springs back.
 
 ### Changed
 
-- A tap on a message now opens its reactions and menu. Holding it still does too, and a double tap still does what you
-  chose in Settings.
+- A tap on a message now opens its reactions and menu, and the message shows that you pressed it. Holding it still opens
+  them too, and a double tap still does what you chose in Settings.
 - With a screen reader, activating a message now opens its actions.
 - With a screen reader, a message's actions now open the links in its text.
 - While the menu of a long message is open, you can scroll the chat with it to read on, also beside the message, which
@@ -52,6 +55,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The picture at the top of a profile, group or channel page is sharp. Before, it was a small one scaled up.
 - A picture sent as a file stays sharp when you zoom in, and a long screenshot can be zoomed until its text is easy
   to read: a double tap fills the width. Before, it was blurred at any zoom.
+- A very long screenshot sent as a file opens in Pingogram's own viewer. Before, a tap on it asked for another app
+  when Telegram had made no preview for it.
 
 ## [2.9.1] - 2026-12-26
 

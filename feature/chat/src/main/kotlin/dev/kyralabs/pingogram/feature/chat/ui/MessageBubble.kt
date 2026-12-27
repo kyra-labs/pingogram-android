@@ -122,7 +122,7 @@ import kotlin.math.max
  *   own ([ownActions]) is "All buttons", which lists every one of them ([MessageButtonsHost]).
  * - **Tap** on the bubble where nothing inside takes it ([bubbleTaps]) opens the message's actions
  *   ([ChatEvent.ShowMessageActions]), lifting the message for its floating menu ([MessageLiftState]) where that suits.
- *   Screen readers' click and long click open the actions sheet.
+ *   The bubble shows the press ([pressLayer]). Screen readers' click and long click open the actions sheet.
  * - **Long press** anywhere on the row, also on media and links, opens them too, with a long-press haptic; whatever was
  *   pressed inside does not take it as a tap.
  * - **Keyboard and mouse** ([bubbleKeys], `docs/DESIGN_SYSTEM.md` §9): the row takes the keyboard's focus, and the
@@ -169,7 +169,7 @@ internal fun MessageBubbleRow(
     val privacy = rememberPrivacyHiding(bubble, selecting = selection != null)
     val showActions = rememberActionsOpener(bubble.id, onEvent, resources.lift, privacy)
     val focus = remember { MutableInteractionSource() }
-    val input = remember(focus, showActions) { BubbleInput(focus, showActions) }
+    val input = remember(focus, showActions) { BubbleInput(showActions.press, focus, showActions) }
     val isSelected = selection?.isSelected == true
     val toggle = rememberSelectionToggle(bubble.id, isSelected, onEvent)
     val swipe = rowSwipe(bubble, selecting = selection != null, resources, onEvent)
@@ -241,7 +241,7 @@ private fun rowSwipe(
 /**
  * The bubble of a row, at the end for outgoing messages and at the start for incoming ones, beside the sender's avatar
  * in group chats; the list's rows and the message lifted for its floating menu ([MessageActionsMenu]) both show it.
- * The bubble shows the row's focus ring, and its taps open the actions, as [input] says (the list's rows only). Where
+ * The bubble shows the row's focus ring and presses, and its taps open the actions, as [input] says. Where
  * [showsShare] (the list's rows of channel posts, outside selection mode), the share button sits beside it
  * ([WithShareButton]), forwarding it ([ChatEvent.Forward]).
  */
@@ -339,7 +339,8 @@ private fun MessageBubble(
         // The focus ring in the frame's shape: the bubble's, or around content without a bubble.
         val frameShape = if (bare) bareShape else shape
         val ringed = if (mentionRing) outer.border(sizes.avatarRing, ringColor, frameShape) else outer
-        val modifier = ringed.bubbleFocusRing(input?.focus, frameShape)
+        val modifier =
+            ringed.bubbleFocusRing(input?.focus, frameShape).pressLayer(input?.press, frameShape, style.colors.content)
         when (frameKind) {
             FrameKind.Emoji -> {
                 EmojiBubble(bubble, style.colors, onEvent, modifier)
@@ -570,6 +571,29 @@ internal fun BubbleHeader(
 }
 
 /**
+ * The text or caption ([BubbleWords]) as [textLayout] holds it, with the platform's selection once a word of it was
+ * held ([SelectedMessageText]) and until the privacy screen hides it. It keeps its size and every line its place.
+ */
+@Composable
+private fun BubbleText(
+    bubble: ChatItem.Bubble,
+    style: BubbleStyle,
+    resources: BubbleResources,
+    onEvent: (ChatEvent) -> Unit,
+    textLayout: TextLayoutHolder,
+    modifier: Modifier = Modifier,
+) {
+    val selection = resources.lift.textSelection
+    if (selection.isIn(textLayout) && !LocalPrivacyHidden.current) {
+        SelectedMessageText(selection, modifier) {
+            BubbleWords(bubble, style, resources, onEvent, textLayout)
+        }
+    } else {
+        BubbleWords(bubble, style, resources, onEvent, textLayout, modifier)
+    }
+}
+
+/**
  * The text or caption in the message text style (`bodyLarge` at the size chosen in Chat appearance,
  * `MaterialTheme.chatStyle`) with its entities ([AnnotatedTextCache]); tapping a spoiler reveals it. Its code,
  * code blocks and hidden spoilers are rounded `small` blocks drawn behind it from its layout ([textBlocks]), in the
@@ -578,10 +602,10 @@ internal fun BubbleHeader(
  * ([ChatItem.Bubble.myMentions]) are chips on `primary` in `onPrimary` and the emphasized weight. Its custom emoji show
  * their pictures over their fallback emoji ([customEmoji], from [LocalCustomEmoji]), drawn in the draw phase too, in
  * the text's color where they take it. Its layout is kept in [textLayout], for the bubble's layout to put the meta
- * after its last line, and for the row's long press to find the link under it ([linkTarget]).
+ * after its last line, and for the row's long press to find the link, code block or word under it ([textTarget]).
  */
 @Composable
-private fun BubbleText(
+private fun BubbleWords(
     bubble: ChatItem.Bubble,
     style: BubbleStyle,
     resources: BubbleResources,
@@ -596,6 +620,7 @@ private fun BubbleText(
     val messageText = MaterialTheme.chatStyle.messageTextFor(remember(text) { trackingOf(text) }).userContent
     val customEmoji = LocalCustomEmoji.current?.takeIf { text.hasCustomEmoji() }
     val hasBlocks = text.hasTextBlocks()
+    val canCopy = resources.shortcuts.canCopy && bubble.canBeSaved
     if (hasBlocks || customEmoji != null) {
         val blocks = remember { TextBlocksLayout() }
         val onLayout =
@@ -630,7 +655,7 @@ private fun BubbleText(
                     .privacyCover(currentPrivacyCover(messageText))
                     .then(blocksModifier)
                     .customEmoji(customEmoji, blocks, tint)
-                    .linkTarget(textLayout),
+                    .textTarget(textLayout, canCopy),
             color = content,
             style = messageText,
             onTextLayout = onLayout,
@@ -638,7 +663,7 @@ private fun BubbleText(
     } else {
         Text(
             text = text,
-            modifier = modifier.privacyCover(currentPrivacyCover(messageText)).linkTarget(textLayout),
+            modifier = modifier.privacyCover(currentPrivacyCover(messageText)).textTarget(textLayout, canCopy),
             color = style.colors.content,
             style = messageText,
             onTextLayout = { textLayout.result = it },

@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import app.cash.turbine.test
+import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ADA
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.PRIVATE_CHAT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
@@ -46,6 +47,23 @@ class ChatLinkActionsTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `a held code block is copied where the message may be copied, and nowhere else`() =
+        runViewModelTest {
+            val viewModel = privateChat()
+
+            viewModel.effects.test {
+                send(viewModel, ReplyEvent.CopyCode(2, CODE))
+                assertEquals(ReplyEffect.CopyCode(CODE), awaitItem())
+
+                messageActions.onProperties = {
+                    Outcome.Success(FakeMessageActionRepository.ALL_ALLOWED.copy(canBeSaved = false))
+                }
+                send(viewModel, ReplyEvent.CopyCode(2, CODE))
+                assertEquals(ChatEffect.ActionUnavailable, awaitItem())
+            }
+        }
+
+    @Test
     fun `the menu groups the everyday actions, then the destructive ones`() {
         val actions = listOf(MessageAction.Reply, MessageAction.CopyLink, MessageAction.Delete)
 
@@ -57,5 +75,6 @@ class ChatLinkActionsTest : ChatViewModelHarness() {
 
     private companion object {
         const val URL = "https://example.com/docs"
+        const val CODE = "val answer = 42"
     }
 }
