@@ -531,7 +531,7 @@ internal fun ChatBody(
                             contentPadding,
                             onEvent,
                             (if (pull != null) Modifier.pullAway(pull) else Modifier)
-                                .slidesSelection(listState, content.items, onEvent),
+                                .slidesSelection(listState, content.items, state.selection?.isFull == true, onEvent),
                         )
                     }
                     // At alpha 0 until pulled: composed only while it shows, not under every read channel's end.

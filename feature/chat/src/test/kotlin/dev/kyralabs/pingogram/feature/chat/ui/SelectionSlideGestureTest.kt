@@ -8,6 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -15,7 +18,9 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.ui.component.scrollingListState
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -27,6 +32,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -53,6 +59,18 @@ class SelectionSlideGestureTest {
 
     /** What the finger last slid over; selected, as the view model has it. */
     private var passed by mutableStateOf(emptyList<Long>())
+
+    /** How many of them can be selected, as the view model limits it. */
+    private var limit = Int.MAX_VALUE
+    private var isFull by mutableStateOf(false)
+
+    private val haptics = mutableListOf<HapticFeedbackType>()
+    private val haptic =
+        object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                haptics += hapticFeedbackType
+            }
+        }
 
     @Test
     fun `holding beside a message selects it, and sliding on and back the ones passed over`() {
@@ -222,6 +240,69 @@ class SelectionSlideGestureTest {
         assertTrue("fewer than at the top", passed.size < scrolled.size)
     }
 
+    @Test
+    fun `held under the top bar and slid down, the list stays, until the finger goes back up`() {
+        setConversation()
+        val top = with(composeRule.density) { listState.layoutInfo.afterContentPadding.toDp() }
+        val held = middle(top + NEAR_EDGE)
+        val first = (55 downTo 1).first { row(it).run { held.y in this.top..bottom } }
+        // Beside it: the user's own messages, the even ones, are at the end.
+        hold(held.copy(x = beside(first, isRtl = first % 2 == 0).x))
+        assertEquals(listOf(first.toLong()), passed)
+        composeRule.mainClock.autoAdvance = false
+
+        slideTo(middle(top + INSIDE_EDGE))
+        composeRule.mainClock.advanceTimeBy(SCROLL_MILLIS)
+        assertFalse("slid down", listState.canScrollBackward)
+
+        slideTo(middle(top + NEAR_EDGE))
+        composeRule.mainClock.advanceTimeBy(SCROLL_MILLIS)
+        assertTrue("back up", listState.canScrollBackward)
+    }
+
+    @Test
+    fun `the list stops where no more messages can be selected, and still scrolls back`() {
+        limit = MESSAGES_ON_SCREEN
+        setConversation()
+        composeRule.mainClock.autoAdvance = false
+        hold(beside(55))
+
+        slideTo(middle(0.dp))
+        composeRule.mainClock.advanceTimeBy(SCROLL_MILLIS)
+        val stoppedAt = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        composeRule.mainClock.advanceTimeBy(SCROLL_MILLIS)
+
+        assertEquals(limit, passed.size)
+        assertEquals(stoppedAt, listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset)
+        assertTrue("not at the oldest message", listState.canScrollForward)
+
+        slideTo(list().fetchSemanticsNode().size.let { Offset(it.width / 2f, it.height - 1f) })
+        composeRule.mainClock.advanceTimeBy(SCROLL_MILLIS)
+        assertFalse("back at the newest one", listState.canScrollBackward)
+    }
+
+    @Test
+    fun `each message the finger slides to ticks, but not those the list scrolls under it`() {
+        setConversation()
+        hold(beside(55))
+        composeRule.mainClock.autoAdvance = false
+
+        slideTo(row(54).center)
+        slideTo(row(53).center)
+        assertEquals(2, haptics.count { it == HapticFeedbackType.SegmentTick })
+
+        slideTo(middle(0.dp))
+        haptics.clear()
+        composeRule.mainClock.advanceTimeBy(SCROLL_MILLIS)
+
+        assertTrue(passed.size > MESSAGES_ON_SCREEN)
+        assertEquals(emptyList<HapticFeedbackType>(), haptics)
+    }
+
+    /** In the middle of the list's width, beside its short messages, [y] down it. */
+    private fun middle(y: Dp): Offset =
+        with(composeRule.density) { Offset(list().fetchSemanticsNode().size.width / 2f, y.toPx()) }
+
     private fun album(id: Long): ChatItem.Bubble {
         val media = ContentPreviewData.album(count = 2, minithumbnail = null)
         return ChatPreviewData.bubble(id, "", time = "", album = MessageAlbum(1, persistentListOf(id, id + 1), media))
@@ -233,9 +314,12 @@ class SelectionSlideGestureTest {
         conversation: () -> ChatUiState = { plainConversation(MESSAGES) },
     ) {
         composeRule.setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+            CompositionLocalProvider(
+                LocalLayoutDirection provides direction,
+                LocalHapticFeedback provides haptic,
+            ) {
                 PingogramTheme(dynamicColor = false) {
-                    val selection = MessageSelection(passed.toImmutableSet(), persistentListOf())
+                    val selection = MessageSelection(passed.toImmutableSet(), persistentListOf(), isFull)
                     ChatScreen(
                         state = conversation().copy(selection = selection.takeIf { passed.isNotEmpty() }),
                         onEvent = onEvent,
@@ -251,7 +335,10 @@ class SelectionSlideGestureTest {
 
     private fun onEvent(event: ChatEvent) {
         if (event is SelectionEvent || event is ChatEvent.ShowMessageActions) events += event
-        if (event is SelectionEvent.Slide) passed = event.messageIds
+        if (event is SelectionEvent.Slide) {
+            passed = event.messageIds.take(limit)
+            isFull = event.messageIds.size > limit
+        }
     }
 
     /** Message [id]'s row, in the list's coordinates. */
@@ -295,5 +382,9 @@ class SelectionSlideGestureTest {
         /** Past the long-press timeout (400 ms). */
         const val HOLD_MILLIS = 1_000L
         const val SCROLL_MILLIS = 5_000L
+
+        /** Below the top bar, both within the edge that scrolls the list (48 dp). */
+        val NEAR_EDGE = 6.dp
+        val INSIDE_EDGE = 40.dp
     }
 }

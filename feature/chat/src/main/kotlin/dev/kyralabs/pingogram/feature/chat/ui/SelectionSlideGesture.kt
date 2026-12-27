@@ -26,17 +26,20 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.sign
 
 /**
  * Selects the messages of [list], which shows [items], as a finger slides over them (`docs/DESIGN_SYSTEM.md` §6
  * "Selection mode"): the row it was held on starts it ([SelectionSlideNode.start]), and from then on the list follows
- * the finger, as that row may scroll away. Near an end of what the list shows, the list scrolls along.
+ * the finger, as that row may scroll away. Near an end of what the list shows, the list scrolls along, unless no more
+ * messages can be selected that way ([isFull]).
  */
 internal fun Modifier.slidesSelection(
     list: LazyListState,
     items: ImmutableList<ChatItem>,
+    isFull: Boolean,
     onEvent: (ChatEvent) -> Unit,
-): Modifier = this then SelectionSlideElement(list, items, onEvent)
+): Modifier = this then SelectionSlideElement(list, items, isFull, onEvent)
 
 /** The list this row is in where a finger slides over its messages to select them ([slidesSelection]), or null. */
 internal fun DelegatableNode.slidingList(): SelectionSlideNode? =
@@ -47,13 +50,15 @@ private object SelectionSlideKey
 private data class SelectionSlideElement(
     val list: LazyListState,
     val items: ImmutableList<ChatItem>,
+    val isFull: Boolean,
     val onEvent: (ChatEvent) -> Unit,
 ) : ModifierNodeElement<SelectionSlideNode>() {
-    override fun create() = SelectionSlideNode(list, items, onEvent)
+    override fun create() = SelectionSlideNode(list, items, isFull, onEvent)
 
     override fun update(node: SelectionSlideNode) {
         node.list = list
         node.items = items
+        node.isFull = isFull
         node.onEvent = onEvent
     }
 }
@@ -61,6 +66,7 @@ private data class SelectionSlideElement(
 internal class SelectionSlideNode(
     var list: LazyListState,
     var items: ImmutableList<ChatItem>,
+    var isFull: Boolean,
     var onEvent: (ChatEvent) -> Unit,
 ) : DelegatingNode(),
     CompositionLocalConsumerModifierNode,
@@ -98,6 +104,7 @@ internal class SelectionSlideNode(
         currentValueOf(LocalHapticFeedback).performHapticFeedback(HapticFeedbackType.LongPress)
         slide = Slide(from = entry.key, startedAt = finger)
         slideTo(entry.key)
+        scrollAtEdge()
     }
 
     private fun moveTo(y: Float) {
@@ -112,12 +119,18 @@ internal class SelectionSlideNode(
 
     private fun slideTo(key: Any) {
         val slide = slide?.takeIf { it.at != key } ?: return
-        val passed = items.messagesBetween(slide.from, key) ?: return
-        val isFirst = slide.at == null
+        val start = items.indexOfFirst { it.key == slide.from }
+        val end = items.indexOfFirst { it.key == key }
+        slide.isCut = start < 0
+        if (start < 0 || end < 0) return
+        val passed = items.messagesIn(if (start <= end) start..end else start downTo end)
+        // None for those that scroll under the finger: they pass too fast to be felt one by one.
+        val ticks = slide.at != null && scrolling?.isActive != true
         slide.at = key
+        slide.direction = (end - start).toFloat().sign
         if (passed != slide.passed) {
             slide.passed = passed
-            if (!isFirst) currentValueOf(LocalHapticFeedback).performHapticFeedback(HapticFeedbackType.SegmentTick)
+            if (ticks) currentValueOf(LocalHapticFeedback).performHapticFeedback(HapticFeedbackType.SegmentTick)
             onEvent(SelectionEvent.Slide(passed))
         }
     }
@@ -136,11 +149,14 @@ internal class SelectionSlideNode(
             coroutineScope.launch {
                 list.scroll(MutatePriority.UserInput) {
                     var last = withFrameNanos { it }
-                    while (slide != null && edgeSpeed() != 0f) {
+                    while (edgeSpeed() != 0f) {
                         val now = withFrameNanos { it }
-                        scrollBy(edgeSpeed() * (now - last) / NANOS_PER_SECOND)
+                        val speed = edgeSpeed()
+                        if (slide?.isAtLimit(speed) == false) {
+                            scrollBy(speed * (now - last) / NANOS_PER_SECOND)
+                            entryAt(finger)?.let { slideTo(it.key) }
+                        }
                         last = now
-                        entryAt(finger)?.let { slideTo(it.key) }
                     }
                 }
             }
@@ -148,18 +164,24 @@ internal class SelectionSlideNode(
 
     /**
      * How fast the list scrolls, in pixels a second, toward its end or, below 0, its start: the further the finger is
-     * into an edge, as high as a finger's target, the faster; 0 between the two edges.
+     * into an edge, as high as a finger's target, the faster; 0 between the two edges and in one the finger was held
+     * in and hasn't moved toward ([SlideEdge]).
      */
     private fun edgeSpeed(): Float {
+        val slide = slide ?: return 0f
         val layout = list.layoutInfo
         val height = layout.viewportSize.height
         val top = if (layout.reverseLayout) layout.afterContentPadding else layout.beforeContentPadding
         val bottom = height - if (layout.reverseLayout) layout.beforeContentPadding else layout.afterContentPadding
         val target = currentValueOf(LocalViewConfiguration).minimumTouchTargetSize.height
         val edge = with(requireDensity()) { target.toPx() }.coerceAtMost((bottom - top) / EDGES_MAX_SHARE)
-        val up = (top + edge - finger).coerceAtLeast(0f) - (finger - (bottom - edge)).coerceAtLeast(0f)
+        val slop = currentValueOf(LocalViewConfiguration).touchSlop
+        val up = slide.top.depth(finger - top, edge, slop) - slide.bottom.depth(bottom - finger, edge, slop)
         return (if (layout.reverseLayout) up else -up) * EDGE_SPEED
     }
+
+    /** Whether scrolling on at [speed] would only pass messages that can't be selected any more. */
+    private fun Slide.isAtLimit(speed: Float): Boolean = (isFull || isCut) && speed.sign == direction
 
     /**
      * The entry of [items] that [y] is in, or the one nearest to it on screen, also over a row of the list's own, such
@@ -185,6 +207,15 @@ internal class SelectionSlideNode(
         /** The entry the finger is at, and the messages from the first one to it. */
         var at: Any? = null
         var passed: List<Long> = emptyList()
+
+        /** Whether that entry is toward the list's end (1) or its start (-1) from the first one; 0 at it. */
+        var direction = 0f
+
+        /** The list has let go of the first entry, as it keeps only so many messages. */
+        var isCut = false
+
+        val top = SlideEdge()
+        val bottom = SlideEdge()
     }
 
     private companion object {
@@ -198,17 +229,26 @@ internal class SelectionSlideNode(
     }
 }
 
-/**
- * The ids of the messages between the entries [from] and [to], both included, starting at [from]; null where one is
- * not among these items. A message shown as a line for its muted word is left out: the user has not seen what it says.
- */
-private fun List<ChatItem>.messagesBetween(
-    from: Any,
-    to: Any,
-): List<Long>? {
-    val start = indexOfFirst { it.key == from }
-    val end = indexOfFirst { it.key == to }
-    if (start < 0 || end < 0) return null
-    val range = if (start <= end) start..end else start downTo end
-    return range.mapNotNull { index -> (this[index] as? ChatItem.Bubble)?.takeUnless { it.isMuted }?.id }
+/** One end of the list, which scrolls it only once the finger has moved toward it or was out of its edge. */
+private class SlideEdge {
+    private var farthest = Float.NEGATIVE_INFINITY
+    private var isReached = false
+
+    /** How far into this edge, [height] high, the finger is at [distance] from the list's end; 0 outside it. */
+    fun depth(
+        distance: Float,
+        height: Float,
+        slop: Float,
+    ): Float {
+        farthest = maxOf(farthest, distance)
+        isReached = isReached || farthest > height || farthest - distance > slop
+        return if (isReached) (height - distance).coerceAtLeast(0f) else 0f
+    }
 }
+
+/**
+ * The ids of the messages at [indices], in their order. A message shown as a line for its muted word is left out: the
+ * user has not seen what it says.
+ */
+private fun List<ChatItem>.messagesIn(indices: IntProgression): List<Long> =
+    indices.mapNotNull { index -> (this[index] as? ChatItem.Bubble)?.takeUnless { it.isMuted }?.id }
