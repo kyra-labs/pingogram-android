@@ -437,6 +437,8 @@ sealed interface ChatItem {
         /** Where a forwarded message comes from, which tapping "Forwarded from …" opens; null if not forwarded. */
         val forwardSource: ForwardSource? = null,
         val isMuted: Boolean = false,
+        /** The message lets its text be copied (`Message.canBeSaved`); its chat may still not. */
+        val canBeSaved: Boolean = true,
         /** Its unit's key ([ItemUnit.key]), unique in the list; null for the message's id, or its album's. */
         val itemKey: Any? = null,
     ) : ChatItem {
