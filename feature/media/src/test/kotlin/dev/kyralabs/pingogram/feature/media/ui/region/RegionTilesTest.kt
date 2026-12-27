@@ -42,11 +42,12 @@ class RegionTilesTest {
     // Unconfined stands for the main thread: a read is asked for and delivered at once.
     private val scope = CoroutineScope(job + Dispatchers.Unconfined)
 
+    // Kept in software, so that what is shown can be weighed and read; the copies are RegionTilesHardwareTest's.
     private fun tiles(
         from: FakeRegionSource = source,
         budget: Long = REGION_BUDGET,
         config: Bitmap.Config = Bitmap.Config.ARGB_8888,
-    ) = RegionTiles(from, scope, decoding, budget, config)
+    ) = RegionTiles(from, scope, decoding, budget, config, hardware = { null })
 
     private fun rows(
         rows: IntRange,

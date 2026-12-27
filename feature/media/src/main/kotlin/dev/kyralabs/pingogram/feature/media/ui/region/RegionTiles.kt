@@ -22,7 +22,9 @@ import kotlinx.coroutines.withContext
  * missing, so a view that moved is followed at once and a part that left it is never started. A decoded square no
  * longer wanted goes once every wanted one is there (the coarser squares stay under the finer ones until those are
  * ready) or when together they would pass [budget] bytes. They belong to the page that shows the picture, never to
- * the image loader's cache. Used from the main thread; [shown] is read where the page draws.
+ * the image loader's cache. Each is kept in graphics memory only ([hardware]): kept in software it took the native
+ * heap and, once drawn, a texture of the same size again. Used from the main thread; [shown] is read where the page
+ * draws.
  */
 @Stable
 internal class RegionTiles(
@@ -31,6 +33,7 @@ internal class RegionTiles(
     private val dispatcher: CoroutineDispatcher,
     private val budget: Long,
     private val config: Bitmap.Config = Bitmap.Config.ARGB_8888,
+    private val hardware: (Bitmap) -> Bitmap? = { it.copy(Bitmap.Config.HARDWARE, false) },
 ) {
     private val ready = mutableStateMapOf<RegionTile, ImageBitmap>()
     private val sizes = HashMap<RegionTile, Int>()
@@ -103,9 +106,11 @@ internal class RegionTiles(
                         // 16 bits.
                         val pixels = whole.width * whole.height
                         val perPixel = (whole.allocationByteCount + pixels - 1) / pixels
-                        val squares = whole.cut(reading, source.size)
+                        val cut = whole.cut(reading, source.size)
+                        // The budget counts what was decoded, whatever the copy in graphics memory says it takes.
+                        val squares = cut.mapValues { (_, square) -> square.kept() }
                         // Cut into copies, the read itself is let go here, not when the collector gets to it.
-                        if (squares.values.none { it === whole }) whole.recycle()
+                        if (cut.values.none { it === whole }) whole.recycle()
                         perPixel to squares
                     }
                 }
@@ -114,14 +119,23 @@ internal class RegionTiles(
                 failed += reading.tiles
             } else {
                 if (parts.first > bytesPerPixel) bytesPerPixel = parts.first
-                parts.second.filterKeys { it in wanted }.forEach { (tile, bitmap) ->
-                    ready[tile] = bitmap.asImageBitmap()
-                    sizes[tile] = bitmap.allocationByteCount
+                parts.second.filterKeys { it in wanted }.forEach { (tile, square) ->
+                    ready[tile] = square.first.asImageBitmap()
+                    sizes[tile] = square.second
                 }
             }
             dropUnwanted()
             read = next()
         }
+    }
+
+    /**
+     * This square's copy in graphics memory, with the square recycled, or the square itself where none can be made;
+     * and the bytes the square took as decoded, read before it is let go.
+     */
+    private fun Bitmap.kept(): Pair<Bitmap, Int> {
+        val bytes = allocationByteCount
+        return (hardware(this)?.also { recycle() } ?: this) to bytes
     }
 
     private fun dropUnwanted() {
