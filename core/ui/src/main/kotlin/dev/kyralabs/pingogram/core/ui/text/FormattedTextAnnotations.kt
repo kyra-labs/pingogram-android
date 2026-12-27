@@ -177,7 +177,7 @@ internal class EntityRange(
 }
 
 /** The entity's range in [text], cut to the text; null if nothing is left of it. */
-private fun TextEntity.rangeIn(text: String): EntityRange? {
+internal fun TextEntity.rangeIn(text: String): EntityRange? {
     val start = offset.coerceIn(0, text.length)
     val end = (offset.toLong() + length).coerceIn(start.toLong(), text.length.toLong()).toInt()
     return if (end > start) EntityRange(start, end, type) else null
@@ -270,7 +270,7 @@ private fun TextEntityType.spanStyle(
     }
 
 /** What an entity of this type over [part] of the text opens; null if it is no link. */
-private fun TextEntityType.url(part: String): String? =
+internal fun TextEntityType.url(part: String): String? =
     when (this) {
         TextEntityType.Url -> if (part.contains("://")) part else "https://$part"
         is TextEntityType.TextUrl -> url

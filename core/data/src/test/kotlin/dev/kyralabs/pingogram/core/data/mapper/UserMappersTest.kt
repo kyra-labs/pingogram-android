@@ -104,16 +104,17 @@ class UserMappersTest {
     }
 
     @Test
-    fun `maps the profile photo's files and minithumbnail`() {
+    fun `maps the profile photo's id, files and minithumbnail`() {
         val photo =
             TdApiFixtures.profilePhoto(
                 smallFileId = 10,
                 bigFileId = 11,
                 minithumbnail = TdApiFixtures.minithumbnail(data = byteArrayOf(4, 2)),
+                id = 5,
             )
 
         assertEquals(
-            ProfilePhoto(FileRef(10, 1_024), FileRef(11, 1_024), Minithumbnail(40, 30, byteArrayOf(4, 2))),
+            ProfilePhoto(FileRef(10, 1_024), FileRef(11, 1_024), Minithumbnail(40, 30, byteArrayOf(4, 2)), id = 5),
             TdApiFixtures.user(profilePhoto = photo).toUser().profilePhoto,
         )
     }
