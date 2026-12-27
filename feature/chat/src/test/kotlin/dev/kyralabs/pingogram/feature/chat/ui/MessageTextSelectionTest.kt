@@ -157,8 +157,26 @@ class MessageTextSelectionTest {
         composeRule.runOnUiThread { toolbar.click(composeRule.activity.getString(R.string.quote_action)) }
         composeRule.waitForIdle()
 
-        assertEquals(listOf<ChatEvent>(ReplyEvent.Quote(HELD.toLong(), listOf("Message"))), events)
+        assertEquals(listOf<ChatEvent>(ReplyEvent.Quote(HELD.toLong(), listOf("Message"), at = 0)), events)
         assertFalse(lift.textSelection.isActive)
+    }
+
+    @Test
+    fun `quoting the second of two equal words says where it was held, also once more of the text is selected`() {
+        heldText = "Message $HELD, go on, go on"
+        setConversation()
+
+        val last = text(HELD).let { Offset(it.right - INSET, it.center.y) }
+        root().performTouchInput { longClick(last) }
+        composeRule.waitForIdle()
+        // As dragging the first handle back over "go" does.
+        val words = TextRange(heldText.lastIndexOf("go"), heldText.length)
+        composeRule.runOnIdle { lift.textSelection.state.select(words) }
+        composeRule.runOnUiThread { toolbar.click(composeRule.activity.getString(R.string.quote_action)) }
+        composeRule.waitForIdle()
+
+        val on = heldText.lastIndexOf("on")
+        assertEquals(listOf<ChatEvent>(ReplyEvent.Quote(HELD.toLong(), listOf("go on"), at = on)), events)
     }
 
     @Test

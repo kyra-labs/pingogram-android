@@ -37,6 +37,9 @@ internal class MessageTextSelection {
     private var text by mutableStateOf<TextLayoutHolder?>(null)
     private var word = TextRange.Zero
 
+    /** Where in its text the selection began. */
+    val beganAt: Int get() = word.start
+
     /** What the platform shows and the user changes; a new one for each text. */
     var state = SelectionState()
         private set
@@ -102,7 +105,7 @@ internal fun SelectedMessageText(
         if (canQuote) {
             Modifier.quotes(state, quoteLabel) { selected ->
                 selection.end()
-                onEvent(ReplyEvent.Quote(messageId, selected))
+                onEvent(ReplyEvent.Quote(messageId, selected, at = selection.beganAt))
             }
         } else {
             Modifier
