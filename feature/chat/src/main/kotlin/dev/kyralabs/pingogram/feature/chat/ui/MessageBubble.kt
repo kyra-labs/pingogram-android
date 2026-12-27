@@ -98,9 +98,8 @@ import kotlin.math.max
  *   it clear of the round corners. A text bubble and a media bubble are one custom layout each
  *   ([rememberTextBubbleMeasurePolicy], [rememberMediaBubbleMeasurePolicy]), measured in one pass.
  * - **Time**: the time and the state show on the last bubble of a group and on a message alone
- *   ([ChatItem.Bubble.showsTime], decided by the ViewModel), so a run of messages is not crowded with times; tapping a
- *   bubble of the group where nothing inside takes the tap shows its own, and tapping again hides it
- *   ([ChatEvent.ToggleTime]).
+ *   ([ChatItem.Bubble.showsTime], decided by the ViewModel), so a run of messages is not crowded with times; every
+ *   message's actions say its own.
  * - **Reactions**: round badges on the bubble's bottom corner on the far side ([ReactionBadges]), overlapping it by
  *   its bottom padding, so they never cover the time; below the content for frames without a bubble. Each has a 48 dp
  *   touch target that does not move the layout ([touchTarget]).
@@ -121,10 +120,11 @@ import kotlin.math.max
  *   its long click and a custom action. All of it is built in the `semantics` block, only when something reads the
  *   semantics tree, not in every bubble's composition. With more actions than a node takes, the last of the message's
  *   own ([ownActions]) is "All buttons", which lists every one of them ([MessageButtonsHost]).
- * - **Long press** anywhere on the row, also on media and links, opens the message's actions
- *   ([ChatEvent.ShowMessageActions]) with a long-press haptic, lifting the message for its floating menu
- *   ([MessageLiftState]) where that suits; whatever was pressed inside does not take it as a tap. Screen readers'
- *   click and long click open the actions sheet.
+ * - **Tap** on the bubble where nothing inside takes it ([bubbleTaps]) opens the message's actions
+ *   ([ChatEvent.ShowMessageActions]), lifting the message for its floating menu ([MessageLiftState]) where that suits.
+ *   Screen readers' click and long click open the actions sheet.
+ * - **Long press** anywhere on the row, also on media and links, opens them too, with a long-press haptic; whatever was
+ *   pressed inside does not take it as a tap.
  * - **Keyboard and mouse** ([bubbleKeys], `docs/DESIGN_SYSTEM.md` §9): the row takes the keyboard's focus, and the
  *   bubble shows the theme's focus ring in its shape ([bubbleFocusRing]); Enter, the Menu key and Shift+F10 open the
  *   actions as a long press does, and so does a mouse's secondary button ([onLongPress]); the floating menu then takes
@@ -169,6 +169,7 @@ internal fun MessageBubbleRow(
     val privacy = rememberPrivacyHiding(bubble, selecting = selection != null)
     val showActions = rememberActionsOpener(bubble.id, onEvent, resources.lift, privacy)
     val focus = remember { MutableInteractionSource() }
+    val input = remember(focus, showActions) { BubbleInput(focus, showActions) }
     val isSelected = selection?.isSelected == true
     val toggle = rememberSelectionToggle(bubble.id, isSelected, onEvent)
     val swipe = rowSwipe(bubble, selecting = selection != null, resources, onEvent)
@@ -215,7 +216,7 @@ internal fun MessageBubbleRow(
             uploads = uploads,
             isSelected = isSelected,
             modifier = Modifier.weight(1f).then(if (swipe != null) Modifier.swipeOffset(swipe) else Modifier),
-            focus = focus,
+            input = input,
             showsShare = selection == null && bubble.showsSideButton(resources.share, resources.shortcuts),
             privacy = privacy,
         )
@@ -240,7 +241,7 @@ private fun rowSwipe(
 /**
  * The bubble of a row, at the end for outgoing messages and at the start for incoming ones, beside the sender's avatar
  * in group chats; the list's rows and the message lifted for its floating menu ([MessageActionsMenu]) both show it.
- * While the row has the keyboard's focus ([focus], the list's rows only), the bubble shows its focus ring. Where
+ * The bubble shows the row's focus ring, and its taps open the actions, as [input] says (the list's rows only). Where
  * [showsShare] (the list's rows of channel posts, outside selection mode), the share button sits beside it
  * ([WithShareButton]), forwarding it ([ChatEvent.Forward]).
  */
@@ -255,7 +256,7 @@ internal fun BubbleRowContent(
     uploads: ImmutableMap<Long, MessageUpload>,
     isSelected: Boolean,
     modifier: Modifier = Modifier,
-    focus: MutableInteractionSource? = null,
+    input: BubbleInput? = null,
     showsShare: Boolean = false,
     privacy: PrivacyHiding = PrivacyHiding.None,
 ) = CompositionLocalProvider(
@@ -277,7 +278,7 @@ internal fun BubbleRowContent(
                 uploads = uploads,
                 isSelected = isSelected,
                 modifier = bubbleModifier,
-                focus = focus,
+                input = input,
             )
         }
         // Vivid bubbles have their sender's name above them (docs/DESIGN_SYSTEM.md §13.6), with the button beside
@@ -319,7 +320,7 @@ private fun MessageBubble(
     uploads: ImmutableMap<Long, MessageUpload>,
     isSelected: Boolean,
     modifier: Modifier = Modifier,
-    focus: MutableInteractionSource? = null,
+    input: BubbleInput? = null,
 ) {
     val style = resources.theme.styleOf(bubble.isOutgoing, isSelected, bubble.senderHue, bubble.isChannelPost)
     val position = bubble.position
@@ -338,7 +339,7 @@ private fun MessageBubble(
         // The focus ring in the frame's shape: the bubble's, or around content without a bubble.
         val frameShape = if (bare) bareShape else shape
         val ringed = if (mentionRing) outer.border(sizes.avatarRing, ringColor, frameShape) else outer
-        val modifier = ringed.bubbleFocusRing(focus, frameShape)
+        val modifier = ringed.bubbleFocusRing(input?.focus, frameShape)
         when (frameKind) {
             FrameKind.Emoji -> {
                 EmojiBubble(bubble, style.colors, onEvent, modifier)
@@ -376,6 +377,7 @@ private fun MessageBubble(
             // Over the bubble's bottom padding, clear of the time; below content without a bubble.
             overlap = if (bare) 0.dp else MaterialTheme.spacing.small,
             reactions = resources.reactions,
+            opener = input?.opener,
             onEvent = onEvent,
             modifier = bubbleModifier,
             frame = frame,

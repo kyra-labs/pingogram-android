@@ -1472,7 +1472,7 @@
     <string name="settings_double_tap_react">React</string>
     <string name="settings_double_tap_reply">Reply</string>
     <string name="settings_double_tap_nothing">Nothing</string>
-    <string name="settings_double_tap_footer">A double tap on a message you already reacted to with your quick reaction takes it back. A single tap still does what it did before, at once.</string>
+    <string name="settings_double_tap_footer">A double tap on a message you already reacted to with your quick reaction takes it back. A single tap opens the message\'s menu.</string>
     <string name="settings_websites">Websites</string>
     <string name="settings_websites_summary">Sites you logged in to with Telegram</string>
     <string name="settings_websites_loading">Loading websites</string>
@@ -1758,7 +1758,7 @@
     <string name="reminders_sort_time">By time</string>
     <string name="reminders_sort_chat">By chat</string>
     <string name="reminders_empty_title">No reminders yet</string>
-    <string name="reminders_empty_body">Long-press any message and choose Remind me. It comes back when you need it, even if the chat is muted. Stays on this phone. Not sent to Telegram.</string>
+    <string name="reminders_empty_body">Tap any message and choose Remind me. It comes back when you need it, even if the chat is muted. Stays on this phone. Not sent to Telegram.</string>
     <string name="settings_home_app">App</string>
     <string name="settings_home_stickers_emoji">Stickers and emoji</string>
     <string name="settings_home_devices">Devices</string>

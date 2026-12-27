@@ -18,6 +18,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- A tap on a message now opens its reactions and menu. Holding it still does too, and a double tap still does what you
+  chose in Settings.
 - With a screen reader, activating a message now opens its actions.
 - With a screen reader, a message's actions now open the links in its text.
 - While the menu of a long message is open, you can scroll the chat with it to read on, also beside the message, which

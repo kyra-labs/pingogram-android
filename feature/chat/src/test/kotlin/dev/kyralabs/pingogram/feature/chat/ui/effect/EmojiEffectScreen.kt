@@ -114,6 +114,9 @@ internal class EmojiEffectScreen(
     /** The reactions and replies that double taps asked for. */
     val doubleTaps: List<ChatEvent> get() = events.filter { it is ChatEvent.ToggleReaction || it is ChatEvent.Reply }
 
+    /** How many times a message's actions were asked for. */
+    val menus: Int get() = events.count { it is ChatEvent.ShowMessageActions }
+
     /** Shows the chat, of [type], where stickers [loop] in [places] places. */
     fun show(
         type: ChatType = ChatType.Private(CHAT),

@@ -181,6 +181,31 @@ class PinnedPageListTest {
     }
 
     @Test
+    fun `a tap on a pin opens its menu`() {
+        val events = mutableListOf<PinnedPageEvent>()
+        val newest = PinnedPagePreviewData.items.filterIsInstance<ChatItem.Bubble>().first()
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                PinnedMessagesScreen(
+                    state = PinnedPagePreviewData.content,
+                    onEvent = { events += it },
+                    onBack = {},
+                )
+            }
+        }
+
+        composeRule
+            .onNodeWithText("Release notes", substring = true, useUnmergedTree = true)
+            .performTouchInput { click() }
+        composeRule.waitForIdle()
+
+        assertEquals(
+            listOf(PinnedPageEvent.Menu(ChatEvent.ShowMessageActions(newest.id))),
+            events.filterIsInstance<PinnedPageEvent.Menu>(),
+        )
+    }
+
+    @Test
     fun `a long press tells the menu which part of the page shows the pins, below its top bar`() {
         val lift = MessageLiftState()
         composeRule.setContent {
