@@ -51,6 +51,8 @@ data class Message(
     val summaryLanguage: String? = null,
     /** The post it suggests to a channel, in the channel's direct messages; null for any other message. */
     val suggestedPost: SuggestedPost? = null,
+    /** What it says and shows may be copied and saved: neither its chat nor its sender (a bot) protects it. */
+    val canBeSaved: Boolean = true,
 )
 
 /** Who sent a message: a user, or a chat (a channel, or a group's anonymous admins). */

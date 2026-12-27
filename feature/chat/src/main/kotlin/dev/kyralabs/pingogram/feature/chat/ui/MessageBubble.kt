@@ -579,7 +579,7 @@ internal fun BubbleHeader(
  * ([ChatItem.Bubble.myMentions]) are chips on `primary` in `onPrimary` and the emphasized weight. Its custom emoji show
  * their pictures over their fallback emoji ([customEmoji], from [LocalCustomEmoji]), drawn in the draw phase too, in
  * the text's color where they take it. Its layout is kept in [textLayout], for the bubble's layout to put the meta
- * after its last line, and for the row's long press to find the link under it ([linkTarget]).
+ * after its last line, and for the row's long press to find the link or the code block under it ([textTarget]).
  */
 @Composable
 private fun BubbleText(
@@ -597,6 +597,7 @@ private fun BubbleText(
     val messageText = MaterialTheme.chatStyle.messageTextFor(remember(text) { trackingOf(text) }).userContent
     val customEmoji = LocalCustomEmoji.current?.takeIf { text.hasCustomEmoji() }
     val hasBlocks = text.hasTextBlocks()
+    val canCopy = resources.shortcuts.canCopy && bubble.canBeSaved
     if (hasBlocks || customEmoji != null) {
         val blocks = remember { TextBlocksLayout() }
         val onLayout =
@@ -631,7 +632,7 @@ private fun BubbleText(
                     .privacyCover(currentPrivacyCover(messageText))
                     .then(blocksModifier)
                     .customEmoji(customEmoji, blocks, tint)
-                    .linkTarget(textLayout),
+                    .textTarget(textLayout, canCopy),
             color = content,
             style = messageText,
             onTextLayout = onLayout,
@@ -639,7 +640,7 @@ private fun BubbleText(
     } else {
         Text(
             text = text,
-            modifier = modifier.privacyCover(currentPrivacyCover(messageText)).linkTarget(textLayout),
+            modifier = modifier.privacyCover(currentPrivacyCover(messageText)).textTarget(textLayout, canCopy),
             color = style.colors.content,
             style = messageText,
             onTextLayout = { textLayout.result = it },

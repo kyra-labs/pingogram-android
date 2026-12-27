@@ -15,6 +15,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   meanwhile. It then goes to the first unread message, or stays if you've begun to read or write. Nothing is marked as
   read before that.
 - The menu of a message now says when the message was sent, with the day and the time.
+- Hold a code block in a message to copy all of it.
 - A picture you send as a file now has a small preview in its bubble, also a very long screenshot and a photo sent
   without compression. GIFs are sent as before.
 
@@ -52,6 +53,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The picture at the top of a profile, group or channel page is sharp. Before, it was a small one scaled up.
 - A picture sent as a file stays sharp when you zoom in, and a long screenshot can be zoomed until its text is easy
   to read: a double tap fills the width. Before, it was blurred at any zoom.
+- A very long screenshot sent as a file opens in Pingogram's own viewer. Before, a tap on it asked for another app
+  when Telegram had made no preview for it.
 
 ## [2.9.1] - 2026-12-26
 

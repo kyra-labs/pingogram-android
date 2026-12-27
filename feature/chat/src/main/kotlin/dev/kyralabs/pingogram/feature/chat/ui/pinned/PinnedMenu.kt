@@ -103,6 +103,7 @@ internal class PinnedMenu(
             is ReplyEvent.CopyLink -> menu.copyLink(event.messageId)
             is ReplyEvent.OpenUrl -> menu.openUrl(event.url)
             is ReplyEvent.CopyUrl -> menu.copyUrl(event.url)
+            is ReplyEvent.CopyCode -> menu.copyCode(event.messageId, event.code)
             is ReplyEvent.AddToCalendar -> menu.addToCalendar(event.messageId, event.event)
             is ReplyEvent.OpenInMaps -> menu.openInMaps(event.address)
             is ReplyEvent.Quote -> handOverNow(event.messageId, event)

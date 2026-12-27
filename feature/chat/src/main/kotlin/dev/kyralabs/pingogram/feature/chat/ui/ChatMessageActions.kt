@@ -300,6 +300,12 @@ internal class ChatMessageActions(
         onEffect(ReplyEffect.OpenInMaps(address))
     }
 
+    /** Copies [code], a code block of message [messageId], where the message may be copied. */
+    fun copyCode(
+        messageId: Long,
+        code: String,
+    ) = act(messageId, MessageAction.Copy) { _, _, _ -> onEffect(ReplyEffect.CopyCode(code)) }
+
     /** Copies [url], from the menu of a long-pressed link ([PressedLinkMenu]). */
     fun copyUrl(url: String) {
         dismiss()
