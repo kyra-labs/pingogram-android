@@ -194,7 +194,7 @@ internal fun Modifier.bubbleGestures(
  */
 @Stable
 internal class ActionsOpener(
-    private val messageId: Long,
+    val messageId: Long,
     private val onEvent: (ChatEvent) -> Unit,
     private val haptics: HapticFeedback,
     private val lift: MessageLiftState,
@@ -218,6 +218,9 @@ internal class ActionsOpener(
             PressedPart.Inert -> Unit
         }
     }
+
+    /** What was touched on the message's page ([PageTouches.count]). */
+    val touches: Int get() = lift.touches.count
 
     /** A right click: lifted as by a long press, the menu taking the focus. */
     val onSecondaryClick: (PressedRow) -> Unit = { row -> open(row, takesFocus = true) }

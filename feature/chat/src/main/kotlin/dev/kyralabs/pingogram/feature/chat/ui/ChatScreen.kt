@@ -237,7 +237,7 @@ internal fun ChatScreen(
     val scrollToSent = rememberScrollingToSent(state.content, scrollToNewest)
     val bubbleResources = rememberChatBubbleResources(state, jumpState, lift, onEvent)
     val lifted = liftedBubble(state.messageActions, (state.content as? ChatContent.Content)?.items, lift)
-    Box(modifier.conversationKeys(state, searching = search != null, attachMenu, onEvent)) {
+    Box(modifier.conversationKeys(state, searching = search != null, attachMenu, onEvent).countTouches(lift.touches)) {
         PausedUnderMenu(lift) {
             ChatScaffold(
                 state = state,

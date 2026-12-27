@@ -89,7 +89,12 @@ class PrivacyScreenHiddenOpensTest {
     fun `no screen reader action of a hidden link's message opens it`() {
         show(Fixtures.link())
 
-        assertNoActionOpens()
+        val hidden = assertNoActionOpens()
+
+        nodes.show(nodes.string(R.string.chat_privacy_show))
+        val label = nodes.string(R.string.message_action_open_link)
+        assertTrue("$label once shown", label in nodes.actionLabels())
+        assertTrue("$label while hidden in $hidden", label !in hidden)
     }
 
     @Test

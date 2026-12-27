@@ -20,8 +20,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkInteractionListener
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
@@ -34,33 +36,36 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 
 /**
- * The list of [bubble]'s buttons ([MessageButtonsBottomSheet]) while [isOpen], which its "All buttons" action sets;
- * without those of its content while the privacy screen hides it ([hidden]).
+ * The list of [bubble]'s links and buttons ([MessageButtonsBottomSheet], [ownActions]) while [isOpen], which its "All
+ * buttons" action sets; without those of its content while the privacy screen hides it ([hidden]).
  */
 @Composable
 internal fun MessageButtonsHost(
     isOpen: MutableState<Boolean>,
     bubble: ChatItem.Bubble,
     hidden: Boolean,
+    onLinkClick: LinkInteractionListener,
     onEvent: (ChatEvent) -> Unit,
 ) {
     if (!isOpen.value) return
     val resources = LocalResources.current
-    val buttons = remember(resources, bubble, hidden) { ownActions(resources, bubble, hidden).toImmutableList() }
-    MessageButtonsBottomSheet(buttons, onEvent, onDismiss = { isOpen.value = false })
+    val buttons =
+        remember(resources, bubble, hidden, onLinkClick, onEvent) {
+            ownActions(resources, bubble, hidden, onLinkClick, onEvent).toImmutableList()
+        }
+    MessageButtonsBottomSheet(buttons, onDismiss = { isOpen.value = false })
 }
 
 /**
  * Every button of a message with more than screen readers get as its custom actions (`docs/DESIGN_SYSTEM.md` §9): a
  * [PingogramBottomSheet] with "All buttons" in `titleLargeEmphasized` over the [buttons] in the message's order, each a
- * list item named as its custom action. Choosing one hides the sheet on its spring, then sends its event to [onEvent];
+ * list item named as its custom action. Choosing one hides the sheet on its spring, then does what it says;
  * dragging it down, the scrim and back close it ([onDismiss]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MessageButtonsBottomSheet(
-    buttons: ImmutableList<Pair<String, ChatEvent>>,
-    onEvent: (ChatEvent) -> Unit,
+    buttons: ImmutableList<CustomAccessibilityAction>,
     onDismiss: () -> Unit,
 ) {
     val sheetState =
@@ -69,10 +74,10 @@ internal fun MessageButtonsBottomSheet(
     PingogramBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         MessageButtonsContent(
             buttons = buttons,
-            onChoose = { event ->
+            onChoose = { button ->
                 scope.launch { sheetState.hide() }.invokeOnCompletion {
                     onDismiss()
-                    onEvent(event)
+                    button.action()
                 }
             },
         )
@@ -82,8 +87,8 @@ internal fun MessageButtonsBottomSheet(
 /** The title and the buttons, which scroll. */
 @Composable
 internal fun MessageButtonsContent(
-    buttons: ImmutableList<Pair<String, ChatEvent>>,
-    onChoose: (ChatEvent) -> Unit,
+    buttons: ImmutableList<CustomAccessibilityAction>,
+    onChoose: (CustomAccessibilityAction) -> Unit,
 ) {
     val spacing = MaterialTheme.spacing
     val insets = sheetRowInsets()
@@ -98,14 +103,14 @@ internal fun MessageButtonsContent(
         )
         LazyColumn(Modifier.testTag(MESSAGE_BUTTONS_TAG)) {
             // A button is its place in the message: two can have the same text.
-            itemsIndexed(buttons, key = { index, _ -> index }) { _, (label, event) ->
+            itemsIndexed(buttons, key = { index, _ -> index }) { _, button ->
                 ListItem(
-                    onClick = { onChoose(event) },
+                    onClick = { onChoose(button) },
                     modifier = Modifier.padding(insets),
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     contentPadding = insetContentPadding(insets),
                 ) {
-                    Text(text = label, style = MaterialTheme.typography.bodyLarge.userContent)
+                    Text(text = button.label, style = MaterialTheme.typography.bodyLarge.userContent)
                 }
             }
         }

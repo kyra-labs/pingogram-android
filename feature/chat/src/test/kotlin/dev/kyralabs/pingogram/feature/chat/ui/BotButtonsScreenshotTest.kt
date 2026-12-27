@@ -99,7 +99,7 @@ class BotButtonsScreenshotTest {
                 dialog?.let { BotButtonDialogHost(it(), remember { TextFieldState("hunter2") }, onEvent = {}) }
                 if (chatPicker) SwitchInlineChatsSheet(BotButtonsPreviewData.chatPicker, onEvent = {})
                 if (allButtons) {
-                    MessageButtonsBottomSheet(BotButtonsPreviewData.manyButtons, onEvent = {}, onDismiss = {})
+                    MessageButtonsBottomSheet(BotButtonsPreviewData.manyButtons, onDismiss = {})
                 }
             }
         }
