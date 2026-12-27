@@ -70,6 +70,12 @@ internal class MessageLiftState(
     var anchor by mutableStateOf(anchor)
         private set
 
+    /** The sheet of a message's actions, with which the list moves up ([keepsMessageAboveSheet]); null for none. */
+    var sheet by mutableStateOf<SheetOverMessage?>(null)
+
+    /** The message pressed last, and how far below its row's top edge. */
+    private var pressed: Pair<Long, Float>? = null
+
     /** How far the floating menu shows, 0 to 1. Read in the draw phase only. */
     var visibility by mutableFloatStateOf(0f)
 
@@ -112,8 +118,20 @@ internal class MessageLiftState(
                 LiftAnchor(messageId, it.bounds, privacy, it.at, rowAt?.invoke(it.bounds), it.press)
             }
         anchor = lifted
+        pressed = row?.at?.let { messageId to it - row.bounds.top }
         this.takesFocus = lifted != null && takesFocus
         this.returnFocus = returnFocus.takeIf { lifted != null }
+    }
+
+    /**
+     * How far below its row's top edge message [messageId] was pressed for the actions that open now; null where it
+     * wasn't: a key, a screen reader or a button asked for them.
+     */
+    fun pressedAt(messageId: Long): Float? = pressed?.takeIf { it.first == messageId }?.second
+
+    /** The sheet of a message's actions is gone, and with it where the message was pressed. */
+    fun forgetPress() {
+        pressed = null
     }
 
     /**
@@ -148,6 +166,7 @@ internal class MessageLiftState(
         anchor = null
         visibility = 0f
         takesFocus = false
+        pressed = null
         val back = returnFocus
         returnFocus = null
         back?.invoke()
