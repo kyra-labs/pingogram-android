@@ -116,10 +116,10 @@ import kotlin.math.max
  *   - *Padded* content (everything else) sits in the bubble's padding like text.
  * - **Screen readers** hear the bubble as one, with its time whether it shows or not: "{sender}, {time}: {content},
  *   {status}" ([bubbleDescription]), with the reply quote, the content's buttons, replying, copying and sending again
- *   ([messageShortcuts]) and the reaction badges as custom actions, and the actions sheet as its long click and a
- *   custom action. All of it is built in the `semantics` block, only when something reads the semantics tree, not in
- *   every bubble's composition. With more actions than a node takes, the last of the message's own buttons
- *   ([ownActions]) is "All buttons", which lists every one of them ([MessageButtonsHost]).
+ *   ([messageShortcuts]), the links of its text and the reaction badges as custom actions, and the actions sheet as
+ *   its long click and a custom action. All of it is built in the `semantics` block, only when something reads the
+ *   semantics tree, not in every bubble's composition. With more actions than a node takes, the last of the message's
+ *   own ([ownActions]) is "All buttons", which lists every one of them ([MessageButtonsHost]).
  * - **Tap** on the bubble where nothing inside takes it ([bubbleTaps]) opens the message's actions
  *   ([ChatEvent.ShowMessageActions]), lifting the message for its floating menu ([MessageLiftState]) where that suits.
  *   Screen readers' click and long click open the actions sheet.
@@ -221,7 +221,7 @@ internal fun MessageBubbleRow(
             privacy = privacy,
         )
     }
-    MessageButtonsHost(listsButtons, bubble, privacy.hidden, onEvent)
+    MessageButtonsHost(listsButtons, bubble, privacy.hidden, resources.onLinkClick, onEvent)
 }
 
 /** The row's swipe to reply, where the user can reply to [bubble] and is not [selecting] messages. */

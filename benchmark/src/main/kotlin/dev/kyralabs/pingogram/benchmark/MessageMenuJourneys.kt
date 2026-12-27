@@ -10,11 +10,10 @@ import androidx.test.uiautomator.Until
  * §9). MessageJourneys.kt deletes the message again.
  */
 
-/** Sends a text a few screens long and returns how it starts, which finds its bubble. */
-internal fun MacrobenchmarkScope.sendLongText(): String {
+/** Types a text a few screens long for [sendTyped] and returns how it starts, which finds its bubble. */
+internal fun MacrobenchmarkScope.typeLongText(): String {
     val start = "Pingogram benchmark ${System.nanoTime()}"
     typeMessage(start + LONG_TEXT_LINE.repeat(LONG_TEXT_LINES))
-    sendTyped(start)
     return start
 }
 
