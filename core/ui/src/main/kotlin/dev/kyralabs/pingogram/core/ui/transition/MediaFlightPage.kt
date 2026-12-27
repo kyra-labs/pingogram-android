@@ -132,14 +132,15 @@ internal class MediaFlightPageNode(
         } else {
             flight.page = this@MediaFlightPageNode
             // The still goes once this page has a picture in its place; told after the draw, not inside it. Not once
-            // it has landed: from there the bubble's own picture flies, and this page draws nothing.
-            val waits = flight.still != null && !flight.landed
+            // the media has reached its bubble, or its place in a profile: from there the picture shown there flies, to
+            // the end of the bounce, and this page draws nothing.
+            val waits = flight.still != null && !flight.reached
             if (waits && handOver == null && takesOver()) {
                 handOver =
                     coroutineScope.launch {
                         handOver = null
                         // Compose runs this after the draw and before the next frame's callback that lands a flight.
-                        if (flight.page === this@MediaFlightPageNode && !flight.landed) flight.still = null
+                        if (flight.page === this@MediaFlightPageNode && !flight.reached) flight.still = null
                     }
             }
             if (flight.still == null) drawFollowing(flight)
