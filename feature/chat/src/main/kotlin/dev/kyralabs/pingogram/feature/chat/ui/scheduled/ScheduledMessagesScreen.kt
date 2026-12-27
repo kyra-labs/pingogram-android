@@ -272,8 +272,9 @@ private fun ScheduledList(
 
 /**
  * The bubbles' events as the list of scheduled messages takes them: a long press, a tap and screen readers' actions
- * open the message's actions; tapped spoilers show; a screen reader's "Copy" copies; a link's "Open link" and "Copy
- * link" open or copy it. The rest (playing, opening media, replying) is not offered here.
+ * open the message's actions; tapped spoilers show; a screen reader's "Copy" copies, and holding a code block copies
+ * it; a link's "Open link" and "Copy link" open or copy it. The rest (playing, opening media, replying) is not offered
+ * here.
  */
 private fun ChatEvent.toScheduledEvent(): ScheduledEvent? =
     when (this) {
@@ -282,6 +283,7 @@ private fun ChatEvent.toScheduledEvent(): ScheduledEvent? =
         is ChatEvent.Copy -> ScheduledEvent.Act(messageId, ScheduledAction.Copy)
         is ReplyEvent.OpenUrl -> ScheduledEvent.OpenUrl(url)
         is ReplyEvent.CopyUrl -> ScheduledEvent.CopyUrl(url)
+        is ReplyEvent.CopyCode -> ScheduledEvent.CopyCode(code)
         else -> null
     }
 

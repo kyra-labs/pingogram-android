@@ -23,6 +23,15 @@ internal sealed interface PressedPart {
         override fun toString() = "Link(…)"
     }
 
+    /**
+     * A code block of a message's text: holding it copies its [code] as a whole. It shows itself held while the finger
+     * is down ([setHeld]).
+     */
+    class Code(
+        val code: String,
+        val setHeld: (Boolean) -> Unit,
+    ) : PressedPart
+
     /** A part with no actions of its own, such as a bot's button that opens no link: its long press does nothing. */
     data object Inert : PressedPart
 }
