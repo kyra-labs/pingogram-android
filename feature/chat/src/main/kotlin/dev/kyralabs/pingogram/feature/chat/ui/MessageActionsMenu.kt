@@ -110,6 +110,7 @@ internal fun MessageActionsMenu(
     val motion = remember(lift, scope) { MenuMotion(lift, scope, motionScheme) }
     val window = remember(motion, anchor) { LiftedWindow(anchor.row) { motion.move.value } }
     LaunchedEffect(motion) { motion.open() }
+    ReportWindowDrags(window, onEvent)
     // However the menu leaves (its own close, or the actions closing elsewhere), nothing stays lifted or blurred.
     DisposableEffect(lift) { onDispose { lift.clear() } }
     val close: (ChatEvent) -> Unit =

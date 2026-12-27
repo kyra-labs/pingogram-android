@@ -217,6 +217,16 @@ class TallMessagePageTest {
         assertEquals("After it", listOf(setOf(TallMessages.POST, NEWEST.id)), seen)
     }
 
+    @Test
+    fun `a drag under the menu counts as one of the list, so the pinned messages bar follows the screen again`() {
+        open(top = MIDDLE)
+        assertEquals(0, robot.events.count { it is PinnedEvent.ListDragged })
+
+        drag(by = -200f)
+
+        assertEquals(1, robot.events.count { it is PinnedEvent.ListDragged })
+    }
+
     private fun open(
         top: Float,
         at: Float = HELD,
