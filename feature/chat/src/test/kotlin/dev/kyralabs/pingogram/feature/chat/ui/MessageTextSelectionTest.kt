@@ -1,0 +1,271 @@
+package dev.kyralabs.pingogram.feature.chat.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.unit.LayoutDirection
+import dev.kyralabs.pingogram.core.ui.component.scrollingListState
+import dev.kyralabs.pingogram.core.ui.privacy.LocalPrivacyScreen
+import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Selecting a message's text in the list ([MessageTextSelection]): holding a word selects it where it is, and a tap or
+ * back ends that and does nothing else.
+ */
+@RunWith(RobolectricTestRunner::class)
+// Selecting shows the platform magnifier, whose window Robolectric cannot draw.
+@Config(qualifiers = COMPACT, shadows = [NoMagnifier::class])
+class MessageTextSelectionTest {
+    @get:Rule(order = 0)
+    val componentActivity = ComponentActivityRegistration()
+
+    @get:Rule(order = 1)
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val events = mutableListOf<ChatEvent>()
+    private val listState: LazyListState = scrollingListState()
+    private val lift = MessageLiftState(showsPartMenus = true)
+    private val selected: List<String> get() =
+        lift.textSelection.state.selectedTexts
+            .map { it.text }
+
+    private var newest by mutableStateOf(MESSAGES)
+    private var canBeSaved by mutableStateOf(true)
+    private var heldText by mutableStateOf("Message $HELD, short")
+    private var privacyScreen by mutableStateOf(false)
+
+    @Test
+    fun `holding a word selects it, and neither the text nor anything else moves`() {
+        setConversation()
+        val before = (HELD - 1..HELD + 1).map(::row) + text(HELD)
+
+        holdWord(HELD)
+
+        assertEquals(listOf("Message"), selected)
+        assertEquals(before, (HELD - 1..HELD + 1).map(::row) + text(HELD))
+        assertEquals(emptyList<ChatEvent>(), events)
+    }
+
+    @Test
+    fun `right to left, holding a word selects it too`() {
+        setConversation(direction = LayoutDirection.Rtl)
+
+        holdWord(HELD)
+
+        assertEquals(listOf("Message"), selected)
+    }
+
+    @Test
+    fun `holding a word of another message selects that one instead`() {
+        setConversation()
+
+        holdWord(HELD)
+        holdWord(HELD - 1)
+
+        assertEquals(listOf("Message"), selected)
+        assertEquals(emptyList<ChatEvent>(), events)
+    }
+
+    @Test
+    fun `a tap ends the selection and opens nothing, and the next one opens the actions again`() {
+        setConversation()
+        holdWord(HELD)
+
+        tap(HELD - 1)
+        assertFalse(lift.textSelection.isActive)
+        assertEquals(emptyList<ChatEvent>(), events)
+        tap(HELD - 1)
+
+        assertEquals(listOf<ChatEvent>(ChatEvent.ShowMessageActions(HELD - 1L)), events)
+    }
+
+    @Test
+    fun `back ends the selection and keeps the conversation`() {
+        setConversation()
+        holdWord(HELD)
+
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+
+        assertFalse(lift.textSelection.isActive)
+        assertFalse(composeRule.activity.isFinishing)
+    }
+
+    @Test
+    fun `scrolling far away and a new message keep the selection`() {
+        setConversation()
+        holdWord(HELD)
+
+        composeRule.runOnIdle { runBlocking { listState.scrollToItem(MESSAGES - 1) } }
+        composeRule.waitForIdle()
+        newest++
+        composeRule.waitForIdle()
+
+        assertEquals(listOf("Message"), selected)
+        assertTrue(lift.textSelection.isActive)
+    }
+
+    @Test
+    fun `where the text may not be copied, holding it opens the actions`() {
+        canBeSaved = false
+        setConversation()
+
+        holdWord(HELD)
+
+        assertFalse(lift.textSelection.isActive)
+        assertEquals(listOf<ChatEvent>(ChatEvent.ShowMessageActions(HELD.toLong())), events)
+    }
+
+    @Test
+    fun `holding the bubble beside the text opens the actions and ends the selection`() {
+        setConversation()
+        holdWord(HELD)
+
+        val at = text(HELD).let { Offset(it.center.x, it.bottom + 2f) }
+        root().performTouchInput { longClick(at) }
+        composeRule.waitForIdle()
+
+        assertFalse(lift.textSelection.isActive)
+        assertEquals(listOf<ChatEvent>(ChatEvent.ShowMessageActions(HELD.toLong())), events)
+    }
+
+    @Test
+    fun `editing the message while its text is selected ends the selection, and the next tap opens the actions`() {
+        setConversation()
+        holdWord(HELD)
+
+        composeRule.runOnIdle { heldText = "Hi" }
+
+        assertEndedForTheNextTap()
+    }
+
+    @Test
+    fun `the privacy screen coming on ends the selection, which doesn't come back with the text`() {
+        setConversation()
+        holdWord(HELD)
+
+        composeRule.runOnIdle { privacyScreen = true }
+        composeRule.waitForIdle()
+        assertFalse(lift.textSelection.isActive)
+        composeRule.runOnIdle { privacyScreen = false }
+
+        assertEndedForTheNextTap()
+    }
+
+    @Test
+    fun `the message field taking the focus ends the selection`() {
+        setConversation()
+        holdWord(HELD)
+
+        composeRule.onNode(hasSetTextAction()).performTouchInput { click() }
+        composeRule.waitForIdle()
+
+        composeRule.onNode(hasSetTextAction()).assertIsFocused()
+        assertEndedForTheNextTap()
+    }
+
+    @Test
+    fun `where nothing can be selected, the selection ends by itself`() {
+        val selection = MessageTextSelection().apply { start(TextLayoutHolder(), TextRange(0, 1)) }
+
+        // No text in a container: selecting does nothing.
+        composeRule.setContent { LaunchedEffect(Unit) { selection.follow(selection.state) } }
+        composeRule.waitForIdle()
+
+        assertFalse(selection.isActive)
+    }
+
+    private fun assertEndedForTheNextTap() {
+        composeRule.waitForIdle()
+        assertFalse(lift.textSelection.isActive)
+        tap(HELD - 1)
+        assertEquals(listOf<ChatEvent>(ChatEvent.ShowMessageActions(HELD - 1L)), events)
+    }
+
+    private fun setConversation(direction: LayoutDirection = LayoutDirection.Ltr) {
+        composeRule.setContent {
+            CompositionLocalProvider(
+                LocalLayoutDirection provides direction,
+                LocalPrivacyScreen provides privacyScreen,
+            ) {
+                PingogramTheme(dynamicColor = false) {
+                    val textOf = { id: Int -> if (id == HELD) heldText else "Message $id, short" }
+                    ChatScreen(
+                        state = plainConversation(newest, canBeSaved, textOf = textOf),
+                        onEvent = { if (it is ChatEvent.ShowMessageActions) events += it },
+                        onBack = {},
+                        listState = listState,
+                        lift = lift,
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    /** The conversation's window: the selection's handles are in windows of their own. */
+    private fun root() = composeRule.onAllNodes(isRoot()).onFirst()
+
+    private fun row(id: Int): Rect =
+        composeRule
+            .onNode(hasContentDescription("Message $id,", substring = true))
+            .fetchSemanticsNode()
+            .boundsInRoot
+
+    /** Where message [id]'s text is, in the window. */
+    private fun text(id: Int): Rect =
+        composeRule
+            .onNode(hasText("Message $id,", substring = true), useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .boundsInRoot
+
+    /** Holds the first word of message [id]. */
+    private fun holdWord(id: Int) {
+        val at = text(id).let { Offset(it.left + INSET, it.center.y) }
+        root().performTouchInput { longClick(at) }
+        composeRule.waitForIdle()
+    }
+
+    private fun tap(id: Int) {
+        val at = text(id).center
+        root().performTouchInput { click(at) }
+        composeRule.mainClock.advanceTimeBy(DOUBLE_TAP_MILLIS)
+        composeRule.waitForIdle()
+    }
+
+    private companion object {
+        const val MESSAGES = 60
+
+        /** A message in the middle of the screen. */
+        const val HELD = 55
+        const val INSET = 4f
+        const val DOUBLE_TAP_MILLIS = 400L
+    }
+}

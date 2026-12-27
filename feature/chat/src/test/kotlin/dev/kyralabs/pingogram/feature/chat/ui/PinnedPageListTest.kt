@@ -12,7 +12,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -163,9 +162,7 @@ class PinnedPageListTest {
             }
         }
 
-        composeRule
-            .onNodeWithText("Release notes", substring = true, useUnmergedTree = true)
-            .performTouchInput { longClick() }
+        composeRule.holdBubble("Release notes")
         composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).assertExists()
         composeRule.onNodeWithText("Unpin").performClick()
         composeRule.waitForIdle()
@@ -214,9 +211,7 @@ class PinnedPageListTest {
             }
         }
 
-        composeRule
-            .onNodeWithText("Release notes", substring = true, useUnmergedTree = true)
-            .performTouchInput { longClick() }
+        composeRule.holdBubble("Release notes")
 
         val viewport = checkNotNull(lift.anchor?.row?.viewport())
         val back = composeRule.onNodeWithContentDescription("Back to chat").fetchSemanticsNode().boundsInWindow
@@ -248,7 +243,7 @@ class PinnedPageListTest {
                 )
             }
         }
-        composeRule.onRoot().performTouchInput { longClick() }
+        composeRule.holdBubble(TallMessages.START)
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).performTouchInput { swipeDown() }

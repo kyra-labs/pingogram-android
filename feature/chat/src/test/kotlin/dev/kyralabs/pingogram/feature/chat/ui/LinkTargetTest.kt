@@ -34,6 +34,7 @@ import dev.kyralabs.pingogram.core.ui.text.TEXT_BLOCK_TAG
 import dev.kyralabs.pingogram.core.ui.text.TextBlock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -198,6 +199,27 @@ class LinkTargetTest {
 
         assertEquals(listOf<PressedPart>(), parts)
         assertEquals(2, rowPresses.size)
+    }
+
+    @Test
+    fun `a word is found under the finger, a symbol alone, and nothing beside the line or in a hidden spoiler`() {
+        val text =
+            buildAnnotatedString {
+                append("Meet me \uD83D\uDC69\u200D\uD83D\uDE80 at ")
+                withAnnotation(TEXT_BLOCK_TAG, TextBlock.SPOILER) { append("noon") }
+            }
+        var layout: TextLayoutResult? = null
+        composeRule.setContent { Text(text, onTextLayout = { layout = it }) }
+        composeRule.waitForIdle()
+        val result = requireNotNull(layout)
+
+        fun wordAt(char: Int) = result.wordAt(result.getBoundingBox(char).center)?.let(text::subSequence)?.text
+
+        assertEquals("Meet", wordAt(0))
+        assertEquals("the space after a word belongs to it", "Meet", wordAt(4))
+        assertEquals("\uD83D\uDC69\u200D\uD83D\uDE80", wordAt(8))
+        assertNull(wordAt(text.length - 1))
+        assertNull(result.wordAt(Offset(result.size.width + 1f, result.size.height / 2f)))
     }
 
     private var canCopy by mutableStateOf(false)
