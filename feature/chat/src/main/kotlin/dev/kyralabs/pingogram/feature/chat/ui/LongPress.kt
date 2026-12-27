@@ -19,8 +19,11 @@ import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TraversableNode
+import androidx.compose.ui.node.findNearestAncestor
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
@@ -85,7 +88,10 @@ private class LongPressNode(
     var onSecondaryClick: (PressedRow) -> Unit,
     var onDragOut: (() -> Boolean)?,
     var onPressedPart: ((PressedPart) -> Unit)?,
-) : DelegatingNode() {
+) : DelegatingNode(),
+    TraversableNode {
+    override val traverseKey: Any get() = LongPressKey
+
     init {
         delegate(
             SuspendingPointerInputModifierNode {
@@ -117,12 +123,22 @@ private class LongPressNode(
         return part != null
     }
 
-    private fun pressedRow(position: Offset): PressedRow {
+    private fun pressedRow(position: Offset): PressedRow =
+        pressedRow(windowY = requireLayoutCoordinates().localToWindow(position).y)
+
+    /** This element as it is now in the window, pressed at the height [windowY]. */
+    fun pressedRow(windowY: Float): PressedRow {
         val coordinates = requireLayoutCoordinates()
-        val bounds = Rect(coordinates.positionInWindow(), coordinates.size.toSize())
-        return PressedRow(bounds, at = coordinates.localToWindow(position).y)
+        return PressedRow(Rect(coordinates.positionInWindow(), coordinates.size.toSize()), at = windowY)
     }
 }
+
+private object LongPressKey
+
+/** The row around this node that takes long presses ([onLongPress]), pressed at [position] of this node. */
+internal fun DelegatableNode.rowPressedAt(position: Offset): PressedRow? =
+    (findNearestAncestor(LongPressKey) as? LongPressNode)
+        ?.pressedRow(windowY = requireLayoutCoordinates().localToWindow(position).y)
 
 /**
  * A bubble row's gestures: in selection mode ([selecting]) its taps and long presses [toggle] it; otherwise a long
@@ -155,10 +171,11 @@ internal fun Modifier.bubbleGestures(
 /**
  * Opens the actions of message [messageId] with a long-press haptic ([ChatEvent.ShowMessageActions]). Called with the
  * row's place in the window by a long press, it lifts the message there for its floating menu where [lift] allows
- * ([MessageLiftState.lift]); called without one (screen readers' long click), the actions open in their sheet. A
- * mouse's secondary button ([onSecondaryClick]) and a key ([open] with the focus to give back) lift it the same way,
- * and the menu takes the focus, so that Esc closes it. A long press or a right click on a part of the message with
- * actions of its own ([onPressedPart]) shows those alone, where [lift] shows such menus.
+ * ([MessageLiftState.lift]); called without one (screen readers' long click), the actions open in their sheet. A tap
+ * ([tap]) lifts it without the haptic. A mouse's secondary button ([onSecondaryClick]) and a key ([open] with the focus
+ * to give back) lift it as a long press does, and the menu takes the focus, so that Esc closes it. A long press or a
+ * right click on a part of the message with actions of its own ([onPressedPart]) shows those alone, where [lift] shows
+ * such menus.
  */
 @Stable
 internal class ActionsOpener(
@@ -199,7 +216,7 @@ internal class ActionsOpener(
         show(row, takesFocus, returnFocus)
     }
 
-    /** A screen reader's click: opens the actions as a long press does, without its haptic. */
+    /** A tap on the bubble of [row]: opens the actions as a long press does, without its haptic. */
     fun tap(row: PressedRow?) = show(row, takesFocus = false, returnFocus = null)
 
     private fun show(
@@ -335,7 +352,7 @@ private suspend fun AwaitPointerEventScope.consumeUntilUp(
 }
 
 /** Whether this pointer is still down and beyond [slop] from [start]. */
-private fun PointerInputChange.movedFrom(
+internal fun PointerInputChange.movedFrom(
     start: Offset,
     slop: Float,
 ): Boolean = pressed && (position - start).getDistance() > slop

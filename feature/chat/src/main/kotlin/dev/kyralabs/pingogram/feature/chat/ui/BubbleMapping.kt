@@ -80,7 +80,7 @@ private fun ItemInputs.toBubble(content: MessageContent): ChatItem.Bubble {
         time = timeFormatter.time(newest.date),
         isEdited = message.editDate > 0,
         status = status(newest),
-        showsTime = !position.joinsNext || timeShown,
+        showsTime = !position.joinsNext,
         canResend = (album.ifEmpty { listOf(message) }).any { it.canResend },
         resendWait = (album.ifEmpty { listOf(message) }).mapNotNull { it.resendAt }.maxOrNull()?.let(::ResendWait),
         isRefusedBySlowMode = (album.ifEmpty { listOf(message) }).any { it.isRefusedBySlowMode },

@@ -13,6 +13,8 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -102,6 +104,26 @@ class PrivacyScreenMenuTest {
         composeRule.waitForIdle()
 
         assertEquals(before - 1, hiddenMessages().fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `a tap on a hidden message shows it and opens no menu, which the next tap opens`() {
+        setScreen()
+        val before = hiddenMessages().fetchSemanticsNodes().size
+        val place =
+            composeRule
+                .onNodeWithText("See you there!", useUnmergedTree = true)
+                .fetchSemanticsNode()
+                .boundsInRoot.center
+
+        composeRule.onRoot().performTouchInput { click(place) }
+        composeRule.waitForIdle()
+        assertEquals(before - 1, hiddenMessages().fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).assertDoesNotExist()
+
+        composeRule.onRoot().performTouchInput { click(place) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).assertExists()
     }
 
     @Test

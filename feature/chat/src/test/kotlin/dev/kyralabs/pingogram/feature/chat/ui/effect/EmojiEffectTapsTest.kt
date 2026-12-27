@@ -11,7 +11,6 @@ import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
-import dev.kyralabs.pingogram.feature.chat.ui.GroupPosition
 import dev.kyralabs.pingogram.feature.chat.ui.ReactionLabel
 import dev.kyralabs.pingogram.feature.chat.ui.effect.EmojiEffectScreen.Companion.CHAT
 import dev.kyralabs.pingogram.feature.chat.ui.effect.EmojiEffectScreen.Companion.NEWEST
@@ -75,7 +74,7 @@ class EmojiEffectTapsTest {
     }
 
     @Test
-    fun `one tap on an emoji without an effect does nothing more`() {
+    fun `one tap on an emoji without an effect opens the message's actions`() {
         screen.effects.answer = { NONE }
         screen.show()
 
@@ -85,6 +84,7 @@ class EmojiEffectTapsTest {
         assertEquals(listOf(CHAT to NEWEST), screen.effects.tapped)
         assertEquals(emptyList<ChatEvent>(), screen.doubleTaps)
         assertEquals(emptyList<HapticFeedbackType>(), screen.haptics)
+        assertEquals(1, screen.menus)
     }
 
     @Test
@@ -220,16 +220,18 @@ class EmojiEffectTapsTest {
     }
 
     @Test
-    fun `quick taps show a grouped message's time once`() {
-        screen.effects.answer = { WITH_EFFECT }
-        val grouped = emoji(NEWEST).copy(position = GroupPosition.First, showsTime = false)
-        screen.state = chatOf(emoji(NEWEST + 1).copy(position = GroupPosition.Last), grouped)
+    fun `taps on an emoji with an effect open no actions, not even once they come too fast for one`() {
+        var answers = 0
+        screen.effects.answer = { if (answers++ == 0) WITH_EFFECT else NONE }
         screen.show()
 
-        screen.tap(NEWEST, times = 3)
-        screen.draw(SOME_FRAMES)
+        repeat(2) {
+            screen.tap(NEWEST)
+            screen.draw(SOME_FRAMES)
+        }
 
-        assertEquals(1, screen.events.count { it is ChatEvent.ToggleTime })
+        assertEquals(2, answers)
+        assertEquals(0, screen.menus)
     }
 
     @Test

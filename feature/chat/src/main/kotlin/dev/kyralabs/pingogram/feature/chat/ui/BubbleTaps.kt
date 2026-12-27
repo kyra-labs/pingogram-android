@@ -2,94 +2,150 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputChange
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
+import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalHapticFeedback
 import dev.kyralabs.pingogram.core.domain.model.DoubleTapAction
 import dev.kyralabs.pingogram.feature.chat.ui.effect.EffectEmoji
 
 /**
- * A bubble's taps where nothing inside takes them (links, media, quotes and badges keep theirs): a tap shows or hides
- * its time where [toggleTime] ([ChatEvent.ToggleTime]), and a second tap within the double-tap timeout calls
- * [onDoubleTap] where there is one. The first tap acts at once, never waiting to see whether a second follows; a
- * double tap then toggles the time back, so it leaves the time as it was and only reacts. Presses held for the
- * long-press timeout are no taps (the row's long press opens the actions), and selection mode takes the row's taps
- * before the bubble sees them. Every tap on a big emoji asks for its effect too, where it can play ([effect],
- * [awaitEffectTaps]).
+ * A bubble's taps where nothing inside takes them (links, media, quotes and badges keep theirs): a tap opens the
+ * message's actions where its row is ([opener]), at once or, where a double tap does something ([onDoubleTap]), after
+ * no second one came within the double-tap timeout. A mouse's click opens nothing: its secondary button does. Presses
+ * held for the long-press timeout are the row's, and selection mode takes the row's taps before the bubble sees them. A
+ * tap on a big emoji asks for its effect where it can play ([effect]), and opens the actions only without one. No
+ * [opener] (the copy the menu lifts), no taps.
  */
 internal fun Modifier.bubbleTaps(
-    messageId: Long,
-    toggleTime: Boolean,
+    opener: ActionsOpener?,
     onDoubleTap: (() -> Unit)?,
     effect: EffectEmoji? = null,
-    onEvent: (ChatEvent) -> Unit,
-): Modifier {
-    if (!toggleTime && onDoubleTap == null && effect == null) return this
-    return pointerInput(messageId, toggleTime, onDoubleTap, effect, onEvent) {
-        val toggle = { if (toggleTime) onEvent(ChatEvent.ToggleTime(messageId)) }
-        awaitEachGesture {
-            awaitTap() ?: return@awaitEachGesture
-            if (effect?.takesTaps == true) {
-                awaitEffectTaps(effect, toggle, onDoubleTap)
-                return@awaitEachGesture
+): Modifier = if (opener == null) this else this then BubbleTapsElement(opener, onDoubleTap, effect)
+
+private data class BubbleTapsElement(
+    private val opener: ActionsOpener,
+    private val onDoubleTap: (() -> Unit)?,
+    private val effect: EffectEmoji?,
+) : ModifierNodeElement<BubbleTapsNode>() {
+    override fun create() = BubbleTapsNode(opener, onDoubleTap, effect)
+
+    override fun update(node: BubbleTapsNode) {
+        node.opener = opener
+        node.onDoubleTap = onDoubleTap
+        node.effect = effect
+    }
+}
+
+private class BubbleTapsNode(
+    var opener: ActionsOpener,
+    var onDoubleTap: (() -> Unit)?,
+    var effect: EffectEmoji?,
+) : DelegatingNode() {
+    init {
+        delegate(SuspendingPointerInputModifierNode { awaitEachGesture { awaitTaps() } })
+    }
+
+    private suspend fun AwaitPointerEventScope.awaitTaps() {
+        val down = awaitFirstDown()
+        if (!awaitTapUp(down)) return
+        val open = { if (down.type != PointerType.Mouse) opener.tap(rowPressedAt(down.position)) }
+        val playing = effect?.takeIf { it.takesTaps }
+        when {
+            playing != null -> {
+                awaitEffectTaps(playing, open)
             }
-            toggle()
-            if (onDoubleTap == null) return@awaitEachGesture
-            awaitQuickTap() ?: return@awaitEachGesture
-            toggle()
-            onDoubleTap()
+
+            onDoubleTap == null -> {
+                open()
+            }
+
+            else -> {
+                when (awaitQuickTap()) {
+                    QuickTap.None -> open()
+                    QuickTap.Tap -> onDoubleTap?.invoke()
+                    QuickTap.Other -> Unit
+                }
+            }
         }
+    }
+
+    /**
+     * The first tap on a big emoji, just released, and the quick ones after it, each asking for an effect at once
+     * ([playing]). Only where they turn out to have none are two in a row a double tap, and does one alone [open] the
+     * actions. A tap with no room for its effect does nothing at all.
+     */
+    private suspend fun AwaitPointerEventScope.awaitEffectTaps(
+        playing: EffectEmoji,
+        open: () -> Unit,
+    ) {
+        var previous = playing.tap()
+        var next = awaitQuickTap()
+        while (next == QuickTap.Tap) {
+            val tap = playing.tap()
+            val first = previous
+            previous = tap
+            if (first != null && tap != null) {
+                playing.effects.ifNone(first, tap) { onDoubleTap?.invoke() }
+                previous = null
+            }
+            next = awaitQuickTap()
+        }
+        if (next == QuickTap.None) previous?.let { playing.effects.ifNone(it, action = open) }
+    }
+}
+
+/** What followed a tap within the double-tap timeout. */
+private enum class QuickTap {
+    /** Nothing: the tap stood alone. */
+    None,
+
+    /** A second tap. */
+    Tap,
+
+    /** A press that something else took, or that was held or moved. */
+    Other,
+}
+
+private suspend fun AwaitPointerEventScope.awaitQuickTap(): QuickTap {
+    val down =
+        withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) { awaitFirstDown(requireUnconsumed = false) }
+    return when {
+        down == null -> QuickTap.None
+        !down.isConsumed && awaitTapUp(down) -> QuickTap.Tap
+        else -> QuickTap.Other
     }
 }
 
 /**
- * The first tap on a big emoji, just released, and the quick ones after it, each asking for an [effect] at once. The
- * first shows or hides the time ([toggle]). Two in a row are a double tap only where neither turns out to have an
- * effect. A tap with no room for its effect does nothing at all.
+ * Whether the press that began with [down] is released within the long-press timeout and the touch slop, alone and not
+ * taken by anything else; consumes the release.
  */
-private suspend fun AwaitPointerEventScope.awaitEffectTaps(
-    effect: EffectEmoji,
-    toggle: () -> Unit,
-    onDoubleTap: (() -> Unit)?,
-) {
-    var previous = effect.tap()
-    var toggled = previous != null
-    if (toggled) toggle()
-    while (awaitQuickTap() != null) {
-        val tap = effect.tap()
-        val first = previous
-        if (first == null || tap == null) {
-            previous = tap
-            continue
+private suspend fun AwaitPointerEventScope.awaitTapUp(down: PointerInputChange): Boolean {
+    val tapped =
+        withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            var tap: Boolean? = null
+            while (tap == null) {
+                val event = awaitPointerEvent()
+                val change = event.changes.singleOrNull()?.takeIf { it.id == down.id && !it.isConsumed }
+                tap =
+                    when {
+                        change == null -> false
+                        change.movedFrom(down.position, viewConfiguration.touchSlop) -> false
+                        !change.pressed -> true.also { change.consume() }
+                        else -> null
+                    }
+            }
+            tap
         }
-        val togglesBack = toggled
-        effect.effects.ifNeither(first, tap) {
-            if (togglesBack) toggle()
-            onDoubleTap?.invoke()
-        }
-        previous = null
-        toggled = false
-    }
-}
-
-/** A tap that starts within the double-tap timeout of the last one; its release consumed. */
-private suspend fun AwaitPointerEventScope.awaitQuickTap(): PointerInputChange? {
-    withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) { awaitFirstDown() } ?: return null
-    return withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
-        ?.also { it.consume() }
-}
-
-/** A press released within the long-press timeout and not taken by anything else; its release consumed. */
-private suspend fun AwaitPointerEventScope.awaitTap(): PointerInputChange? {
-    awaitFirstDown()
-    return withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
-        ?.also { it.consume() }
+    return tapped == true
 }
 
 /**

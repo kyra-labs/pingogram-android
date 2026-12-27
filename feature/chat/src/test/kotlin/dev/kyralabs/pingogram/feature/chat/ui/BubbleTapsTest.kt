@@ -1,17 +1,26 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.rightClick
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.domain.model.DoubleTapAction
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
@@ -20,13 +29,17 @@ import dev.kyralabs.pingogram.core.ui.text.UiText
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** A bubble's taps ([bubbleTaps]): a tap acts at once, a double tap reacts and leaves the time as it was. */
+/**
+ * A bubble's taps ([bubbleTaps]) in its row: a tap opens the message's actions, once no second one can make it a double
+ * tap.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
 class BubbleTapsTest {
@@ -37,173 +50,166 @@ class BubbleTapsTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val events = mutableListOf<ChatEvent>()
+    private val haptics = mutableListOf<HapticFeedbackType>()
+    private val lift = MessageLiftState()
+    private val opener =
+        ActionsOpener(
+            messageId = MESSAGE,
+            onEvent = { events += it },
+            haptics =
+                object : HapticFeedback {
+                    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                        haptics += hapticFeedbackType
+                    }
+                },
+            lift = lift,
+        )
     private var doubleTaps = 0
+    private var inside = 0
 
-    private fun setBubble(
-        toggleTime: Boolean,
-        doubleTap: Boolean,
-    ) {
+    private val opened = listOf<ChatEvent>(ChatEvent.ShowMessageActions(MESSAGE))
+
+    /** A bubble with something of its own to tap in its corner, below the top of its row. */
+    private fun setBubble(doubleTap: Boolean) {
         val onDoubleTap: (() -> Unit)? = if (doubleTap) ({ doubleTaps++ }) else null
         composeRule.setContent {
-            Box(
-                Modifier
-                    .size(BUBBLE_SIZE)
-                    .testTag(BUBBLE)
-                    .bubbleTaps(MESSAGE, toggleTime, onDoubleTap) { events += it },
-            )
+            Box(Modifier.onLongPress(opener, opener.onSecondaryClick).padding(top = ABOVE)) {
+                Box(Modifier.size(BUBBLE_SIZE).testTag(BUBBLE).bubbleTaps(opener, onDoubleTap)) {
+                    Box(Modifier.size(INSIDE_SIZE).testTag(INSIDE).clickable { inside++ })
+                }
+            }
         }
+        composeRule.mainClock.autoAdvance = false
+    }
+
+    private fun touch(block: TouchInjectionScope.() -> Unit) =
+        composeRule.onNodeWithTag(BUBBLE).performTouchInput(block)
+
+    private fun letPass(millis: Long = DOUBLE_TAP_MILLIS) = composeRule.mainClock.advanceTimeBy(millis)
+
+    @Test
+    fun `a tap opens the actions from the message's row once no second tap can follow`() {
+        setBubble(doubleTap = true)
+
+        touch { click() }
+        letPass(DOUBLE_TAP_MILLIS / 2)
+        assertEquals(emptyList<ChatEvent>(), events)
+        letPass()
+
+        assertEquals(opened, events)
+        val row = checkNotNull(lift.anchor)
+        val bubble = composeRule.onNodeWithTag(BUBBLE).fetchSemanticsNode().boundsInWindow
+        assertEquals(bubble.bottom, row.bounds.bottom, 0f)
+        assertTrue(row.bounds.top < bubble.top)
+        assertEquals(bubble.center.y, checkNotNull(row.pressedAt), 1f)
+        // The haptic belongs to a long press.
+        assertEquals(emptyList<HapticFeedbackType>(), haptics)
     }
 
     @Test
-    fun `a tap shows the time at once, without waiting for a second one`() {
-        setBubble(toggleTime = true, doubleTap = true)
-        composeRule.mainClock.autoAdvance = false
+    fun `where a double tap does nothing, a tap opens the actions at once`() {
+        setBubble(doubleTap = false)
 
-        composeRule.onNodeWithTag(BUBBLE).performTouchInput { click() }
+        touch { click() }
         composeRule.mainClock.advanceTimeByFrame()
 
-        assertEquals(listOf(ChatEvent.ToggleTime(MESSAGE)), events)
+        assertEquals(opened, events)
+    }
+
+    @Test
+    fun `a double tap does its own thing once and opens nothing`() {
+        setBubble(doubleTap = true)
+
+        touch { doubleClick() }
+        letPass(SETTLE_MILLIS)
+
+        assertEquals(1, doubleTaps)
+        assertEquals(emptyList<ChatEvent>(), events)
+    }
+
+    @Test
+    fun `two slow taps are two taps`() {
+        setBubble(doubleTap = true)
+
+        repeat(2) {
+            touch { click() }
+            letPass(SETTLE_MILLIS)
+        }
+
+        assertEquals(opened + opened, events)
         assertEquals(0, doubleTaps)
     }
 
     @Test
-    fun `a double tap reacts once and leaves the time as it was`() {
-        setBubble(toggleTime = true, doubleTap = true)
+    fun `a tap on something of its own inside opens nothing, nor does it as the second of two`() {
+        setBubble(doubleTap = true)
 
-        composeRule.onNodeWithTag(BUBBLE).performTouchInput { doubleClick() }
-        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(INSIDE).performTouchInput { click() }
+        letPass(SETTLE_MILLIS)
+        touch { click() }
+        composeRule.onNodeWithTag(INSIDE).performTouchInput { click() }
+        letPass(SETTLE_MILLIS)
 
-        assertEquals(listOf(ChatEvent.ToggleTime(MESSAGE), ChatEvent.ToggleTime(MESSAGE)), events)
-        assertEquals(1, doubleTaps)
-    }
-
-    @Test
-    fun `a bubble that shows its time anyway only reacts to a double tap`() {
-        setBubble(toggleTime = false, doubleTap = true)
-
-        composeRule.onNodeWithTag(BUBBLE).performTouchInput { click() }
-        composeRule.mainClock.advanceTimeBy(SETTLE_MILLIS)
-        composeRule.onNodeWithTag(BUBBLE).performTouchInput { doubleClick() }
-        composeRule.waitForIdle()
-
-        assertEquals(emptyList<ChatEvent>(), events)
-        assertEquals(1, doubleTaps)
-    }
-
-    @Test
-    fun `without the setting two quick taps toggle the time twice`() {
-        setBubble(toggleTime = true, doubleTap = false)
-
-        composeRule.onNodeWithTag(BUBBLE).performTouchInput { doubleClick() }
-        composeRule.waitForIdle()
-
-        assertEquals(listOf(ChatEvent.ToggleTime(MESSAGE), ChatEvent.ToggleTime(MESSAGE)), events)
-    }
-
-    @Test
-    fun `a long press is no tap`() {
-        setBubble(toggleTime = true, doubleTap = true)
-
-        composeRule.onNodeWithTag(BUBBLE).performTouchInput { longClick() }
-        composeRule.waitForIdle()
-
+        assertEquals(2, inside)
         assertEquals(emptyList<ChatEvent>(), events)
         assertEquals(0, doubleTaps)
     }
 
     @Test
-    fun `the quick reaction goes to the message on the sides set to react`() {
-        var incoming: (() -> Unit)? = null
-        var outgoing: (() -> Unit)? = null
-        var failed: (() -> Unit)? = null
-        composeRule.setContent {
-            val toggles = rememberReactionToggleState()
-            CompositionLocalProvider(
-                LocalDoubleTapReaction provides
-                    DoubleTapReaction(HEART, incoming = DoubleTapAction.React, outgoing = DoubleTapAction.Nothing),
-            ) {
-                incoming = rememberDoubleTapReaction(bubble(isOutgoing = false), toggles) { events += it }
-                outgoing = rememberDoubleTapReaction(bubble(isOutgoing = true), toggles) { events += it }
-                failed =
-                    rememberDoubleTapReaction(
-                        bubble(isOutgoing = false).copy(status = OutgoingStatus.Failed),
-                        toggles,
-                    ) { events += it }
-            }
-        }
+    fun `a long press opens the actions once, with its haptic, and is no tap`() {
+        setBubble(doubleTap = true)
 
-        composeRule.runOnIdle { incoming!!.invoke() }
+        touch { longClick() }
+        letPass(SETTLE_MILLIS)
 
-        assertEquals(listOf(ChatEvent.ToggleReaction(MESSAGE, HEART)), events)
-        assertNull(outgoing)
-        assertNull(failed)
+        assertEquals(opened, events)
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
+        assertEquals(0, doubleTaps)
     }
 
     @Test
-    fun `a side set to reply replies to the message, without the quick reaction`() {
-        var incoming: (() -> Unit)? = null
-        var outgoing: (() -> Unit)? = null
-        composeRule.setContent {
-            val toggles = rememberReactionToggleState()
-            CompositionLocalProvider(
-                LocalDoubleTapReaction provides
-                    DoubleTapReaction(reaction = null, DoubleTapAction.Reply, DoubleTapAction.Nothing),
-            ) {
-                incoming = rememberDoubleTapReaction(bubble(isOutgoing = false), toggles) { events += it }
-                outgoing = rememberDoubleTapReaction(bubble(isOutgoing = true), toggles) { events += it }
-            }
+    fun `a finger that moves across the bubble does not tap it, nor does one that moves after a tap`() {
+        setBubble(doubleTap = true)
+
+        touch { swipeRight() }
+        letPass(SETTLE_MILLIS)
+        touch {
+            click()
+            advanceEventTime(DOUBLE_TAP_MILLIS / 2)
+            swipeRight()
         }
+        letPass(SETTLE_MILLIS)
 
-        composeRule.runOnIdle { incoming!!.invoke() }
-
-        assertEquals(listOf<ChatEvent>(ChatEvent.Reply(MESSAGE)), events)
-        assertNull(outgoing)
+        assertEquals(emptyList<ChatEvent>(), events)
+        assertEquals(0, doubleTaps)
     }
 
     @Test
-    fun `nothing reacts while no conversation provides the quick reaction`() {
-        var onDoubleTap: (() -> Unit)? = {}
-        composeRule.setContent {
-            onDoubleTap = rememberDoubleTapReaction(bubble(isOutgoing = false), rememberReactionToggleState()) {}
-        }
-        composeRule.waitForIdle()
+    @OptIn(ExperimentalTestApi::class)
+    fun `a mouse's click opens nothing, and a right click opens the actions`() {
+        setBubble(doubleTap = false)
 
-        assertNull(onDoubleTap)
-    }
+        composeRule.onNodeWithTag(BUBBLE).performMouseInput { click() }
+        letPass(SETTLE_MILLIS)
+        assertEquals(emptyList<ChatEvent>(), events)
 
-    private fun bubble(isOutgoing: Boolean): ChatItem.Bubble {
-        val formatted = FormattedText("Hi", persistentListOf())
-        return ChatItem.Bubble(
-            id = MESSAGE,
-            isOutgoing = isOutgoing,
-            position = GroupPosition.Single,
-            sender = UiText.Plain("Ada"),
-            senderId = 2,
-            showsSenderName = false,
-            avatar = null,
-            hasAvatarColumn = false,
-            time = "9:41 AM",
-            isEdited = false,
-            status = if (isOutgoing) OutgoingStatus.Sent else null,
-            forwardedFrom = null,
-            reply = null,
-            content = MessageContent.Text(formatted, linkPreview = null),
-            contentLabel = null,
-            text = formatted,
-            spoilersRevealed = false,
-            linkPreview = null,
-            reactions = persistentListOf(),
-            date = UiText.Plain("Today"),
-        )
+        composeRule.onNodeWithTag(BUBBLE).performMouseInput { rightClick() }
+        letPass(SETTLE_MILLIS)
+        assertEquals(opened, events)
+        assertTrue(lift.takesFocus)
     }
 
     private companion object {
         const val BUBBLE = "bubble"
+        const val INSIDE = "inside"
         const val MESSAGE = 7L
         val BUBBLE_SIZE = 120.dp
+        val INSIDE_SIZE = 40.dp
+        val ABOVE = 20.dp
         val HEART = ReactionLabel.Emoji("❤")
 
-        /** Longer than the double-tap timeout, so the taps around it are not one double tap. */
+        /** Android's timeout for a second tap, and longer than it. */
+        const val DOUBLE_TAP_MILLIS = 300L
         const val SETTLE_MILLIS = 1_000L
     }
 }

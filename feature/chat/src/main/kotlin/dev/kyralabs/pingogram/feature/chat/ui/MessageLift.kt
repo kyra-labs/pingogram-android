@@ -42,13 +42,13 @@ internal data class LiftAnchor(
 
 /**
  * The lifted message of the conversation's floating message menu (`docs/DESIGN_SYSTEM.md` §6 "Message actions"):
- * which message a long press lifted and where it was ([anchor]), and how far the menu shows ([visibility], from 0
- * hidden to 1 shown), which the conversation's blur and the menu's scrim follow in the draw phase.
+ * which message a tap or a long press lifted and where it was ([anchor]), and how far the menu shows ([visibility],
+ * from 0 hidden to 1 shown), which the conversation's blur and the menu's scrim follow in the draw phase.
  *
- * A long press lifts its message ([lift]) unless the actions belong in their bottom sheet: with a screen reader that
+ * Either lifts its message ([lift]) unless the actions belong in their bottom sheet: with a screen reader that
  * explores by touch (TalkBack), and in windows shorter than `sizes.messageMenuMinWindowHeight` (phones in landscape),
  * where the message, its reactions and its menu would not fit together. Without [accessibility] and [window] (previews,
- * tests), every long press lifts.
+ * tests), each of them lifts.
  *
  * Where it [showsPartMenus] (the conversation, its pinned and scheduled pages), a long press on a link or a bot's
  * button of a message opens that part's own menu instead ([link]), and a tap on a link of a message's text that would
@@ -104,7 +104,7 @@ internal class MessageLiftState(
     ) {
         val lifted =
             row?.takeIf { canLift() }?.let {
-                LiftAnchor(messageId, it.bounds, privacy, pressedAt = it.at, row = rowAt?.invoke(it.bounds))
+                LiftAnchor(messageId, it.bounds, privacy, it.at, rowAt?.invoke(it.bounds))
             }
         anchor = lifted
         this.takesFocus = lifted != null && takesFocus

@@ -411,31 +411,23 @@ class ChatScreenTest {
     }
 
     @Test
-    fun `tapping a bubble whose group shows the time on its last one shows its own`() {
+    fun `tapping a message opens its actions, for screen readers too, but not a tap beside its bubble`() {
         setScreen(groupChat())
+        val first = composeRule.onNodeWithContentDescription(FIRST_OF_GROUP, substring = true)
 
-        // "Message 1", the first of the group, without its time: the time shows on "Message 2", the last.
-        composeRule.onNodeWithContentDescription(FIRST_OF_GROUP, substring = true).performTouchInput {
-            click(Offset(TEXT_X.toPx(), centerY))
-        }
-        composeRule.onNodeWithContentDescription(LAST_OF_GROUP, substring = true).performTouchInput {
-            click(Offset(TEXT_X.toPx(), centerY))
-        }
+        fun opened() = events.filterIsInstance<ChatEvent.ShowMessageActions>()
 
-        assertEquals(listOf(ChatEvent.ToggleTime(1)), events.filterIsInstance<ChatEvent.ToggleTime>())
-    }
+        first.performTouchInput { click(Offset(right - 1f, centerY)) }
+        composeRule.waitForIdle()
+        assertEquals(emptyList<ChatEvent>(), opened())
+        first.performTouchInput { click(Offset(TEXT_X.toPx(), centerY)) }
+        composeRule.waitForIdle()
+        assertEquals(listOf(ChatEvent.ShowMessageActions(1)), opened())
 
-    @Test
-    fun `a screen reader's activation of a message opens its actions`() {
-        setScreen(groupChat())
-
-        val message = composeRule.onNodeWithContentDescription(FIRST_OF_GROUP, substring = true).fetchSemanticsNode()
-        val click = message.config[SemanticsActions.OnClick]
+        val click = first.fetchSemanticsNode().config[SemanticsActions.OnClick]
         assertEquals(string(R.string.message_actions_open), click.label)
         composeRule.runOnIdle { click.action?.invoke() }
-
-        val opened = events.filterIsInstance<ChatEvent.ShowMessageActions>()
-        assertEquals(listOf(ChatEvent.ShowMessageActions(1)), opened)
+        assertEquals(List(2) { ChatEvent.ShowMessageActions(1) }, opened())
         composeRule.assertAccessible()
     }
 

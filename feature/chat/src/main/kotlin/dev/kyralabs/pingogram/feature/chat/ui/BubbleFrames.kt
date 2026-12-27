@@ -98,12 +98,9 @@ internal fun WithReactionBadges(
  * [frame] of [bubble] with what goes around it: its reaction badges on its corner ([WithReactionBadges], overlapping it
  * by [overlap]) and, below it ([WithFooter]), the "Not sent" label of a message that failed to send, or the buttons a
  * bot attached to it ([BotKeyboardButtons]) and the link to its thread ([ThreadButton]: "12 comments", "3 replies").
- * Where the group
- * shows its time on its last bubble only, a tap that nothing inside takes (links, media, quotes and badges keep
- * theirs) shows or hides this one's ([ChatEvent.ToggleTime]); a double tap adds the quick reaction where the settings
- * allow it ([bubbleTaps], [rememberDoubleTapReaction]). Taps on a big emoji of a private chat play its effects
- * ([effectEmojiOf]). On a scheduled message's bubble a tap opens its actions in the list of scheduled messages, and a
- * double tap does nothing more.
+ * A tap that nothing inside takes (links, media, quotes and badges keep theirs) opens the message's actions ([opener]);
+ * a double tap adds the quick reaction where the settings allow it ([bubbleTaps], [rememberDoubleTapReaction]). Taps on
+ * a big emoji of a private chat play its effects ([effectEmojiOf]). A scheduled message takes no reactions.
  */
 @Suppress("LongParameterList") // The bubble, its frame and the badges' state, and where they send events.
 @Composable
@@ -111,6 +108,7 @@ internal fun BubbleStack(
     bubble: ChatItem.Bubble,
     overlap: Dp,
     reactions: ReactionToggleState,
+    opener: ActionsOpener?,
     onEvent: (ChatEvent) -> Unit,
     modifier: Modifier,
     frame: @Composable (Modifier) -> Unit,
@@ -138,11 +136,8 @@ internal fun BubbleStack(
             )
         }
     }
-    // A scheduled message's bubble always shows its time: a tap opens its actions in their list
-    // (ScheduledMessagesScreen). It takes no reactions.
     val onDoubleTap = rememberDoubleTapReaction(bubble, reactions, onEvent)?.takeIf { bubble.schedule == null }
-    val toggleTime = bubble.position.joinsNext || bubble.schedule != null
-    val stackModifier = modifier.bubbleTaps(bubble.id, toggleTime, onDoubleTap, effectEmojiOf(bubble), onEvent)
+    val stackModifier = modifier.bubbleTaps(opener, onDoubleTap, effectEmojiOf(bubble))
     val thread = bubble.thread
     val keyboard = bubble.keyboard
     when {

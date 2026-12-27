@@ -219,7 +219,7 @@ import java.util.concurrent.TimeUnit.SECONDS
  * - **Read** ([MessageViews]): the messages the screen shows ([ChatEvent.MessagesVisible]) go to TDLib as viewed while
  *   the chat is open, which reads them; [Chat.unreadCount], the jump button's badge, follows.
  * - **Times** follow the zone, the language and the 12- or 24-hour setting ([TimePatterns]), checked at every emission.
- *   A group of messages shows its time on its last bubble; a bubble tapped shows its own ([ChatEvent.ToggleTime]).
+ *   A group of messages shows its time on its last bubble; a message's actions say its own.
  * - **Files** ([ChatFiles]): the files of the loaded voice messages, songs and documents are followed through
  *   [FileRepository.observe] into [transfers], on [dispatcher], for as long as they are loaded. Documents
  *   download and cancel on request. Failures go out as [ChatEffect.ShowError] snackbars.
@@ -530,9 +530,6 @@ class ChatViewModel internal constructor(
     private val replies = RepliedMessages(chatId, messageRepository, viewModelScope)
 
     private val revealedSpoilers = MutableStateFlow<PersistentSet<Long>>(persistentSetOf())
-
-    /** The messages whose time was tapped to show ([ChatEvent.ToggleTime]). */
-    private val shownTimes = MutableStateFlow<PersistentSet<Long>>(persistentSetOf())
 
     /**
      * Whether the chat is open in TDLib ([ChatEvent.Started]), as it changes: set on the main thread, read where the
@@ -981,14 +978,11 @@ class ChatViewModel internal constructor(
             ::ChatSources,
         )
 
-    /** What was tapped in the bubbles: the messages whose spoilers show, and those whose time shows. */
-    private val tapped: Flow<Pair<Set<Long>, Set<Long>>> = combine(revealedSpoilers, shownTimes, ::Pair)
-
     private val messageSources: Flow<MessageSources> =
-        combine(history, replies.state, tapped, window.state) { history, replies, (spoilers, times), _ ->
+        combine(history, replies.state, revealedSpoilers, window.state) { history, replies, spoilers, _ ->
             // As it is now: the history can come before the state that tells its anchor.
             val load = window.state.value
-            MessageSources(MessageState(load.historyFor(history), replies, spoilers, times), load)
+            MessageSources(MessageState(load.historyFor(history), replies, spoilers), load)
         }
 
     private val people: Flow<ChatPeople> =
@@ -1213,7 +1207,6 @@ class ChatViewModel internal constructor(
             ChatEvent.Retry -> retry()
             ChatEvent.JoinChat -> joining.join()
             is ChatEvent.RevealSpoilers -> revealedSpoilers.update { it.adding(event.messageId) }
-            is ChatEvent.ToggleTime -> shownTimes.update { it.toggling(event.messageId) }
             is ChatEvent.OpenMedia -> uiState.value.mediaToOpen(event.messageId)?.let(effectChannel::trySend)
             is ChatEvent.DownloadFile -> autoDownloads.download(event.fileId, loadedMessages().holding(event.fileId))
             is ChatEvent.CancelDownload -> autoDownloads.cancelDownload(event.fileId)
@@ -1486,6 +1479,3 @@ internal fun ChatRepository.chatRef(id: Long): Flow<ChatRef?> =
     chat(id)
         .map { chat -> chat?.let { ChatRef(it.id, it.title, it.photo) } }
         .distinctUntilChanged()
-
-/** This set without [id] if it holds it, else with it. */
-private fun PersistentSet<Long>.toggling(id: Long): PersistentSet<Long> = if (id in this) removing(id) else adding(id)

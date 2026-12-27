@@ -278,7 +278,6 @@ private fun ScheduledList(
 private fun ChatEvent.toScheduledEvent(): ScheduledEvent? =
     when (this) {
         is ChatEvent.ShowMessageActions -> ScheduledEvent.ShowActions(messageId)
-        is ChatEvent.ToggleTime -> ScheduledEvent.ShowActions(messageId)
         is ChatEvent.RevealSpoilers -> ScheduledEvent.RevealSpoilers(messageId)
         is ChatEvent.Copy -> ScheduledEvent.Act(messageId, ScheduledAction.Copy)
         is ReplyEvent.OpenUrl -> ScheduledEvent.OpenUrl(url)
