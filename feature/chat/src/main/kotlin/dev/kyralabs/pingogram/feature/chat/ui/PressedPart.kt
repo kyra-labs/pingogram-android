@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.text.TextRange
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -30,6 +31,12 @@ internal sealed interface PressedPart {
     class Code(
         val code: String,
         val setHeld: (Boolean) -> Unit,
+    ) : PressedPart
+
+    /** Words of a message's text that may be copied, laid out in [layout]: holding them selects [word]. */
+    class Text(
+        val layout: TextLayoutHolder,
+        val word: TextRange,
     ) : PressedPart
 
     /** A part with no actions of its own, such as a bot's button that opens no link: its long press does nothing. */

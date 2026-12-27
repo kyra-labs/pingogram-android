@@ -189,7 +189,8 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   pin, delete (for me / for all), select, report, save to downloads, react. The menu says when the message was sent,
   with the day and the time (owner decision 2026-12-27). The message's text can be copied, selected and quoted from
   a selection only where TDLib lets the message be saved (`can_be_saved`; owner decision 2026-12-27). There, holding
-  a code block copies it whole, without the menu (owner decision 2026-12-27). While the menu is open, new messages
+  a code block copies it whole, without the menu, and holding other text or a caption selects the word under the
+  finger in the conversation itself, to copy (owner decision 2026-12-27). While the menu is open, new messages
   neither move the conversation nor count as read, nor does a sponsored message count as viewed (owner decision
   2026-12-27). While the menu of a message taller than the screen is open, the conversation scrolls with the
   message, and closing the menu leaves the user where they scrolled to (owner decision 2026-12-27). Forwarding, and

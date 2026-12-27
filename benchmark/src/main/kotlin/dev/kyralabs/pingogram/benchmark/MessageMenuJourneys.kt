@@ -18,10 +18,10 @@ internal fun MacrobenchmarkScope.sendLongText(): String {
     return start
 }
 
-/** Opens the actions of the message whose bubble shows [text] with a long press, the keyboard down first. */
+/** Opens the actions of the message whose bubble shows [text] with a tap, the keyboard down first. */
 internal fun MacrobenchmarkScope.openMessageActions(text: String) {
     hideKeyboard()
-    settledBubble(text).longClick()
+    settledBubble(text).click()
     messageActions()
 }
 

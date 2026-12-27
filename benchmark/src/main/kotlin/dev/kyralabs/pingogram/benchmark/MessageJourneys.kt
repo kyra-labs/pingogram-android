@@ -30,7 +30,7 @@ internal fun MacrobenchmarkScope.sendTyped(text: String) {
 }
 
 /**
- * Deletes the message whose bubble shows [text] through its actions: a long press, "Delete", then the dialog's
+ * Deletes the message whose bubble shows [text] through its actions: a tap, "Delete", then the dialog's
  * "Delete". The journeys leave nothing behind in Saved Messages.
  *
  * The keyboard goes down first: the composer keeps the focus after a send, and with the keyboard up the window is too
@@ -40,7 +40,7 @@ internal fun MacrobenchmarkScope.sendTyped(text: String) {
  */
 internal fun MacrobenchmarkScope.deleteMessage(text: String) {
     hideKeyboard()
-    settledBubble(text).longClick()
+    settledBubble(text).click()
     deleteAction().click()
     device.wait(Until.findObject(By.res(DELETE_CONFIRM)), TIMEOUT_MS)?.click()
         ?: error("No confirmation to delete the message.")

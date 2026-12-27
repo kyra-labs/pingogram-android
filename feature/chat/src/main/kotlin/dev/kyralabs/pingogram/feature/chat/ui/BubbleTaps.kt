@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
@@ -145,14 +146,17 @@ private suspend fun AwaitPointerEventScope.awaitQuickTap(): QuickTap {
 
 /**
  * Whether the press that began with [down] is released within the long-press timeout and the touch slop, alone and not
- * taken by anything else; consumes the release.
+ * taken by anything else before [pass]; consumes the release.
  */
-private suspend fun AwaitPointerEventScope.awaitTapUp(down: PointerInputChange): Boolean {
+internal suspend fun AwaitPointerEventScope.awaitTapUp(
+    down: PointerInputChange,
+    pass: PointerEventPass = PointerEventPass.Main,
+): Boolean {
     val tapped =
         withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
             var tap: Boolean? = null
             while (tap == null) {
-                val event = awaitPointerEvent()
+                val event = awaitPointerEvent(pass)
                 val change = event.changes.singleOrNull()?.takeIf { it.id == down.id && !it.isConsumed }
                 tap =
                     when {

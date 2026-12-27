@@ -59,6 +59,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.MoreMenu
 import dev.kyralabs.pingogram.feature.chat.ui.PausedUnderMenu
 import dev.kyralabs.pingogram.feature.chat.ui.PressedLinkMenu
 import dev.kyralabs.pingogram.feature.chat.ui.TappedLinkDialog
+import dev.kyralabs.pingogram.feature.chat.ui.TextSelectionBack
 import dev.kyralabs.pingogram.feature.chat.ui.TonalBarButton
 import dev.kyralabs.pingogram.feature.chat.ui.blurBehindMenu
 import dev.kyralabs.pingogram.feature.chat.ui.liftedBubble
@@ -122,6 +123,7 @@ internal fun PinnedMessagesScreen(
         }
         PressedLinkMenu(lift, onMenuEvent)
         TappedLinkDialog(lift, onMenuEvent)
+        TextSelectionBack(lift.textSelection)
     }
     if (lifted == null) actions?.let { MessageActionsBottomSheet(it, onMenuEvent) }
 }

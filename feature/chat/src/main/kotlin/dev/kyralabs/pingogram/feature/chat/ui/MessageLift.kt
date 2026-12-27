@@ -64,6 +64,9 @@ internal class MessageLiftState(
     private val minWindowHeight: Int = 0,
     val showsPartMenus: Boolean = false,
 ) {
+    /** The text selected in the list, by holding a word of it. */
+    val textSelection = MessageTextSelection()
+
     /** The link whose menu a long press opened ([showLink]), until it closes; null for none. */
     var link by mutableStateOf<PressedPart.Link?>(null)
         private set

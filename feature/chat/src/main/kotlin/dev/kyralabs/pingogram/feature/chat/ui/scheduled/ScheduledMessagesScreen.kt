@@ -59,6 +59,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.PressedLinkMenu
 import dev.kyralabs.pingogram.feature.chat.ui.ReplyEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ServiceMessageRow
 import dev.kyralabs.pingogram.feature.chat.ui.TappedLinkDialog
+import dev.kyralabs.pingogram.feature.chat.ui.TextSelectionBack
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatBottomBar
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerFocusState
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
@@ -66,6 +67,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.composer.rememberComposerFocusStat
 import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
 import dev.kyralabs.pingogram.feature.chat.ui.content.PreviewImages
 import dev.kyralabs.pingogram.feature.chat.ui.contentType
+import dev.kyralabs.pingogram.feature.chat.ui.endsTextSelection
 import dev.kyralabs.pingogram.feature.chat.ui.entry
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelEvent
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelUiState
@@ -153,6 +155,7 @@ internal fun ScheduledMessagesScreen(
         }
         PressedLinkMenu(lift, onBubbleEvent)
         TappedLinkDialog(lift, onBubbleEvent)
+        TextSelectionBack(lift.textSelection)
     }
 }
 
@@ -235,7 +238,7 @@ private fun ScheduledList(
             bottom = contentPadding.calculateBottomPadding() + spacing.small,
         )
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().endsTextSelection(resources.lift.textSelection),
         state = listState,
         contentPadding = listPadding,
         reverseLayout = true,
