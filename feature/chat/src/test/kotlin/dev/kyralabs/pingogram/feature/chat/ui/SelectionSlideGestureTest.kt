@@ -28,7 +28,8 @@ import org.robolectric.annotation.Config
 
 /**
  * Selecting messages with one finger ([slidesSelection]): held beside a message it selects that one, slid on, those it
- * passes. Held on the message itself it opens the actions, except in selection mode.
+ * passes, and at the list's ends the list scrolls along. Held on the message itself it opens the actions, except in
+ * selection mode.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -111,6 +112,27 @@ class SelectionSlideGestureTest {
         assertEquals(emptyList<ChatEvent>(), events)
     }
 
+    @Test
+    fun `at the top of the list, the list scrolls on under the finger and selects what comes`() {
+        setConversation()
+        hold(beside(55))
+        composeRule.mainClock.autoAdvance = false
+
+        slideTo(Offset(list().fetchSemanticsNode().size.width / 2f, 0f))
+        composeRule.mainClock.advanceTimeBy(SCROLL_MILLIS)
+        val scrolled = passed
+        assertTrue("$scrolled", scrolled.size > MESSAGES_ON_SCREEN)
+        assertEquals((55L downTo 55L - scrolled.lastIndex).toList(), scrolled)
+
+        // Away from the edge it stays where it is.
+        slideTo(list().fetchSemanticsNode().size.let { Offset(it.width / 2f, it.height / 2f) })
+        val restedAt = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        composeRule.mainClock.advanceTimeBy(SCROLL_MILLIS)
+
+        assertEquals(restedAt, listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset)
+        assertTrue("fewer than at the top", passed.size < scrolled.size)
+    }
+
     private fun setConversation(direction: LayoutDirection = LayoutDirection.Ltr) {
         val conversation = plainConversation(MESSAGES)
         composeRule.setContent {
@@ -165,10 +187,14 @@ class SelectionSlideGestureTest {
     private companion object {
         const val MESSAGES = 60
 
+        /** More than the compact window has room for. */
+        const val MESSAGES_ON_SCREEN = 20
+
         /** From a row's edge into its bubble, or into the space beside it. */
         const val INSET = 24f
 
         /** Past the long-press timeout (400 ms). */
         const val HOLD_MILLIS = 1_000L
+        const val SCROLL_MILLIS = 5_000L
     }
 }

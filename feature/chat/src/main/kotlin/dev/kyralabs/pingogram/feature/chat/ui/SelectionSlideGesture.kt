@@ -1,9 +1,11 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -16,16 +18,19 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.findNearestAncestor
+import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /**
  * Selects the messages of [list], which shows [items], as a finger slides over them (`docs/DESIGN_SYSTEM.md` §6
  * "Selection mode"): the row it was held on starts it ([SelectionSlideNode.start]), and from then on the list follows
- * the finger, as that row may scroll away.
+ * the finger, as that row may scroll away. Near an end of what the list shows, the list scrolls along.
  */
 internal fun Modifier.slidesSelection(
     list: LazyListState,
@@ -65,6 +70,7 @@ internal class SelectionSlideNode(
     /** How far down the list the finger is. */
     private var finger = 0f
     private var slide: Slide? = null
+    private var scrolling: Job? = null
 
     init {
         delegate(
@@ -101,6 +107,7 @@ internal class SelectionSlideNode(
         if (abs(y - slide.startedAt) > currentValueOf(LocalViewConfiguration).touchSlop) slide.hasMoved = true
         if (!slide.hasMoved) return
         entryAt(y)?.let { slideTo(it.key) }
+        scrollAtEdge()
     }
 
     private fun slideTo(key: Any) {
@@ -118,7 +125,40 @@ internal class SelectionSlideNode(
     private fun end() {
         if (slide == null) return
         slide = null
+        scrolling?.cancel()
         onEvent(SelectionEvent.SlideEnd)
+    }
+
+    /** Scrolls the list while the finger is at one of its ends ([edgeSpeed]), selecting what comes under it. */
+    private fun scrollAtEdge() {
+        if (scrolling?.isActive == true || edgeSpeed() == 0f) return
+        scrolling =
+            coroutineScope.launch {
+                list.scroll(MutatePriority.UserInput) {
+                    var last = withFrameNanos { it }
+                    while (slide != null && edgeSpeed() != 0f) {
+                        val now = withFrameNanos { it }
+                        scrollBy(edgeSpeed() * (now - last) / NANOS_PER_SECOND)
+                        last = now
+                        entryAt(finger)?.let { slideTo(it.key) }
+                    }
+                }
+            }
+    }
+
+    /**
+     * How fast the list scrolls, in pixels a second, toward its end or, below 0, its start: the further the finger is
+     * into an edge, as high as a finger's target, the faster; 0 between the two edges.
+     */
+    private fun edgeSpeed(): Float {
+        val layout = list.layoutInfo
+        val height = layout.viewportSize.height
+        val top = if (layout.reverseLayout) layout.afterContentPadding else layout.beforeContentPadding
+        val bottom = height - if (layout.reverseLayout) layout.beforeContentPadding else layout.afterContentPadding
+        val target = currentValueOf(LocalViewConfiguration).minimumTouchTargetSize.height
+        val edge = with(requireDensity()) { target.toPx() }.coerceAtMost((bottom - top) / EDGES_MAX_SHARE)
+        val up = (top + edge - finger).coerceAtLeast(0f) - (finger - (bottom - edge)).coerceAtLeast(0f)
+        return (if (layout.reverseLayout) up else -up) * EDGE_SPEED
     }
 
     /** The entry [y] is in, or the one nearest to it on screen; null in an empty list. */
@@ -140,6 +180,16 @@ internal class SelectionSlideNode(
         /** The entry the finger is at, and the messages from the first one to it. */
         var at: Any? = null
         var passed: List<Long> = emptyList()
+    }
+
+    private companion object {
+        const val NANOS_PER_SECOND = 1_000_000_000f
+
+        /** The list's speed: this many times the finger's way into the edge, each second. */
+        const val EDGE_SPEED = 12f
+
+        /** In a short window an edge takes no more than this part of it. */
+        const val EDGES_MAX_SHARE = 4f
     }
 }
 
