@@ -2,6 +2,8 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.text.contextmenu.provider.LocalTextContextMenuToolbarProvider
+import androidx.compose.foundation.text.selection.LocalTextClassifierCoroutineContext
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.ui.component.scrollingListState
 import dev.kyralabs.pingogram.core.ui.privacy.LocalPrivacyScreen
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.feature.chat.R
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,6 +37,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * Selecting a message's text in the list ([MessageTextSelection]): holding a word selects it where it is, and a tap or
@@ -50,6 +54,7 @@ class MessageTextSelectionTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val events = mutableListOf<ChatEvent>()
+    private val toolbar = RecordingMenuProvider()
     private val listState: LazyListState = scrollingListState()
     private val lift = MessageLiftState(showsPartMenus = true)
     private val selected: List<String> get() =
@@ -58,6 +63,7 @@ class MessageTextSelectionTest {
 
     private var newest by mutableStateOf(MESSAGES)
     private var canBeSaved by mutableStateOf(true)
+    private var canReply by mutableStateOf(true)
     private var heldText by mutableStateOf("Message $HELD, short")
     private var privacyScreen by mutableStateOf(false)
 
@@ -130,6 +136,47 @@ class MessageTextSelectionTest {
 
         assertEquals(listOf("Message"), selected)
         assertTrue(lift.textSelection.isActive)
+    }
+
+    @Test
+    fun `where the user cannot reply, the toolbar copies and does not quote`() {
+        canReply = false
+        setConversation()
+
+        holdWord(HELD)
+
+        assertTrue(composeRule.activity.getString(android.R.string.copy) in toolbar.labels)
+        assertFalse(composeRule.activity.getString(R.string.quote_action) in toolbar.labels)
+    }
+
+    @Test
+    fun `quoting from the toolbar quotes what is selected and ends the selection`() {
+        setConversation()
+        holdWord(HELD)
+
+        composeRule.runOnUiThread { toolbar.click(composeRule.activity.getString(R.string.quote_action)) }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<ChatEvent>(ReplyEvent.Quote(HELD.toLong(), listOf("Message"), at = 0)), events)
+        assertFalse(lift.textSelection.isActive)
+    }
+
+    @Test
+    fun `quoting the second of two equal words says where it was held, also once more of the text is selected`() {
+        heldText = "Message $HELD, go on, go on"
+        setConversation()
+
+        val last = text(HELD).let { Offset(it.right - INSET, it.center.y) }
+        root().performTouchInput { longClick(last) }
+        composeRule.waitForIdle()
+        // As dragging the first handle back over "go" does.
+        val words = TextRange(heldText.lastIndexOf("go"), heldText.length)
+        composeRule.runOnIdle { lift.textSelection.state.select(words) }
+        composeRule.runOnUiThread { toolbar.click(composeRule.activity.getString(R.string.quote_action)) }
+        composeRule.waitForIdle()
+
+        val on = heldText.lastIndexOf("on")
+        assertEquals(listOf<ChatEvent>(ReplyEvent.Quote(HELD.toLong(), listOf("go on"), at = on)), events)
     }
 
     @Test
@@ -213,13 +260,16 @@ class MessageTextSelectionTest {
         composeRule.setContent {
             CompositionLocalProvider(
                 LocalLayoutDirection provides direction,
+                LocalTextContextMenuToolbarProvider provides toolbar,
+                // As in RepliesScreenTest: the toolbar waits for the selected text to be classified.
+                LocalTextClassifierCoroutineContext provides EmptyCoroutineContext,
                 LocalPrivacyScreen provides privacyScreen,
             ) {
                 PingogramTheme(dynamicColor = false) {
                     val textOf = { id: Int -> if (id == HELD) heldText else "Message $id, short" }
                     ChatScreen(
-                        state = plainConversation(newest, canBeSaved, textOf = textOf),
-                        onEvent = { if (it is ChatEvent.ShowMessageActions) events += it },
+                        state = plainConversation(newest, canBeSaved, canReply, textOf),
+                        onEvent = { if (it is ChatEvent.ShowMessageActions || it is ReplyEvent.Quote) events += it },
                         onBack = {},
                         listState = listState,
                         lift = lift,
