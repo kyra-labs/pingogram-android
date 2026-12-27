@@ -10,7 +10,6 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -308,7 +307,7 @@ class ChatsEntryPointsTest {
     private fun assertNoRows() {
         composeRule
             .onAllNodes(
-                hasContentDescription(GRACE_TITLE, substring = true) and hasClickAction(),
+                hasContentDescription(GRACE_TITLE, substring = true) and isListRow(),
             ).assertCountEquals(0)
     }
 
@@ -319,9 +318,9 @@ class ChatsEntryPointsTest {
     }
 
     private fun row(title: String): SemanticsNodeInteraction =
-        composeRule.onNode(hasContentDescription(title, substring = true) and hasClickAction())
+        composeRule.onNode(hasContentDescription(title, substring = true) and isListRow())
 
-    private fun awaitRow(title: String) = awaitNode(hasContentDescription(title, substring = true) and hasClickAction())
+    private fun awaitRow(title: String) = awaitNode(hasContentDescription(title, substring = true) and isListRow())
 
     private fun awaitMessage(chatId: Long) =
         awaitNode(hasContentDescription(ChatsScript.olderMessage.getValue(chatId), substring = true))
