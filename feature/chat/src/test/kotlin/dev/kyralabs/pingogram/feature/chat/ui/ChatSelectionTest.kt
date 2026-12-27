@@ -157,6 +157,35 @@ class ChatSelectionTest : ChatViewModelHarness() {
             }
 
         @Test
+        fun `sliding over messages selects them, albums as a whole, and sliding back takes them off again`() =
+            runViewModelTest {
+                val viewModel = conversation()
+
+                send(viewModel, SelectionEvent.Slide(listOf(2)))
+                assertEquals(setOf(2L), viewModel.selectedIds)
+                send(viewModel, SelectionEvent.Slide(listOf(2, 3, 5)))
+                assertEquals(setOf(2L, 3L, 4L, 5L), viewModel.selectedIds)
+                send(viewModel, SelectionEvent.Slide(listOf(2, 1)), SelectionEvent.SlideEnd)
+
+                assertEquals(setOf(1L, 2L), viewModel.selectedIds)
+            }
+
+        @Test
+        fun `a slide keeps what was selected before, and one from a selected message deselects`() =
+            runViewModelTest {
+                val viewModel = selecting(1)
+
+                send(viewModel, SelectionEvent.Slide(listOf(3, 2, 1)))
+                send(viewModel, SelectionEvent.Slide(listOf(3)), SelectionEvent.SlideEnd)
+                assertEquals(setOf(1L, 3L), viewModel.selectedIds)
+
+                send(viewModel, SelectionEvent.Slide(listOf(3, 2, 1)))
+                assertNull(viewModel.selection)
+                send(viewModel, SelectionEvent.Slide(listOf(3, 2)))
+                assertEquals(setOf(1L), viewModel.selectedIds)
+            }
+
+        @Test
         fun `deselecting the last message ends selection mode`() =
             runViewModelTest {
                 val viewModel = selecting(2)

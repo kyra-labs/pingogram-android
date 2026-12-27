@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.contextmenu.builder.item
-import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.foundation.verticalScroll
@@ -202,19 +200,10 @@ private fun SelectableText(
     val selection = rememberSelectionState()
     val canQuote = MessageAction.Reply in sheet.actions
     val quoteLabel = stringResource(R.string.quote_action)
-    val currentOnQuote by rememberUpdatedState(onQuote)
     val messageId = sheet.messageId
     val quote =
         if (canQuote) {
-            Modifier.appendTextContextMenuComponents {
-                val selected = selection.selectedTexts.map { it.text }
-                if (selected.any { it.isNotBlank() }) {
-                    item(QuoteMenuKey, quoteLabel, R.drawable.ic_format_quote) {
-                        close()
-                        currentOnQuote(ReplyEvent.Quote(messageId, selected))
-                    }
-                }
-            }
+            Modifier.quotes(selection, quoteLabel) { onQuote(ReplyEvent.Quote(messageId, it)) }
         } else {
             Modifier
         }
@@ -224,9 +213,6 @@ private fun SelectableText(
         content = content,
     )
 }
-
-/** The key of "Quote" in the lifted text's selection menu. */
-private data object QuoteMenuKey
 
 /**
  * The bubble of the open [actions] in [items] where a long press lifted it for the floating menu
@@ -260,6 +246,7 @@ internal fun LiftedBubble(
     val transferStates = transfers.collect()
     val fileState = transferStates.fileState(bubble.content.downloadableFileId)
     val bubblePlayback = playback?.takeIf { it.messageId == bubble.id }?.playback ?: Playback.Stopped
+    val press = resources.lift.anchor?.press
     BubbleRowContent(
         bubble = bubble,
         fileState = fileState,
@@ -269,6 +256,7 @@ internal fun LiftedBubble(
         uploads = transferStates.uploadsOf(bubble),
         isSelected = false,
         modifier = Modifier.fillMaxWidth(),
+        input = remember(press) { BubbleInput(press) },
         privacy = privacy,
     )
 }

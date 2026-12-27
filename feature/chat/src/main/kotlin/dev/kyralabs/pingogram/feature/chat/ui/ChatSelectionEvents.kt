@@ -29,6 +29,14 @@ internal class ChatSelectionEvents(
                 selection.toggle(event.messageId)
             }
 
+            is SelectionEvent.Slide -> {
+                selection.slide.over(event.messageIds)
+            }
+
+            SelectionEvent.SlideEnd -> {
+                selection.slide.end()
+            }
+
             SelectionEvent.Clear -> {
                 selection.clear()
             }

@@ -237,16 +237,18 @@ internal class ChatMessageActions(
     fun openStickerSet(setId: Long) = onEffect(ChatEffect.OpenStickerSet(setId))
 
     /**
-     * Replies to message [messageId] quoting what of its text the user [selected] in its lifted bubble (an album's
-     * item that holds the caption), where the user may reply to it; says so where the selection is not its text.
+     * Replies to message [messageId] quoting what of its text the user [selected] (an album's item that holds the
+     * caption), from [at] on where that is known, where the user may reply to it; says so where the selection is not
+     * its text.
      */
     fun quote(
         messageId: Long,
         selected: List<String>,
+        at: Int? = null,
     ) = act(messageId, MessageAction.Reply) { context, message, _ ->
         val quoted =
             context.albumOf(message).firstNotNullOfOrNull { item ->
-                quoteOf(item.textOrCaption, selected)?.let { item.id to it }
+                quoteOf(item.textOrCaption, selected, at)?.let { item.id to it }
             }
         if (quoted == null) {
             onEffect(ReplyEffect.QuoteUnavailable)
@@ -299,6 +301,12 @@ internal class ChatMessageActions(
         dismiss()
         onEffect(ReplyEffect.OpenInMaps(address))
     }
+
+    /** Copies [code], a code block of message [messageId], where the message may be copied. */
+    fun copyCode(
+        messageId: Long,
+        code: String,
+    ) = act(messageId, MessageAction.Copy) { _, _, _ -> onEffect(ReplyEffect.CopyCode(code)) }
 
     /** Copies [url], from the menu of a long-pressed link ([PressedLinkMenu]). */
     fun copyUrl(url: String) {

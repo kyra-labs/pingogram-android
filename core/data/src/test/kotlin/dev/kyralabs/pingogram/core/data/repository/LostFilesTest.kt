@@ -100,12 +100,16 @@ class LostFilesTest {
 
     @TestFactory
     fun `a new file whose result is lost is deleted`(): List<DynamicTest> {
+        val setStickers = TdlibStickerSetCreationRepository(client, files, content, media, io, application)
+        val drawnStickers = TdlibStickerMakerRepository(client, files, media, io, application)
         val calls: Map<String, suspend () -> Any> =
             mapOf(
                 "a picked photo" to { attachments.prepare(PICKED, AttachmentKind.Media) },
                 "a picked photo with its edit" to { attachments.prepare(PICKED, AttachmentKind.Media, TURNED) },
                 "a keyboard's sticker" to { attachments.sendStickerImage(CHAT, PICKED) },
                 "the camera's file" to { attachments.newCameraFile() },
+                "a new set's sticker" to { setStickers.prepareSticker(PICKED) },
+                "a sticker made from a picture" to { drawnStickers.prepareSticker(byteArrayOf(IMAGE)) },
             )
         return calls.map { (name, call) ->
             dynamicTest(name) {
