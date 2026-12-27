@@ -39,6 +39,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -71,6 +72,7 @@ class PageRegionsTest {
     private val decoding = SteppedDispatcher()
     private val zoom = ZoomState()
     private var regions: PageRegions? = null
+    private var page by mutableStateOf(IntSize(PAGE_WIDTH, PAGE_HEIGHT))
     private var files by mutableStateOf(persistentMapOf<Int, FileState>())
 
     /** Black and white stripes, 4 pixels wide: any smaller copy stretched back loses them. */
@@ -119,7 +121,7 @@ class PageRegionsTest {
 
     @Composable
     private fun Layer() {
-        val container = IntSize(PAGE_WIDTH, PAGE_HEIGHT).toSize()
+        val container = page.toSize()
         val bounds = ZoomBounds(container, fittedSize(WIDTH, HEIGHT, container), IntSize(WIDTH, HEIGHT))
         SideEffect { zoom.bounds = bounds }
         val opened = rememberPageRegions(filePicture(), files, zoom, null, bounds)
@@ -315,6 +317,25 @@ class PageRegionsTest {
         } while (ran > 0)
         // Of the middle's three reads: the one under way, and the rows the view at the top still shows.
         assertEquals("a part that left the view was read", 2, reads)
+    }
+
+    @Test
+    fun `turned to landscape while zoomed, the squares are let go and the new view is decoded`() {
+        downloadStripes()
+        showLayer()
+        zoomIn()
+        settle()
+        val upright = requireNotNull(regions)
+        assertTrue(held().isNotEmpty())
+
+        page = IntSize(PAGE_HEIGHT, PAGE_WIDTH)
+        composeRule.waitForIdle()
+
+        assertTrue("still zoomed", zoom.isZoomed)
+        assertNull("the upright page's squares are held", upright.tiles)
+        assertNotSame(upright, regions)
+        settle()
+        assertTrue("nothing decoded for the turned page", held().isNotEmpty())
     }
 
     @Test

@@ -82,8 +82,8 @@ internal val LocalRegionReads = staticCompositionLocalOf<CoroutineDispatcher> { 
 
 /**
  * The regions of [media]'s picture while its page is zoomed in with [zoom], the picture is on the device and its
- * real size is known ([bounds]); null otherwise, so fitted again, turned away or closed, everything is let go. None
- * over a live photo's [motion].
+ * real size is known ([bounds]); null otherwise, so fitted again, turned away or closed, everything is let go, as it
+ * is when the page's size changes. None over a live photo's [motion].
  */
 @Composable
 internal fun rememberPageRegions(
@@ -98,7 +98,7 @@ internal fun rememberPageRegions(
     val zoomed by remember(zoom) { derivedStateOf { zoom?.isZoomed == true } }
     val zoomedIn = zoom?.takeIf { zoomed }
     if (image == null || path == null || zoomedIn == null) return null
-    return rememberOpenedRegions(image, path, zoomedIn, bounds.pixels)
+    return rememberOpenedRegions(image, path, zoomedIn, bounds)
 }
 
 @Composable
@@ -106,11 +106,13 @@ private fun rememberOpenedRegions(
     media: ViewerMedia.Image,
     path: String,
     zoom: ZoomState,
-    pixels: IntSize,
+    bounds: ZoomBounds,
 ): PageRegions {
+    val pixels = bounds.pixels
     val lowRam = LocalLowRamDevice.current
     val regions =
-        remember(media.fileId, path, zoom, lowRam) {
+        // A page of another size (a rotation, a resized window) starts afresh: the squares of the old view go.
+        remember(media.fileId, path, zoom, lowRam, bounds.container) {
             // On a low-RAM phone a region takes two bytes a pixel where the picture is opaque, within less memory.
             if (lowRam) {
                 PageRegions(zoom, LOW_RAM_REGION_BUDGET, Bitmap.Config.RGB_565)
