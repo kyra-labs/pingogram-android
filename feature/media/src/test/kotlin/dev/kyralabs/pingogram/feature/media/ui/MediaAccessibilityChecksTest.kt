@@ -49,6 +49,9 @@ class MediaAccessibilityChecksTest {
     fun deleteConfirmation() = viewer(MediaPreviewData.deleteConfirmation)
 
     @Test
+    fun profilePhoto() = viewer(MediaPreviewData.profilePhoto)
+
+    @Test
     fun error() = viewer(MediaPreviewData.error)
 
     @Test
