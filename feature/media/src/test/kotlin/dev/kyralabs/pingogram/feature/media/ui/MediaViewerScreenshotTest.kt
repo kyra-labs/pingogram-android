@@ -23,9 +23,10 @@ import org.robolectric.annotation.Config
  * a photo with its chrome and caption, a video with its controls (and its speed chip at 1.5×), a live photo, a photo
  * still downloading, the chrome hidden, the error, and the floating toolbar: Share, Save and More; with Forward, More's
  * menu with Delete in its own group (board 25), and the delete confirmation; Share waiting for the download; and More
- * alone in a chat that protects its content. The viewer is dark in either theme, so light and dark
- * differ only where the app's theme shows through (none here). Inspection mode, so Coil shows solid colors for the
- * images ([PreviewImages]) instead of loading TDLib files; the downloading photo stays loading.
+ * alone in a chat that protects its content; and a user's profile photo, with Share and Save alone. The viewer is dark
+ * in either theme, so light and dark differ only where the app's theme shows through (none here). Inspection mode, so
+ * Coil shows solid colors for the images ([PreviewImages]) instead of loading TDLib files; the downloading photo stays
+ * loading.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -133,10 +134,11 @@ class MediaViewerScreenshotTest(
                 "deleteConfirmation" to Shot(MediaPreviewData.deleteConfirmation),
                 "sharing" to Shot(MediaPreviewData.sharing, imagesLoading = true),
                 "protectedContent" to Shot(MediaPreviewData.protectedContent),
+                "profilePhoto" to Shot(MediaPreviewData.profilePhoto),
             )
 
         private const val FONT_SCALE_200 = 2f
-        private val LARGE_FONT_STATES = setOf("photo", "video", "error", "deleteConfirmation")
+        private val LARGE_FONT_STATES = setOf("photo", "video", "error", "deleteConfirmation", "profilePhoto")
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")

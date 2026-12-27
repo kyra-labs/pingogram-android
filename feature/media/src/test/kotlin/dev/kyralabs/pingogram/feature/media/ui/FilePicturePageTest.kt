@@ -1,7 +1,6 @@
 package dev.kyralabs.pingogram.feature.media.ui
 
 import android.app.Application
-import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
@@ -10,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
@@ -33,7 +33,9 @@ import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.feature.media.ui.region.SteppedDispatcher
 import dev.kyralabs.pingogram.feature.media.ui.zoom.LocalPictureSizes
+import dev.kyralabs.pingogram.feature.media.ui.zoom.MAX_SCALE
 import dev.kyralabs.pingogram.feature.media.ui.zoom.PictureSizes
 import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomState
 import kotlinx.collections.immutable.persistentMapOf
@@ -64,18 +66,25 @@ class FilePicturePageTest {
     private var reads = 0
     private val asked = mutableListOf<Int>()
     private val zoom = ZoomState()
+    private val regionReads = SteppedDispatcher()
+    private var readSize = IntSize(1080, 12_000)
 
-    private val recorder =
-        AsyncImagePreviewHandler { request ->
-            (request.data as? TdlibFileImage)?.let { asked += it.fileId }
-            Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).asImage()
-        }
+    private val recorder = loadedAs(IntSize(9, 100))
 
     /** Answers as a load from disk does, which the page fades in. */
-    private val fromDisk =
+    private val fromDisk = fromDisk(IntSize(9, 100))
+
+    /** A picture of [shape], the file's own unless it shows turned. */
+    private fun loadedAs(shape: IntSize) =
+        AsyncImagePreviewHandler { request ->
+            (request.data as? TdlibFileImage)?.let { asked += it.fileId }
+            createBitmap(shape.width, shape.height).asImage()
+        }
+
+    private fun fromDisk(shape: IntSize) =
         AsyncImagePreviewHandler { _, request ->
             (request.data as? TdlibFileImage)?.let { asked += it.fileId }
-            val image = createBitmap(4, 4).apply { eraseColor(PICTURE_COLOR) }.asImage()
+            val image = createBitmap(shape.width, shape.height).apply { eraseColor(PICTURE_COLOR) }.asImage()
             val result = SuccessResult(image, request, dataSource = DataSource.DISK)
             AsyncImagePainter.State.Success(image.asPainter(request.context), result)
         }
@@ -88,13 +97,14 @@ class FilePicturePageTest {
         val sizes =
             PictureSizes(reading) {
                 reads++
-                IntSize(1080, 12_000)
+                readSize
             }
         composeRule.setContent {
             CompositionLocalProvider(
                 LocalInspectionMode provides true,
                 LocalAsyncImagePreviewHandler provides handler,
                 LocalPictureSizes provides sizes,
+                LocalRegionReads provides regionReads,
             ) {
                 PingogramTheme(themeMode = ThemeMode.Dark, dynamicColor = false) {
                     Box(Modifier.requiredSize(360.dp, 780.dp)) {
@@ -178,8 +188,49 @@ class FilePicturePageTest {
         assertEquals(PICTURE_COLOR, picturePixel())
     }
 
+    private fun zoomIn() {
+        composeRule.runOnIdle { zoom.transform(Offset.Zero, ZOOMED, Offset.Zero) }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun `a picture at rest that is turned is fitted as it shows, with its size unknown and no regions`() {
+        readSize = IntSize(300, 400)
+        files = downloaded(FILE_PICTURE_ID)
+        show(filePicture(), fromDisk(IntSize(400, 300)))
+
+        finishReading()
+
+        val bounds = requireNotNull(zoom.bounds)
+        assertEquals(IntSize.Zero, bounds.pixels)
+        assertEquals(1080f, bounds.content.width, 1f)
+        assertEquals(810f, bounds.content.height, 1f)
+        assertEquals(MAX_SCALE, bounds.maxScale, DELTA)
+
+        zoomIn()
+
+        assertTrue(zoom.isZoomed)
+        assertFalse("the file was opened for regions", regionReads.step())
+    }
+
+    @Test
+    fun `a picture at rest in the shape read keeps the real size and opens its file for regions`() {
+        readSize = IntSize(300, 400)
+        files = downloaded(FILE_PICTURE_ID)
+        show(filePicture(), fromDisk(IntSize(150, 200)))
+
+        finishReading()
+
+        assertEquals(readSize, zoom.bounds?.pixels)
+
+        zoomIn()
+
+        assertTrue("the file was not opened for regions", regionReads.step())
+    }
+
     private companion object {
         const val DELTA = 0.01f
+        const val ZOOMED = 3f
         const val MOST_FRAMES = 120
         val PICTURE_COLOR = Color(0xFFE53935).toArgb()
     }

@@ -19,6 +19,7 @@ import dev.kyralabs.pingogram.core.navigation.MediaViewerRoute
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.navigation.NewStoryRoute
 import dev.kyralabs.pingogram.core.navigation.PhotoEditorRoute
+import dev.kyralabs.pingogram.core.navigation.ProfilePhotoViewerRoute
 import dev.kyralabs.pingogram.core.navigation.QrScannerRoute
 import dev.kyralabs.pingogram.core.navigation.SettingsRoute
 import dev.kyralabs.pingogram.core.navigation.StoryViewerRoute
@@ -51,6 +52,7 @@ class RouteMatchTest {
                         composable<SettingsRoute> {}
                         composable<ChatRoute> {}
                         composable<MediaViewerRoute> {}
+                        composable<ProfilePhotoViewerRoute> {}
                         composable<StoryViewerRoute> {}
                         composable<NewStoryRoute> {}
                         composable<MakeStickerRoute> {}
@@ -121,6 +123,7 @@ class RouteMatchTest {
                 SettingsRoute::class,
                 ChatRoute::class,
                 MediaViewerRoute::class,
+                ProfilePhotoViewerRoute::class,
                 StoryViewerRoute::class,
                 NewStoryRoute::class,
                 MakeStickerRoute::class,

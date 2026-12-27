@@ -51,6 +51,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A folder tab grows and shrinks smoothly as its unread count comes, goes or gets another digit. Before, the tabs after
   it jumped.
 - The picture at the top of a profile, group or channel page is sharp. Before, it was a small one scaled up.
+- A picture sent as a file stays sharp when you zoom in, and a long screenshot can be zoomed until its text is easy
+  to read: a double tap fills the width. Before, it was blurred at any zoom.
 
 ## [2.9.1] - 2026-12-26
 
