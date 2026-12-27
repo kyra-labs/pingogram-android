@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import android.content.res.Resources
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
@@ -15,7 +16,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
+import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.positionInWindow
@@ -92,35 +95,90 @@ private class LongPressNode(
     TraversableNode {
     override val traverseKey: Any get() = LongPressKey
 
+    /** The code block the finger holds. */
+    private var held: PressedPart.Code? = null
+
     init {
         delegate(
-            SuspendingPointerInputModifierNode {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    // The list consumed it: it stops the list's fling, and does nothing else.
-                    if (down.isConsumed) return@awaitEachGesture
-                    if (currentEvent.buttons.isSecondaryPressed) {
-                        down.consume()
-                        if (!pressedPart(down.position)) onSecondaryClick(pressedRow(down.position))
-                        consumeUntilUp()
-                    } else if (awaitLongPress(down)) {
-                        if (pressedPart(down.position)) {
-                            consumeUntilUp()
-                        } else {
-                            onLongPress(pressedRow(down.position))
-                            consumeUntilUp(dragFrom = down.position, onDrag = onDragOut)
-                        }
-                    }
-                }
-            },
+            SuspendingPointerInputModifierNode { awaitEachGesture { awaitPress() } },
         )
     }
 
-    /** Whether a part with actions of its own is at [position], which then gets the press ([onPressedPart]). */
-    private fun pressedPart(position: Offset): Boolean {
-        val part = onPressedPart?.let { partUnder(requireLayoutCoordinates().localToWindow(position)) }
-        part?.let { onPressedPart?.invoke(it) }
-        return part != null
+    private suspend fun AwaitPointerEventScope.awaitPress() {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        when {
+            // The list consumed it: it stops the list's fling, and does nothing else.
+            down.isConsumed -> {
+                return
+            }
+
+            currentEvent.buttons.isSecondaryPressed -> {
+                down.consume()
+                // Text is selected, and a code block copied, by holding them: a right click there is the message's.
+                val part = partAt(down.position)?.takeIf { it is PressedPart.Link || it == PressedPart.Inert }
+                if (part != null) press(part) else onSecondaryClick(pressedRow(down.position))
+                consumeUntilUp()
+            }
+
+            awaitLongPress(down) -> {
+                val part = partAt(down.position)
+                if (part != null) press(part) else onLongPress(pressedRow(down.position))
+                if (part is PressedPart.Text) {
+                    extendUntilUp(part, from = down.position, slop = viewConfiguration.touchSlop)
+                } else {
+                    consumeUntilUp(dragFrom = down.position, onDrag = onDragOut.takeIf { part == null })
+                }
+                release(part)
+            }
+
+            // Moved before it was held: a mouse selects as it goes, where a finger scrolls.
+            down.type == PointerType.Mouse && currentEvent.buttons.isPrimaryPressed -> {
+                val text = textUnder(requireLayoutCoordinates().localToWindow(down.position))
+                if (text != null && onPressedPart != null) extendUntilUp(text, from = down.position, slop = 0f)
+            }
+        }
+    }
+
+    override fun onDetach() = release(held)
+
+    /** The part with actions of its own at [position], which gets the press ([onPressedPart]) instead of the row. */
+    private fun partAt(position: Offset): PressedPart? =
+        onPressedPart?.let { partUnder(requireLayoutCoordinates().localToWindow(position)) }
+
+    /** Gives [part] the press; a code block shows itself held until [release]. */
+    private fun press(part: PressedPart) {
+        onPressedPart?.invoke(part)
+        held = part as? PressedPart.Code
+        held?.setHeld(true)
+    }
+
+    /**
+     * Selects from [text] to where the pointer is once it is beyond [slop] from [from], until it is up; nothing else
+     * gets its moves.
+     */
+    private suspend fun AwaitPointerEventScope.extendUntilUp(
+        text: PressedPart.Text,
+        from: Offset,
+        slop: Float,
+    ) {
+        var extends = false
+        var event = currentEvent
+        while (event.changes.any { it.pressed }) {
+            event.changes.forEach { it.consume() }
+            val change = event.changes.first()
+            extends = extends || change.movedFrom(from, slop)
+            if (extends && isAttached) {
+                val at = requireLayoutCoordinates().localToWindow(change.position)
+                reach(text, at)?.let { onPressedPart?.invoke(it) }
+            }
+            event = awaitPointerEvent(PointerEventPass.Initial)
+        }
+        event.changes.forEach { it.consume() }
+    }
+
+    private fun release(part: PressedPart?) {
+        (part as? PressedPart.Code)?.setHeld(false)
+        held = null
     }
 
     private fun pressedRow(position: Offset): PressedRow =
@@ -172,10 +230,10 @@ internal fun Modifier.bubbleGestures(
  * Opens the actions of message [messageId] with a long-press haptic ([ChatEvent.ShowMessageActions]). Called with the
  * row's place in the window by a long press, it lifts the message there for its floating menu where [lift] allows
  * ([MessageLiftState.lift]); called without one (screen readers' long click), the actions open in their sheet. A tap
- * ([tap]) lifts it without the haptic. A mouse's secondary button ([onSecondaryClick]) and a key ([open] with the focus
- * to give back) lift it as a long press does, and the menu takes the focus, so that Esc closes it. A long press or a
- * right click on a part of the message with actions of its own ([onPressedPart]) shows those alone, where [lift] shows
- * such menus.
+ * ([tap]) lifts it without the haptic, and its bubble shows the press ([press]), which its copy takes over. A mouse's
+ * secondary button ([onSecondaryClick]) and a key ([open] with the focus to give back) lift it as a long press does,
+ * and the menu takes the focus, so that Esc closes it. A long press or a right click on a part of the message with
+ * actions of its own ([onPressedPart]) shows those alone, where [lift] shows such menus.
  */
 @Stable
 internal class ActionsOpener(
@@ -183,21 +241,28 @@ internal class ActionsOpener(
     private val onEvent: (ChatEvent) -> Unit,
     private val haptics: HapticFeedback,
     private val lift: MessageLiftState,
+    val press: BubblePress,
     private val privacy: () -> PrivacyHiding = { PrivacyHiding.None },
 ) : (PressedRow?) -> Unit {
     /**
-     * A part with actions of its own the long press or the right click landed on: a link's menu opens at the link, and
-     * a part without actions (a bot's button that opens no link) takes the press and does nothing. Null where [lift]
-     * shows no such menus, and while the privacy screen hides the message (a link's menu would show its address), so
-     * that a long press there opens the message's actions wherever it lands.
+     * A part with actions of its own the long press or the right click landed on: a link's menu opens at the link, a
+     * code block is copied, a word is selected ([MessageTextSelection]), and a part without actions (a bot's button
+     * that opens no link) takes the press and does nothing. Null where [lift] shows no such menus, and while the
+     * privacy screen hides the message (a link's menu would show its address), so that a long press there opens the
+     * message's actions wherever it lands.
      */
     val onPressedPart: ((PressedPart) -> Unit)?
         get() = showPart.takeIf { lift.showsPartMenus && !privacy().hidden }
 
     private val showPart: (PressedPart) -> Unit = { part ->
-        if (part is PressedPart.Link) {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            lift.showLink(part)
+        val isDragged = (part as? PressedPart.Text)?.isDragged == true
+        if (part != PressedPart.Inert && !isDragged) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        if (part !is PressedPart.Text) lift.textSelection.end()
+        when (part) {
+            is PressedPart.Link -> lift.showLink(part)
+            is PressedPart.Code -> onEvent(ReplyEvent.CopyCode(messageId, part.code))
+            is PressedPart.Text -> lift.textSelection.select(part)
+            PressedPart.Inert -> Unit
         }
     }
 
@@ -227,7 +292,8 @@ internal class ActionsOpener(
         takesFocus: Boolean,
         returnFocus: (() -> Unit)?,
     ) {
-        lift.lift(messageId, row, takesFocus, returnFocus, privacy)
+        lift.textSelection.end()
+        lift.lift(messageId, row?.copy(press = press), takesFocus, returnFocus, privacy)
         onEvent(ChatEvent.ShowMessageActions(messageId))
     }
 }
@@ -241,10 +307,11 @@ internal fun rememberActionsOpener(
     privacy: PrivacyHiding = PrivacyHiding.None,
 ): ActionsOpener {
     val haptics = LocalHapticFeedback.current
+    val pressSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     // Read as the row's changes: the lifted copy follows a tap that shows the message.
     val current = rememberUpdatedState(privacy)
-    return remember(messageId, onEvent, haptics, lift) {
-        ActionsOpener(messageId, onEvent, haptics, lift) { current.value }
+    return remember(messageId, onEvent, haptics, lift, pressSpec) {
+        ActionsOpener(messageId, onEvent, haptics, lift, BubblePress(pressSpec)) { current.value }
     }
 }
 

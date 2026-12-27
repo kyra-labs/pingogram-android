@@ -5,10 +5,15 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.IntState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TraversableNode
+import androidx.compose.ui.node.findNearestAncestor
 import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.relocation.BringIntoViewModifierNode
+import androidx.compose.ui.relocation.bringIntoView
 import androidx.compose.ui.unit.toSize
 
 /**
@@ -34,12 +39,52 @@ private data class LiftViewportElement(
     override fun update(node: LiftViewportNode) = node.update(lift, list, padding, floating)
 }
 
+/**
+ * Asks the list to bring what is inside this element, such as the line a selection's handle was dragged to, clear of
+ * the bars over the list ([liftViewport]) and not only inside the list, which runs on under them.
+ */
+internal fun Modifier.clearOfBars(): Modifier = this then ClearOfBarsElement
+
+private data object ClearOfBarsElement : ModifierNodeElement<ClearOfBarsNode>() {
+    override fun create() = ClearOfBarsNode()
+
+    override fun update(node: ClearOfBarsNode) = Unit
+}
+
+private class ClearOfBarsNode :
+    Modifier.Node(),
+    BringIntoViewModifierNode {
+    override suspend fun bringIntoView(
+        childCoordinates: LayoutCoordinates,
+        boundsProvider: () -> Rect?,
+    ) {
+        val list = findNearestAncestor(LiftViewportKey) as? LiftViewportNode
+        val top = list?.coveredTop ?: 0f
+        val bottom = list?.coveredBottom ?: 0f
+        bringIntoView {
+            boundsProvider()?.takeIf { isAttached && childCoordinates.isAttached }?.let {
+                val inside = it.translate(requireLayoutCoordinates().localPositionOf(childCoordinates))
+                inside.copy(top = inside.top - top, bottom = inside.bottom + bottom)
+            }
+        }
+    }
+}
+
+private object LiftViewportKey
+
 private class LiftViewportNode(
     private var lift: MessageLiftState,
     private var list: LazyListState,
     private var padding: PaddingValues,
     private var floating: IntState?,
-) : Modifier.Node() {
+) : Modifier.Node(),
+    TraversableNode {
+    override val traverseKey: Any get() = LiftViewportKey
+
+    /** What the bars over the top of the list cover of it, and what those at its bottom do, in pixels. */
+    val coveredTop: Float get() = floating?.intValue?.toFloat() ?: 0f
+    val coveredBottom: Float get() = with(requireDensity()) { padding.calculateBottomPadding().toPx() }
+
     private val rowAt: (Rect) -> LiftedRow? = { bounds ->
         if (isAttached) {
             LiftedRow(list, bounds, ::windowBounds, listTop = requireLayoutCoordinates().positionInWindow().y)
@@ -76,7 +121,6 @@ private class LiftViewportNode(
         if (!isAttached) return null
         val coordinates = requireLayoutCoordinates()
         val bounds = Rect(coordinates.positionInWindow(), coordinates.size.toSize())
-        val bottom = with(requireDensity()) { padding.calculateBottomPadding().toPx() }
-        return bounds.copy(top = bounds.top + (floating?.intValue ?: 0), bottom = bounds.bottom - bottom)
+        return bounds.copy(top = bounds.top + coveredTop, bottom = bounds.bottom - coveredBottom)
     }
 }

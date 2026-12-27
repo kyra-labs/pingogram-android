@@ -162,4 +162,8 @@ private fun Context.noticeOf(
         is ScheduledEffect.CopyLink -> {
             replyNotice(ReplyEffect.CopyLink(effect.link), resources, targets.copyText) { false }
         }
+
+        is ScheduledEffect.CopyCode -> {
+            replyNotice(ReplyEffect.CopyCode(effect.code), resources, targets.copyText) { false }
+        }
     }
