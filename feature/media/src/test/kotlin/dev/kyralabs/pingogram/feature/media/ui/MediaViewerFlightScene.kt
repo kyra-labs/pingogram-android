@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -47,6 +49,7 @@ import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlightChat
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPlace
 import dev.kyralabs.pingogram.core.ui.transition.mediaOrigin
 import dev.kyralabs.pingogram.core.ui.transition.mediaOriginPicture
 import dev.kyralabs.pingogram.feature.media.ui.preview.MediaPreviewData
@@ -63,8 +66,9 @@ import org.robolectric.annotation.Config
 import kotlin.math.abs
 
 /**
- * What the viewer's flight tests share: the screen in an overlay host over a conversation with one bubble, on the test
- * clock, the flight it carries, and the steps that open the viewer and step frames while capturing them.
+ * What the viewer's flight tests share: the screen in an overlay host over a conversation with one bubble, or over a
+ * profile with one picture, on the test clock, the flight it carries, and the steps that open the viewer and step
+ * frames while capturing them.
  */
 abstract class MediaViewerFlightScene {
     @get:Rule(order = 0)
@@ -79,6 +83,8 @@ abstract class MediaViewerFlightScene {
     protected fun pixels(): PixelMap = composeRule.onRoot().captureToImage().toPixelMap()
 
     protected fun showOverlay(
+        place: MediaFlightPlace = MediaFlightPlace.Message,
+        shape: CornerBasedShape = RoundedCornerShape(BUBBLE_CORNER.dp),
         viewer: @Composable () -> Unit = {
             MediaViewerScreen(
                 state = MediaPreviewData.photo,
@@ -106,12 +112,17 @@ abstract class MediaViewerFlightScene {
                         OverlayHost(overlays, flight = flight) {
                             NavHost(controller, startDestination = ChatsRoute) {
                                 composable<ChatsRoute> {
-                                    Box(Modifier.fillMaxSize()) {
+                                    val surface = MaterialTheme.colorScheme.surface
+                                    Box(
+                                        Modifier.fillMaxSize().then(
+                                            if (place.isProfile) Modifier.background(surface) else Modifier,
+                                        ),
+                                    ) {
                                         Box(
                                             Modifier
                                                 .offset(BUBBLE_OFFSET.dp, BUBBLE_OFFSET.dp)
                                                 .size(BUBBLE_SIZE.dp)
-                                                .mediaOrigin(MESSAGE, RoundedCornerShape(BUBBLE_CORNER.dp)),
+                                                .mediaOrigin(MESSAGE, shape, place),
                                         ) {
                                             Box(Modifier.fillMaxSize().mediaOriginPicture { bubble })
                                         }
@@ -120,7 +131,7 @@ abstract class MediaViewerFlightScene {
                                 overlay<MediaViewerRoute>(
                                     media = {
                                         it.toRoute<MediaViewerRoute>().let { r ->
-                                            MediaFlightKey(r.chatId, r.messageId)
+                                            MediaFlightKey(r.chatId, r.messageId, place)
                                         }
                                     },
                                 ) {

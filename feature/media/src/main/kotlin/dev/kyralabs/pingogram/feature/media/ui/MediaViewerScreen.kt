@@ -94,7 +94,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * - **Leaving**: predictive back ([PredictiveBackDismiss]) shrinks the content towards 90% and fades the background
  *   with the gesture; a swipe down (or up) while not zoomed moves the content with the finger and fades the background,
  *   closing past a threshold or with a fling, else springing back on the default spatial spring ([DismissState]).
- *   Both call [onBack]. With animations off (reduced motion), the springs snap.
+ *   Both call [onBack]. A profile photo is pulled in every direction, on a spring of its own ([ProfilePhotoPull]).
+ *   With animations off (reduced motion), the springs snap.
  * - **States**: a [LoadingIndicator] while the first media loads, an error with "Try again", and "This media is no
  *   longer available"; the top bar's back button in each. As an overlay destination, the viewer comes in only once it
  *   is past loading ([PostponeOverlayEnter]), so the opened photo has a page to grow into; carried in by its media's
@@ -134,7 +135,7 @@ internal fun MediaViewerScreen(
         val touchExploration = rememberTouchExploration()
         SideEffect { chrome.keptShown = touchExploration }
         val zoom = remember { ZoomState() }
-        val dismiss = rememberViewerDismissState(zoom)
+        val dismiss = rememberViewerDismissState(zoom, isProfile = content?.isProfile == true)
         // Every way out closes the viewer once, however quickly the next one follows (DismissState.dismiss).
         val leave = remember(dismiss, onBack) { { dismiss.dismiss(onBack) } }
         PredictiveBackDismiss(dismiss, onBack)
@@ -180,8 +181,8 @@ internal fun MediaViewerScreen(
                 // A swipe up takes a playing video into picture-in-picture instead of closing the viewer.
                 val swipeUp = { onEvent(MediaViewerEvent.PictureInPicture) }
                 val exits = DismissExits(height, onBack, swipeUp.takeIf { canPictureInPicture && content.playsVideo })
-                DismissibleContent(dismiss, zoom, exits) {
-                    ViewerContent(state, chrome, zoom, onEvent, surface, Modifier.padding(innerPadding), dragOut)
+                DismissibleContent(dismiss, zoom, exits) { pull ->
+                    ViewerContent(state, chrome, zoom, onEvent, surface, Modifier.padding(innerPadding), dragOut, pull)
                     // Inside the dismissible content, so a swipe that starts on them still closes or goes to PiP.
                     if (content != null) CenterChrome(content, chrome, dismiss, height, onEvent)
                 }
@@ -230,17 +231,18 @@ private class DismissExits(
 /**
  * [content] following [dismiss]: shrunk by a predictive back gesture, and moved by a vertical drag, which leaves
  * through [exits], else springs back on the motion scheme's default spatial spring. No drag while the photo is zoomed
- * in ([zoom]): it pans the photo then.
+ * in ([zoom]): it pans the photo then; nor of a profile photo, which its page has the pull for ([pullsProfilePhoto]).
  */
 @Composable
 private fun DismissibleContent(
     dismiss: DismissState,
     zoom: ZoomState,
     exits: DismissExits,
-    content: @Composable BoxScope.() -> Unit,
+    content: @Composable BoxScope.(pull: PulledViewer?) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val settle = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val pull = rememberPulledViewer(dismiss, exits.onBack)
     val zoomed by remember(zoom) { derivedStateOf { zoom.isZoomed } }
     Box(
         modifier =
@@ -251,7 +253,7 @@ private fun DismissibleContent(
                 .draggable(
                     state = dismiss.draggableState,
                     orientation = Orientation.Vertical,
-                    enabled = !zoomed && !dismiss.isDismissed,
+                    enabled = !zoomed && !dismiss.isDismissed && pull == null,
                     onDragStarted = { dismiss.onDragStarted() },
                     onDragStopped = { velocity ->
                         dismiss.onDragStopped(
@@ -264,8 +266,9 @@ private fun DismissibleContent(
                         )
                     },
                 ),
-        content = content,
-    )
+    ) {
+        content(pull)
+    }
 }
 
 /**
@@ -283,6 +286,7 @@ private fun ViewerContent(
     videoSurface: @Composable (Modifier) -> Unit,
     modifier: Modifier = Modifier,
     dragOut: MediaDragOut? = null,
+    pull: PulledViewer? = null,
 ) {
     OpenMediaTraceEffect(shown = state is MediaViewerUiState.Content)
     when (state) {
@@ -317,7 +321,7 @@ private fun ViewerContent(
                 }
             val laidOut = rememberLaidOutPages(list)
             val pages = PagerContent(laidOut.list, laidOut.pagerState, state.files, playback, actions)
-            MediaPager(pages, chrome, zoom, onEvent, videoSurface, dragOut)
+            MediaPager(pages, chrome, zoom, onEvent, videoSurface, dragOut, pull)
         }
     }
 }
@@ -363,7 +367,8 @@ internal fun Chrome(
  * The pages of [content] in its pager state, keyed by message id; the page settled on goes to [onEvent]
  * by its message id and resets [zoom]. Only the settled page of a shown photo zooms, and only it moves between the
  * viewer and its bubble. A tap shows a spoiler, or else shows or hides [chrome]. With [dragOut], the settled page's
- * file can be dragged into another app where Telegram lets it leave the chat ([MediaActions.canSave]). Once the media
+ * file can be dragged into another app where Telegram lets it leave the chat ([MediaActions.canSave]). A finger that
+ * goes up or down pulls the page with [pull] ([pullsProfilePhoto]). Once the media
  * rests in the viewer, the pages beside the shown one are composed too, each in a frame of its own
  * ([neighbours] of them hold their content), so a swipe finds them decoded.
  */
@@ -375,6 +380,7 @@ private fun MediaPager(
     onEvent: (MediaViewerEvent) -> Unit,
     videoSurface: @Composable (Modifier) -> Unit,
     dragOut: MediaDragOut? = null,
+    pull: PulledViewer? = null,
     neighbours: Int = rememberNeighbourPages(),
 ) {
     val zoomed by remember(zoom) { derivedStateOf { zoom.isZoomed } }
@@ -412,7 +418,7 @@ private fun MediaPager(
                 sideTurn(page, content.items.size) { scope.launch { turn(it) } }
                     .takeIf { !item.isHidden && !chrome.keptShown },
             modifier =
-                Modifier.pageSemantics(
+                Modifier.pullsProfilePhoto(pull).pageSemantics(
                     page = info,
                     chromeVisible = chrome.visible,
                     zoomed = isShown && zoomed,

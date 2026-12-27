@@ -80,17 +80,22 @@ internal class DismissFlight(
  * The media viewer's [DismissState]: it writes its gestures to the viewer's flight, where there is one, as the
  * finger's hold, with the shown photo's [zoom]. The viewer fills the window, so the page is the window's size: a back
  * gesture moves the media aside by up to a twentieth of its width less a margin, which its scale then leaves between
- * it and the window's edge.
+ * it and the window's edge. A user's own photos ([isProfile]) are pulled, not swiped ([ProfilePhotoPull]).
  */
 @Composable
-internal fun rememberViewerDismissState(zoom: ZoomState): DismissState {
+internal fun rememberViewerDismissState(
+    zoom: ZoomState,
+    isProfile: Boolean,
+): DismissState {
     val dismiss = rememberDismissState()
+    val pull = remember(isProfile) { if (isProfile) ProfilePhotoPull() else null }
     val flight = LocalMediaFlight.current
     val window = LocalWindowInfo.current.containerSize
     val margin = with(LocalDensity.current) { MaterialTheme.spacing.small.toPx() }
     SideEffect {
         val backShift = (window.width / BACK_SHIFT_WINDOW_PARTS - margin).coerceAtLeast(0f)
         dismiss.flight = flight?.let { DismissFlight(it, window.height.toFloat(), backShift) { zoom.zoom } }
+        dismiss.photoPull = pull
     }
     return dismiss
 }
