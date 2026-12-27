@@ -17,7 +17,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The menu of a message now says when the message was sent, with the day and the time.
 - Hold a code block in a message to copy all of it.
 - Hold a message's text to select it right in the chat, then copy or quote the part you need. Hold the message beside
-  its text to open its menu, or just tap it.
+  its text to open its menu, or just tap it. Move your finger on to select more, or drag over the text with a mouse.
 
 ### Changed
 

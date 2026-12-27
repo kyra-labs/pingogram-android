@@ -35,10 +35,10 @@ import kotlinx.coroutines.flow.first
 internal class MessageTextSelection {
     /** The text with the selection, by the holder of its layout; null while nothing is selected. */
     private var text by mutableStateOf<TextLayoutHolder?>(null)
-    private var word = TextRange.Zero
+    private var selected = TextRange.Zero
 
     /** Where in its text the selection began. */
-    val beganAt: Int get() = word.start
+    val beganAt: Int get() = selected.start
 
     /** What the platform shows and the user changes; a new one for each text. */
     var state = SelectionState()
@@ -49,17 +49,20 @@ internal class MessageTextSelection {
     /** Whether the selection is in the text laid out in [layout]. */
     fun isIn(layout: TextLayoutHolder): Boolean = text === layout
 
-    /** Selects [word] of the text laid out in [layout], in place of what is selected. */
-    fun start(
-        layout: TextLayoutHolder,
-        word: TextRange,
-    ) {
-        this.word = word
-        if (isIn(layout)) {
-            state.select(word)
+    /**
+     * Selects [part], in place of what is selected; again only as a finger or a mouse reaches further. A mouse that
+     * hasn't passed a character yet starts nothing.
+     */
+    fun select(part: PressedPart.Text) {
+        val isShown = isIn(part.layout)
+        if (!isShown && part.selected.collapsed) return
+        if (isShown && part.isDragged && part.selected == selected) return
+        selected = part.selected
+        if (isShown) {
+            state.select(selected)
         } else {
             state = SelectionState()
-            text = layout
+            text = part.layout
         }
     }
 
@@ -74,12 +77,12 @@ internal class MessageTextSelection {
     }
 
     /**
-     * Selects the word once its text is laid out in its container, and ends as the platform or the user clears it, at
+     * Selects once the text is laid out in its container, and ends as the platform or the user clears it, at
      * once where nothing could be selected: the next tap is the message's again.
      */
     suspend fun follow(shown: SelectionState) {
         withFrameNanos {}
-        shown.select(word)
+        shown.select(selected)
         snapshotFlow { shown.selectedTexts.all { it.isEmpty() } }.first { it }
         end(shown)
     }
@@ -110,7 +113,7 @@ internal fun SelectedMessageText(
         } else {
             Modifier
         }
-    Box(modifier, propagateMinConstraints = true) {
+    Box(modifier.clearOfBars(), propagateMinConstraints = true) {
         SelectionContainer(state = state, modifier = quote, content = content)
         // Over the container, which would start selecting by itself at the row's long-press timeout.
         Spacer(Modifier.matchParentSize().pointerInput(Unit) {})

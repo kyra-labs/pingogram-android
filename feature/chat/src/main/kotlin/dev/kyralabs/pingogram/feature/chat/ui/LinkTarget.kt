@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatableNode
@@ -59,6 +60,36 @@ internal fun DelegatableNode.partUnder(windowPosition: Offset): PressedPart? {
     return part
 }
 
+/** The text at [windowPosition] inside this node that a mouse selects by dragging from there; null for none. */
+internal fun DelegatableNode.textUnder(windowPosition: Offset): PressedPart.Text? {
+    var text: PressedPart.Text? = null
+    traverseDescendants(PartTargetKey) { node ->
+        text = (node as? TextTargetNode)?.textFrom(windowPosition)
+        if (text == null) TraverseDescendantsAction.ContinueTraversal else TraverseDescendantsAction.CancelTraversal
+    }
+    return text
+}
+
+/**
+ * [text] as far as the finger or the mouse that started it reaches at [windowPosition], either way; null where it is
+ * gone. Looked for each time: once selected, the text is laid out in a container of its own.
+ */
+internal fun DelegatableNode.reach(
+    text: PressedPart.Text,
+    windowPosition: Offset,
+): PressedPart.Text? {
+    var reached: PressedPart.Text? = null
+    traverseDescendants(PartTargetKey) { node ->
+        if (node is TextTargetNode && node.layout === text.layout) {
+            reached = node.reach(text, windowPosition)
+            TraverseDescendantsAction.CancelTraversal
+        } else {
+            TraverseDescendantsAction.ContinueTraversal
+        }
+    }
+    return reached
+}
+
 private object PartTargetKey
 
 private abstract class PartTargetNode :
@@ -108,6 +139,29 @@ private class TextTargetNode(
         position: Offset,
         result: TextLayoutResult,
     ): PressedPart? = if (canCopy) result.wordAt(position)?.let { PressedPart.Text(layout, it) } else null
+
+    /** The text from [windowPosition] on, character by character; null outside it and where it may not be copied. */
+    fun textFrom(windowPosition: Offset): PressedPart.Text? =
+        near(windowPosition)
+            ?.takeIf { canCopy && windowPosition in requireLayoutCoordinates().boundsInWindow() }
+            ?.let { PressedPart.Text(layout, it, byWords = false) }
+
+    /** The place between two characters nearest [windowPosition]. */
+    private fun near(windowPosition: Offset): TextRange? =
+        layout.result?.takeIf { isAttached }?.run {
+            TextRange(getOffsetForPosition(requireLayoutCoordinates().windowToLocal(windowPosition)))
+        }
+
+    /** From what [text] selects to the word, or the place, nearest [windowPosition]. */
+    fun reach(
+        text: PressedPart.Text,
+        windowPosition: Offset,
+    ): PressedPart.Text? =
+        near(windowPosition)?.let { place ->
+            val to = layout.result?.takeIf { text.byWords }?.getWordBoundary(place.start) ?: place
+            val selected = TextRange(minOf(text.selected.min, to.min), maxOf(text.selected.max, to.max))
+            text.copy(selected = selected, isDragged = true)
+        }
 
     /** The code block [position] is in, also beside its shorter lines. */
     private fun codeAt(

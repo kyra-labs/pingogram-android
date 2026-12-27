@@ -33,10 +33,17 @@ internal sealed interface PressedPart {
         val setHeld: (Boolean) -> Unit,
     ) : PressedPart
 
-    /** Words of a message's text that may be copied, laid out in [layout]: holding them selects [word]. */
-    class Text(
+    /**
+     * Text of a message that may be copied, laid out in [layout]: holding it selects [selected], the word there, and
+     * moving on more of it ([reach]).
+     */
+    data class Text(
         val layout: TextLayoutHolder,
-        val word: TextRange,
+        val selected: TextRange,
+        /** Whether moving on takes whole words, as with a finger, or single characters, as with a mouse. */
+        val byWords: Boolean = true,
+        /** Whether the finger, or the mouse, moved on from where it went down. */
+        val isDragged: Boolean = false,
     ) : PressedPart
 
     /** A part with no actions of its own, such as a bot's button that opens no link: its long press does nothing. */
