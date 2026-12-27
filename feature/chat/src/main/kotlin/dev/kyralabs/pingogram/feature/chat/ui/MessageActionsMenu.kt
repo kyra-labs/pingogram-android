@@ -118,13 +118,11 @@ internal fun MessageActionsMenu(
     val close: (ChatEvent) -> Unit =
         remember(motion, window) { { event -> motion.close(window) { currentOnEvent(event) } } }
     val back = rememberSelectionBack(enabled = !motion.closing) { close(ChatEvent.DismissMessageActions) }
-    val alignEnd = isOutgoing
-    val endIsRight = LocalLayoutDirection.current == LayoutDirection.Ltr
-    val originX = if (alignEnd == endIsRight) 1f else 0f
-    val focus = rememberMenuFocus(lift)
+    val alignRight = isOutgoing == (LocalLayoutDirection.current == LayoutDirection.Ltr)
+    val originX = if (alignRight) 1f else 0f
     // Beside a tall message too: the conversation scrolls with it.
     val scrolling = Modifier.scrollsWindow(window, enabled = window.isTall && !motion.closing)
-    Box(modifier.fillMaxSize().menuFocus(focus) { close(ChatEvent.DismissMessageActions) }) {
+    Box(modifier.fillMaxSize().menuFocus(rememberMenuFocus(lift)) { close(ChatEvent.DismissMessageActions) }) {
         Scrim(
             contentDescription = stringResource(R.string.message_actions_close),
             onClick = { close(ChatEvent.DismissMessageActions) },
@@ -133,7 +131,7 @@ internal fun MessageActionsMenu(
         )
         MenuLayout(
             anchor = anchor,
-            alignRight = alignEnd == endIsRight,
+            alignRight = alignRight,
             window = window,
             modifier =
                 Modifier
