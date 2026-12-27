@@ -146,6 +146,19 @@ class DemoTdlibClientTest {
         }
 
     @Test
+    fun `every message lets itself be saved, as its properties say, so that its text can be copied`() =
+        runTest {
+            val (client, _) = client()
+            val chats = client.ask(TdApi.GetChats(TdApi.ChatListMain(), 100)).chatIds.toList()
+
+            val messages =
+                chats.flatMap { client.ask(TdApi.GetChatHistory(it, 0, 0, 100, false)).messages.toList() }
+
+            assertTrue(messages.isNotEmpty())
+            assertEquals(emptyList<TdApi.MessageContent>(), messages.filterNot { it.canBeSaved }.map { it.content })
+        }
+
+    @Test
     fun `a sent text appears in its chat, and survives a restart from the journal`() =
         runTest {
             val (client, updates) = client()

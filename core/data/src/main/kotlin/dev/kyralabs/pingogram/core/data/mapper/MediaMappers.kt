@@ -10,9 +10,9 @@ internal fun TdApi.File.toFileRef(): FileRef = FileRef(id = id, size = if (size 
 
 internal fun TdApi.Minithumbnail.toMinithumbnail(): Minithumbnail = Minithumbnail(width, height, data)
 
-internal fun TdApi.ProfilePhoto.toProfilePhoto(): ProfilePhoto = profilePhoto(small, big, minithumbnail)
+internal fun TdApi.ProfilePhoto.toProfilePhoto(): ProfilePhoto = profilePhoto(small, big, minithumbnail).copy(id = id)
 
-/** A chat's photo: the same files as a user's [TdApi.ProfilePhoto], which it is for private chats. */
+/** A chat's photo: the same files as a user's [TdApi.ProfilePhoto], which it is for private chats, without its id. */
 internal fun TdApi.ChatPhotoInfo.toProfilePhoto(): ProfilePhoto = profilePhoto(small, big, minithumbnail)
 
 private fun profilePhoto(
