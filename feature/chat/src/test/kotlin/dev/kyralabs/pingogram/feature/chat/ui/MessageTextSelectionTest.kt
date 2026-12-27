@@ -289,6 +289,65 @@ class MessageTextSelectionTest {
     }
 
     @Test
+    fun `sliding back past the held word keeps it and selects the words before it instead of those after it`() {
+        heldText = "Message $HELD, one two three"
+        setConversation()
+        val text = text(HELD)
+
+        val seen = slide(from = 0.7f, text, 1f, 0.5f)
+
+        assertEquals(listOf("two three", "one two"), seen)
+    }
+
+    @Test
+    fun `right to left, a finger that holds a word and moves on selects the words on its way`() {
+        heldText = "שלום לכולם כאן"
+        setConversation(direction = LayoutDirection.Rtl)
+
+        val seen = slide(from = 1f, text(HELD), 0f)
+
+        assertEquals(listOf(heldText), seen)
+    }
+
+    @Test
+    fun `a mouse press that ends before the next letter selects nothing, and the next click opens the actions`() {
+        setConversation()
+        val text = text(HELD)
+        val start = Offset(text.left, text.center.y)
+
+        root().performMouseInput {
+            moveTo(start)
+            press()
+            moveTo(start + Offset(SAME_LETTER, 0f))
+            release()
+        }
+        composeRule.waitForIdle()
+
+        assertEndedForTheNextTap()
+    }
+
+    /** Holds [text] at [from] of its width, then moves to each of [stops]: what is selected at each. */
+    private fun slide(
+        from: Float,
+        text: Rect,
+        vararg stops: Float,
+    ): List<String> {
+        fun at(part: Float) = Offset(text.left + INSET + (text.width - 2 * INSET) * part, text.center.y)
+        root().performTouchInput { down(at(from)) }
+        composeRule.mainClock.advanceTimeBy(HOLD_MILLIS)
+        val seen =
+            stops.map { stop ->
+                root().performTouchInput { moveTo(at(stop)) }
+                composeRule.waitForIdle()
+                selected.single()
+            }
+        root().performTouchInput { up() }
+        composeRule.waitForIdle()
+        assertEquals(emptyList<ChatEvent>(), events)
+        return seen
+    }
+
+    @Test
     fun `a handle dragged under the bars at the end of the list scrolls it`() {
         setConversation(TallMessages.privateChat.copy(shortcuts = MessageShortcuts(canCopy = true)))
         val list = composeRule.onNodeWithTag(MESSAGE_LIST_TEST_TAG).fetchSemanticsNode().boundsInRoot
@@ -350,7 +409,7 @@ class MessageTextSelectionTest {
     /** Where message [id]'s text is, in the window. */
     private fun text(id: Int): Rect =
         composeRule
-            .onNode(hasText("Message $id,", substring = true), useUnmergedTree = true)
+            .onNode(hasText(if (id == HELD) heldText else "Message $id,", substring = true), useUnmergedTree = true)
             .fetchSemanticsNode()
             .boundsInRoot
 
@@ -374,6 +433,9 @@ class MessageTextSelectionTest {
         /** A message in the middle of the screen. */
         const val HELD = 55
         const val INSET = 4f
+
+        /** A mouse's move that stays before the middle of a letter. */
+        const val SAME_LETTER = 2f
         const val HOLD_MILLIS = 600L
         const val DRAG_STEPS = 20
         const val INSIDE = 120f

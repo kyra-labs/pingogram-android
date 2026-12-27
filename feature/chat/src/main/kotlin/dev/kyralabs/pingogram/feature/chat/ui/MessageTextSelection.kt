@@ -49,9 +49,13 @@ internal class MessageTextSelection {
     /** Whether the selection is in the text laid out in [layout]. */
     fun isIn(layout: TextLayoutHolder): Boolean = text === layout
 
-    /** Selects [part], in place of what is selected; again only as a finger or a mouse reaches further. */
+    /**
+     * Selects [part], in place of what is selected; again only as a finger or a mouse reaches further. A mouse that
+     * hasn't passed a character yet starts nothing.
+     */
     fun select(part: PressedPart.Text) {
         val isShown = isIn(part.layout)
+        if (!isShown && part.selected.collapsed) return
         if (isShown && part.isDragged && part.selected == selected) return
         selected = part.selected
         if (isShown) {
