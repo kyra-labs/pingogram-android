@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.core.ui.transition
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.util.lerp
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -58,6 +59,19 @@ data class MediaFlightHold(
 ) {
     /** Whether the photo is anywhere but where the viewer lays it out. */
     val moves: Boolean get() = offset != Offset.Zero || scale != 1f
+
+    /** This much, 0–1, of the hold: none of it at 0. */
+    internal fun at(share: Float): MediaFlightHold =
+        if (share == 0f) {
+            None
+        } else {
+            MediaFlightHold(
+                offset = offset * share,
+                scale = lerp(1f, scale, share),
+                scrim = lerp(1f, scrim, share),
+                roundness = roundness * share,
+            )
+        }
 
     companion object {
         /** The photo as the viewer lays it out. */
