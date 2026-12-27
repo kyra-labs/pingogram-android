@@ -62,6 +62,9 @@ internal object ChatPreviewData {
     private val yesterday = UiText.resource(R.string.chat_date_yesterday)
     private val you = UiText.resource(UiR.string.preview_sender_you)
 
+    /** "Today at 9:41 AM", for the actions of a message sent at [time]. */
+    fun sentToday(time: String) = UiText.resource(R.string.message_actions_sent_at, today, time)
+
     /** The composer, where the user can write, with the attach options of a private chat. */
     val canWrite =
         ComposerUiState.Available(
@@ -539,6 +542,7 @@ internal object ChatPreviewData {
                 ),
             picker = ReactionPreviewData.reactionPicker(onMessage = persistentListOf(), chosen = null),
             canCopyText = true,
+            sentAt = sentToday("9:39 AM"),
         )
 
     /**
@@ -571,6 +575,7 @@ internal object ChatPreviewData {
                     chosen = "🔥",
                 ),
             canCopyText = true,
+            sentAt = sentToday("10:12 AM"),
         )
 
     /** Deleting message 6 of [privateChat], for Ada too if the user checks it. */

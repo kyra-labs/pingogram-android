@@ -55,6 +55,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.ui.component.rememberSelectionBack
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
+import dev.kyralabs.pingogram.core.ui.text.UiText
+import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackScale
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -157,6 +159,7 @@ internal fun MessageActionsMenu(
             )
             MenuGroups(
                 actions = sheet.actions,
+                sentAt = sheet.sentAt,
                 onAction = { close(it.eventFor(sheet)) },
                 modifier = Modifier.popIn(motion, lift, TransformOrigin(originX, 0f)),
             )
@@ -307,12 +310,13 @@ private fun ReactionsBar(
 }
 
 /**
- * The actions as expressive menu groups: the everyday ones, then reporting and deleting in `error`; scrolls where the
- * window has no room for all of them, with a soft edge where it goes on.
+ * The actions as expressive menu groups: the everyday ones under when the message was sent ([sentAt]), then reporting
+ * and deleting in `error`; scrolls where the window has no room for all of them, with a soft edge where it goes on.
  */
 @Composable
 private fun MenuGroups(
     actions: ImmutableList<MessageAction>,
+    sentAt: UiText?,
     onAction: (MessageAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -331,6 +335,9 @@ private fun MenuGroups(
     ) {
         groups.forEachIndexed { groupIndex, group ->
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(groupIndex, groups.size)) {
+                if (groupIndex == 0 && sentAt != null) {
+                    MenuDefaults.DropdownMenuGroupLabel(padding = menuLabelPadding()) { Text(sentAt.resolve()) }
+                }
                 group.forEachIndexed { index, action ->
                     MenuAction(
                         action,

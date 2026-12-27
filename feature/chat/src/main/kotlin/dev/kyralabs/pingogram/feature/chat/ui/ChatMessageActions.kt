@@ -49,9 +49,9 @@ import kotlinx.coroutines.launch
  *
  * - **Sheet** ([show]): TDLib's properties of the message ([MessageActionRepository.properties], from memory) and its
  *   available reactions, both asked at once; it opens once the properties are there, with the reactions if TDLib gave
- *   them, and only the actions TDLib allows ([actionsOf]), with "Translate" or "Show original", and "Summarize" or
- *   "Show full text", where [translationAction] offers them (asked at the same time). A failure is a snackbar
- *   instead. The pictures of its custom emoji follow once it is open.
+ *   them, when the message was sent ([sentAt]), and only the actions TDLib allows ([actionsOf]), with "Translate" or
+ *   "Show original", and "Summarize" or "Show full text", where [translationAction] offers them (asked at the same
+ *   time). A failure is a snackbar instead. The pictures of its custom emoji follow once it is open.
  * - **Reactions picker** (`REQUIREMENTS.md` FR-C7): every reaction TDLib offers by section, after the message's own
  *   reactions, where that shows more than the quick row and the bubble ([reactionPicker]). The sheet opens at it from a
  *   bubble's "+N" ([show] with `showsPicker`), and switches to it and back ([showPicker]).
@@ -99,6 +99,7 @@ internal class ChatMessageActions(
     private val findInText: suspend (Message) -> TextFindings = { TextFindings.None },
     private val onRetractVote: (messageId: Long) -> Unit = {},
     private val onStopPoll: (messageId: Long) -> Unit = {},
+    private val sentAt: (Message) -> UiText? = { null },
 ) {
     private val mutableSheet = MutableStateFlow<MessageActionsSheet?>(null)
     private val mutableDeleteDialog = MutableStateFlow<DeleteMessagesDialog?>(null)
@@ -157,6 +158,7 @@ internal class ChatMessageActions(
                                 showsPicker = showsPicker && picker != null,
                                 findings = TextFindings.None,
                                 canCopyText = properties.value.canBeSaved,
+                                sentAt = sentAt(message),
                             )
                         mutableSheet.value = sheet
                         launch { loadCustomEmojiPictures(sheet) }

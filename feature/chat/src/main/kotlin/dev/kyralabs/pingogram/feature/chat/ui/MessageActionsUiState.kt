@@ -29,6 +29,7 @@ import kotlinx.collections.immutable.persistentMapOf
  *   [MessageAction.AddToCalendar] and [MessageAction.OpenInMaps] act on.
  * @property canCopyText the message's text may be copied, as TDLib allows it: the lifted message lets it be selected,
  *   which offers copying and quoting it.
+ * @property sentAt when the message was sent, above the actions: "Today at 9:41 AM".
  */
 @Immutable
 data class MessageActionsSheet(
@@ -41,6 +42,7 @@ data class MessageActionsSheet(
     val customEmojiPictures: ImmutableMap<Long, Int> = persistentMapOf(),
     val findings: TextFindings = TextFindings.None,
     val canCopyText: Boolean = false,
+    val sentAt: UiText? = null,
 ) {
     /** Leaves the reactions and what was found in the text out, as the logs must. */
     override fun toString() = "MessageActionsSheet(messageId=$messageId, actions=$actions, showsPicker=$showsPicker, …)"

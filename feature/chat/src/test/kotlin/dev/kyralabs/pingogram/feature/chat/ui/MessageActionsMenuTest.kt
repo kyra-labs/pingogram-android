@@ -139,6 +139,7 @@ class MessageActionsMenuTest {
         composeRule.onNodeWithContentDescription(string(R.string.message_actions_close)).assertExists()
         composeRule.onNodeWithContentDescription(string(R.string.message_reaction_add, "👍")).assertExists()
         composeRule.onNodeWithText(string(R.string.message_action_reply)).assertExists()
+        composeRule.onNodeWithText("Today at 9:39 AM").assertExists()
     }
 
     @Test
@@ -183,6 +184,7 @@ class MessageActionsMenuTest {
 
         composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).assertDoesNotExist()
         composeRule.onNodeWithText(string(R.string.message_action_reply)).assertExists()
+        composeRule.onNodeWithText("Today at 9:39 AM").assertExists()
     }
 
     @Test

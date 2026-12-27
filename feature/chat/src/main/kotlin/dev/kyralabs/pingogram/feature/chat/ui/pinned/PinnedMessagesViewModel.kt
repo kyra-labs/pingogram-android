@@ -288,7 +288,7 @@ class PinnedMessagesViewModel internal constructor(
             actions = actions,
             polls = polls,
             scope = viewModelScope,
-            current = actionContext,
+            pins = PinnedMenu.Pins(actionContext, states::sentAt),
             output = PinnedMenu.Output(::jump) { effect -> effect.toPinnedEffect()?.let(effectChannel::trySend) },
         )
 

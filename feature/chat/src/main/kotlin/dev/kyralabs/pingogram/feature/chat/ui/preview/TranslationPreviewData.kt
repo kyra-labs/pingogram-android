@@ -123,6 +123,7 @@ internal object TranslationPreviewData {
                     MessageAction.Delete,
                 ),
             canCopyText = true,
+            sentAt = ChatPreviewData.sentToday("9:45 AM"),
         )
 
     private fun shown(text: String) = BubbleTranslation.Shown(FormattedText(text, persistentListOf()), "es")
