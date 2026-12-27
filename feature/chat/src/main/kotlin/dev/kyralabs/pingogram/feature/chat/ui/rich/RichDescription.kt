@@ -28,6 +28,16 @@ internal fun richDescription(
         RichSpeaker(resources, ui, spoken, this).addAll(message.blocks)
     }
 
+/** The texts of [message] that screen readers hear ([richDescription]), in its order. */
+internal fun richTexts(
+    resources: Resources,
+    message: RichMessage,
+    ui: RichMessageUi?,
+): List<FormattedText> =
+    buildList {
+        richDescription(resources, message, ui) { text -> text.text.also { add(text) } }
+    }
+
 /**
  * The custom actions screen readers get on a rich message: "Expand Features" or "Collapse Features" for each section
  * they can reach (those not inside a closed one), and "Show full message" where Telegram sent only the start.

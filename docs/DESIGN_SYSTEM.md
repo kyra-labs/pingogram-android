@@ -950,13 +950,14 @@ Material parts (`app/.../ui/PingogramNavigationBar.kt`):
 ## 9. Accessibility (Material + Android standards)
 
 - Contrast ≥ 4.5:1 text, ≥ 3:1 large text/icons/UI boundaries in all contrast levels.
-- `contentDescription` on every icon-only control; decorative images `null`; merged semantics
-  per message bubble ("{sender}, {time}: {content}, {status}"); `customActions` for swipe
-  equivalents, at most 31 on a node (Compose throws from the 32nd on): where data decides how many there are, through
-  `customActionsWithinLimit` (`core:ui`), as a message's own buttons (a bot's, tasks, answers, reactions), whose last
-  action is then "All buttons", a `ModalBottomSheet` that lists every one of them; `LiveRegion` for connection state (the chat list's pill, then "Connected" once when it is back, held
-  briefly by a polite live region behind its top bar and nothing at a start that finds it connected; the conversation's
-  title while it says the connection's state); `role` set on custom toggles.
+- `contentDescription` on every icon-only control; decorative images `null`; merged semantics per message bubble
+  ("{sender}, {time}: {content}, {status}"); `customActions` for swipe equivalents, at most 31 on a node (Compose
+  throws from the 32nd on): where data decides how many there are, through `customActionsWithinLimit` (`core:ui`), as
+  the links of a message's text ("Open link", asking as a tap does) and its own buttons (a bot's, tasks, answers,
+  reactions), whose last action is then "All buttons", a `ModalBottomSheet` that lists every one of them; `LiveRegion`
+  for connection state (the chat list's pill, then "Connected" once when it is back, held briefly by a polite live
+  region behind its top bar and nothing at a start that finds it connected; the conversation's title while it says the
+  connection's state); `role` set on custom toggles.
 - Font scale to 200% (non-linear on API 34+) without truncation; no fixed heights on text.
 - Text direction: content from people or Telegram (messages and captions, link previews, chat titles and previews,
   names, usernames, sponsored messages, formatted times and dates) takes the direction of its first strong character
