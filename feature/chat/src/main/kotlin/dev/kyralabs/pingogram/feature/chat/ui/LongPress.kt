@@ -93,6 +93,9 @@ private class LongPressNode(
     TraversableNode {
     override val traverseKey: Any get() = LongPressKey
 
+    /** The code block the finger holds. */
+    private var held: PressedPart.Code? = null
+
     init {
         delegate(
             SuspendingPointerInputModifierNode {
@@ -102,26 +105,37 @@ private class LongPressNode(
                     if (down.isConsumed) return@awaitEachGesture
                     if (currentEvent.buttons.isSecondaryPressed) {
                         down.consume()
-                        if (!pressedPart(down.position)) onSecondaryClick(pressedRow(down.position))
+                        // A code block is copied by holding it; its message's actions are there for the mouse.
+                        val part = partAt(down.position)?.takeIf { it !is PressedPart.Code }
+                        if (part != null) press(part) else onSecondaryClick(pressedRow(down.position))
                         consumeUntilUp()
                     } else if (awaitLongPress(down)) {
-                        if (pressedPart(down.position)) {
-                            consumeUntilUp()
-                        } else {
-                            onLongPress(pressedRow(down.position))
-                            consumeUntilUp(dragFrom = down.position, onDrag = onDragOut)
-                        }
+                        val part = partAt(down.position)
+                        if (part != null) press(part) else onLongPress(pressedRow(down.position))
+                        consumeUntilUp(dragFrom = down.position, onDrag = onDragOut.takeIf { part == null })
+                        release(part)
                     }
                 }
             },
         )
     }
 
-    /** Whether a part with actions of its own is at [position], which then gets the press ([onPressedPart]). */
-    private fun pressedPart(position: Offset): Boolean {
-        val part = onPressedPart?.let { partUnder(requireLayoutCoordinates().localToWindow(position)) }
-        part?.let { onPressedPart?.invoke(it) }
-        return part != null
+    override fun onDetach() = release(held)
+
+    /** The part with actions of its own at [position], which gets the press ([onPressedPart]) instead of the row. */
+    private fun partAt(position: Offset): PressedPart? =
+        onPressedPart?.let { partUnder(requireLayoutCoordinates().localToWindow(position)) }
+
+    /** Gives [part] the press; a code block shows itself held until [release]. */
+    private fun press(part: PressedPart) {
+        onPressedPart?.invoke(part)
+        held = part as? PressedPart.Code
+        held?.setHeld(true)
+    }
+
+    private fun release(part: PressedPart?) {
+        (part as? PressedPart.Code)?.setHeld(false)
+        held = null
     }
 
     private fun pressedRow(position: Offset): PressedRow =
@@ -188,18 +202,20 @@ internal class ActionsOpener(
     private val privacy: () -> PrivacyHiding = { PrivacyHiding.None },
 ) : (PressedRow?) -> Unit {
     /**
-     * A part with actions of its own the long press or the right click landed on: a link's menu opens at the link, and
-     * a part without actions (a bot's button that opens no link) takes the press and does nothing. Null where [lift]
-     * shows no such menus, and while the privacy screen hides the message (a link's menu would show its address), so
-     * that a long press there opens the message's actions wherever it lands.
+     * A part with actions of its own the long press or the right click landed on: a link's menu opens at the link, a
+     * code block is copied, and a part without actions (a bot's button that opens no link) takes the press and does
+     * nothing. Null where [lift] shows no such menus, and while the privacy screen hides the message (a link's menu
+     * would show its address), so that a long press there opens the message's actions wherever it lands.
      */
     val onPressedPart: ((PressedPart) -> Unit)?
         get() = showPart.takeIf { lift.showsPartMenus && !privacy().hidden }
 
     private val showPart: (PressedPart) -> Unit = { part ->
-        if (part is PressedPart.Link) {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            lift.showLink(part)
+        if (part != PressedPart.Inert) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        when (part) {
+            is PressedPart.Link -> lift.showLink(part)
+            is PressedPart.Code -> onEvent(ReplyEvent.CopyCode(messageId, part.code))
+            PressedPart.Inert -> Unit
         }
     }
 

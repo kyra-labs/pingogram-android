@@ -1,28 +1,39 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatableNode
+import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.toSize
+import dev.kyralabs.pingogram.core.ui.text.codeBlockAt
 import kotlinx.collections.immutable.toImmutableList
 
 /**
- * Marks a bubble's text, laid out as [layout] holds, as one whose links a long press on its row finds ([partUnder]):
- * asked only when a long press needs it, never while the list scrolls (`docs/PERFORMANCE.md` §4).
+ * Marks a bubble's text, laid out as [layout] holds, as one whose links, and code blocks where the user [canCopy] it,
+ * a long press on its row finds ([partUnder]): asked only when a long press needs it, never while the list scrolls
+ * (`docs/PERFORMANCE.md` §4).
  */
-internal fun Modifier.linkTarget(layout: TextLayoutHolder): Modifier = this then LinkTargetElement(layout)
+internal fun Modifier.textTarget(
+    layout: TextLayoutHolder,
+    canCopy: Boolean = false,
+): Modifier = this then TextTargetElement(layout, canCopy)
 
 /**
  * Marks a bot's button as a part a long press on its bubble's row finds ([partUnder]): one that opens [url] has the
@@ -33,7 +44,7 @@ internal fun Modifier.buttonTarget(
     pressed: MutableInteractionSource,
 ): Modifier = this then ButtonTargetElement(url, pressed)
 
-/** The part drawn at [windowPosition] that is marked inside this node ([linkTarget], [buttonTarget]); null for none. */
+/** The part drawn at [windowPosition] that is marked inside this node ([textTarget], [buttonTarget]); null for none. */
 internal fun DelegatableNode.partUnder(windowPosition: Offset): PressedPart? {
     var part: PressedPart? = null
     traverseDescendants(PartTargetKey) { node ->
@@ -54,27 +65,61 @@ private abstract class PartTargetNode :
     abstract fun partAt(windowPosition: Offset): PressedPart?
 }
 
-private data class LinkTargetElement(
+private data class TextTargetElement(
     val layout: TextLayoutHolder,
-) : ModifierNodeElement<LinkTargetNode>() {
-    override fun create() = LinkTargetNode(layout)
+    val canCopy: Boolean,
+) : ModifierNodeElement<TextTargetNode>() {
+    override fun create() = TextTargetNode(layout, canCopy)
 
-    override fun update(node: LinkTargetNode) {
+    override fun update(node: TextTargetNode) {
         node.layout = layout
+        node.canCopy = canCopy
     }
 }
 
-private class LinkTargetNode(
+private class TextTargetNode(
     var layout: TextLayoutHolder,
-) : PartTargetNode() {
-    /**
-     * The link drawn at [windowPosition], on a character of it, not in the space beside a line, with a box on each of
-     * its lines ([linkBoxes]).
-     */
+    var canCopy: Boolean,
+) : PartTargetNode(),
+    CompositionLocalConsumerModifierNode,
+    DrawModifierNode {
+    /** The box of the code block that is held, null while none is. */
+    private var held: Rect? = null
+
+    /** Behind the text, over the block's own color: the highlight a selection has. */
+    override fun ContentDrawScope.draw() {
+        held?.let { drawRect(currentValueOf(LocalTextSelectionColors).backgroundColor, it.topLeft, it.size) }
+        drawContent()
+    }
+
     override fun partAt(windowPosition: Offset): PressedPart? {
         val result = layout.result?.takeIf { isAttached } ?: return null
         val coordinates = requireLayoutCoordinates()
         val position = coordinates.windowToLocal(windowPosition)
+        return linkAt(position, result, coordinates) ?: codeAt(position, result)
+    }
+
+    /** The code block [position] is in, also beside its shorter lines. */
+    private fun codeAt(
+        position: Offset,
+        result: TextLayoutResult,
+    ): PressedPart? =
+        result.takeIf { canCopy }?.codeBlockAt(position)?.let { block ->
+            PressedPart.Code(block.code) { isHeld ->
+                held = block.bounds.takeIf { isHeld }
+                if (isAttached) invalidateDraw()
+            }
+        }
+
+    /**
+     * The link drawn at [position], on a character of it, not in the space beside a line, with a box on each of its
+     * lines ([linkBoxes]).
+     */
+    private fun linkAt(
+        position: Offset,
+        result: TextLayoutResult,
+        coordinates: LayoutCoordinates,
+    ): PressedPart? {
         val text = result.layoutInput.text
         // The offset nearest the point is before the character under it, or after it in its right half.
         val offset = result.getOffsetForPosition(position)

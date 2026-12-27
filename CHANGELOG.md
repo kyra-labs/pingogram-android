@@ -15,6 +15,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   meanwhile. It then goes to the first unread message, or stays if you've begun to read or write. Nothing is marked as
   read before that.
 - The menu of a message now says when the message was sent, with the day and the time.
+- Hold a code block in a message to copy all of it.
 
 ### Changed
 

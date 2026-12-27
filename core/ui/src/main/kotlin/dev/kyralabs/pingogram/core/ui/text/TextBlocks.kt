@@ -176,6 +176,26 @@ private fun AnnotatedString.withChips(
     }
 }
 
+/** A code block of a laid-out text: the [bounds] of its background, without its padding, and its [code]. */
+class CodeBlock(
+    val bounds: Rect,
+    val code: String,
+)
+
+/** The code block ([TextBlock.PRE]) of this text whose background is at [position]; null for none. */
+fun TextLayoutResult.codeBlockAt(position: Offset): CodeBlock? {
+    val text = layoutInput.text
+    return text
+        .getStringAnnotations(TEXT_BLOCK_TAG, 0, text.length)
+        .filter { it.item == TextBlock.PRE }
+        .firstNotNullOfOrNull { block ->
+            lineRects(block.start, block.end, padding = 0f)
+                .reduceOrNull(::enclosing)
+                ?.takeIf { position in it }
+                ?.let { CodeBlock(it, text.text.substring(block.start, block.end).trimEnd('\n')) }
+        }
+}
+
 /** Whether this text has blocks for [textBlocks] to draw. */
 fun AnnotatedString.hasTextBlocks(): Boolean = hasStringAnnotations(TEXT_BLOCK_TAG, 0, length)
 
