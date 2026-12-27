@@ -187,8 +187,9 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
 - FR-C6 Must: Message actions on long-press, in a menu anchored to the lifted message (a bottom sheet with TalkBack
   or in short windows): reply, copy, forward, edit, pin, delete (for me / for all), select, report, save to
   downloads, react. The message's text can be copied, selected and quoted from a selection only where TDLib lets the
-  message be saved (`can_be_saved`; owner decision 2026-12-27). While the menu is open, new messages neither move
-  the conversation nor count as read, nor does a sponsored message count as viewed (owner decision 2026-12-27).
+  message be saved (`can_be_saved`; owner decision 2026-12-27). While the actions are open, in the menu or in the
+  bottom sheet, new messages neither move the conversation nor count as read, nor does a sponsored message count as
+  viewed (owner decision 2026-12-27).
   Forwarding, and sharing into several chats, checks each picked chat's slow mode when Send is tapped: while a group
   would refuse what goes (the user's wait still runs, or more than one message would go, a comment counting as one
   and an album as one), nothing is sent to anyone and the sheet says which chat and why. Where the slow mode cannot

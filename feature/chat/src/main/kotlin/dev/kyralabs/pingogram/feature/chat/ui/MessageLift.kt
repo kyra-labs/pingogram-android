@@ -4,6 +4,7 @@ import android.view.accessibility.AccessibilityManager
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -82,9 +83,11 @@ internal class MessageLiftState(
     /** Finds the row at some bounds in the window in its list ([liftViewport]); null without a list. */
     var rowAt: ((Rect) -> LiftedRow?)? = null
 
-    /** Whether the floating menu shows, from its first frame until it is gone: what the list then holds back. */
+    /**
+     * Whether a message's actions show, in the floating menu or in their sheet, from their first frame until they are
+     * gone ([HoldListUnderActions]): what the list then holds back.
+     */
     var showsMenu by mutableStateOf(false)
-        private set
 
     /** Gives the focus back to the message whose key opened the menu, once the menu is gone ([clear]). */
     private var returnFocus: (() -> Unit)? = null
@@ -137,14 +140,8 @@ internal class MessageLiftState(
         link = null
     }
 
-    /** The floating menu shows now, until [clear]. */
-    fun opened() {
-        showsMenu = true
-    }
-
     /** The menu is gone: nothing lifted, nothing blurred, and the focus back where a key had it. */
     fun clear() {
-        showsMenu = false
         anchor = null
         visibility = 0f
         takesFocus = false
@@ -174,6 +171,15 @@ internal fun rememberMessageLiftState(): MessageLiftState {
             minWindowHeight = with(density) { minHeight.roundToPx() },
             showsPartMenus = true,
         )
+    }
+}
+
+/** Tells the list under them that a message's actions show, for as long as this does ([MessageLiftState.showsMenu]). */
+@Composable
+internal fun HoldListUnderActions(lift: MessageLiftState) {
+    DisposableEffect(lift) {
+        lift.showsMenu = true
+        onDispose { lift.showsMenu = false }
     }
 }
 
