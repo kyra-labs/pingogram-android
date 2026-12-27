@@ -103,12 +103,18 @@ class MediaFlight {
     var hold by mutableStateOf(MediaFlightHold.None)
 
     /**
-     * Whether a closing media has reached its bubble: from then the bubble draws its own media again under the
-     * flight, so the spring's overshoot uncovers the same picture. Never for a profile picture, which would show
-     * double as it bounces: its place stays empty until the flight rests.
+     * Whether a closing media has reached its bubble once: from then the bubble's own picture flies ([still]) and the
+     * viewer's page draws nothing more, until the flight rests or opens again.
      */
-    var landed by mutableStateOf(false)
+    internal var reached by mutableStateOf(false)
         private set
+
+    /**
+     * Whether the bubble draws its own media again, under the flight: from when a closing media has [reached] it, so
+     * the spring's overshoot uncovers the same picture. Never for a profile picture, which would show double as it
+     * bounces: its place stays empty until the flight rests.
+     */
+    val landed: Boolean get() = reached && !carriesProfile
 
     /** The scrim's alpha: the flight's own, less what the finger's [hold] takes of it. */
     val scrim: Float get() = scrimAlpha.value * hold.scrim
@@ -175,7 +181,7 @@ class MediaFlight {
         val fromRest = fromBubble || phase == MediaFlightPhase.Idle
         this.bubble = bubble
         this.viewer = viewer
-        landed = false
+        reached = false
         hold = MediaFlightHold.None
         phase = MediaFlightPhase.Opening
         untilInterrupted(run) {
@@ -225,6 +231,7 @@ class MediaFlight {
                 if (from == null || to == null) {
                     // Nothing flies: an opening that interrupts this fade leaves from the bubble.
                     progress.snapTo(0f)
+                    bow.snapTo(Offset.Zero)
                 } else {
                     val spring = mediaFlightSpec(specs.spatial, mediaFlightTravel(from, to))
                     val thrown =
@@ -239,13 +246,11 @@ class MediaFlight {
                         } else {
                             hold.thrownTowards(from, to).coerceAtLeast(-maxThrow(spring))
                         }
-                    var reached = false
                     progress.animateTo(0f, spring, progress.velocity + initialVelocity + thrown) {
                         if (value <= 0f && !reached) {
                             // From here the bubble's very picture flies, where it has one: the flight's last frames
-                            // and the bubble, which draws its own again, are the same pixels.
+                            // and the bubble, which draws its own again now or at rest, are the same pixels.
                             reached = true
-                            landed = !carriesProfile
                             away?.let(::originPicture)?.let { still = it }
                         }
                     }
@@ -278,7 +283,7 @@ class MediaFlight {
         scrimAlpha.snapTo(0f)
         phase = MediaFlightPhase.Idle
         hold = MediaFlightHold.None
-        landed = false
+        reached = false
         still = null
     }
 

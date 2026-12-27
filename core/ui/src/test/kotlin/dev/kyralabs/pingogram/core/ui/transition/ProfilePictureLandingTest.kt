@@ -135,6 +135,28 @@ class ProfilePictureLandingTest {
         assertTrue(steps.max() < LARGEST_STEP, "it jumped: ${steps.max()} px")
     }
 
+    @Test
+    fun `when nothing can fly any more a new opening starts at home, not where the bow was`() {
+        val key = MediaFlightKey(USER, PHOTO, MediaFlightPlace.ProfileHeader)
+        var shown = true
+        var start = Rect.Zero
+        flight.away = key
+        run { flight.open({ home.takeIf { shown } }, { viewer }, specs.at(key.place)) }
+        flight.hold = MediaFlightHold(Offset.Zero, 1f, velocity = Offset(SIDEWAYS, 0f))
+        run {
+            launch { flight.close(specs.at(key.place)) }
+            repeat(TURN_AT_FRAME) { yield() }
+            shown = false
+            launch { flight.close(specs.at(key.place)) }
+            repeat(FADES_FOR_FRAMES) { yield() }
+            shown = true
+            assertTrue(flight.frame(into), "the fade has ended already")
+            start = into.visible.toRect()
+        }
+
+        assertEquals(home.picture.center.x, start.center.x, DELTA)
+    }
+
     /** Opens the picture at [place] to rest, then closes it with the finger's [velocity]; [frames] are the close's. */
     private fun close(
         velocity: Offset,
@@ -189,6 +211,7 @@ class ProfilePictureLandingTest {
         const val BOW = 10f
         const val LARGEST_STEP = 40f
         const val TURN_AT_FRAME = 12
+        const val FADES_FOR_FRAMES = 6
         const val USER = 42L
         const val PHOTO = 7L
         val HEADER = MediaFlightEnd(Rect(145f, 60f, 265f, 180f))

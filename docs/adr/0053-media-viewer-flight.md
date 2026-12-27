@@ -306,7 +306,9 @@ differences:
   the picture shrinks by many times a small home's size on that way. A throw is therefore limited by the ratio of the
   two sizes, and the size stops at two thirds of the home's, while the place goes on with the spring.
 - **Its place stays empty until the flight rests.** A bubble draws its media again as soon as the flight reaches it; a
-  round picture that floats free would show double while it bounces.
+  round picture that floats free would show double while it bounces. What flies changes hands at the same moment as a
+  message's (decision 4): from the first arrival the place's own picture flies, through the whole bounce, and the page
+  draws nothing more, so the last frame of the flight and the place are the same pixels.
 - **It passes under no message area** (decision 6). Its page can be open beside a conversation, whose message area would
   hide the picture as it leaves and lands.
 
