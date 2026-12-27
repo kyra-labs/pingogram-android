@@ -15,6 +15,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   meanwhile. It then goes to the first unread message, or stays if you've begun to read or write. Nothing is marked as
   read before that.
 - The menu of a message now says when the message was sent, with the day and the time.
+- A picture you send as a file now has a small preview in its bubble, also a very long screenshot and a photo sent
+  without compression. GIFs are sent as before.
 
 ### Changed
 
