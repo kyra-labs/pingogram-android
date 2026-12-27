@@ -100,6 +100,7 @@ private class LongPressNode(
 
     init {
         delegate(SuspendingPointerInputModifierNode { awaitEachGesture { awaitPress() } })
+        delegate(SuspendingPointerInputModifierNode { awaitEachGesture { awaitBubbleTap(row = this@LongPressNode) } })
     }
 
     private suspend fun AwaitPointerEventScope.awaitPress() {
@@ -192,21 +193,21 @@ private class LongPressNode(
         held = null
     }
 
-    private fun pressedRow(position: Offset): PressedRow = pressedRow(windowY = inWindow(position).y)
-
-    /** This element as it is now in the window, pressed at the height [windowY]. */
-    fun pressedRow(windowY: Float): PressedRow {
+    /** This element as it is now in the window, pressed at [position]. */
+    fun pressedRow(position: Offset): PressedRow {
         val coordinates = requireLayoutCoordinates()
-        return PressedRow(Rect(coordinates.positionInWindow(), coordinates.size.toSize()), at = windowY)
+        return PressedRow(Rect(coordinates.positionInWindow(), coordinates.size.toSize()), at = inWindow(position).y)
     }
 }
 
 private object LongPressKey
 
-/** The row around this node that takes long presses ([onLongPress]), pressed at [position] of this node. */
+/** The row around this node that takes long presses ([onLongPress]). */
+internal fun DelegatableNode.longPressRow(): DelegatableNode? = findNearestAncestor(LongPressKey) as? LongPressNode
+
+/** The row around this node that takes long presses ([onLongPress]), pressed at [position] of that row. */
 internal fun DelegatableNode.rowPressedAt(position: Offset): PressedRow? =
-    (findNearestAncestor(LongPressKey) as? LongPressNode)
-        ?.pressedRow(windowY = requireLayoutCoordinates().localToWindow(position).y)
+    (longPressRow() as? LongPressNode)?.pressedRow(position)
 
 /**
  * A bubble row's gestures: in selection mode ([selecting]) its taps and long presses [toggle] it; otherwise a long

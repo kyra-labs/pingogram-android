@@ -133,6 +133,16 @@ class BubbleTapsTest {
     }
 
     @Test
+    fun `a tap in the message's row above the bubble opens nothing`() {
+        setBubble(doubleTap = false)
+
+        touch { click(Offset(centerX, -ABOVE.toPx() / 2)) }
+        letPass()
+
+        assertEquals(emptyList<ChatEvent>(), events)
+    }
+
+    @Test
     fun `where a double tap does nothing, a tap opens the actions at once`() {
         setBubble(doubleTap = false)
 

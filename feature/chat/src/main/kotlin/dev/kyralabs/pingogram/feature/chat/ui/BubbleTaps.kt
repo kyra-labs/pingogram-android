@@ -1,20 +1,25 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
-import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
-import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
-import androidx.compose.ui.node.DelegatingNode
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.TraversableNode
+import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
+import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.toSize
 import dev.kyralabs.pingogram.core.domain.model.DoubleTapAction
 import dev.kyralabs.pingogram.core.ui.trace.MessageMenuTrace
 import dev.kyralabs.pingogram.feature.chat.ui.effect.EffectEmoji
@@ -30,6 +35,10 @@ import kotlin.time.Duration.Companion.milliseconds
  * ([ActionsOpener.touches]). The bubble shows the press meanwhile ([BubblePress]). A mouse's click opens nothing: its
  * secondary button does. Presses held for the long-press timeout are the row's, and selection mode takes the row's
  * taps before the bubble sees them. No [opener] (the copy the menu lifts), no taps.
+ *
+ * A finger's tap in the empty space beside the bubble ([isBesideMessage]), at its height and no farther from it than a
+ * touch target is wide, counts as one on the bubble, but never as one on what is inside, such as a big emoji. So it is
+ * the row that waits for the taps ([awaitBubbleTap]), as it does for long presses ([onLongPress]).
  *
  * A tap on a big emoji asks for its effect where it can play ([effect]), and opens the actions only without one: where
  * TDLib says so within half a second ([ANSWER_LIMIT]) of the double-tap timeout, with nothing touched since. Later the
@@ -55,24 +64,54 @@ private data class BubbleTapsElement(
     }
 }
 
+private object BubbleTapsKey
+
+/** Waits for a tap in [row], which takes long presses ([onLongPress]), and gives it to its bubble ([bubbleTaps]). */
+internal suspend fun AwaitPointerEventScope.awaitBubbleTap(row: DelegatableNode) {
+    val down = awaitFirstDown()
+    var bubble: BubbleTapsNode? = null
+    row.traverseDescendants(BubbleTapsKey) { node ->
+        bubble = node as BubbleTapsNode
+        TraverseDescendantsAction.CancelTraversal
+    }
+    bubble?.run { awaitTaps(down) }
+}
+
 private class BubbleTapsNode(
     var opener: ActionsOpener,
     var onDoubleTap: (() -> Unit)?,
     var effect: EffectEmoji?,
-) : DelegatingNode() {
-    init {
-        delegate(SuspendingPointerInputModifierNode { awaitEachGesture { awaitTaps() } })
-    }
+) : Modifier.Node(),
+    TraversableNode {
+    override val traverseKey: Any get() = BubbleTapsKey
 
     override fun onDetach() = opener.press.clear()
 
-    private suspend fun AwaitPointerEventScope.awaitTaps() {
-        val down = awaitFirstDown()
+    /** Whether [press], which the row saw, is on the bubble, or in the empty space up to [beside] pixels beside it. */
+    private fun holds(
+        press: PointerInputChange,
+        beside: Float = 0f,
+    ): Boolean {
+        val row = (if (isAttached) longPressRow() else null) ?: return false
+        val at = row.requireLayoutCoordinates().localToWindow(press.position)
+        val bubble = requireLayoutCoordinates().run { Rect(positionInWindow(), size.toSize()) }
+        val around = bubble.copy(left = bubble.left - beside, right = bubble.right + beside)
+        return at in bubble || (at in around && row.isBesideMessage(at))
+    }
+
+    /** Whether a tap that begins with [down] is the bubble's: on it, or a finger's beside it. */
+    private fun AwaitPointerEventScope.takes(down: PointerInputChange): Boolean {
+        val target = viewConfiguration.minimumTouchTargetSize.width
+        return holds(down, beside = if (down.type == PointerType.Mouse) 0f else target.toPx())
+    }
+
+    suspend fun AwaitPointerEventScope.awaitTaps(down: PointerInputChange) {
+        if (!takes(down)) return
         val touch = down.type != PointerType.Mouse
-        if (!awaitShownTap(down, touch)) return
+        val playing = effect?.takeIf { it.takesTaps && holds(down) }
+        if (!awaitShownTap(down, touch, playing)) return
         val tapped = opener
         val open = { if (touch) open(tapped, down.position) }
-        val playing = effect?.takeIf { it.takesTaps }
         if (touch && playing == null) MessageMenuTrace.begin()
         when {
             playing != null -> {
@@ -93,7 +132,7 @@ private class BubbleTapsNode(
         }
     }
 
-    /** Opens [tapped]'s actions for a tap at [place], unless this node shows another message by now, or none. */
+    /** Opens [tapped]'s actions for a tap at [place] of the row, unless this shows another message by now, or none. */
     private fun open(
         tapped: ActionsOpener,
         place: Offset,
@@ -102,10 +141,14 @@ private class BubbleTapsNode(
         if (showsIt) tapped.tap(rowPressedAt(place)) else tapped.forget()
     }
 
-    /** Whether the press that began with [down] is a tap; the bubble shows it where it is a [touch]. */
+    /**
+     * Whether the press that began with [down] is a tap; the bubble shows it where it is a [touch], also while a tap on
+     * [playing], or one that may become a double tap, waits for what follows.
+     */
     private suspend fun AwaitPointerEventScope.awaitShownTap(
         down: PointerInputChange,
         touch: Boolean,
+        playing: EffectEmoji?,
     ): Boolean {
         val press = opener.press.takeIf { touch }
         press?.down(coroutineScope)
@@ -113,7 +156,7 @@ private class BubbleTapsNode(
         try {
             tapped = awaitTapUp(down)
         } finally {
-            if (isAttached) press?.up(coroutineScope, tapped, waits = onDoubleTap != null || effect?.takesTaps == true)
+            if (isAttached) press?.up(coroutineScope, tapped, waits = onDoubleTap != null || playing != null)
         }
         return tapped
     }
@@ -127,8 +170,9 @@ private class BubbleTapsNode(
         playing: EffectEmoji,
         open: () -> Unit,
     ) {
+        val onEmoji: (PointerInputChange) -> Boolean = { holds(it) }
         var previous = playing.tap()
-        var next = awaitQuickTap()
+        var next = awaitQuickTap(onEmoji)
         while (next == QuickTap.Tap) {
             val tap = playing.tap()
             val first = previous
@@ -139,9 +183,9 @@ private class BubbleTapsNode(
                 playing.effects.ifNone(first, tap) { doubleTap?.invoke() }
                 previous = null
             }
-            next = awaitQuickTap()
+            next = awaitQuickTap(onEmoji)
         }
-        if (next == QuickTap.None) previous?.let { openWithout(it, open) }
+        if (next == QuickTap.None && isAttached) previous?.let { openWithout(it, open) }
     }
 
     /**
@@ -177,8 +221,13 @@ private class BubbleTapsNode(
         return next
     }
 
-    /** What follows a tap within the double-tap timeout, on this bubble or anywhere else on the page. */
-    private suspend fun AwaitPointerEventScope.awaitQuickTap(): QuickTap {
+    /**
+     * What follows a tap within the double-tap timeout: a press that [isHere], which is on or beside this bubble if not
+     * said otherwise, or one anywhere else on the page.
+     */
+    private suspend fun AwaitPointerEventScope.awaitQuickTap(
+        isHere: (PointerInputChange) -> Boolean = { takes(it) },
+    ): QuickTap {
         val touches = opener.touches
         val down =
             withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) { awaitFirstDown(requireUnconsumed = false) }
@@ -187,7 +236,7 @@ private class BubbleTapsNode(
         return when {
             opener.touches > touches + here -> QuickTap.Other
             down == null -> QuickTap.None
-            !down.isConsumed && awaitTapUp(down) -> QuickTap.Tap
+            !down.isConsumed && isHere(down) && awaitTapUp(down) -> QuickTap.Tap
             else -> QuickTap.Other
         }
     }
