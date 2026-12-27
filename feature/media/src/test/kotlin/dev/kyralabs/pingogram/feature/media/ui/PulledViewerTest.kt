@@ -22,6 +22,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomBounds
 import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomState
 import dev.kyralabs.pingogram.feature.media.ui.zoom.detectZoomGestures
@@ -90,6 +92,12 @@ class PulledViewerTest {
     private fun TouchInjectionScope.pull(way: Offset) {
         down(start)
         repeat(STEPS) { moveBy(way * height.toFloat() / STEPS.toFloat(), delayMillis = STEP_MILLIS) }
+    }
+
+    /** Moves the finger down by [heights] of the page, as quick as a fling. */
+    private fun TouchInjectionScope.pullQuickly(heights: Float) {
+        down(start)
+        repeat(STEPS) { moveBy(Offset(0f, height * heights / STEPS), delayMillis = QUICK_STEP_MILLIS) }
     }
 
     private fun assertNotPulled() {
@@ -189,6 +197,56 @@ class PulledViewerTest {
     }
 
     @Test
+    fun `a short, quick pull closes as the finger lets go, but not once it has rested`() {
+        composeRule.onRoot().performTouchInput {
+            pullQuickly(SHORT)
+            advanceEventTime(REST_MILLIS)
+            up()
+        }
+        composeRule.waitForIdle()
+        assertNotPulled()
+
+        composeRule.onRoot().performTouchInput {
+            pullQuickly(SHORT)
+            up()
+        }
+        composeRule.waitForIdle()
+        assertEquals(1, closed)
+    }
+
+    @Test
+    fun `a far, quick pull that rests before it lets go closes without a throw`() {
+        val flight = MediaFlight().apply { away = MediaFlightKey(chatId = 1, mediaId = 1) }
+        composeRule.onRoot().performTouchInput {
+            dismiss.flight = DismissFlight(flight, height.toFloat(), backShift = 0f)
+            pullQuickly(0.3f)
+            advanceEventTime(REST_MILLIS)
+            up()
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(1, closed)
+        assertEquals(Offset.Zero, flight.hold.velocity)
+    }
+
+    @Test
+    fun `a second finger that ends the pull after a rest does not throw the photo either`() {
+        composeRule.onRoot().performTouchInput { pullQuickly(SHORT) }
+        val held = dismiss.dragged.y
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onRoot().performTouchInput {
+            advanceEventTime(REST_MILLIS)
+            down(1, start + Offset(width * 0.1f, 0f))
+        }
+
+        repeat(STEPS) {
+            composeRule.mainClock.advanceTimeByFrame()
+            assertTrue("thrown to ${dismiss.dragged.y} from $held", dismiss.dragged.y <= held)
+        }
+        assertTrue("does not spring back", dismiss.dragged.y < held)
+    }
+
+    @Test
     fun `a photo that is deleted while it is held does not leave the next one where it was`() {
         composeRule.onRoot().performTouchInput { pull(Offset(0f, 0.3f)) }
         assertTrue(dismiss.dragged.y > 0f)
@@ -212,5 +270,10 @@ class PulledViewerTest {
         const val STEPS = 10
         const val STEP_MILLIS = 60L
         const val SWIPE_MILLIS = 120L
+        const val QUICK_STEP_MILLIS = 4L
+        const val REST_MILLIS = 500L
+
+        /** A pull too short to close the viewer unless it is a fling, in heights of the page. */
+        const val SHORT = 0.08f
     }
 }
