@@ -18,6 +18,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -43,7 +44,7 @@ import kotlinx.coroutines.launch
  *   where there are some), unpinning where every one is pinned,
  *   reporting and deleting where TDLib allows it for every one of them (`getMessageProperties`, asked for all at
  *   once, from memory; `REQUIREMENTS.md` FR-X14). While TDLib answers for a changed selection, the toolbar keeps
- *   what it offered.
+ *   what it offered; so it does while a finger slides, until it rests or is up: only then TDLib is asked again.
  * - **Acting** ([perform]) asks TDLib again, as the properties change with time, and runs the action on the selected
  *   messages, oldest first, only if it is still allowed for all of them; else a snackbar says it is not available.
  *
@@ -83,18 +84,24 @@ internal class ChatSelection(
     fun state(history: Flow<ChatHistory>): Flow<MessageSelection?> =
         flow {
             var offered: ImmutableList<MessageAction> = persistentListOf()
+            var offeredFor: List<Message> = emptyList()
             val selection =
                 combine(ids, history, slide.state) { ids, history, slide -> selectedIn(history, ids.toSet()) to slide }
                     .distinctUntilChanged()
                     .transformLatest { (messages, slide) ->
                         if (messages.isEmpty()) {
                             offered = persistentListOf()
+                            offeredFor = messages
                             emit(null)
                         } else {
                             val messageIds = messages.map { it.id }.toImmutableSet()
                             emit(MessageSelection(messageIds, offered, slide.isFull))
-                            offered = actionsFor(messages, reportsFailure = false)?.first ?: persistentListOf()
-                            emit(MessageSelection(messageIds, offered, slide.isFull))
+                            if (messages != offeredFor) {
+                                if (slide.isActive && offeredFor.isNotEmpty()) delay(REST_MILLIS)
+                                offered = actionsFor(messages, reportsFailure = false)?.first ?: persistentListOf()
+                                offeredFor = messages
+                                emit(MessageSelection(messageIds, offered, slide.isFull))
+                            }
                         }
                     }
             emitAll(selection)
@@ -251,6 +258,9 @@ internal class ChatSelection(
     internal companion object {
         /** The selected message ids, which survive process death. */
         const val KEY_SELECTION = "chat.selection"
+
+        /** A finger that has passed no message for this long rests. */
+        const val REST_MILLIS = 300L
     }
 }
 

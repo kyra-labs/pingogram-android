@@ -229,6 +229,29 @@ class ChatSelectionTest : ChatViewModelHarness() {
             }
 
         @Test
+        fun `while a finger slides, TDLib is asked only once it rests or is up, and the count follows at once`() =
+            runViewModelTest {
+                val viewModel = conversation(extra = many())
+                send(viewModel, SelectionEvent.Slide(listOf(6)))
+                val offered = viewModel.selection!!.actions
+                assertTrue(offered.isNotEmpty())
+                messageActions.propertyRequests.clear()
+
+                (7L..20L).forEach { last -> send(viewModel, SelectionEvent.Slide((6L..last).toList())) }
+                assertEquals((6L..20L).toSet(), viewModel.selectedIds)
+                assertEquals(offered, viewModel.selection!!.actions)
+                assertEquals(emptyList<Long>(), messageActions.propertyRequests)
+
+                testScheduler.advanceTimeBy(ChatSelection.REST_MILLIS + 1)
+                assertEquals((6L..20L).toList(), messageActions.propertyRequests)
+                send(viewModel, SelectionEvent.SlideEnd)
+                assertEquals(15, messageActions.propertyRequests.size, "nothing new")
+
+                send(viewModel, SelectionEvent.Slide(listOf(30, 31)), SelectionEvent.SlideEnd)
+                assertEquals(15 + 17, messageActions.propertyRequests.size, "up, all at once")
+            }
+
+        @Test
         fun `deselecting the last message ends selection mode`() =
             runViewModelTest {
                 val viewModel = selecting(2)
