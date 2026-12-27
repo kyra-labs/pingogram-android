@@ -189,15 +189,16 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   pin, delete (for me / for all), select, report, save to downloads, react. The menu says when the message was sent,
   with the day and the time (owner decision 2026-12-27). The message's text can be copied, selected and quoted from
   a selection only where TDLib lets the message be saved (`can_be_saved`; owner decision 2026-12-27). There, holding
-  a code block copies it whole, without the menu, and holding other text or a caption selects the word under the
-  finger in the conversation itself, to copy or quote (owner decision 2026-12-27). While the menu is open, new
-  messages neither move the conversation nor count as read, nor does a sponsored message count as viewed (owner
-  decision 2026-12-27). While the menu of a message taller than the screen is open, the conversation scrolls with
-  the message, and closing the menu leaves the user where they scrolled to (owner decision 2026-12-27). Forwarding,
-  and sharing into several chats, checks each picked chat's slow mode when Send is tapped: while a group would
-  refuse what goes (the user's wait still runs, or more than one message would go, a comment counting as one and an
-  album as one), nothing is sent to anyone and the sheet says which chat and why. Where the slow mode cannot be read
-  in time, it is sent and Telegram's own refusal shows on the message.
+  a code block copies it whole, without the menu (a rich message's code is held like the rest of that message), and
+  holding other text or a caption selects the word under the finger in the conversation itself, to copy or quote
+  (owner decision 2026-12-27). While the actions are open, in the menu or in the bottom sheet, new messages neither
+  move the conversation nor count as read, nor does a sponsored message count as viewed (owner decision 2026-12-27).
+  While the menu of a message taller than the screen is open, the conversation scrolls with the message, and closing
+  the menu leaves the user where they scrolled to (owner decision 2026-12-27). Forwarding, and sharing into several
+  chats, checks each picked chat's slow mode when Send is tapped: while a group would refuse what goes (the user's
+  wait still runs, or more than one message would go, a comment counting as one and an album as one), nothing is
+  sent to anyone and the sheet says which chat and why. Where the slow mode cannot be read in time, it is sent and
+  Telegram's own refusal shows on the message.
 - FR-C7 Must: Reactions picker (quick row + full grid) with Expressive spring animations.
 - FR-C8 Must: Chat header → profile; typing/online status; muted state; call buttons (later).
 - FR-C9 Should: Threads / comments, topics in forums, pinned messages bar with cycling. A thread never read opens at its
@@ -374,7 +375,7 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
 - FR-X15 Should: **What a double tap does** (owner decision 2026-11-23). Settings → Chats → Messages → "Double-tap
   to react": on others' messages and on the user's own, each React (the default), Reply or Nothing; the switches
   saved before read as React or Nothing. A single tap opens the message's actions (FR-C6), once no second tap can
-  follow (owner decision 2026-12-27).
+  follow (owner decision 2026-12-27) and unless something else on the page was touched meanwhile.
 - FR-X16 Should: **Drafts** (owner decision 2026-11-23). One page, opened from a chip in the Chats tab's header
   (owner decision 2026-12-21) that shows while a chat has a draft, listing every main or archived chat with a message the user started and has
   not sent, newest draft first, as the chat list previews it (a draft that is only a reply is left out); a tap opens
@@ -509,10 +510,11 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   that the user is watching, unless "Send typing status" is off (FR-X17). An effect whose file takes longer than 2
   seconds does not play. Quick taps each play one, at most three at once: a tap beyond them does nothing and is not
   sent. Without an effect, the emoji plays its own animation once more if it rests, and taps work as on any message
-  (FR-C6, FR-X15); once an emoji has had an effect, its taps only play effects. Screen readers offer "Play effect".
-  With reduced motion, or while power saving holds stickers still, no tap is sent and nothing plays; nor does
-  anything while the app is locked, the window has no focus, messages are being selected, or a menu, sheet or the
-  media viewer covers the chat.
+  (FR-C6, FR-X15), a single one opening the actions only if TDLib's answer comes within half a second of the double
+  tap's wait; once an emoji has had an effect, its taps only play effects. Screen readers offer "Play effect". With
+  reduced motion, or while power saving holds stickers still, no tap is sent and nothing plays; nor does anything
+  while the app is locked, the window has no focus, messages are being selected, or a menu, sheet or the media
+  viewer covers the chat.
 
 ## 6. Non-functional requirements
 

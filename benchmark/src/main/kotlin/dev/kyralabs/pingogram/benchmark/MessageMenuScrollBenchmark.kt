@@ -21,7 +21,7 @@ class MessageMenuScrollBenchmark {
     @get:Rule
     val rule = MacrobenchmarkRule()
 
-    /** How the text sent starts, or null before it is sent. */
+    /** How the text starts, set right before it is sent, or null before that. */
     private var sent: String? = null
 
     @Test
@@ -47,11 +47,19 @@ class MessageMenuScrollBenchmark {
             iterations = ITERATIONS,
             setupBlock = {
                 openChat()
-                openMessageActions(sent ?: sendLongText().also { sent = it })
+                openMessageActions(sent ?: sendText())
             },
         ) {
             scrollUnderMessageActions()
         }
+    }
+
+    /** Sends the text, known to [deleteText] before it goes out: a run that fails right after still deletes it. */
+    private fun MacrobenchmarkScope.sendText(): String {
+        val text = typeLongText()
+        sent = text
+        sendTyped(text)
+        return text
     }
 
     private fun MacrobenchmarkScope.openChat() {

@@ -24,7 +24,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import dev.kyralabs.pingogram.feature.chat.R
-import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.first
 
 /**
@@ -37,6 +36,9 @@ internal class MessageTextSelection {
     /** The text with the selection, by the holder of its layout; null while nothing is selected. */
     private var text by mutableStateOf<TextLayoutHolder?>(null)
     private var selected = TextRange.Zero
+
+    /** Where in its text the selection began. */
+    val beganAt: Int get() = selected.start
 
     /** What the platform shows and the user changes; a new one for each text. */
     var state = SelectionState()
@@ -70,11 +72,14 @@ internal class MessageTextSelection {
         if (state === shown) end()
     }
 
-    /** Selects once the text is laid out in its container, and ends as the platform or the user clears it. */
+    /**
+     * Selects once the text is laid out in its container, and ends as the platform or the user clears it, at
+     * once where nothing could be selected: the next tap is the message's again.
+     */
     suspend fun follow(shown: SelectionState) {
         withFrameNanos {}
         shown.select(selected)
-        snapshotFlow { shown.selectedTexts.all { it.isEmpty() } }.dropWhile { it }.first { it }
+        snapshotFlow { shown.selectedTexts.all { it.isEmpty() } }.first { it }
         end(shown)
     }
 }
@@ -99,7 +104,7 @@ internal fun SelectedMessageText(
         if (canQuote) {
             Modifier.quotes(state, quoteLabel) { selected ->
                 selection.end()
-                onEvent(ReplyEvent.Quote(messageId, selected))
+                onEvent(ReplyEvent.Quote(messageId, selected, at = selection.beganAt))
             }
         } else {
             Modifier
