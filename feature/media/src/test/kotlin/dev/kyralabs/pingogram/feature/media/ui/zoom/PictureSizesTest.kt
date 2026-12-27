@@ -1,9 +1,9 @@
 package dev.kyralabs.pingogram.feature.media.ui.zoom
 
 import android.graphics.Bitmap
-import android.media.ExifInterface
 import androidx.compose.ui.unit.IntSize
 import androidx.core.graphics.createBitmap
+import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -183,10 +184,72 @@ class PictureSizesTest {
     }
 
     @Test
+    fun `a damaged file is not turned, read by the real reader`() {
+        val unturned = setOf(ExifInterface.ORIENTATION_UNDEFINED, ExifInterface.ORIENTATION_NORMAL)
+        val jpeg = picture(400, 300, Bitmap.CompressFormat.JPEG).readBytes()
+        val heif = byteArrayOf(0, 0, 0, 24) + "ftypheic".toByteArray() + ByteArray(4) + "mif1heic".toByteArray()
+        val damaged =
+            mapOf(
+                "cut.jpg" to jpeg.copyOf(jpeg.size / 3),
+                "noise.jpg" to jpeg.copyOf(2) + ByteArray(600) { (it * 31).toByte() },
+                "cut.heic" to heif + ByteArray(40) { 0x7F },
+                "empty.webp" to ByteArray(0),
+            )
+
+        damaged.forEach { (name, bytes) ->
+            val path = File(folder.root, name).apply { writeBytes(bytes) }.path
+            TURNED.forEach { type ->
+                val turned = shownOrientation(type) { readExifOrientation(path) }
+
+                assertTrue("$name as $type: $turned", turned in unturned)
+                assertEquals(IntSize(400, 300), orientedSize(400, 300, turned))
+            }
+            readPictureSize(path)
+        }
+        val missing = shownOrientation("image/jpeg") { readExifOrientation("/none.jpg") }
+        assertEquals(ExifInterface.ORIENTATION_NORMAL, missing)
+    }
+
+    @Test
     fun `the size is turned as the orientation reader says`() {
-        val path = picture(400, 300, Bitmap.CompressFormat.PNG).path
+        val path = picture(400, 300, Bitmap.CompressFormat.JPEG).path
 
         assertEquals(IntSize(300, 400), readPictureSize(path) { ExifInterface.ORIENTATION_ROTATE_90 })
+        assertEquals(
+            ExifInterface.ORIENTATION_ROTATE_90,
+            readPictureOrientation(path) { ExifInterface.ORIENTATION_ROTATE_90 },
+        )
+    }
+
+    @Test
+    fun `a PNG is never turned, and its orientation is not read`() {
+        val path = picture(400, 300, Bitmap.CompressFormat.PNG).path
+        var asked = 0
+        val quarterTurn = { _: String -> ExifInterface.ORIENTATION_ROTATE_90.also { asked++ } }
+
+        assertEquals(IntSize(400, 300), readPictureSize(path, quarterTurn))
+        assertEquals(ExifInterface.ORIENTATION_NORMAL, readPictureOrientation(path, quarterTurn))
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun `only the formats the image loader turns are turned`() {
+        val kept = listOf("image/png", "image/gif", "image/bmp", "image/x-ms-bmp", null)
+
+        TURNED.forEach {
+            assertEquals(
+                it,
+                ExifInterface.ORIENTATION_ROTATE_90,
+                shownOrientation(it) { ExifInterface.ORIENTATION_ROTATE_90 },
+            )
+        }
+        kept.forEach {
+            assertEquals(
+                it,
+                ExifInterface.ORIENTATION_NORMAL,
+                shownOrientation(it) { ExifInterface.ORIENTATION_ROTATE_90 },
+            )
+        }
     }
 
     /** Holds what it is given until [runAll], so a test sees what waits for it. */
@@ -208,5 +271,6 @@ class PictureSizesTest {
     private companion object {
         const val PATH = "picture"
         const val FILE = 9
+        val TURNED = listOf("image/jpeg", "image/webp", "image/heic", "image/heif")
     }
 }

@@ -147,6 +147,29 @@ class TdlibMessageRepositoryPrefetchTest {
         }
 
     @Test
+    fun `one that ends while the chat is open leaves the messages on screen`() =
+        runTest {
+            serveChat(count = 1_000)
+            val repository = repository()
+            repository.loadNewest(CHAT)
+            var shown = repository.snapshot()
+            val before = shown
+            backgroundScope.launch { repository.history(CHAT).collect { shown = it } }
+            val held = CompletableDeferred<Unit>()
+            serveChat(count = 1_000, unread = 500, lastRead = 500, held = held)
+
+            val prefetch = async { repository.prefetchOpening(CHAT) }
+            runCurrent()
+            held.complete(Unit)
+            prefetch.await()
+            runCurrent()
+
+            assertTrue(historyRequests().any { it.fromMessageId == 500L })
+            assertEquals(before.messages, shown.messages)
+            assertEquals(before.windowId, shown.windowId)
+        }
+
+    @Test
     fun `cancelled mid-read, the window stays as it was and a later open loads it`() =
         runTest {
             val held = CompletableDeferred<Unit>()
