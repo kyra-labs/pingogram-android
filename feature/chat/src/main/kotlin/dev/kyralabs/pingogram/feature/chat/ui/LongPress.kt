@@ -294,6 +294,11 @@ internal class ActionsOpener(
         show(row, takesFocus, returnFocus)
     }
 
+    /** A tap that opens the actions unless a second one follows: asks for what they show, or no longer does. */
+    fun prepare() = onEvent(ChatEvent.PrepareMessageActions(messageId))
+
+    fun forget() = onEvent(ChatEvent.ForgetMessageActions(messageId))
+
     /** A tap on the bubble of [row]: opens the actions as a long press does, without its haptic. */
     fun tap(row: PressedRow?) = show(row, takesFocus = false, returnFocus = null)
 

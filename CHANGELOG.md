@@ -29,6 +29,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - With a screen reader, a message's actions now open the links in its text.
 - While the menu of a long message is open, you can scroll the chat with it to read on, also beside the message, which
   fades out where it goes on. Closing the menu leaves you where you scrolled to.
+- A message's menu opens sooner after a tap.
 
 ### Fixed
 

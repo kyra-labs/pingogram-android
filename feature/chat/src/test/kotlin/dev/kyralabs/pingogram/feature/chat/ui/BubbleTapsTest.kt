@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
@@ -61,12 +64,15 @@ class BubbleTapsTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>(effectContext = durationScale)
 
     private val events = mutableListOf<ChatEvent>()
+
+    /** What asked for the actions ahead, or dropped them: nothing the user sees. */
+    private val ahead = mutableListOf<ChatEvent>()
     private val haptics = mutableListOf<HapticFeedbackType>()
     private val lift = MessageLiftState()
     private val opener =
         ActionsOpener(
             messageId = MESSAGE,
-            onEvent = { events += it },
+            onEvent = { if (it in listOf(prepared, forgotten)) ahead += it else events += it },
             haptics =
                 object : HapticFeedback {
                     override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
@@ -80,15 +86,20 @@ class BubbleTapsTest {
     private var inside = 0
 
     private val opened = listOf<ChatEvent>(ChatEvent.ShowMessageActions(MESSAGE))
+    private val prepared get() = ChatEvent.PrepareMessageActions(MESSAGE)
+    private val forgotten get() = ChatEvent.ForgetMessageActions(MESSAGE)
+    private var showsBubble by mutableStateOf(true)
 
     /** A bubble with something of its own to tap in its corner, below the top of its row, and the page's rest below. */
     private fun setBubble(doubleTap: Boolean) {
         val onDoubleTap: (() -> Unit)? = if (doubleTap) ({ doubleTaps++ }) else null
         composeRule.setContent {
             Column(Modifier.countTouches(lift.touches)) {
-                Box(Modifier.onLongPress(opener, opener.onSecondaryClick).padding(top = ABOVE)) {
-                    Box(Modifier.size(BUBBLE_SIZE).testTag(BUBBLE).bubbleTaps(opener, onDoubleTap)) {
-                        Box(Modifier.size(INSIDE_SIZE).testTag(INSIDE).clickable { inside++ })
+                if (showsBubble) {
+                    Box(Modifier.onLongPress(opener, opener.onSecondaryClick).padding(top = ABOVE)) {
+                        Box(Modifier.size(BUBBLE_SIZE).testTag(BUBBLE).bubbleTaps(opener, onDoubleTap)) {
+                            Box(Modifier.size(INSIDE_SIZE).testTag(INSIDE).clickable { inside++ })
+                        }
                     }
                 }
                 Box(Modifier.size(BUBBLE_SIZE).testTag(ELSEWHERE))
@@ -129,6 +140,59 @@ class BubbleTapsTest {
         composeRule.mainClock.advanceTimeByFrame()
 
         assertEquals(opened, events)
+        assertEquals(emptyList<ChatEvent>(), ahead)
+    }
+
+    @Test
+    fun `what the actions show is asked for as the finger lifts, before the wait for a second tap`() {
+        setBubble(doubleTap = true)
+
+        touch { down(center) }
+        letPass(DOUBLE_TAP_MILLIS / 2)
+        assertEquals(emptyList<ChatEvent>(), ahead)
+        touch { up() }
+        assertEquals(listOf<ChatEvent>(prepared), ahead)
+        assertEquals(emptyList<ChatEvent>(), events)
+        letPass(SETTLE_MILLIS)
+
+        assertEquals(listOf<ChatEvent>(prepared), ahead)
+        assertEquals(opened, events)
+    }
+
+    @Test
+    fun `a second tap, a scroll and a press elsewhere drop what was asked for`() {
+        setBubble(doubleTap = true)
+        val dropped = listOf(prepared, forgotten)
+
+        touch { doubleClick() }
+        assertEquals(dropped, ahead)
+        letPass(SETTLE_MILLIS)
+
+        touch {
+            click()
+            advanceEventTime(DOUBLE_TAP_MILLIS / 2)
+            swipeRight()
+        }
+        assertEquals(dropped + dropped, ahead)
+        letPass(SETTLE_MILLIS)
+
+        touch { click() }
+        composeRule.onNodeWithTag(ELSEWHERE).performTouchInput { down(center) }
+        letPass(SETTLE_MILLIS)
+        assertEquals(dropped + dropped + dropped, ahead)
+        assertEquals(emptyList<ChatEvent>(), events)
+    }
+
+    @Test
+    fun `a bubble that leaves the page during the wait drops what was asked for`() {
+        setBubble(doubleTap = true)
+
+        touch { click() }
+        showsBubble = false
+        letPass(SETTLE_MILLIS)
+
+        assertEquals(listOf(prepared, forgotten), ahead)
+        assertEquals(emptyList<ChatEvent>(), events)
     }
 
     @Test

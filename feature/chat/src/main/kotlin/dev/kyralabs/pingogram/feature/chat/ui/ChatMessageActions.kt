@@ -33,6 +33,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -110,62 +111,83 @@ internal class ChatMessageActions(
     /** The delete confirmation shown; null while none is. */
     val deleteDialog: StateFlow<DeleteMessagesDialog?> = mutableDeleteDialog.asStateFlow()
 
-    /** The sheet being prepared, which a new long press replaces. */
-    private var opening: Job? = null
+    /** The sheet being prepared, or shown and still joined by late answers; a new one replaces it. */
+    private var opening: Opening? = null
 
     /**
      * Opens the actions sheet of message [messageId] once TDLib told what it allows, at its reactions picker if
      * [showsPicker] and the sheet has one, with "Add to calendar" and "Open in maps" for what the device finds in its
      * text ([findInText], asked only now, beside TDLib); then asks for the pictures of the custom emoji it shows. The
      * sheet does not wait for the device's classifier, which can take a while, nor for the language detection that
-     * "Translate" needs: what they find joins the open sheet once found.
+     * "Translate" needs: what they find joins the open sheet once found. What a tap already asked for ([prepare]) is
+     * not asked again.
      */
     fun show(
         messageId: Long,
         showsPicker: Boolean = false,
     ) {
-        opening?.cancel()
-        opening =
-            scope.launch {
-                val context = current() ?: return@launch
-                val message = context.history.messages.findById(messageId) ?: return@launch
-                val reactionsMessage = context.reactionsMessageOf(message)
-                val reactions = async { repository.availableReactions(chatId, reactionsMessage.id) }
-                val translate = async { translationAction(message) }
-                val found = async { findInText(message) }
-                when (val properties = repository.properties(chatId, messageId)) {
-                    is Outcome.Failure -> {
-                        reactions.cancel()
-                        translate.cancel()
-                        found.cancel()
-                        onEffect(ChatEffect.ShowError(properties.error))
-                    }
+        if (opening?.isPreparing(messageId) != true) prepare(messageId)
+        opening?.showsPicker?.complete(showsPicker)
+    }
 
-                    is Outcome.Success -> {
-                        val available = reactions.await().getOrNull() ?: NO_REACTIONS
-                        val quick = reactionOptions(available.top.take(MAX_QUICK_REACTIONS), reactionsMessage)
-                        val picker = reactionPicker(available, quick.size, reactionsMessage)
-                        val actions = context.actionsOf(message, properties.value, inThread)
-                        // What needs no detection ("Show original", a summary's actions) is usually in by now.
-                        val translation = if (translate.isCompleted) translate.await() else emptyList()
-                        val sheet =
-                            MessageActionsSheet(
-                                messageId = messageId,
-                                reactionsMessageId = reactionsMessage.id,
-                                reactions = quick,
-                                actions = sheetActions(actions, translation, TextFindings.None),
-                                picker = picker,
-                                showsPicker = showsPicker && picker != null,
-                                findings = TextFindings.None,
-                                canCopyText = properties.value.canBeSaved,
-                                sentAt = sentAt(message),
-                            )
-                        mutableSheet.value = sheet
-                        launch { loadCustomEmojiPictures(sheet) }
-                        joinLater(sheet, actions, translation, translate, found)
-                    }
-                }
+    /** Asks for what the actions sheet of message [messageId] needs, without showing anything until [show]. */
+    fun prepare(messageId: Long) {
+        opening?.job?.cancel()
+        val showsPicker = CompletableDeferred<Boolean>()
+        opening = Opening(messageId, showsPicker, scope.launch { open(messageId, showsPicker) })
+    }
+
+    /** Drops what [prepare] asked for message [messageId], if its sheet was not shown since. */
+    fun forget(messageId: Long) {
+        opening?.takeIf { it.isPreparing(messageId) }?.job?.cancel()
+    }
+
+    /** Asks TDLib and the device about message [messageId] at once, and shows its sheet when [shows] says so. */
+    private suspend fun CoroutineScope.open(
+        messageId: Long,
+        shows: Deferred<Boolean>,
+    ) {
+        val context = current() ?: return
+        val message = context.history.messages.findById(messageId) ?: return
+        val reactionsMessage = context.reactionsMessageOf(message)
+        val reactions = async { repository.availableReactions(chatId, reactionsMessage.id) }
+        val translate = async { translationAction(message) }
+        val found = async { findInText(message) }
+        val properties = repository.properties(chatId, messageId)
+        val showsPicker = shows.await()
+        when (properties) {
+            is Outcome.Failure -> {
+                reactions.cancel()
+                translate.cancel()
+                found.cancel()
+                onEffect(ChatEffect.ShowError(properties.error))
             }
+
+            is Outcome.Success -> {
+                val available = reactions.await().getOrNull() ?: NO_REACTIONS
+                val quick = reactionOptions(available.top.take(MAX_QUICK_REACTIONS), reactionsMessage)
+                val picker = reactionPicker(available, quick.size, reactionsMessage)
+                val actions = context.actionsOf(message, properties.value, inThread)
+                // What answered by now shows from the start: "Translate" too, after a tap's wait for a second one.
+                val translation = if (translate.isCompleted) translate.await() else emptyList()
+                val findings = if (found.isCompleted) found.await() else TextFindings.None
+                val sheet =
+                    MessageActionsSheet(
+                        messageId = messageId,
+                        reactionsMessageId = reactionsMessage.id,
+                        reactions = quick,
+                        actions = sheetActions(actions, translation, findings),
+                        picker = picker,
+                        showsPicker = showsPicker && picker != null,
+                        findings = findings,
+                        canCopyText = properties.value.canBeSaved,
+                        sentAt = sentAt(message),
+                    )
+                mutableSheet.value = sheet
+                launch { loadCustomEmojiPictures(sheet) }
+                joinLater(sheet, actions, translation, translate, found)
+            }
+        }
     }
 
     /**
@@ -199,7 +221,7 @@ internal class ChatMessageActions(
         }
         launch {
             val answered = found.await()
-            if (answered.actions.isNotEmpty()) {
+            if (answered != findings && answered.actions.isNotEmpty()) {
                 findings = answered
                 join()
             }
@@ -212,7 +234,7 @@ internal class ChatMessageActions(
     }
 
     fun dismiss() {
-        opening?.cancel()
+        opening?.job?.cancel()
         mutableSheet.value = null
     }
 
@@ -557,6 +579,19 @@ internal class ChatMessageActions(
         /** The longest calendar event title taken from a message's first line. */
         const val MAX_EVENT_TITLE = 100
     }
+}
+
+/**
+ * The actions sheet of message [messageId], whose answers [job] asks for: it shows once [showsPicker] tells whether at
+ * its reactions picker.
+ */
+private class Opening(
+    private val messageId: Long,
+    val showsPicker: CompletableDeferred<Boolean>,
+    val job: Job,
+) {
+    /** Whether it is that of message [id] and not to be shown yet. */
+    fun isPreparing(id: Long): Boolean = messageId == id && job.isActive && !showsPicker.isCompleted
 }
 
 /** The custom emoji [this] shows: in its quick row, in its picker and on its message. */
