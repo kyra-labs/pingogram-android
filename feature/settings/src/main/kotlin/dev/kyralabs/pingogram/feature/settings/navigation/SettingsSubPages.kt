@@ -21,6 +21,7 @@ import dev.kyralabs.pingogram.core.navigation.OpenSourceLicensesRoute
 import dev.kyralabs.pingogram.core.navigation.PasscodeLockRoute
 import dev.kyralabs.pingogram.core.navigation.PasskeysRoute
 import dev.kyralabs.pingogram.core.navigation.PersonalChannelRoute
+import dev.kyralabs.pingogram.core.navigation.PrivacyScreenRoute
 import dev.kyralabs.pingogram.core.navigation.PrivacySettingRoute
 import dev.kyralabs.pingogram.core.navigation.ProfileColorRoute
 import dev.kyralabs.pingogram.core.navigation.ProxiesRoute
@@ -52,6 +53,7 @@ internal val SettingsSubPage.route: Any
             SettingsSubPage.Transcription -> TranscriptionSettingsRoute
             SettingsSubPage.RaiseToListen -> RaiseToListenRoute
             SettingsSubPage.FolderTabs -> FolderTabsRoute
+            SettingsSubPage.PrivacyScreen -> PrivacyScreenRoute
             SettingsSubPage.TrendingStickers -> StickerSetListRoute(archived = false, emoji = false)
             SettingsSubPage.ArchivedStickers -> StickerSetListRoute(archived = true, emoji = false)
             SettingsSubPage.CustomEmoji -> StickersRoute(emoji = true)

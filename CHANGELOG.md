@@ -16,6 +16,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - When a chat with unread messages takes more than two seconds to load, it shows the newest messages on your phone
   meanwhile. It then goes to the first unread message, or stays if you've begun to read or write. Nothing is marked as
   read before that.
+- A tap on the picture in someone's profile, or on one of their photos below it, opens it in full screen. There you can
+  swipe through all of their photos, zoom, save and share.
 - A profile picture in full screen follows your finger in every direction when you pull it up or down, getting smaller
   and rounder. Let go far enough out, and it closes; otherwise it springs back.
 - The menu of a message now says when the message was sent, with the day and the time.
@@ -29,6 +31,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Swipe actions in Settings shows on a drawn chat what a swipe to each side does.
 - Double-tap to react in Settings shows on a drawn message what a double tap does.
 - Compact chat list and Message previews in Settings show what they change on a drawn chat list and notification.
+- Privacy screen has a page of its own in Settings → Privacy and security, with two sample messages that show what
+  it covers. Its switch on the Privacy and security page works as before.
 
 ### Changed
 
@@ -45,8 +49,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The chat behind a message's menu is blurred less, so you still see where you are.
 - "Chat header", "Group bubbles" and "Shouts" are now in Settings → Appearance → Chat appearance, beside the other
   settings of how chats look. Your choices stay as they are, and searching the settings finds all three.
-- Where a message's actions open from the bottom of the screen, the chat now moves up with them, so the message stays in
-  view.
+- Where a message's actions open from the bottom of the screen, the messages now move up with them, so that message
+  stays in view, also among pinned and scheduled messages.
 
 ### Fixed
 

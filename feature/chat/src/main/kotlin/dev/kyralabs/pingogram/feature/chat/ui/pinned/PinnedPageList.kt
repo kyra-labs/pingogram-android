@@ -29,6 +29,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.contentType
 import dev.kyralabs.pingogram.feature.chat.ui.endsTextSelection
 import dev.kyralabs.pingogram.feature.chat.ui.entry
 import dev.kyralabs.pingogram.feature.chat.ui.inset
+import dev.kyralabs.pingogram.feature.chat.ui.keepsMessageAboveSheet
 import dev.kyralabs.pingogram.feature.chat.ui.liftViewport
 import dev.kyralabs.pingogram.feature.chat.ui.rememberBubbleResources
 import dev.kyralabs.pingogram.feature.chat.ui.rememberJumpButtonStyle
@@ -70,6 +71,7 @@ internal fun PinnedPageList(
             Modifier
                 .fillMaxSize()
                 .liftViewport(resources.lift, listState, contentPadding)
+                .keepsMessageAboveSheet(resources.lift, listState)
                 .endsTextSelection(resources.lift.textSelection),
         state = listState,
         contentPadding = listPadding,

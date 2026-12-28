@@ -199,10 +199,10 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   most 100 of them (as many as can be forwarded at once); in selection mode a hold anywhere on a message does the
   same (owner decision 2026-12-27). While the actions are open, in the menu or in the bottom sheet, new messages
   neither move the conversation nor count as read, nor does a sponsored message count as viewed (owner decision
-  2026-12-27). Under the bottom sheet the messages move up as far as the pressed one needs to stay in view, and
-  back to where they were (owner decision 2026-12-27). While the menu of a message taller than the screen is open,
-  the conversation scrolls with the message, and closing the menu leaves the user where they scrolled to (owner
-  decision 2026-12-27). Forwarding, and
+  2026-12-27). Under the bottom sheet the messages move up as far as the pressed one needs to stay in view, also
+  among the pinned and the scheduled messages, and back to where they were (owner decision 2026-12-27). While the
+  menu of a message taller than the screen is open, the conversation scrolls with the
+  message, and closing the menu leaves the user where they scrolled to (owner decision 2026-12-27). Forwarding, and
   sharing into several chats, checks each picked chat's slow mode when Send is tapped: while a group would refuse
   what goes (the user's wait still runs, or more than one message would go, a comment counting as one and an album
   as one), nothing is sent to anyone and the sheet says which chat and why. Where the slow mode cannot be read in
@@ -229,7 +229,9 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
 
 - FR-P1 Must: Contacts list with sections, invite, add/edit contact.
 - FR-P2 Must: User profile: photo carousel, bio, username, phone (if visible), shared media
-  tabs, notifications toggle, block/report, start secret chat.
+  tabs, notifications toggle, block/report, start secret chat. A tap on the profile picture or on a photo of the
+  carousel opens it in full screen, in the media viewer: all of the user's photos in the carousel's order, with Save and
+  Share.
 - FR-P3 Must: Group/channel info: description, members (paged), admins, links, settings
   (title, photo, permissions, admin rights, invite links, slow mode) where TDLib allows.
 - FR-P4 Must: Create group / channel / supergroup, add members, leave/delete.
@@ -448,7 +450,9 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   not in backups; until the chosen time has passed since the phone began keeping it, nothing is suggested. Nothing
   acts by itself or on several chats at once. The settings go into backups.
 - FR-X25 Should: **Privacy screen** (owner decisions 2026-11-25). Privacy and security → "Privacy screen", off by
-  default, and a Quick Settings tile that turns the same switch. While it is on, a conversation's
+  default, and a Quick Settings tile that turns the same switch. The row's switch turns it on and off, and the row
+  opens its page (owner decision 2026-12-28): the switch again, two sample messages, never the user's, that are
+  covered while it is on and that a tap shows and covers again, and what it is for. While it is on, a conversation's
   bubbles blur (a tonal cover below Android 12) what somebody wrote and what names a person, a place or a file:
   message text, photos and videos, polls, checklists, a contact's name and number, a place's name, address and
   coordinates, a file's name and picture, a song's title and performer, a voice or round video message's transcript, a

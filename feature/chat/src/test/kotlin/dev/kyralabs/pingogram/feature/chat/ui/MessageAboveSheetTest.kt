@@ -31,7 +31,14 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import dev.kyralabs.pingogram.core.ui.component.scrollingListState
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedMessagesScreen
+import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedPageContent
+import dev.kyralabs.pingogram.feature.chat.ui.pinned.PinnedPagePreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
+import dev.kyralabs.pingogram.feature.chat.ui.preview.ScheduledPreviewData
+import dev.kyralabs.pingogram.feature.chat.ui.scheduled.ScheduledActionsBottomSheet
+import dev.kyralabs.pingogram.feature.chat.ui.scheduled.ScheduledContent
+import dev.kyralabs.pingogram.feature.chat.ui.scheduled.ScheduledMessagesScreen
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -186,6 +193,55 @@ class MessageAboveSheetTest {
 
         assertGlides { it.copy(content = conversation(messages = MESSAGES - 1).content) }
         assertEquals(composeRule.activity.window.decorView.height, listEnd().toInt())
+    }
+
+    @Test
+    fun `on the page of pinned messages a message stands above the sheet too`() {
+        val pins = PinnedPagePreviewData.content
+        val newest = (pins.content as PinnedPageContent.Content).items.filterIsInstance<ChatItem.Bubble>().first()
+        var actions by mutableStateOf<MessageActionsSheet?>(null)
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                PinnedMessagesScreen(pins, {}, onBack = {}, listState = listState, actions = actions, lift = lift)
+            }
+        }
+        composeRule.waitForIdle()
+
+        actions = ChatPreviewData.incomingMessageActions.copy(messageId = newest.id)
+        composeRule.waitForIdle()
+
+        assertEquals(sheetTop() - GAP, newestRowBottom(), 1f)
+    }
+
+    @Test
+    fun `on the page of scheduled messages a message stands above the sheet too`() {
+        val messages = ScheduledPreviewData.content
+        val items = (messages.content as ScheduledContent.Content).items
+        val newest = items.filterIsInstance<ChatItem.Bubble>().first()
+        var isOpen by mutableStateOf(false)
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                ScheduledMessagesScreen(messages, onEvent = {}, onBack = {}, listState = listState, lift = lift)
+                if (isOpen) {
+                    val sheet = ScheduledPreviewData.actions.copy(messageId = newest.id)
+                    ScheduledActionsBottomSheet(sheet, onEvent = {}, lift, items)
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        isOpen = true
+        composeRule.waitForIdle()
+
+        assertEquals(sheetTop() - GAP, newestRowBottom(), 1f)
+    }
+
+    /** The bottom edge of the newest message, which rests at the end of its page's list. */
+    private fun newestRowBottom(): Float {
+        val newest = listState.layoutInfo.visibleItemsInfo.first()
+        val scrolls = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+        val list = bounds(scrolls and !hasAnyAncestor(isDialog()))
+        return list.top + listState.layoutInfo.topOf(newest) + newest.size
     }
 
     private fun conversation(

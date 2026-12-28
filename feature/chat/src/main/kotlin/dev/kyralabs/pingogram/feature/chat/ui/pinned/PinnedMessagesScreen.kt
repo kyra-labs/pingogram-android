@@ -130,7 +130,7 @@ internal fun PinnedMessagesScreen(
         TappedLinkDialog(lift, onMenuEvent)
         TextSelectionBack(lift.textSelection)
     }
-    if (lifted == null) actions?.let { MessageActionsBottomSheet(it, onMenuEvent) }
+    if (lifted == null) actions?.let { MessageActionsBottomSheet(it, onMenuEvent, lift, items) }
 }
 
 /**

@@ -69,6 +69,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.content.PreviewImages
 import dev.kyralabs.pingogram.feature.chat.ui.contentType
 import dev.kyralabs.pingogram.feature.chat.ui.endsTextSelection
 import dev.kyralabs.pingogram.feature.chat.ui.entry
+import dev.kyralabs.pingogram.feature.chat.ui.keepsMessageAboveSheet
 import dev.kyralabs.pingogram.feature.chat.ui.liftViewport
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelEvent
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelUiState
@@ -243,6 +244,7 @@ private fun ScheduledList(
             Modifier
                 .fillMaxSize()
                 .liftViewport(resources.lift, listState, contentPadding)
+                .keepsMessageAboveSheet(resources.lift, listState)
                 .endsTextSelection(resources.lift.textSelection),
         state = listState,
         contentPadding = listPadding,
