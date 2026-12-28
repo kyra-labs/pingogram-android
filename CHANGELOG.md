@@ -31,6 +31,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Compact chat list and Message previews in Settings show what they change on a drawn chat list and notification.
 - Privacy screen has a page of its own in Settings → Privacy and security, with two sample messages that show what
   it covers. Its switch on the Privacy and security page works as before.
+- Settings → Chats → "Message menu" lets a message's menu open from the bottom of the screen instead of next to the
+  message.
 
 ### Changed
 

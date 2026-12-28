@@ -203,7 +203,8 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   among the pinned and the scheduled messages, and back to where they were (owner decision 2026-12-27). The
   "Message menu" setting says where the actions open: "Next to the message", at first, or "From the
   bottom", always in the bottom sheet; it counts at once in the conversation and among its pinned messages, and
-  changes nothing on the page of scheduled messages, which has only the sheet (owner decision 2026-12-27). While the
+  changes nothing on the page of scheduled messages, which has only the sheet (owner decision 2026-12-27). It has a
+  page of its own, Settings → Chats → Messages → "Message menu" (owner decision 2026-12-28). While the
   menu of a message taller than the screen is open, the conversation scrolls with the
   message, and closing the menu leaves the user where they scrolled to (owner decision 2026-12-27). Forwarding, and
   sharing into several chats, checks each picked chat's slow mode when Send is tapped: while a group would refuse
@@ -255,8 +256,8 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   curated Material 3 themes, `docs/adr/0016-color-themes.md`), AMOLED black option, contrast levels
   (standard/medium/high per M3), and how chats look (Chat appearance with the message text size, bubble corners, chat
   header, group bubbles, shouts and wallpaper; owner decision 2026-12-28). How chats behave is on its own page, Settings → Chats (owner decision 2026-11-19):
-  double-tap to react, snippets, which Enter sends, voice messages (transcription, raise to listen, skip silence), and
-  the chat list's swipes and chats shown first.
+  double-tap to react, the message menu, snippets, which Enter sends, voice messages (transcription, raise to listen,
+  skip silence), and the chat list's swipes and chats shown first.
 - FR-S2a Must: Pingogram's look (`docs/DESIGN_SYSTEM.md` §13, `docs/adr/0035-experimental-ui.md`): first an opt-in
   "Experimental UI" (owner decision 2026-11-07), the app's only look since the owner's decision of 2026-11-08, with no
   switch.

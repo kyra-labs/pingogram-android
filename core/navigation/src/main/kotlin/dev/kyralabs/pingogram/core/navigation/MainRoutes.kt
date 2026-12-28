@@ -386,6 +386,10 @@ data object PrivacyScreenRoute
 @Serializable
 data object QuickReactionRoute
 
+/** Where a message's menu opens (`REQUIREMENTS.md` FR-C6), pushed above [SettingsChatsRoute]. */
+@Serializable
+data object MessageMenuRoute
+
 /** Voice message transcription on the device: its switch and languages, pushed above [SettingsChatsRoute]. */
 @Serializable
 data object TranscriptionSettingsRoute

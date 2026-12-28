@@ -14,6 +14,7 @@ import dev.kyralabs.pingogram.core.navigation.DeleteAccountRoute
 import dev.kyralabs.pingogram.core.navigation.FolderTabsRoute
 import dev.kyralabs.pingogram.core.navigation.LockedChatsRoute
 import dev.kyralabs.pingogram.core.navigation.LoginEmailRoute
+import dev.kyralabs.pingogram.core.navigation.MessageMenuRoute
 import dev.kyralabs.pingogram.core.navigation.MutedWordsRoute
 import dev.kyralabs.pingogram.core.navigation.NetworkUsageRoute
 import dev.kyralabs.pingogram.core.navigation.NewChatPrivacyRoute
@@ -45,6 +46,7 @@ internal val SettingsSubPage.route: Any
             SettingsSubPage.ChatAppearance -> ChatAppearanceRoute
             SettingsSubPage.ChatWallpaper -> WallpaperRoute
             SettingsSubPage.DoubleTapReaction -> QuickReactionRoute
+            SettingsSubPage.MessageMenu -> MessageMenuRoute
             SettingsSubPage.SwipeActions -> SwipeActionsRoute
             SettingsSubPage.ChatsShownFirst -> ChatsShownFirstRoute
             SettingsSubPage.MutedWords -> MutedWordsRoute

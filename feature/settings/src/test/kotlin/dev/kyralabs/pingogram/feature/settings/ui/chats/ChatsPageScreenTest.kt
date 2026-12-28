@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
 import dev.kyralabs.pingogram.core.domain.model.SendKeys
 import dev.kyralabs.pingogram.core.domain.repository.RaiseToListenSettings
 import dev.kyralabs.pingogram.core.domain.repository.UnansweredSettings
@@ -56,6 +57,7 @@ class ChatsPageScreenTest {
                     pages =
                         ChatsPagePages(
                             onOpenQuickReaction = { opened += "quickReaction" },
+                            onOpenMessageMenu = { opened += "messageMenu" },
                             onOpenSnippets = { opened += "snippets" },
                             onOpenTranscription = { opened += "transcription" },
                             onOpenSwipeActions = { opened += "swipeActions" },
@@ -252,6 +254,16 @@ class ChatsPageScreenTest {
             .performClick()
 
         assertEquals(listOf(ChatsPageEvent.SetShowsUndoRedo(true)), events)
+    }
+
+    @Test
+    fun `the message menu's row says where it opens and opens its page`() {
+        setScreen(ChatsPageUiState.Content(messageMenu = MessageMenuStyle.FromBottom))
+        node(R.string.settings_message_menu_from_bottom).performScrollTo().assertExists()
+
+        node(R.string.settings_message_menu).performClick()
+
+        assertEquals(listOf("messageMenu"), opened)
     }
 
     @Test

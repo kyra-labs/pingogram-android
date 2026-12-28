@@ -112,6 +112,7 @@ enum class SettingsSubPage(
     ChatAppearance(SettingsPage.Appearance),
     ChatWallpaper(SettingsPage.Appearance),
     DoubleTapReaction(SettingsPage.Chats),
+    MessageMenu(SettingsPage.Chats),
     SwipeActions(SettingsPage.Chats),
     ChatsShownFirst(SettingsPage.Chats),
     MutedWords(SettingsPage.Chats),
