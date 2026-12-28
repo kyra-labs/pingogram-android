@@ -174,7 +174,7 @@ data class PingogramSizes(
     val reactionTile: Dp = 64.dp,
     val swipeReplyDistance: Dp = 64.dp,
     val nextChatPullDistance: Dp = 96.dp,
-    val messageMenuBlur: Dp = 16.dp,
+    val messageMenuBlur: Dp = 6.dp,
     val privacyScreenBlur: Dp = 16.dp,
     val messageMenuMinWindowHeight: Dp = 480.dp,
     val mediaMaxWidth: Dp = 320.dp,

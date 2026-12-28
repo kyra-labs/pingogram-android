@@ -64,8 +64,8 @@ internal fun contentActions(
 
 /**
  * The message actions screen readers get directly on [bubble], each checked against TDLib when chosen: sending a failed
- * message again where TDLib can and its wait is over, replying to a sent one, copying its text, replying to it in
- * another chat and copying its link, as [shortcuts] allow in this chat. The rest are in the actions sheet.
+ * message again where TDLib can and its wait is over, replying to a sent one, copying its text or its code, replying to
+ * it in another chat and copying its link, as [shortcuts] allow in this chat. The rest are in the actions sheet.
  */
 internal fun messageShortcuts(
     bubble: ChatItem.Bubble,
@@ -79,7 +79,10 @@ internal fun messageShortcuts(
             ChatEvent.Reply(bubble.id),
         ).takeIf { bubble.canBeRepliedTo(shortcuts) },
         ContentAction(R.string.message_action_copy, ChatEvent.Copy(bubble.id))
-            .takeIf { shortcuts.canCopy && bubble.text.text.isNotEmpty() },
+            .takeIf { shortcuts.canCopy && bubble.canBeSaved && bubble.text.text.isNotEmpty() },
+        bubble.text.codeBlocks().takeIf { shortcuts.canCopy && bubble.canBeSaved && it.isNotEmpty() }?.let {
+            ContentAction(R.string.message_action_copy_code, ReplyEvent.CopyCode(bubble.id, it))
+        },
         ContentAction(R.string.message_action_reply_elsewhere, ReplyEvent.ReplyElsewhere(bubble.id))
             .takeIf { shortcuts.canReplyElsewhere && bubble.isSent },
         ContentAction(shortcuts.linkLabel, ReplyEvent.CopyLink(bubble.id))

@@ -69,6 +69,7 @@ internal fun ColumnScope.MessagesArea(
             .weight(1f)
             .sharedMediaViewport(viewportPadding)
             .liftViewport(bubbleResources.lift, listState, contentPadding, topBarsHeight)
+            .endsTextSelection(bubbleResources.lift.textSelection)
             .chatDropTarget(takesFiles, drop) { uris, isMedia ->
                 onEvent(if (isMedia) ChatEvent.AttachMedia(uris) else ChatEvent.AttachFiles(uris))
             },

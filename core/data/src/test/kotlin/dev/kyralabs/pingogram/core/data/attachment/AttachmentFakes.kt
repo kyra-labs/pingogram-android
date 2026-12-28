@@ -35,8 +35,8 @@ internal class FakeContentSource : ContentSource {
 
 /**
  * Images, videos and songs by file content: [images], [videos] and [songs] map the first byte of a file to what it
- * decodes as; other files are none of them. Written photos and thumbnails hold [writtenBytes]; [plans] records each
- * photo's plan.
+ * decodes as; other files are none of them. Written photos and thumbnails hold [writtenBytes] (photos [photoBytes]);
+ * [plans] records each photo's plan.
  */
 internal class FakeMediaProcessor : MediaProcessor {
     val images = mutableMapOf<Byte, ImageInfo>()
@@ -48,10 +48,28 @@ internal class FakeMediaProcessor : MediaProcessor {
     val qualities = mutableListOf<Int>()
     val thumbnails = mutableListOf<Pair<Int, Int>>()
 
+    /** What [writePhoto] writes. */
+    var photoBytes = writtenBytes
+
+    /** Run by [writePhoto] before it writes, e.g. to cancel. */
+    var onWritePhoto: () -> Unit = {}
+
+    /** Each [writePhoto]'s source and target. */
+    val photoWrites = mutableListOf<Pair<File, File>>()
+
+    /** What each [writePhoto]'s source held then. */
+    val photoSources = mutableListOf<List<Byte>>()
+
+    /** The files [imageInfo] read. */
+    val imagesRead = mutableListOf<File>()
+
     /** The first bytes of the files that are JPEGs, which [copyJpegWithoutMetadata] copies. */
     val jpegs = mutableSetOf<Byte>()
 
-    override fun imageInfo(file: File): ImageInfo? = images[file.firstByte()]
+    override fun imageInfo(file: File): ImageInfo? {
+        imagesRead += file
+        return images[file.firstByte()]
+    }
 
     override fun writePhoto(
         source: File,
@@ -61,8 +79,11 @@ internal class FakeMediaProcessor : MediaProcessor {
     ): Boolean {
         plans += plan
         qualities += quality
+        photoWrites += source to target
+        photoSources += source.readBytes().toList()
+        onWritePhoto()
         if (!canWritePhotos) return false
-        target.writeBytes(writtenBytes)
+        target.writeBytes(photoBytes)
         return true
     }
 

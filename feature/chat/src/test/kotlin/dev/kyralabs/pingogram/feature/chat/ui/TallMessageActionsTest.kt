@@ -238,10 +238,9 @@ class TallMessageActionsTest {
     fun `a message the privacy screen hides stays hidden, first over its original`() {
         robot.setScreen { screen -> CompositionLocalProvider(LocalPrivacyScreen provides true, content = screen) }
         val hidden = hasContentDescription(HIDDEN, substring = true)
-        val original = robot.image()
 
-        robot.hold(HELD)
-        assertTrue(robot.image().sameAs(original))
+        val pressed = robot.hold(HELD)
+        assertTrue(robot.image().sameAs(pressed))
         composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
 

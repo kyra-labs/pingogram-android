@@ -22,7 +22,6 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -345,7 +344,7 @@ class ChatOpeningPreviewTest : ChatViewModelHarness() {
 
     @Test
     fun `a long press keeps the list, which reads nothing under the menu it opens`() =
-        assertStaysAfter(uncover = ::closeMenu) { text(NEWEST - 2).performTouchInput { longClick() } }
+        assertStaysAfter(uncover = ::closeMenu) { composeRule.holdBubble("Message ${NEWEST - 2}") }
 
     private fun closeMenu() {
         assertEquals(emptyList<Long>(), viewed)
