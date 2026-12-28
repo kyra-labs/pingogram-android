@@ -29,6 +29,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- The folder tabs' settings moved to a page of their own: Settings → Chat folders → Folder tabs.
 - A tap on a message now opens its reactions and menu, and the message shows that you pressed it. Holding it still opens
   them too, and a double tap still does what you chose in Settings.
 - With a screen reader, activating a message now opens its actions.

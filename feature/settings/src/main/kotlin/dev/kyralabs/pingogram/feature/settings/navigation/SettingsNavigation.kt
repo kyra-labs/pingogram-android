@@ -30,6 +30,7 @@ import dev.kyralabs.pingogram.core.navigation.DeleteAccountRoute
 import dev.kyralabs.pingogram.core.navigation.EditProfileRoute
 import dev.kyralabs.pingogram.core.navigation.EditProxyRoute
 import dev.kyralabs.pingogram.core.navigation.FocusRoute
+import dev.kyralabs.pingogram.core.navigation.FolderTabsRoute
 import dev.kyralabs.pingogram.core.navigation.KeywordAlertsRoute
 import dev.kyralabs.pingogram.core.navigation.LanguageRoute
 import dev.kyralabs.pingogram.core.navigation.MutedWordsRoute
@@ -89,6 +90,7 @@ import dev.kyralabs.pingogram.feature.settings.ui.backup.BackupRoute as BackupSc
 import dev.kyralabs.pingogram.feature.settings.ui.chatlist.SwipeActionsRoute as SwipeActionsScreenRoute
 import dev.kyralabs.pingogram.feature.settings.ui.folders.ChatFolderEditRoute as ChatFolderEditScreenRoute
 import dev.kyralabs.pingogram.feature.settings.ui.folders.ChatFoldersRoute as ChatFoldersScreenRoute
+import dev.kyralabs.pingogram.feature.settings.ui.foldertabs.FolderTabsRoute as FolderTabsScreenRoute
 import dev.kyralabs.pingogram.feature.settings.ui.keywords.KeywordAlertsRoute as KeywordAlertsScreenRoute
 import dev.kyralabs.pingogram.feature.settings.ui.notifications.ReactionNotificationsRoute as ReactionNotificationsScreenRoute
 import dev.kyralabs.pingogram.feature.settings.ui.passcode.PasscodeLockRoute as PasscodeLockScreenRoute
@@ -130,14 +132,19 @@ fun NavGraphBuilder.settingsScreen(
     }
 }
 
-/** Chat folders and the folder editor above it. */
+/** Chat folders, and the folder editor and the Folder tabs page above it. */
 private fun NavGraphBuilder.folderPages(
     onOpen: (route: Any) -> Unit,
     onBack: () -> Unit,
 ) {
     settingsPage<ChatFoldersRoute> {
-        ChatFoldersScreenRoute(onOpenFolder = { onOpen(ChatFolderEditRoute(it)) }, onBack = onBack)
+        ChatFoldersScreenRoute(
+            onOpenFolder = { onOpen(ChatFolderEditRoute(it)) },
+            onOpenFolderTabs = { onOpen(FolderTabsRoute) },
+            onBack = onBack,
+        )
     }
+    settingsPage<FolderTabsRoute> { FolderTabsScreenRoute(onBack = onBack) }
     settingsPage<ChatFolderEditRoute> { ChatFolderEditScreenRoute(onBack = onBack) }
 }
 

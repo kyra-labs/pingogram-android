@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun ChatFoldersRoute(
     onOpenFolder: (Int?) -> Unit,
+    onOpenFolderTabs: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ChatFoldersViewModel = hiltViewModel(),
@@ -60,14 +61,15 @@ internal fun ChatFoldersRoute(
         onBack = onBack,
         modifier = modifier,
         snackbarHostState = snackbarHostState,
+        onOpenFolderTabs = onOpenFolderTabs,
     )
 }
 
 /**
  * Chat folders (`REQUIREMENTS.md` FR-L3): "New folder", the user's folders as the chat list's tabs show them, each with
  * its icon, name and what it includes, moved by dragging its handle or after a long press (screen readers: "Move up",
- * "Move down"), opened by a tap; "Folder tabs" with what the tabs show, the Edit folders button and the unread
- * counters ([tabs], owner decision 2026-11-19); then the folders Telegram suggests, each with "Add".
+ * "Move down"), opened by a tap; "Folder tabs", which opens the tabs' own page ([onOpenFolderTabs]) and names what the
+ * tabs show ([tabs], owner decision 2026-12-28); then the folders Telegram suggests, each with "Add".
  */
 @Suppress("LongParameterList") // A page's state, its events, its two ways out, and its hoisted states.
 @Composable
@@ -80,6 +82,7 @@ internal fun ChatFoldersScreen(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     listState: LazyListState = rememberLazyListState(),
     tabs: ChatListSettings? = ChatListSettings(),
+    onOpenFolderTabs: () -> Unit = {},
 ) {
     SettingsPageFrame(
         title = stringResource(R.string.settings_chat_folders),
@@ -105,7 +108,8 @@ internal fun ChatFoldersScreen(
                 }
 
                 is ChatFoldersUiState.Content -> {
-                    ChatFoldersList(state, onEvent, onOpenFolder, listState, contentPadding, tabs)
+                    val folderTabs = tabs?.let { FolderTabsEntry(it.folderTabStyle, onOpenFolderTabs) }
+                    ChatFoldersList(state, onEvent, onOpenFolder, listState, contentPadding, folderTabs)
                 }
             }
         }
@@ -125,21 +129,6 @@ private fun ChatFoldersScreenPreview() {
 private fun ChatFoldersScreenNoFoldersPreview() {
     PingogramPreview {
         ChatFoldersScreen(state = ChatFoldersPreviewStates.noFolders, onEvent = {}, onOpenFolder = {}, onBack = {})
-    }
-}
-
-/** The folder tabs' "Unread counters" off (`REQUIREMENTS.md` FR-X10). */
-@PingogramPreviews
-@Composable
-private fun ChatFoldersScreenCountersOffPreview() {
-    PingogramPreview {
-        ChatFoldersScreen(
-            state = ChatFoldersPreviewStates.content,
-            onEvent = {},
-            onOpenFolder = {},
-            onBack = {},
-            tabs = ChatListSettings(showFolderTabCounters = false),
-        )
     }
 }
 
