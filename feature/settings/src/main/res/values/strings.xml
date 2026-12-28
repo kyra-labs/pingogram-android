@@ -743,6 +743,8 @@
     <string name="settings_notifications_notify_channels">New posts in channels</string>
     <string name="settings_notifications_preview">Message previews</string>
     <string name="settings_notifications_preview_summary">Show the text of messages in notifications</string>
+    <!-- When the sample notification below that switch came, beside the name of who wrote -->
+    <string name="settings_notifications_preview_sample_time">now</string>
     <string name="settings_notifications_stories">New stories</string>
     <string name="settings_notifications_stories_automatic">Automatic</string>
     <string name="settings_notifications_stories_all">All</string>
