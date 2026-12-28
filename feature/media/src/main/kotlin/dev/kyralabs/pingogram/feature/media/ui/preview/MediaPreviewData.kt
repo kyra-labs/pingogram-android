@@ -34,6 +34,7 @@ import dev.kyralabs.pingogram.feature.media.ui.MediaActions
 import dev.kyralabs.pingogram.feature.media.ui.MediaCount
 import dev.kyralabs.pingogram.feature.media.ui.MediaItem
 import dev.kyralabs.pingogram.feature.media.ui.MediaViewerUiState
+import dev.kyralabs.pingogram.feature.media.ui.ProfilePhotoHomes
 import dev.kyralabs.pingogram.feature.media.ui.VideoPlayback
 import dev.kyralabs.pingogram.feature.media.ui.ViewerMedia
 import kotlinx.collections.immutable.persistentListOf
@@ -43,13 +44,14 @@ import java.io.File
 /**
  * The viewer's states for previews and screenshot tests: a photo with a caption (with Share and Save, or in a chat
  * that protects its content), a video in the player, a photo still downloading (and waiting to be shared), a hidden
- * spoiler, and the error, unavailable and loading states. Images come from [PreviewImages].
+ * spoiler, a user's profile photo, and the error, unavailable and loading states. Images come from [PreviewImages].
  */
 internal object MediaPreviewData {
     private const val PHOTO = 1L
     private const val VIDEO = 2L
     private const val GIF = 3L
     private const val SPOILER = 4L
+    private const val PROFILE_PHOTO = 6L
 
     private val samplePhoto =
         Photo(
@@ -76,6 +78,16 @@ internal object MediaPreviewData {
             date = "Oct 18, 9:41 AM",
             caption = caption,
             isHidden = false,
+        )
+
+    private val profileSquare =
+        Photo(
+            sizes =
+                persistentListOf(
+                    PhotoSize("c", 640, 640, FileRef(42, 60_000)),
+                    PhotoSize("x", 1280, 1280, FileRef(43, 240_000)),
+                ),
+            minithumbnail = null,
         )
 
     private val sampleVideo =
@@ -118,6 +130,24 @@ internal object MediaPreviewData {
     private val items = persistentListOf(photoItem, videoItem, gifItem, spoilerItem)
 
     private val count = MediaCount(firstNumber = 3, total = 120)
+
+    private val profileItem =
+        photoItem.copy(
+            messageId = PROFILE_PHOTO,
+            media = ViewerMedia.Image(profileSquare, profileSquare.sizes.last()),
+            caption = FormattedText("", persistentListOf()),
+        )
+
+    /** The newest of a user's profile photos, square, with Share and Save and nothing about messages. */
+    val profilePhoto: MediaViewerUiState.Content =
+        MediaViewerUiState.Content(
+            items = persistentListOf(profileItem, profileItem.copy(messageId = PROFILE_PHOTO - 1)),
+            currentIndex = 0,
+            count = MediaCount(firstNumber = 1, total = 12),
+            files = persistentMapOf(43 to FileState.Downloaded("/files/43.jpg", 240_000)),
+            actions = MediaActions(canSave = true),
+            homes = ProfilePhotoHomes(headerPhotoId = PROFILE_PHOTO),
+        )
 
     /** The photo, its full size on the device, with its caption. */
     val photo: MediaViewerUiState.Content =
@@ -284,6 +314,7 @@ internal class MediaViewerPreviewStates : PreviewParameterProvider<MediaViewerUi
                 videoWaitingForTap,
                 downloading,
                 spoiler,
+                profilePhoto,
                 loading,
                 error,
                 unavailable,

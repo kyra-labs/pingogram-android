@@ -27,17 +27,25 @@ import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomState
 
 /**
  * Tells the flight which message the viewer shows, [messageId], once it rests open: the media that is away from its
- * bubble, and the bubble a closing flight lands on, is the one of the page the person swiped to.
+ * bubble, and the bubble a closing flight lands on, is the one of the page the person swiped to. For a user's profile
+ * photos [homes] says which place that is, as it can be another than the one the viewer was opened from.
  */
 @Composable
-internal fun FlightFollowsPage(messageId: Long?) {
+internal fun FlightFollowsPage(
+    messageId: Long?,
+    homes: ProfilePhotoHomes? = null,
+) {
     val flight = LocalMediaFlight.current
+    val openedFrom = remember(flight) { flight?.away?.place }
     // Read here, so that a page shown while the flight was still opening is told once it rests.
     if (flight != null && messageId != null && flight.phase == MediaFlightPhase.Open) {
         SideEffect {
-            val away = flight.away
-            // The same chat: the viewer pages within the conversation it was opened from.
-            if (away != null && away.mediaId != messageId) flight.away = away.copy(mediaId = messageId)
+            flight.away?.let { away ->
+                // The same chat: the viewer pages within the conversation it was opened from.
+                val place = homes?.homeOf(messageId, openedFrom) ?: away.place
+                val home = away.copy(mediaId = messageId, place = place)
+                if (home != away) flight.away = home
+            }
         }
     }
 }
@@ -80,17 +88,22 @@ internal class DismissFlight(
  * The media viewer's [DismissState]: it writes its gestures to the viewer's flight, where there is one, as the
  * finger's hold, with the shown photo's [zoom]. The viewer fills the window, so the page is the window's size: a back
  * gesture moves the media aside by up to a twentieth of its width less a margin, which its scale then leaves between
- * it and the window's edge.
+ * it and the window's edge. A user's own photos ([isProfile]) are pulled, not swiped ([ProfilePhotoPull]).
  */
 @Composable
-internal fun rememberViewerDismissState(zoom: ZoomState): DismissState {
+internal fun rememberViewerDismissState(
+    zoom: ZoomState,
+    isProfile: Boolean,
+): DismissState {
     val dismiss = rememberDismissState()
+    val pull = remember(isProfile) { if (isProfile) ProfilePhotoPull() else null }
     val flight = LocalMediaFlight.current
     val window = LocalWindowInfo.current.containerSize
     val margin = with(LocalDensity.current) { MaterialTheme.spacing.small.toPx() }
     SideEffect {
         val backShift = (window.width / BACK_SHIFT_WINDOW_PARTS - margin).coerceAtLeast(0f)
         dismiss.flight = flight?.let { DismissFlight(it, window.height.toFloat(), backShift) { zoom.zoom } }
+        dismiss.photoPull = pull
     }
     return dismiss
 }

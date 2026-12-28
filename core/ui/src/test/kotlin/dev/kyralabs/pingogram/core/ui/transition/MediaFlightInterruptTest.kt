@@ -186,6 +186,17 @@ class MediaFlightInterruptTest {
     }
 
     @Test
+    fun `a profile picture's still stays until a page takes its place, however long that loads`() {
+        flight.away = MediaFlightKey(chatId = 1, PAGE_MESSAGE, MediaFlightPlace.ProfileCarousel)
+        flight.still = STILL
+
+        run { flight.open(::bubble, ::viewer, specs) }
+
+        assertEquals(MediaFlightPhase.Open, flight.phase)
+        assertSame(STILL, flight.still)
+    }
+
+    @Test
     fun `an opening that ends with a page keeps the still for it to hand over`() {
         flight.still = STILL
         flight.page = MediaFlightPageNode(PAGE_MESSAGE)
