@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
@@ -10,14 +11,18 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
+import dev.kyralabs.pingogram.feature.chat.ui.TallMessage.Span
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -44,6 +49,7 @@ class BlurBehindMenuTest {
     private var right by mutableStateOf(Color.Black)
     private var side by mutableStateOf(SIDE)
     private var draws = 0
+    private val window = LiftedWindow(row = null, overscroll = null) { 1f }
 
     private fun setContent(blurs: Modifier) =
         composeRule.setContent {
@@ -133,6 +139,51 @@ class BlurBehindMenuTest {
     }
 
     @Test
+    fun `a message hides under its floating copy and shows again without another recording`() {
+        setMessage()
+        val shown = rowAt(0f)
+        assertEquals(setOf(1f), shown.toSet())
+        draws = 0
+
+        lift.showCopy(window)
+        assertEquals(setOf(0f), rowAt(0f).toSet())
+        assertEquals("Hidden before the menu shows", 0, draws)
+
+        rowAt(1f)
+        assertEquals("The blurred content", 1, draws)
+
+        lift.showCopy(null)
+        assertEquals(1f, rowAt(1f)[SIDE / 2], ONE_LEVEL)
+        assertEquals("Shown again behind the open menu", 1, draws)
+    }
+
+    @Test
+    fun `a message taller than its room stays under its floating copy, which fades in over it`() {
+        setMessage()
+        val screen = Span(0, SIDE)
+
+        window.tall = TallMessage(whole = screen, shown = screen, room = Span(0, EDGE))
+        lift.showCopy(window)
+
+        assertEquals(setOf(1f), rowAt(0f).toSet())
+    }
+
+    /** A white message as large as the page, which is black, lifted. */
+    private fun setMessage() {
+        val opener = ActionsOpener(MESSAGE, {}, NoHaptics, lift, BubblePress(snap()))
+        val row = Modifier.size(SIDE.dp).hiddenUnderCopy(opener).drawBehind { drawRect(Color.White) }
+        composeRule.setContent {
+            val page =
+                Modifier.fadeToBlurred(lift, RADIUS).drawBehind {
+                    draws++
+                    drawRect(Color.Black)
+                }
+            Box(Modifier.testTag(CONTENT).then(page)) { Box(row) }
+        }
+        lift.lift(MESSAGE, PressedRow(Rect(Offset.Zero, Size(1f, 1f)), at = 0f))
+    }
+
+    @Test
     @Config(sdk = [30])
     fun `before Android 12 nothing is blurred`() {
         setContent(Modifier.blurBehindMenu(lift, RADIUS))
@@ -142,10 +193,16 @@ class BlurBehindMenuTest {
 
     private companion object {
         const val CONTENT = "content"
+        const val MESSAGE = 7L
         const val SIDE = 80
         const val EDGE = 20
         const val ONE_LEVEL = 1.5f / 255
         val RADIUS = 6.dp
+
+        val NoHaptics =
+            object : HapticFeedback {
+                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
+            }
 
         /** How far the menu shows in some frames of its fade. */
         val FADE = listOf(0.25f, 0.5f, 0.75f, 1f)
