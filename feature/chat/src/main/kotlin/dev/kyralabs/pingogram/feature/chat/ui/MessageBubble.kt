@@ -269,7 +269,7 @@ internal fun BubbleRowContent(
         isOutgoing = bubble.isOutgoing,
         modifier = modifier.privacyReveal(privacy),
         avatarColumn = {
-            if (bubble.hasAvatarColumn) SenderAvatarColumn(bubble.avatar, bubble.senderUserId, shown, onEvent)
+            if (bubble.hasAvatarColumn) SenderAvatarColumn(bubble.avatar, shown, bubble.senderUserId, onEvent)
         },
     ) {
         val messageBubble: @Composable (Modifier) -> Unit = { bubbleModifier ->
