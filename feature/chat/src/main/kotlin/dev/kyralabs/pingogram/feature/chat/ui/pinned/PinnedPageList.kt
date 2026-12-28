@@ -26,6 +26,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.MessageShortcuts
 import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
 import dev.kyralabs.pingogram.feature.chat.ui.collect
 import dev.kyralabs.pingogram.feature.chat.ui.contentType
+import dev.kyralabs.pingogram.feature.chat.ui.endsTextSelection
 import dev.kyralabs.pingogram.feature.chat.ui.entry
 import dev.kyralabs.pingogram.feature.chat.ui.inset
 import dev.kyralabs.pingogram.feature.chat.ui.liftViewport
@@ -65,7 +66,11 @@ internal fun PinnedPageList(
         remember(contentPadding, spacing) { contentPadding.inset(horizontal = spacing.medium, bottom = spacing.small) }
     if (!state.reachedOldest && items.isNotEmpty()) LoadOlderNearTop(listState, onEvent)
     LazyColumn(
-        modifier = Modifier.fillMaxSize().liftViewport(resources.lift, listState, contentPadding),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .liftViewport(resources.lift, listState, contentPadding)
+                .endsTextSelection(resources.lift.textSelection),
         state = listState,
         contentPadding = listPadding,
         // From the bottom up: the first item, the newest pin, sits at the bottom, where the list opens.

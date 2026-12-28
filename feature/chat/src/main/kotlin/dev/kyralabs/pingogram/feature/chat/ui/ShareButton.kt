@@ -78,7 +78,12 @@ internal fun WithShareButton(
     val gap = MaterialTheme.spacing.small
     val circle = IconButtonDefaults.smallContainerSize().width
     val button: @Composable () -> Unit = {
-        FilledIconButton(onClick = onShare, shapes = IconButtonDefaults.shapes(), colors = style.colors) {
+        FilledIconButton(
+            onClick = onShare,
+            shapes = IconButtonDefaults.shapes(),
+            modifier = Modifier.messageArea(),
+            colors = style.colors,
+        ) {
             Icon(painter = style.icon, contentDescription = style.label)
         }
     }

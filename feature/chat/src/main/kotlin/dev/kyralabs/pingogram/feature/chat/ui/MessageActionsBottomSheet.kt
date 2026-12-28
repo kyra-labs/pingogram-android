@@ -32,6 +32,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -133,6 +134,7 @@ private fun ActionsContent(
     choose: (ChatEvent) -> Unit,
     onExpand: () -> Unit,
 ) {
+    val late = rememberLateActions(sheet.actions)
     // Scrolls where the window is too short for it: landscape, large font scales.
     Column(
         modifier =
@@ -144,7 +146,9 @@ private fun ActionsContent(
         if (sheet.reactions.isNotEmpty() || sheet.picker != null) QuickReactions(sheet, choose, onExpand)
         sheet.sentAt?.let { SentAt(it) }
         sheet.actions.forEach { action ->
-            ActionItem(action, action.label, onClick = { choose(action.eventFor(sheet)) })
+            key(action) {
+                ActionItem(action, action.label, late(action), onClick = { choose(action.eventFor(sheet)) })
+            }
         }
     }
 }
@@ -226,6 +230,7 @@ internal fun MoreReactionsButton(onClick: () -> Unit) {
 private fun ActionItem(
     action: MessageAction,
     @StringRes labelRes: Int,
+    modifier: Modifier,
     onClick: () -> Unit,
 ) {
     val label = stringResource(labelRes)
@@ -233,6 +238,7 @@ private fun ActionItem(
     val scheme = MaterialTheme.colorScheme
     ListItem(
         onClick = onClick,
+        modifier = modifier,
         leadingContent = { Icon(painterResource(action.icon), contentDescription = null) },
         colors =
             ListItemDefaults.colors(

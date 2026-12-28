@@ -62,6 +62,13 @@ data object ChangePhoneNumberRoute
 @Serializable
 data object ChatFoldersRoute
 
+/**
+ * What the chat list's folder tabs show and where they sit (owner decision 2026-12-28), with a drawing that follows
+ * the settings, pushed above [ChatFoldersRoute].
+ */
+@Serializable
+data object FolderTabsRoute
+
 /** Editing chat folder [folderId], or a new folder with null, pushed above [ChatFoldersRoute]. */
 @Serializable
 data class ChatFolderEditRoute(

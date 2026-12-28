@@ -61,7 +61,7 @@ import java.text.NumberFormat
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 // The list of the Chat folders page: "New folder", the user's folders in their order (dragged into another one by a
-// handle or a long press), the folder tabs' settings, then the folders Telegram suggests.
+// handle or a long press), the row that opens the folder tabs' page, then the folders Telegram suggests.
 
 /** The page's rows; [onOpenFolder] opens a folder's editor, or a new folder's with null. */
 @Composable
@@ -71,7 +71,7 @@ internal fun ChatFoldersList(
     onOpenFolder: (Int?) -> Unit,
     listState: LazyListState,
     contentPadding: PaddingValues,
-    tabs: ChatListSettings? = null,
+    folderTabs: FolderTabsEntry? = null,
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val spacing = MaterialTheme.spacing
@@ -108,7 +108,7 @@ internal fun ChatFoldersList(
         } else {
             folders(reorder, byId, style, onEvent, onOpenFolder)
         }
-        if (tabs != null) folderTabs(tabs, style, onEvent)
+        if (folderTabs != null) folderTabsRow(folderTabs, style)
         recommended(state, style, onEvent)
     }
 }

@@ -10,7 +10,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -27,6 +26,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatScreen
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
 import dev.kyralabs.pingogram.feature.chat.ui.LIFTED_MESSAGE_TAG
 import dev.kyralabs.pingogram.feature.chat.ui.goldenPath
+import dev.kyralabs.pingogram.feature.chat.ui.holdBubble
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -79,7 +79,7 @@ class PrivacyScreenMenuTest {
 
     private fun liftFirstHidden(): Int {
         val before = hiddenMessages().fetchSemanticsNodes().size
-        hiddenMessages().onFirst().performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
         composeRule.waitForIdle()
         return before
     }

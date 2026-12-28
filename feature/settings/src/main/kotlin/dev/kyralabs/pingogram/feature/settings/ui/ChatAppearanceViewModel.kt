@@ -10,6 +10,8 @@ import dev.kyralabs.pingogram.core.common.result.onFailure
 import dev.kyralabs.pingogram.core.domain.model.AccountWallpapers
 import dev.kyralabs.pingogram.core.domain.model.BubbleCorners
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
+import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
+import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.repository.AppearanceRepository
 import dev.kyralabs.pingogram.core.domain.repository.WallpaperRepository
 import kotlinx.coroutines.channels.Channel
@@ -32,6 +34,33 @@ sealed interface ChatAppearanceUiState {
         val appearance: ChatAppearance,
         val account: AccountWallpapers = AccountWallpapers(),
     ) : ChatAppearanceUiState
+}
+
+/** What the user changes on the Chat appearance page, handled by [ChatAppearanceViewModel.onEvent]. */
+sealed interface ChatAppearanceEvent {
+    /** Message text's [scale], saved on its nearest step. */
+    data class SetTextScale(
+        val scale: Float,
+    ) : ChatAppearanceEvent
+
+    data class SetBubbleCorners(
+        val corners: BubbleCorners,
+    ) : ChatAppearanceEvent
+
+    /** How much the conversation's top bar shows (`docs/DESIGN_SYSTEM.md` §13.5). */
+    data class SetChatHeaderStyle(
+        val style: ChatHeaderStyle,
+    ) : ChatAppearanceEvent
+
+    /** How group bubbles are colored (`docs/DESIGN_SYSTEM.md` §13.6). */
+    data class SetGroupBubbles(
+        val bubbles: GroupBubbles,
+    ) : ChatAppearanceEvent
+
+    /** "Shouts" turned on or off (`docs/DESIGN_SYSTEM.md` §13.6). */
+    data class SetShouts(
+        val show: Boolean,
+    ) : ChatAppearanceEvent
 }
 
 /** One-off side effects of [ChatAppearanceViewModel], handled once by its route. */
@@ -65,17 +94,20 @@ class ChatAppearanceViewModel
                 ChatAppearanceUiState.Content(settings.chat, account)
             }.stateIn(viewModelScope, SharingStarted.Eagerly, ChatAppearanceUiState.Loading)
 
-        /** Saves message text's [scale], put on its nearest step. */
-        fun setTextScale(scale: Float) =
-            save { appearanceRepository.setChatTextScale(ChatAppearance.textScaleOf(scale)) }
-
-        fun setBubbleCorners(corners: BubbleCorners) = save { appearanceRepository.setBubbleCorners(corners) }
-
-        private fun save(write: suspend () -> Outcome<Unit>) {
-            viewModelScope.launch { write().onFailure(::showError) }
+        fun onEvent(event: ChatAppearanceEvent) {
+            viewModelScope.launch {
+                save(event).onFailure { effectChannel.trySend(ChatAppearanceEffect.ShowError(it)) }
+            }
         }
 
-        private fun showError(error: DomainError) {
-            effectChannel.trySend(ChatAppearanceEffect.ShowError(error))
-        }
+        private suspend fun save(event: ChatAppearanceEvent): Outcome<Unit> =
+            with(appearanceRepository) {
+                when (event) {
+                    is ChatAppearanceEvent.SetTextScale -> setChatTextScale(ChatAppearance.textScaleOf(event.scale))
+                    is ChatAppearanceEvent.SetBubbleCorners -> setBubbleCorners(event.corners)
+                    is ChatAppearanceEvent.SetChatHeaderStyle -> setChatHeaderStyle(event.style)
+                    is ChatAppearanceEvent.SetGroupBubbles -> setGroupBubbles(event.bubbles)
+                    is ChatAppearanceEvent.SetShouts -> setShouts(event.show)
+                }
+            }
     }
