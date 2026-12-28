@@ -16,8 +16,8 @@ import dev.kyralabs.pingogram.core.ui.privacy.LocalPrivacyScreen
 internal fun heldPrivacyCover(
     style: TextStyle,
     shape: Shape? = null,
-): PrivacyCover? = currentPrivacyCover(style, shape, hidden = LocalPrivacyScreen.current)
+): HiddenCover? = currentPrivacyCover(style, shape, hidden = LocalPrivacyScreen.current)
 
 /** Under [cover], and silent for screen readers, which must not hear what is held back; unchanged without one. */
-internal fun Modifier.privacyHeld(cover: PrivacyCover?): Modifier =
+internal fun Modifier.privacyHeld(cover: HiddenCover?): Modifier =
     if (cover == null) this else clearAndSetSemantics {}.privacyCover(cover)

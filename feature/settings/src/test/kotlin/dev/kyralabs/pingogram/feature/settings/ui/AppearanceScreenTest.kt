@@ -28,12 +28,10 @@ import androidx.compose.ui.test.performScrollTo
 import dev.kyralabs.pingogram.core.domain.model.AccountWallpapers
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
-import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ChatWallpaper
 import dev.kyralabs.pingogram.core.domain.model.ColorSource
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.FileRef
-import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.model.ThemePalette
 import dev.kyralabs.pingogram.core.domain.model.Wallpaper
@@ -214,58 +212,12 @@ class AppearanceScreenTest {
     }
 
     @Test
-    fun `group bubbles are chosen on the page`() {
-        setScreen()
-
-        node(R.string.settings_group_bubbles_tinted).performScrollTo().performClick()
-
-        assertEquals(listOf(AppearanceEvent.SetGroupBubbles(GroupBubbles.Tinted)), events)
-    }
-
-    @Test
     fun `holiday decorations are listed and on by default, and the row turns them off`() {
         setScreen()
 
         switchRow(R.string.settings_holiday_decorations).performScrollTo().assertIsOn().performClick()
 
         assertEquals(listOf(AppearanceEvent.SetShowHolidayDecorations(false)), events)
-    }
-
-    @Test
-    fun `shouts are on by default, with a preview screen readers skip, and the row turns them off`() {
-        setScreen()
-
-        switchRow(R.string.settings_shouts).performScrollTo().assertIsOn()
-        composeRule.onNodeWithText(string(R.string.settings_shouts_sample)).assertDoesNotExist()
-        composeRule
-            .onNodeWithText(string(R.string.settings_shouts_sample), useUnmergedTree = true)
-            .assertIsDisplayed()
-        switchRow(R.string.settings_shouts).performClick()
-
-        assertEquals(listOf(AppearanceEvent.SetShouts(false)), events)
-        assertEquals(listOf(HapticFeedbackType.ToggleOff), performedHaptics)
-    }
-
-    @Test
-    fun `with shouts off the row is off and its preview shows the word in a bubble`() {
-        setScreen(AppearanceSettings(chat = ChatAppearance(shouts = false)))
-
-        switchRow(R.string.settings_shouts).performScrollTo().assertIsOff().performClick()
-        composeRule
-            .onNodeWithText(string(R.string.settings_shouts_sample), useUnmergedTree = true)
-            .assertIsDisplayed()
-
-        assertEquals(listOf(AppearanceEvent.SetShouts(true)), events)
-    }
-
-    @Test
-    fun `the chat header is compact by default and chosen on the page`() {
-        setScreen()
-
-        node(R.string.settings_chat_header_compact_summary).performScrollTo().assertExists()
-        node(R.string.settings_chat_header_detailed).performScrollTo().performClick()
-
-        assertEquals(listOf(AppearanceEvent.SetChatHeaderStyle(ChatHeaderStyle.Detailed)), events)
     }
 
     @Test
@@ -374,13 +326,16 @@ class AppearanceScreenTest {
     }
 
     @Test
-    fun `the page holds only looks, with the text size on Chat appearance and the folder tabs on Chat folders`() {
+    fun `the page holds only looks, with those of messages on Chat appearance and the folder tabs on Chat folders`() {
         setScreen()
 
         node(R.string.settings_chat_type_icons).performScrollTo().assertExists()
-        node(R.string.settings_group_bubbles).performScrollTo().assertExists()
+        node(R.string.settings_chat_appearance).performScrollTo().assertExists()
         for (moved in listOf(
             R.string.settings_chat_text_size,
+            R.string.settings_chat_header,
+            R.string.settings_group_bubbles,
+            R.string.settings_shouts,
             R.string.settings_double_tap,
             R.string.settings_snippets,
             R.string.settings_enter_sends_hardware,

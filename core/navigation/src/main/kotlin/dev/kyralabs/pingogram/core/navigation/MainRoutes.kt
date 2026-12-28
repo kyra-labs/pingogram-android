@@ -62,6 +62,13 @@ data object ChangePhoneNumberRoute
 @Serializable
 data object ChatFoldersRoute
 
+/**
+ * What the chat list's folder tabs show and where they sit (owner decision 2026-12-28), with a drawing that follows
+ * the settings, pushed above [ChatFoldersRoute].
+ */
+@Serializable
+data object FolderTabsRoute
+
 /** Editing chat folder [folderId], or a new folder with null, pushed above [ChatFoldersRoute]. */
 @Serializable
 data class ChatFolderEditRoute(
@@ -368,9 +375,20 @@ data object ReactionNotificationsRoute
 @Serializable
 data object RaiseToListenRoute
 
+/**
+ * The privacy screen (owner decision 2026-12-28): its master switch and sample messages that show what it covers,
+ * pushed above [PrivacySecurityRoute].
+ */
+@Serializable
+data object PrivacyScreenRoute
+
 /** The quick reaction and where a double tap adds it, pushed above [SettingsChatsRoute]. */
 @Serializable
 data object QuickReactionRoute
+
+/** Where a message's menu opens (`REQUIREMENTS.md` FR-C6), pushed above [SettingsChatsRoute]. */
+@Serializable
+data object MessageMenuRoute
 
 /** Voice message transcription on the device: its switch and languages, pushed above [SettingsChatsRoute]. */
 @Serializable

@@ -2,12 +2,10 @@ package dev.kyralabs.pingogram.feature.settings.ui
 
 import android.os.Build
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +24,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.AccountWallpapers
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
-import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ChatWallpaper
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
@@ -38,10 +35,8 @@ import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.sizes
-import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.theme.systemContrastOrNull
 import dev.kyralabs.pingogram.feature.settings.R
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
@@ -133,50 +128,3 @@ internal fun ChatWallpaperItem(
         onClick = onClick,
     )
 }
-
-/**
- * "Chat header" (`docs/DESIGN_SYSTEM.md` §13.5) in one segment as "Group bubbles": its name over what the chosen style
- * shows, then Compact and Detailed as a connected button group ([ChoiceRow]).
- */
-@Composable
-internal fun ChatHeaderSegment(
-    selected: ChatHeaderStyle,
-    shapes: ListItemShapes,
-    onSelect: (ChatHeaderStyle) -> Unit,
-) {
-    SettingsSegment(shapes) {
-        SettingsListItem(
-            shapes = shapes,
-            supportingContent = { Text(stringResource(selected.summaryRes())) },
-            colors = nestedItemColors(),
-        ) {
-            Text(stringResource(R.string.settings_chat_header))
-        }
-        ChoiceRow(
-            options = ChatHeaderOptions,
-            selected = selected,
-            label = { stringResource(it.labelRes()) },
-            onSelect = onSelect,
-            contentPadding =
-                PaddingValues(
-                    start = MaterialTheme.spacing.large,
-                    end = MaterialTheme.spacing.large,
-                    bottom = MaterialTheme.spacing.large,
-                ),
-        )
-    }
-}
-
-private val ChatHeaderOptions = persistentListOf(ChatHeaderStyle.Compact, ChatHeaderStyle.Detailed)
-
-private fun ChatHeaderStyle.labelRes(): Int =
-    when (this) {
-        ChatHeaderStyle.Compact -> R.string.settings_chat_header_compact
-        ChatHeaderStyle.Detailed -> R.string.settings_chat_header_detailed
-    }
-
-private fun ChatHeaderStyle.summaryRes(): Int =
-    when (this) {
-        ChatHeaderStyle.Compact -> R.string.settings_chat_header_compact_summary
-        ChatHeaderStyle.Detailed -> R.string.settings_chat_header_detailed_summary
-    }

@@ -129,7 +129,7 @@ class RepliesScreenTest {
                 }
             }
         }
-        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
         composeRule.waitForIdle()
 
         composeRule
@@ -227,12 +227,12 @@ class RepliesScreenTest {
                 )
             }
         }
-        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(string(R.string.message_action_copy_link)).performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
         composeRule.waitForIdle()
         composeRule.onNodeWithText(string(R.string.message_action_reply_elsewhere)).performClick()
         composeRule.waitForIdle()

@@ -14,8 +14,8 @@ import javax.inject.Singleton
  * `cacheDir`, which is never backed up:
  *
  * - `uploads/`: one directory per picked file, holding its copy (a document under its original name, which TDLib sends
- *   as the file's name), the photo made from it, or a video's thumbnail; or per recorded voice message. An attachment
- *   is deleted with its directory.
+ *   as the file's name), the photo made from it, or the thumbnail of a video or a picture; or per recorded voice
+ *   message. An attachment is deleted with its directory.
  * - `camera/`: the files the camera app writes photos into, which `:app`'s `FileProvider` serves
  *   (`res/xml/file_paths.xml`, `cache-path` "camera").
  *
@@ -59,15 +59,18 @@ class UploadFiles internal constructor(
     fun delete(attachments: Collection<Attachment>) = deleteUploads(attachments.map { it.path })
 
     /**
-     * Deletes the files at [paths] that are in `uploads/`, each with the directory it was prepared in, which holds
-     * nothing else of use (the copy a photo was made from, a video's thumbnail).
+     * Deletes the files at [paths] that are in `uploads/`, each with the directory it was prepared in, however deep in
+     * it the file lies (a picture without its metadata lies in a directory of its own there): it holds nothing else of
+     * use (the copy a photo was made from, a video's or a picture's thumbnail).
      */
     fun deleteUploads(paths: Collection<String>) {
+        val root = uploads.canonicalOrNull() ?: return
         for (path in paths) {
-            val file = File(path)
-            if (!file.isUnder(uploads)) continue
-            val directory = file.parentFile?.takeIf { it.isDirectlyIn(uploads) }
-            if (directory != null) directory.deleteRecursively() else file.delete()
+            File(path)
+                .takeIf { it.isUnder(uploads) }
+                ?.canonicalOrNull()
+                ?.entryOf(root)
+                ?.deleteRecursively()
         }
     }
 
@@ -106,4 +109,14 @@ class UploadFiles internal constructor(
         const val UPLOADS = "uploads"
         const val CAMERA = "camera"
     }
+}
+
+/**
+ * The entry of [root] that this file is or lies in, however deep; null when it lies nowhere below [root], so that
+ * nothing outside it is ever taken for an upload's directory. Both as canonical files.
+ */
+internal fun File.entryOf(root: File): File? {
+    var entry: File? = this
+    while (entry != null && entry.parentFile != root) entry = entry.parentFile
+    return entry
 }

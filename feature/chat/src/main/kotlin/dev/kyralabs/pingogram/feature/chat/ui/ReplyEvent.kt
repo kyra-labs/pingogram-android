@@ -12,12 +12,14 @@ import dev.kyralabs.pingogram.feature.chat.ui.reply.ChatReplyElsewhere
  */
 sealed interface ReplyEvent : ChatEvent {
     /**
-     * "Quote" in the text selection of lifted message [messageId]: the reply quotes the part of its text that is
-     * selected, as the selection holds it ([selected]: the selected part of each text in the bubble, in their order).
+     * "Quote" in the text selection of message [messageId]: the reply quotes the part of its text that is selected, as
+     * the selection holds it ([selected]: the selected part of each text in the lifted bubble, in their order). [at] is
+     * where in the text the selection began, which tells two equal parts apart; null from the lifted bubble.
      */
     data class Quote(
         val messageId: Long,
         val selected: List<String>,
+        val at: Int? = null,
     ) : ReplyEvent {
         override fun toString() = "Quote(messageId=$messageId, ${selected.size} parts)"
     }
@@ -64,6 +66,14 @@ sealed interface ReplyEvent : ChatEvent {
         override fun toString() = "CopyUrl(…)"
     }
 
+    /** Copies [code] of message [messageId], a code block that was held, or a screen reader's "Copy code". */
+    data class CopyCode(
+        val messageId: Long,
+        val code: String,
+    ) : ReplyEvent {
+        override fun toString() = "CopyCode(messageId=$messageId, …)"
+    }
+
     /** "Add to calendar" of message [messageId]: the calendar opens a new event for [event], found in its text. */
     data class AddToCalendar(
         val messageId: Long,
@@ -104,6 +114,13 @@ sealed interface ReplyEffect : ChatEffect {
         val link: String,
     ) : ReplyEffect {
         override fun toString() = "CopyLink(…)"
+    }
+
+    /** Put [code] on the clipboard; before Android 13 a snackbar says "Code copied". */
+    data class CopyCode(
+        val code: String,
+    ) : ReplyEffect {
+        override fun toString() = "CopyCode(…)"
     }
 
     /**
@@ -148,7 +165,7 @@ internal fun ReplyEvent.dispatch(
 ) {
     when (this) {
         is ReplyEvent.Quote -> {
-            actions.quote(messageId, selected)
+            actions.quote(messageId, selected, at)
         }
 
         is ReplyEvent.ReplyElsewhere -> {
@@ -165,6 +182,10 @@ internal fun ReplyEvent.dispatch(
 
         is ReplyEvent.CopyUrl -> {
             actions.copyUrl(url)
+        }
+
+        is ReplyEvent.CopyCode -> {
+            actions.copyCode(messageId, code)
         }
 
         is ReplyEvent.AddToCalendar -> {

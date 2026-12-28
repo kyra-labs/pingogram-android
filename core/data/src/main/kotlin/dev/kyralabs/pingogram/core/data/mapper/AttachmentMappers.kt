@@ -16,8 +16,8 @@ import org.drinkless.tdlib.TdApi
  * - `inputMessagePhoto` of an `inputPhoto` with its size, no thumbnail (TDLib makes one; it is sent only to secret
  *   chats), no live photo video, no stickers, no spoiler, the caption below unless [showCaptionAboveMedia].
  * - `inputMessageVideo` of an `inputVideo` with its thumbnail, length and size, streamable, no cover, from the start.
- * - `inputMessageDocument` of an `inputDocument` without thumbnail, with content type detection, so Telegram shows
- *   a GIF or a song as such; its name is the copy's file name.
+ * - `inputMessageDocument` of an `inputDocument` with its thumbnail if it has one (a picture), with content type
+ *   detection, so Telegram shows a GIF or a song as such; its name is the copy's file name.
  */
 internal fun Attachment.toInputMessageContent(
     caption: TdApi.FormattedText?,
@@ -47,7 +47,8 @@ internal fun Attachment.toInputMessageContent(
         }
 
         is Attachment.Document -> {
-            TdApi.InputMessageDocument(TdApi.InputDocument(TdApi.InputFileLocal(path), null, false), caption)
+            val thumbnail = thumbnail?.let { TdApi.InputThumbnail(TdApi.InputFileLocal(it.path), it.width, it.height) }
+            TdApi.InputMessageDocument(TdApi.InputDocument(TdApi.InputFileLocal(path), thumbnail, false), caption)
         }
     }
 
