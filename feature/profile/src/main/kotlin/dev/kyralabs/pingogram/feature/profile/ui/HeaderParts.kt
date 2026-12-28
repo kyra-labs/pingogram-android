@@ -4,15 +4,20 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import kotlin.math.roundToInt
 
 /**
  * The parts of a profile's header that a pull moves ([HeaderPicturePull]): its picture, name and status. Each is
@@ -34,6 +39,10 @@ internal class HeaderParts(
     val pictureRest = RestingPlace()
     val nameRest = RestingPlace()
     val statusRest = RestingPlace()
+
+    /** Where the pulled picture is in the header, and what a tap on it does where the bar lies over it. */
+    var pulledPicture = IntRect.Zero
+    var onTapPicture: () -> Unit = {}
 
     /** The bar and the page's size, as they were laid out last. */
     var bar: LayoutCoordinates? = null
@@ -60,6 +69,17 @@ internal class HeaderParts(
         val fits = way > 0 && page.width <= page.height * MOST_OF_HEIGHT && height + way <= page.height
         return if (fits) HeaderPictureRoom(way, page.width, top) else null
     }
+}
+
+/** The parts of a header, which tell its [pull] how far the picture can go, however far the bar is collapsed. */
+@Composable
+internal fun rememberHeaderParts(
+    pull: HeaderPicturePull?,
+    scrollBehavior: TopAppBarScrollBehavior,
+): HeaderParts {
+    val parts = remember(pull) { HeaderParts(pull) }
+    SideEffect { pull?.measureRoom = { parts.measureRoom(-scrollBehavior.state.heightOffset.roundToInt()) } }
+    return parts
 }
 
 /** The expanded row of the bar: the picture, whose shape morphs while [collapsing], above the name. */
