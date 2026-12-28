@@ -374,9 +374,9 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   Folder tabs → "Unread counters", on by default: off, the folder tabs show no unread counts, whatever they show
   (names, icons and names, or icons), and screen readers hear their names alone.
   The folder tabs' settings have a page of their own (owner decision 2026-12-28), opened by the "Folder tabs" row
-  of Chat folders, whose summary is what the tabs show: the three styles, then "Edit folders button", "Show tabs at
-  bottom", "Unread counters" and "Include muted chats". Settings search finds the page and opens it for each of its
-  settings.
+  of Chat folders, whose summary is what the tabs show: a drawn chat list that follows every setting, the three
+  styles, then "Edit folders button", "Show tabs at bottom", "Unread counters" and "Include muted chats". Settings
+  search finds the page and opens it for each of its settings.
 - FR-X11 Should: **Send silently by default** (owner decision 2026-11-23). Settings → Chats → Messages → "Send
   silently by default", off by default: on, messages sent from a chat (text, files and media, polls, checklists,
   locations, inline results, voice and round video messages) and from the share sheet go without a notification
