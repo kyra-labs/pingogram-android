@@ -22,6 +22,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   its text to open its menu, or just tap it. Move your finger on to select more, or drag over the text with a mouse.
 - Hold the empty space beside a message to select it, and slide on to select more. Up to 100 messages can be selected
   at once, as many as can be forwarded together.
+- A picture you send as a file now has a small preview in its bubble, also a very long screenshot and a photo sent
+  without compression. GIFs are sent as before.
+- Swipe actions in Settings shows on a drawn chat what a swipe to each side does.
 
 ### Changed
 
@@ -60,6 +63,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The menu of a folder tab you hold opens right below the tab's place, instead of a little to the side.
 - A folder tab grows and shrinks smoothly as its unread count comes, goes or gets another digit. Before, the tabs after
   it jumped.
+- A tap on a tab in the bottom bar highlights the whole tab. Before, the highlight was a circle that ended short of the
+  tab's ends.
 - The picture at the top of a profile, group or channel page is sharp. Before, it was a small one scaled up.
 - A picture sent as a file stays sharp when you zoom in, and a long screenshot can be zoomed until its text is easy
   to read: a double tap fills the width. Before, it was blurred at any zoom.
