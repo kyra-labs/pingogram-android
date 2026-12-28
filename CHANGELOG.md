@@ -26,6 +26,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   without compression. GIFs are sent as before.
 - Swipe actions in Settings shows on a drawn chat what a swipe to each side does.
 - Double-tap to react in Settings shows on a drawn message what a double tap does.
+- Compact chat list and Message previews in Settings show what they change on a drawn chat list and notification.
 
 ### Changed
 

@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import dev.kyralabs.pingogram.core.ui.sticker.LocalAnimatedStickers
+import dev.kyralabs.pingogram.core.ui.sticker.playEffects
 import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.dropWhile
@@ -28,7 +30,8 @@ internal interface ChoiceDemo<in T> {
 /**
  * Plays [demo] once each time the user picks another [choice], then leaves it at rest: [demo] is made resting on the
  * [choice] the page opens with, so nothing moves then, and nothing repeats. A pick while it plays takes over from
- * there, so it always ends on the last one. With reduced motion a pick shows at rest at once.
+ * there, so it always ends on the last one. With animations off, or while power saving holds stickers still, a pick
+ * shows at rest at once.
  */
 @Composable
 internal fun <T> PlayOnPick(
@@ -37,10 +40,10 @@ internal fun <T> PlayOnPick(
 ) {
     val first = remember(demo) { choice }
     val picked by rememberUpdatedState(choice)
-    val reducedMotion by rememberUpdatedState(isReducedMotion())
+    val moves by rememberUpdatedState(LocalAnimatedStickers.current?.playEffects() ?: !isReducedMotion())
     LaunchedEffect(demo) {
         snapshotFlow { picked }
             .dropWhile { it == first }
-            .collectLatest { if (reducedMotion) demo.rest(it) else demo.play(it) }
+            .collectLatest { if (moves) demo.play(it) else demo.rest(it) }
     }
 }

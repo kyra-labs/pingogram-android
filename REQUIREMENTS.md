@@ -407,7 +407,7 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   reminders already set still ring.
 - FR-X19 Should: **Compact chat list** (owner decision 2026-11-23). Settings → Chats → Chat list → "Compact chat
   list", off by default: on, the chat list's rows show a 40 dp avatar on rows at least 56 dp high, so more chats fit;
-  they still grow with the font size.
+  they still grow with the font size. A drawn chat list in the switch's row shows it.
 - FR-X20 Should: **Notes and names on this phone** (owner decisions 2026-11-25). On the info page of a group, a
   channel or a bot, or the profile of someone who is not a contact, the user's own name for the chat (up to 64
   characters), shown wherever its title shows (chat list, conversation, search, pickers, notifications, the widget),
