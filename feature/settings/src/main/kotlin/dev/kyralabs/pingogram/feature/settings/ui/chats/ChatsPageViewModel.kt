@@ -9,6 +9,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.onFailure
 import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
 import dev.kyralabs.pingogram.core.domain.model.SendKeys
+import dev.kyralabs.pingogram.core.domain.model.SwipeToReplyDirection
 import dev.kyralabs.pingogram.core.domain.model.TranscriptionSettings
 import dev.kyralabs.pingogram.core.domain.repository.ChatListSettings
 import dev.kyralabs.pingogram.core.domain.repository.ComposerSettingsRepository
@@ -41,8 +42,8 @@ sealed interface ChatsPageUiState {
      * ([transcribeAutomatically]; null where the phone cannot transcribe), whether the chat list is compact
      * ([compactChatList], FR-X19), whether the user's notes and names for chats show ([notesAndNames], FR-X20),
      * whether the header offers Unanswered and after how many days ([unanswered], FR-X22), whether messages can be
-     * listened to ([listens], FR-X26), whether bots' Mini Apps open ([miniApps], FR-X30, off by default), and where a
-     * message's actions open ([messageMenu], FR-C6).
+     * listened to ([listens], FR-X26), whether bots' Mini Apps open ([miniApps], FR-X30, off by default), where a
+     * message's actions open ([messageMenu], FR-C6), and which way it is swiped to reply ([swipeToReply], FR-X33).
      */
     data class Content(
         val sendKeys: SendKeys = SendKeys(),
@@ -59,6 +60,7 @@ sealed interface ChatsPageUiState {
         val listens: Boolean = true,
         val miniApps: Boolean = false,
         val messageMenu: MessageMenuStyle = MessageMenuStyle.NextToMessage,
+        val swipeToReply: SwipeToReplyDirection = SwipeToReplyDirection.TowardEnd,
     ) : ChatsPageUiState
 }
 
@@ -153,7 +155,8 @@ sealed interface ChatsPageEffect {
  * It shows what is saved, so a change that cannot be saved does not show, and says so in a snackbar. The settings keep
  * the keys they had on Appearance ([ComposerSettingsRepository], [PlaybackSettingsRepository],
  * [TranscriptionSettingsRepository], whose switch the transcription page shares where [VoiceTranscriber] can work);
- * Listen to messages, Mini Apps and Message menu, which only shows here, have their own ([MessageOptions]).
+ * Listen to messages, Mini Apps, and Message menu and Swipe to reply, which only show here, have their own
+ * ([MessageOptions]).
  */
 @HiltViewModel
 class ChatsPageViewModel
@@ -188,6 +191,7 @@ class ChatsPageViewModel
                     messageOptions.listen.enabled,
                     messageOptions.miniApps.enabled,
                     messageOptions.menu.style,
+                    messageOptions.swipeToReply.direction,
                     ::MessageChoices,
                 ),
                 chatListOptions.choices,
@@ -209,6 +213,7 @@ class ChatsPageViewModel
                     messages.listens,
                     messages.miniApps,
                     messages.menu,
+                    messages.swipeToReply,
                 )
             }.stateIn(viewModelScope, SharingStarted.Eagerly, ChatsPageUiState.Loading)
 
@@ -299,4 +304,5 @@ private data class MessageChoices(
     val listens: Boolean,
     val miniApps: Boolean,
     val menu: MessageMenuStyle,
+    val swipeToReply: SwipeToReplyDirection,
 )

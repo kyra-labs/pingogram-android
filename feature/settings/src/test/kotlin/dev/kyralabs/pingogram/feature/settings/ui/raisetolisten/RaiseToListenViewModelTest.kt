@@ -10,6 +10,7 @@ import dev.kyralabs.pingogram.core.testing.FakeMessageMenuSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeMiniAppSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeNotesAndNamesRepository
 import dev.kyralabs.pingogram.core.testing.FakePlaybackSettingsRepository
+import dev.kyralabs.pingogram.core.testing.FakeSwipeToReplySettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeTranscriptionSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeUnansweredSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeVoiceTranscriber
@@ -122,6 +123,7 @@ class RaiseToListenViewModelTest {
                         FakeListenSettingsRepository(),
                         FakeMiniAppSettingsRepository(),
                         FakeMessageMenuSettingsRepository(),
+                        FakeSwipeToReplySettingsRepository(),
                     ),
                     ChatListOptions(
                         FakeChatListSettingsRepository(),

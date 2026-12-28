@@ -390,6 +390,10 @@ data object QuickReactionRoute
 @Serializable
 data object MessageMenuRoute
 
+/** Which way a message is swiped to reply (`REQUIREMENTS.md` FR-X33), pushed above [SettingsChatsRoute]. */
+@Serializable
+data object SwipeToReplyRoute
+
 /** Voice message transcription on the device: its switch and languages, pushed above [SettingsChatsRoute]. */
 @Serializable
 data object TranscriptionSettingsRoute

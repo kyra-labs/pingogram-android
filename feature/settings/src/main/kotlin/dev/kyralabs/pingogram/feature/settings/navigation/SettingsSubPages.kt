@@ -33,6 +33,7 @@ import dev.kyralabs.pingogram.core.navigation.SnippetsRoute
 import dev.kyralabs.pingogram.core.navigation.StickerSetListRoute
 import dev.kyralabs.pingogram.core.navigation.StickersRoute
 import dev.kyralabs.pingogram.core.navigation.SwipeActionsRoute
+import dev.kyralabs.pingogram.core.navigation.SwipeToReplyRoute
 import dev.kyralabs.pingogram.core.navigation.TranscriptionSettingsRoute
 import dev.kyralabs.pingogram.core.navigation.TwoStepVerificationRoute
 import dev.kyralabs.pingogram.core.navigation.WallpaperRoute
@@ -46,6 +47,7 @@ internal val SettingsSubPage.route: Any
             SettingsSubPage.ChatAppearance -> ChatAppearanceRoute
             SettingsSubPage.ChatWallpaper -> WallpaperRoute
             SettingsSubPage.DoubleTapReaction -> QuickReactionRoute
+            SettingsSubPage.SwipeToReply -> SwipeToReplyRoute
             SettingsSubPage.MessageMenu -> MessageMenuRoute
             SettingsSubPage.SwipeActions -> SwipeActionsRoute
             SettingsSubPage.ChatsShownFirst -> ChatsShownFirstRoute

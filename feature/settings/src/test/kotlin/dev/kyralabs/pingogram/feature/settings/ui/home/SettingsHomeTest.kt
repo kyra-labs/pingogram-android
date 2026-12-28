@@ -362,6 +362,16 @@ class SettingsHomeTest {
     }
 
     @Test
+    fun `search finds Swipe to reply and opens its page`() {
+        show()
+        search("swipe to reply")
+
+        composeRule.onNode(hasText(string(R.string.settings_swipe_to_reply)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsSubPage.SwipeToReply), openedSubPages)
+    }
+
+    @Test
     fun `search finds the message menu and opens its page`() {
         show()
         search("message menu")
@@ -604,6 +614,7 @@ class SettingsHomeTest {
         val appearance = string(R.string.settings_appearance)
         for ((subPage, parent) in listOf(
             SettingsSubPage.DoubleTapReaction to chats,
+            SettingsSubPage.SwipeToReply to chats,
             SettingsSubPage.SwipeActions to chats,
             SettingsSubPage.ChatsShownFirst to chats,
             SettingsSubPage.ChatAppearance to appearance,
@@ -614,9 +625,10 @@ class SettingsHomeTest {
             assertEquals(parent, resources.getString(entry.summary))
         }
         val found = searchEntries(SearchEntries, "swipe", resources, Locale.US).map { it.destination }
-        // The Chats row, whose summary names swipes, then the page above it.
+        // The Chats row, whose summary names swipes, then the pages above it.
+        val pages = listOf(SettingsSubPage.SwipeToReply, SettingsSubPage.SwipeActions)
         assertEquals(
-            listOf(HomeDestination.Page(SettingsPage.Chats), HomeDestination.SubPage(SettingsSubPage.SwipeActions)),
+            listOf(HomeDestination.Page(SettingsPage.Chats)) + pages.map { HomeDestination.SubPage(it) },
             found,
         )
     }

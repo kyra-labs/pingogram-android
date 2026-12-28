@@ -2,6 +2,8 @@ package dev.kyralabs.pingogram.feature.settings.ui.chats
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -17,8 +19,10 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
 import dev.kyralabs.pingogram.core.domain.model.SendKeys
+import dev.kyralabs.pingogram.core.domain.model.SwipeToReplyDirection
 import dev.kyralabs.pingogram.core.domain.repository.RaiseToListenSettings
 import dev.kyralabs.pingogram.core.domain.repository.UnansweredSettings
 import dev.kyralabs.pingogram.core.testing.assertAccessible
@@ -47,24 +51,30 @@ class ChatsPageScreenTest {
     private val events = mutableListOf<ChatsPageEvent>()
     private val opened = mutableListOf<String>()
 
-    private fun setScreen(state: ChatsPageUiState.Content = ChatsPageUiState.Content()) {
+    private fun setScreen(
+        state: ChatsPageUiState.Content = ChatsPageUiState.Content(),
+        layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+    ) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                ChatsPageScreen(
-                    state = state,
-                    onEvent = { events += it },
-                    onBack = {},
-                    pages =
-                        ChatsPagePages(
-                            onOpenQuickReaction = { opened += "quickReaction" },
-                            onOpenMessageMenu = { opened += "messageMenu" },
-                            onOpenSnippets = { opened += "snippets" },
-                            onOpenTranscription = { opened += "transcription" },
-                            onOpenSwipeActions = { opened += "swipeActions" },
-                            onOpenShownFirst = { opened += "shownFirst" },
-                            onOpenRaiseToListen = { opened += "raiseToListen" },
-                        ),
-                )
+                CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                    ChatsPageScreen(
+                        state = state,
+                        onEvent = { events += it },
+                        onBack = {},
+                        pages =
+                            ChatsPagePages(
+                                onOpenQuickReaction = { opened += "quickReaction" },
+                                onOpenSwipeToReply = { opened += "swipeToReply" },
+                                onOpenMessageMenu = { opened += "messageMenu" },
+                                onOpenSnippets = { opened += "snippets" },
+                                onOpenTranscription = { opened += "transcription" },
+                                onOpenSwipeActions = { opened += "swipeActions" },
+                                onOpenShownFirst = { opened += "shownFirst" },
+                                onOpenRaiseToListen = { opened += "raiseToListen" },
+                            ),
+                    )
+                }
             }
         }
     }
@@ -254,6 +264,24 @@ class ChatsPageScreenTest {
             .performClick()
 
         assertEquals(listOf(ChatsPageEvent.SetShowsUndoRedo(true)), events)
+    }
+
+    @Test
+    fun `the row of Swipe to reply says which way and opens its page`() {
+        setScreen(ChatsPageUiState.Content(swipeToReply = SwipeToReplyDirection.TowardStart))
+        node(R.string.settings_swipe_left).performScrollTo().assertExists()
+
+        node(R.string.settings_swipe_to_reply).performClick()
+
+        assertEquals(listOf("swipeToReply"), opened)
+    }
+
+    @Test
+    fun `right to left, a swipe toward the start is a swipe right`() {
+        val towardStart = ChatsPageUiState.Content(swipeToReply = SwipeToReplyDirection.TowardStart)
+        setScreen(towardStart, LayoutDirection.Rtl)
+
+        node(R.string.settings_swipe_right).performScrollTo().assertExists()
     }
 
     @Test
