@@ -13,7 +13,7 @@ data class SampleFolder(
 )
 
 /**
- * What the Folder tabs page's drawing shows: what each tab shows ([style]), whether "Edit folders" ends the bar
+ * What [FolderTabsSample] draws: what each tab shows ([style]), whether "Edit folders" ends the bar
  * ([editButton]), whether the bar sits above the navigation bar ([atBottom]), whether the tabs carry counts
  * ([counters]), and the user's first [folders]; without any, bars stand in for two.
  */

@@ -11,6 +11,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Added
 
+- The Folder tabs page in Settings starts with a small picture of the chat list that shows what each setting does as
+  you change it, with the names and icons of your own folders.
 - When a chat with unread messages takes more than two seconds to load, it shows the newest messages on your phone
   meanwhile. It then goes to the first unread message, or stays if you've begun to read or write. Nothing is marked as
   read before that.
