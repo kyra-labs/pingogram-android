@@ -32,6 +32,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -70,6 +71,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * - It scrolls where the window is too short for it.
  * - Dragging it down, tapping the scrim and the back gesture dismiss it ([ChatEvent.DismissMessageActions]); the back
  *   gesture is Material's predictive back, which shrinks the sheet as it goes, also from the picker.
+ * - Over a conversation ([lift], [items]) the messages move up with it as far as its message needs to stay in view
+ *   ([KeepMessageAbove]).
  * - It is how screen readers that explore by touch, and windows too short for the floating menu, get the actions
  *   ([MessageLiftState]). Over the floating menu ([MessageActionsMenu]) it holds the reactions picker alone: [onClose]
  *   then closes the menu with the chosen reaction, and leaving the picker (its back button, dragging it down, the back
@@ -80,6 +83,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 internal fun MessageActionsBottomSheet(
     sheet: MessageActionsSheet,
     onEvent: (ChatEvent) -> Unit,
+    lift: MessageLiftState? = null,
+    items: List<ChatItem>? = null,
     onClose: ((ChatEvent) -> Unit)? = null,
 ) {
     val sheetState =
@@ -91,6 +96,7 @@ internal fun MessageActionsBottomSheet(
         remember(sheetState, scope) {
             { then -> { event -> scope.launch { sheetState.hide() }.invokeOnCompletion { then(event) } } }
         }
+    KeepMessageAbove(sheetState, sheet.messageId, items, lift)
     // Over the floating menu, a reaction closes the menu too, and leaving the picker returns to the menu.
     val choose: (ChatEvent) -> Unit =
         remember(hideThen) { hideThen { event -> (currentOnClose ?: currentOnEvent)(event) } }
@@ -133,6 +139,7 @@ private fun ActionsContent(
     choose: (ChatEvent) -> Unit,
     onExpand: () -> Unit,
 ) {
+    val late = rememberLateActions(sheet.actions)
     // Scrolls where the window is too short for it: landscape, large font scales.
     Column(
         modifier =
@@ -144,7 +151,9 @@ private fun ActionsContent(
         if (sheet.reactions.isNotEmpty() || sheet.picker != null) QuickReactions(sheet, choose, onExpand)
         sheet.sentAt?.let { SentAt(it) }
         sheet.actions.forEach { action ->
-            ActionItem(action, action.label, onClick = { choose(action.eventFor(sheet)) })
+            key(action) {
+                ActionItem(action, action.label, late(action), onClick = { choose(action.eventFor(sheet)) })
+            }
         }
     }
 }
@@ -226,6 +235,7 @@ internal fun MoreReactionsButton(onClick: () -> Unit) {
 private fun ActionItem(
     action: MessageAction,
     @StringRes labelRes: Int,
+    modifier: Modifier,
     onClick: () -> Unit,
 ) {
     val label = stringResource(labelRes)
@@ -233,6 +243,7 @@ private fun ActionItem(
     val scheme = MaterialTheme.colorScheme
     ListItem(
         onClick = onClick,
+        modifier = modifier,
         leadingContent = { Icon(painterResource(action.icon), contentDescription = null) },
         colors =
             ListItemDefaults.colors(

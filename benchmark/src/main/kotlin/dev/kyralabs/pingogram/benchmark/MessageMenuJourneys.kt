@@ -1,13 +1,15 @@
 package dev.kyralabs.pingogram.benchmark
 
+import android.graphics.Point
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 
 /*
- * A long message in the open conversation and its open actions, for MessageMenuScrollBenchmark (`docs/PERFORMANCE.md`
- * §9). MessageJourneys.kt deletes the message again.
+ * A message in the open conversation and its open actions, for MessageMenuScrollBenchmark, whose long text
+ * MessageJourneys.kt deletes again, and MessageMenuOpenBenchmark, which only looks at a message that stays
+ * (`docs/PERFORMANCE.md` §9).
  */
 
 /** Types a text a few screens long for [sendTyped] and returns how it starts, which finds its bubble. */
@@ -17,10 +19,10 @@ internal fun MacrobenchmarkScope.typeLongText(): String {
     return start
 }
 
-/** Opens the actions of the message whose bubble shows [text] with a long press, the keyboard down first. */
+/** Opens the actions of the message whose bubble shows [text] with a tap, the keyboard down first. */
 internal fun MacrobenchmarkScope.openMessageActions(text: String) {
     hideKeyboard()
-    settledBubble(text).longClick()
+    settledBubble(text).click()
     messageActions()
 }
 
@@ -40,12 +42,44 @@ internal fun MacrobenchmarkScope.scrollUnderMessageActions() {
     }
 }
 
+/**
+ * Where to tap the message [KEPT_TEXT], which the user once sent to the open Saved Messages themselves: on its bubble,
+ * near the end of its row, as their own messages are.
+ */
+internal fun MacrobenchmarkScope.keptMessage(): Point {
+    val row =
+        settledObject { messageList().wait(Until.findObject(By.descContains(KEPT_TEXT)), TIMEOUT_MS) }
+            ?: screenMissing("Send \"$KEPT_TEXT\" to Saved Messages first, and keep it among the newest messages.")
+    val bounds = row.visibleBounds
+    return Point(bounds.right - (KEPT_TAP_INSET_DP * device.displayDensity()).toInt(), bounds.centerY())
+}
+
+/** Opens the actions of the message at [place] with a tap and lets them come to rest. */
+internal fun MacrobenchmarkScope.openMessageActionsAt(place: Point) {
+    device.click(place.x, place.y)
+    messageActions()
+    device.waitForIdle()
+}
+
+/** Closes the open actions with back, choosing none of them, and waits until they are gone. */
+internal fun MacrobenchmarkScope.closeMessageActions() {
+    device.pressBack()
+    if (!device.wait(Until.gone(By.res(MESSAGE_ACTIONS)), TIMEOUT_MS)) {
+        screenMissing("The message's actions did not close within $TIMEOUT_MS ms.")
+    }
+    device.waitForIdle()
+}
+
 /** The message's open actions, once their menu shows. */
 internal fun MacrobenchmarkScope.messageActions(): UiObject2 =
     device.wait(Until.findObject(By.res(MESSAGE_ACTIONS)), TIMEOUT_MS)
         ?: screenMissing("The message's actions did not open within $TIMEOUT_MS ms.")
 
 private const val MESSAGE_ACTIONS = "message_actions"
+
+/** The text MessageMenuOpenBenchmark looks for in Saved Messages, and how far from its row's end it is tapped. */
+private const val KEPT_TEXT = "Message menu benchmark"
+private const val KEPT_TAP_INSET_DP = 48
 
 /** Ninety short lines, within Telegram's 4,096 characters for a message: some three screens of a phone. */
 private const val LONG_TEXT_LINE = "\nA line of a long text to scroll"

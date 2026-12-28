@@ -98,34 +98,6 @@ class ChatFoldersViewModel
                 is ChatFoldersEvent.AddRecommended -> {
                     addRecommended(event.key)
                 }
-
-                is ChatFoldersEvent.SetFolderTabStyle -> {
-                    saveTabs { setFolderTabStyle(event.style) }
-                }
-
-                is ChatFoldersEvent.SetShowEditFoldersButton -> {
-                    saveTabs { setShowEditFoldersButton(event.show) }
-                }
-
-                is ChatFoldersEvent.SetShowFolderTabCounters -> {
-                    saveTabs { setShowFolderTabCounters(event.show) }
-                }
-
-                is ChatFoldersEvent.SetFolderTabCountersIncludeMuted -> {
-                    saveTabs { setFolderTabCountersIncludeMuted(event.include) }
-                }
-
-                is ChatFoldersEvent.SetFolderTabsAtBottom -> {
-                    saveTabs { setFolderTabsAtBottom(event.atBottom) }
-                }
-            }
-        }
-
-        /** Saves a folder tabs' setting, showing in a snackbar why it could not be saved. */
-        private fun saveTabs(write: suspend ChatListSettingsRepository.() -> Outcome<Unit>) {
-            viewModelScope.launch {
-                val outcome = chatListSettingsRepository.write()
-                if (outcome is Outcome.Failure) showError(outcome.error)
             }
         }
 

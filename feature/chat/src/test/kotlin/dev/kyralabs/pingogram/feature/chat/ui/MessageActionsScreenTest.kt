@@ -67,7 +67,7 @@ class MessageActionsScreenTest {
     fun `a long press on a bubble opens its actions`() {
         setScreen(ChatPreviewData.privateChat)
 
-        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
 
         assertEquals(listOf(ChatEvent.ShowMessageActions(11)), events.filterIsInstance<ChatEvent.ShowMessageActions>())
     }

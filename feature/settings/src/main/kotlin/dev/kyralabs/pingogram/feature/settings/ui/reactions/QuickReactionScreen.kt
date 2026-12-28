@@ -1,6 +1,5 @@
 package dev.kyralabs.pingogram.feature.settings.ui.reactions
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -167,7 +166,7 @@ private fun ReactionChoices(
 
 /**
  * What a double tap does (`REQUIREMENTS.md` FR-X15): on others' messages and on the user's own, each React, Reply or
- * Nothing, as [ChoiceRow]'s connected buttons in a segment of their own.
+ * Nothing, as [ChoiceRow]'s connected buttons in a segment of their own, under a demo of the chosen one.
  */
 @Composable
 private fun DoubleTapGroup(
@@ -180,18 +179,16 @@ private fun DoubleTapGroup(
     ) {
         item { shapes ->
             DoubleTapChoice(
-                title = R.string.settings_double_tap_incoming,
-                summary = R.string.settings_double_tap_incoming_summary,
-                selected = state.doubleTap.incoming,
+                state = state,
+                outgoing = false,
                 shapes = shapes,
                 onSelect = { onEvent(QuickReactionEvent.SetIncoming(it)) },
             )
         }
         item { shapes ->
             DoubleTapChoice(
-                title = R.string.settings_double_tap_outgoing,
-                summary = R.string.settings_double_tap_outgoing_summary,
-                selected = state.doubleTap.outgoing,
+                state = state,
+                outgoing = true,
                 shapes = shapes,
                 onSelect = { onEvent(QuickReactionEvent.SetOutgoing(it)) },
             )
@@ -199,14 +196,18 @@ private fun DoubleTapGroup(
     }
 }
 
+/** What a double tap does on the user's own messages if [outgoing], else on others', shown by [DoubleTapDemo]. */
 @Composable
 private fun DoubleTapChoice(
-    @StringRes title: Int,
-    @StringRes summary: Int,
-    selected: DoubleTapAction,
+    state: QuickReactionUiState.Content,
+    outgoing: Boolean,
     shapes: ListItemShapes,
     onSelect: (DoubleTapAction) -> Unit,
 ) {
+    val title = if (outgoing) R.string.settings_double_tap_outgoing else R.string.settings_double_tap_incoming
+    val summary =
+        if (outgoing) R.string.settings_double_tap_outgoing_summary else R.string.settings_double_tap_incoming_summary
+    val selected = if (outgoing) state.doubleTap.outgoing else state.doubleTap.incoming
     SettingsSegment(shapes) {
         SettingsListItem(
             shapes = ListItemDefaults.shapes(),
@@ -215,6 +216,17 @@ private fun DoubleTapChoice(
         ) {
             Text(stringResource(title))
         }
+        DoubleTapDemo(
+            outgoing = outgoing,
+            action = selected,
+            reaction = state.chosen,
+            modifier =
+                Modifier.padding(
+                    start = MaterialTheme.spacing.large,
+                    end = MaterialTheme.spacing.large,
+                    bottom = MaterialTheme.spacing.medium,
+                ),
+        )
         ChoiceRow(
             options = DoubleTapActions,
             selected = selected,

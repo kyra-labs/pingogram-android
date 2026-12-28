@@ -70,6 +70,7 @@ private fun ItemInputs.toBubble(content: MessageContent): ChatItem.Bubble {
     return ChatItem.Bubble(
         id = message.id,
         itemKey = key,
+        canBeSaved = message.canBeSaved,
         isOutgoing = message.isOutgoing,
         position = position,
         sender = senderName,

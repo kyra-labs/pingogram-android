@@ -248,6 +248,7 @@ object TdApiFixtures {
         forwardInfo: TdApi.MessageForwardInfo? = null,
         interactionInfo: TdApi.MessageInteractionInfo? = null,
         selfDestructType: TdApi.MessageSelfDestructType? = null,
+        canBeSaved: Boolean = true,
     ) = TdApi.Message().also {
         it.id = id
         it.chatId = chatId
@@ -267,6 +268,7 @@ object TdApiFixtures {
         it.forwardInfo = forwardInfo
         it.interactionInfo = interactionInfo
         it.selfDestructType = selfDestructType
+        it.canBeSaved = canBeSaved
         it.unreadReactions = emptyArray()
         it.senderTag = ""
         it.summaryLanguageCode = ""

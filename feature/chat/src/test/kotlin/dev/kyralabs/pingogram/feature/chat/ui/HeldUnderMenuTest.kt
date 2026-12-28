@@ -89,9 +89,11 @@ class HeldUnderMenuTest {
         composeRule.onNode(isDialog()).assertExists()
         assertNull(robot.copy())
         val before = seen()
+        // The messages moved up with the sheet.
+        val behind = robot.rowTop()
 
         robot.update { it.withNewest(NEWEST) }
-        assertEquals("Behind the sheet", row, robot.rowTop(), 0f)
+        assertEquals("Behind the sheet", behind, robot.rowTop(), 0f)
         assertEquals("Behind the sheet", before, seen())
 
         robot.update { it.copy(messageActions = null) }

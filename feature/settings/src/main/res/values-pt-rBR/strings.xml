@@ -876,7 +876,6 @@
     <string name="settings_chat_folders_new">Nova pasta</string>
     <string name="settings_chat_folders_none">Você ainda não tem pastas. Crie uma ou adicione uma das sugestões do Telegram.</string>
     <string name="settings_chat_folders_section_recommended">Pastas sugeridas</string>
-    <string name="settings_chat_folders_section_tabs">Abas de pastas</string>
     <string name="settings_chat_folders_add">Adicionar</string>
     <string name="settings_chat_folders_add_named">Adicionar %1$s</string>
     <string name="settings_chat_folders_adding">Adicionando %1$s</string>
@@ -1390,7 +1389,6 @@
     <string name="settings_chat_type_icons">Ícones de tipo de conversa</string>
     <string name="settings_chat_type_icons_summary">Mostra um símbolo antes dos nomes de grupos e canais</string>
     <string name="settings_folder_tabs">Abas de pastas</string>
-    <string name="settings_folder_tabs_summary">O que cada aba de pasta mostra. Apenas com ícones, a pasta aberta ainda exibe o nome.</string>
     <string name="settings_folder_tabs_text">Nomes</string>
     <string name="settings_folder_tabs_icon_and_text">Ícones e nomes</string>
     <string name="settings_folder_tabs_icon">Ícones</string>

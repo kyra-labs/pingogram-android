@@ -14,13 +14,16 @@ import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroupScope
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsRow
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsSplitRow
 import dev.kyralabs.pingogram.feature.settings.ui.SwitchItem
+import dev.kyralabs.pingogram.feature.settings.ui.chatlist.CompactListDemo
 import dev.kyralabs.pingogram.feature.settings.ui.chatlist.shortLabelRes
+import dev.kyralabs.pingogram.feature.settings.ui.messagemenu.nameRes
 
 /**
- * "Messages": the rows of Double-tap to react and of Snippets ([pages]), which Enter sends on a keyboard and on
- * the screen keyboard, whether messages go without sound unless chosen (`REQUIREMENTS.md` FR-X11), whether a bot
- * command asks before it goes (FR-X12), whether bots' Mini Apps open (FR-X30, off by default), whether the message
- * box's menu offers Undo and Redo (FR-X13), and whether messages can be listened to (FR-X26).
+ * "Messages": the rows of Double-tap to react, of Message menu with where the menu opens, and of Snippets ([pages]),
+ * which Enter sends on a keyboard and on the screen keyboard, whether messages go without sound unless chosen
+ * (`REQUIREMENTS.md` FR-X11), whether a bot command asks before it goes (FR-X12), whether bots' Mini Apps open (FR-X30,
+ * off by default), whether the message box's menu offers Undo and Redo (FR-X13), and whether messages can be listened
+ * to (FR-X26).
  */
 @Composable
 internal fun MessagesGroup(
@@ -37,6 +40,9 @@ internal fun MessagesGroup(
                 shapes,
                 pages.onOpenQuickReaction,
             )
+        }
+        item { shapes ->
+            PageRow(R.string.settings_message_menu, state.messageMenu.nameRes, shapes, pages.onOpenMessageMenu)
         }
         item { shapes ->
             PageRow(R.string.settings_snippets, R.string.settings_snippets_summary, shapes, pages.onOpenSnippets)
@@ -212,6 +218,7 @@ internal fun ChatListBehaviorGroup(
                 summary = stringResource(R.string.settings_compact_chat_list_summary),
                 checked = state.compactChatList,
                 shapes = shapes,
+                preview = { CompactListDemo(state.compactChatList) },
                 onCheckedChange = { onEvent(ChatsPageEvent.SetCompactChatList(it)) },
             )
         }
