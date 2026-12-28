@@ -44,7 +44,8 @@ class PhoneNumberVisibilityViewModel
     }
 
 /**
- * "On screen": "Hide phone numbers" as a switch row whose summary says what it shows instead and what for, then "Show
+ * "On screen": "Privacy screen" as a split row, which opens its page ([onOpenPrivacyScreen]) while its switch turns
+ * it on and off; "Hide phone numbers" as a switch row whose summary says what it shows instead and what for, then "Show
  * IDs" ([idsShown]), whose summary says where, and "Chats in the share sheet" ([directShare]), whose summary says what
  * Android's share sheet offers either way; each once its setting is read, the group once any is.
  */
@@ -58,16 +59,18 @@ internal fun OnScreenSection(
     onDirectShareChange: (Boolean) -> Unit = {},
     privacyScreen: Boolean? = null,
     onPrivacyScreenChange: (Boolean) -> Unit = {},
+    onOpenPrivacyScreen: () -> Unit = {},
 ) {
     if (listOf(hidden, idsShown, directShare, privacyScreen).all { it == null }) return
     SettingsGroup(title = stringResource(R.string.settings_section_on_screen)) {
         if (privacyScreen != null) {
             item { shapes ->
-                SwitchItem(
+                SettingsSplitRow(
                     title = stringResource(R.string.settings_privacy_screen),
                     summary = stringResource(R.string.settings_privacy_screen_summary),
                     checked = privacyScreen,
                     shapes = shapes,
+                    onOpen = onOpenPrivacyScreen,
                     onCheckedChange = onPrivacyScreenChange,
                 )
             }

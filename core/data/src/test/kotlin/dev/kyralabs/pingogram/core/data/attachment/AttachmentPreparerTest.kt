@@ -244,7 +244,9 @@ class AttachmentPreparerTest {
         val document = prepared("content://photo", AttachmentKind.Document).value() as Attachment.Document
 
         assertEquals(listOf("IMG_4.jpg", "image/jpeg"), listOf(document.fileName, document.mimeType))
-        assertTrue(media.plans.isEmpty())
+        // Nothing is written but the thumbnail: the file itself goes as it is.
+        assertEquals(listOf(320, 240), media.plans.single().let { listOf(it.width, it.height) })
+        assertEquals(listOf<Byte>(PHOTO), File(document.path).readBytes().toList())
     }
 
     @Test

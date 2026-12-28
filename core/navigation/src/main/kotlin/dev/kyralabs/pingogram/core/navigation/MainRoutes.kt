@@ -62,6 +62,13 @@ data object ChangePhoneNumberRoute
 @Serializable
 data object ChatFoldersRoute
 
+/**
+ * What the chat list's folder tabs show and where they sit (owner decision 2026-12-28), with a drawing that follows
+ * the settings, pushed above [ChatFoldersRoute].
+ */
+@Serializable
+data object FolderTabsRoute
+
 /** Editing chat folder [folderId], or a new folder with null, pushed above [ChatFoldersRoute]. */
 @Serializable
 data class ChatFolderEditRoute(
@@ -368,6 +375,13 @@ data object ReactionNotificationsRoute
 @Serializable
 data object RaiseToListenRoute
 
+/**
+ * The privacy screen (owner decision 2026-12-28): its master switch and sample messages that show what it covers,
+ * pushed above [PrivacySecurityRoute].
+ */
+@Serializable
+data object PrivacyScreenRoute
+
 /** The quick reaction and where a double tap adds it, pushed above [SettingsChatsRoute]. */
 @Serializable
 data object QuickReactionRoute
@@ -536,13 +550,15 @@ data class MediaViewerRoute(
 
 /**
  * The full-screen viewer of user [userId]'s profile photos (`REQUIREMENTS.md` FR-P2), `:feature:media`, opened on
- * photo [photoId] (`UserProfilePhoto.id`) from their profile, and paging through the others, newest first. It is an
- * overlay destination as [MediaViewerRoute] is.
+ * photo [photoId] (`UserProfilePhoto.id`) from their profile, and paging through the others, newest first. The photo
+ * flies out of the picture in the profile's header ([fromHeader]) or out of its place in the carousel, as both can show
+ * the same one. It is an overlay destination as [MediaViewerRoute] is.
  */
 @Serializable
 data class ProfilePhotoViewerRoute(
     val userId: Long,
     val photoId: Long,
+    val fromHeader: Boolean = false,
 )
 
 /**
