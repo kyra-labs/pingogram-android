@@ -21,6 +21,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.composer.rememberComposerFocusStat
 import dev.kyralabs.pingogram.feature.chat.ui.copiedNotice
 import dev.kyralabs.pingogram.feature.chat.ui.copyPlainText
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelViewModel
+import dev.kyralabs.pingogram.feature.chat.ui.rememberMessageLiftState
 import dev.kyralabs.pingogram.feature.chat.ui.rememberUriOpener
 import dev.kyralabs.pingogram.feature.chat.ui.replyNotice
 import dev.kyralabs.pingogram.feature.chat.ui.scheduledTime
@@ -51,6 +52,7 @@ internal fun ScheduledMessagesRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val composerFocus = rememberComposerFocusState()
+    val lift = rememberMessageLiftState()
     ScheduledEffects(viewModel.effects, snackbarHostState, composerFocus)
     ScheduledMessagesScreen(
         state = state,
@@ -62,8 +64,10 @@ internal fun ScheduledMessagesRoute(
         composerFocus = composerFocus,
         emojiPanel = panelViewModel.uiState.collectAsStateWithLifecycle().value,
         onEmojiPanelEvent = panelViewModel::onEvent,
+        lift = lift,
     )
-    state.actions?.let { ScheduledActionsBottomSheet(it, viewModel::onEvent) }
+    val items = (state.content as? ScheduledContent.Content)?.items
+    state.actions?.let { ScheduledActionsBottomSheet(it, viewModel::onEvent, lift, items) }
     state.deleteDialog?.let {
         ScheduledDeleteAlert(
             onConfirm = { viewModel.onEvent(ScheduledEvent.ConfirmDelete) },
