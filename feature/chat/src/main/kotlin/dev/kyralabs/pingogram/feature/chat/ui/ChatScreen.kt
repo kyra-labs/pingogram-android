@@ -288,7 +288,7 @@ internal fun ChatScreen(
         }
         ConversationMenus(state, lifted, lift, bubbleResources, onEvent)
     }
-    ChatSheets(state, onEvent, reportComment, recordMode.rationale, actionsInSheet = lifted == null)
+    ChatSheets(state, onEvent, reportComment, recordMode.rationale, lift.takeIf { lifted == null })
     AttachSheets(state, attach, onEvent, scrollToSent)
 }
 
@@ -531,6 +531,7 @@ internal fun ChatBody(
                             contentPadding,
                             onEvent,
                             (if (pull != null) Modifier.pullAway(pull) else Modifier)
+                                .keepsMessageAboveSheet(bubbleResources.lift, listState)
                                 .slidesSelection(listState, content.items, state.selection?.isFull == true, onEvent),
                         )
                     }
