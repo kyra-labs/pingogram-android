@@ -39,7 +39,7 @@ class HeaderPartsTest {
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private val parts = HeaderParts().apply { page = IntSize(WIDTH, 900) }
+    private val parts = HeaderParts(pull = null).apply { page = IntSize(WIDTH, 900) }
     private var isLifted by mutableStateOf(false)
 
     @Test

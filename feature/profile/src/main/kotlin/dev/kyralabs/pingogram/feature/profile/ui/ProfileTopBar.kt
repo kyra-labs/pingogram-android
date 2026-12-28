@@ -17,6 +17,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.TwoRowsTopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -52,6 +53,7 @@ import dev.kyralabs.pingogram.core.ui.theme.rememberMorphShape
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.profile.R
+import kotlin.math.roundToInt
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -70,7 +72,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *
  * Transparent on the page's color. Without [onBack] there is no back button. [actions] go at the bar's end, told
  * whether the bar is collapsed past half way (the profile's Call shows only then, and its ⋮ menu always). A tap on the
- * picture opens its photo with [onOpenPhoto], where given.
+ * picture opens its photo with [onOpenPhoto], where given; that picture also grows as the page is pulled down with
+ * [pull] ([HeaderLayers]).
  */
 @Composable
 internal fun ProfileTopBar(
@@ -79,6 +82,7 @@ internal fun ProfileTopBar(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onOpenPhoto: ((photoId: Long) -> Unit)? = null,
+    pull: HeaderPicturePull? = null,
     actions: @Composable RowScope.(collapsed: Boolean) -> Unit = {},
 ) {
     val collapsing by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.collapsedFraction > HALF } }
@@ -86,8 +90,20 @@ internal fun ProfileTopBar(
     // copy held an emoji status that kept playing.
     val titles = rememberTwoRowTitles(scrollBehavior)
     val typography = MaterialTheme.typography
-    val parts = remember { HeaderParts() }
-    HeaderLayers(profileTint(header?.profileColor), modifier) {
+    val colors = TopAppBarDefaults.topAppBarColors(Color.Transparent, Color.Transparent)
+    val parts = remember(pull) { HeaderParts(pull) }
+    val isLifted = pull?.isLifted == true
+    val barBehavior =
+        remember(scrollBehavior, pull) { pull?.let { scrollBehavior.withoutDrag() } ?: scrollBehavior }
+    SideEffect { pull?.measureRoom = { parts.measureRoom(-scrollBehavior.state.heightOffset.roundToInt()) } }
+    HeaderLayers(
+        parts = parts,
+        tint = profileTint(header?.profileColor),
+        modifier = if (pull == null) modifier else modifier.dragsHeaderPicture(pull, scrollBehavior),
+        layer = {
+            if (isLifted && header != null) PulledParts(parts, header, colors.titleContentColor, onOpenPhoto)
+        },
+    ) {
         TwoRowsTopAppBar(
             title = { expanded ->
                 if (header != null) {
@@ -96,22 +112,24 @@ internal fun ProfileTopBar(
                             if (expanded) typography.displaySmallEmphasized else typography.titleLargeEmphasized,
                         )
                     } else if (expanded) {
-                        ExpandedTitle(parts, header, collapsing, onOpenPhoto)
+                        ExpandedTitle(parts, isLifted, header, collapsing, onOpenPhoto)
                     } else {
                         ProfileName(header, expanded = false)
                     }
                 }
             },
             subtitle = { expanded ->
-                if (header != null && expanded && titles.shows(expanded = true)) parts.status(header)
+                if (header != null && expanded && titles.shows(expanded = true)) {
+                    Resting(parts.statusRest, isLifted) { parts.status(header) }
+                }
             },
             navigationIcon = { if (onBack != null) ProfileBackButton(onBack) },
             actions = { actions(collapsing) },
             titleHorizontalAlignment = Alignment.CenterHorizontally,
             collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight,
             expandedHeight = expandedHeight(),
-            colors = TopAppBarDefaults.topAppBarColors(Color.Transparent, Color.Transparent),
-            scrollBehavior = scrollBehavior,
+            colors = colors,
+            scrollBehavior = barBehavior,
         )
     }
 }
@@ -226,6 +244,7 @@ internal fun ProfileAvatar(
     header: ProfileHeader,
     collapsing: Boolean,
     onOpenPhoto: ((photoId: Long) -> Unit)?,
+    pull: HeaderPicturePull?,
 ) {
     val size = MaterialTheme.sizes.avatarProfile
     val start = header.avatarShape.rememberPolygon(size)
@@ -234,11 +253,13 @@ internal fun ProfileAvatar(
     val ink = rememberPatternInk(header)
     val pattern =
         if (renderer != null && ink != null) {
-            Modifier.customEmojiPattern(renderer, header.backgroundEmojiId, ink)
+            Modifier.customEmojiPattern(renderer, header.backgroundEmojiId, ink, size) {
+                1f - (pull?.progress ?: 0f) / PATTERN_GONE_AT
+            }
         } else {
             Modifier
         }
-    ProfileHeaderPicture(header, header.name.resolve(), shape, pattern, collapsing, onOpenPhoto)
+    ProfileHeaderPicture(header, header.name.resolve(), shape, pattern, collapsing, onOpenPhoto, pull)
 }
 
 /**
@@ -338,6 +359,9 @@ private const val EXPANDED_TITLE_MAX_LINES = 2
 
 /** The text whose line [expandedHeight] measures: its height is the line's, whatever the name or status says. */
 private const val LINE_SAMPLE = " "
+
+/** How far the picture is pulled when the pattern beside it has faded out. */
+private const val PATTERN_GONE_AT = 0.4f
 
 /** How far the bar collapses before the avatar morphs. */
 private const val HALF = 0.5f

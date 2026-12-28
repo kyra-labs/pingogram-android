@@ -17,6 +17,7 @@ import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImageKeyer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import org.junit.rules.ExternalResource
 import org.robolectric.RuntimeEnvironment
 import kotlin.coroutines.EmptyCoroutineContext
@@ -66,12 +67,21 @@ class HeaderPictures(
     @OptIn(DelicateCoilApi::class)
     override fun after() = SingletonImageLoader.reset()
 
+    /** From now on no file loads any more, and Coil's memory has none. */
+    fun forget() {
+        isGone = true
+        SingletonImageLoader.get(RuntimeEnvironment.getApplication()).memoryCache?.clear()
+    }
+
+    private var isGone = false
+
     private suspend fun fetch(
         fileId: Int,
         side: Int?,
     ): ImageFetchResult {
         val (file, own) = if (fileId == BIG) big to BIG_SIDE else small to SMALL_SIDE
         file.await()
+        if (isGone) awaitCancellation()
         val picture = draw(fileId, minOf(own, side ?: own))
         return ImageFetchResult(picture.asImage(), isSampled = picture.width < own, DataSource.DISK)
     }

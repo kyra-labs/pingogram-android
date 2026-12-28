@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -39,7 +40,7 @@ import dev.kyralabs.pingogram.feature.profile.R
  *
  * With [onOpenPhoto] a tap opens the photo, told its id, in full screen. The picture is less round while it is pressed,
  * and flies there and back (`docs/adr/0053-media-viewer-flight.md`), but not while the bar is [collapsing], as [shape]
- * is another then. A picture made of initials never opens.
+ * is another then. With [pull] it can also be pulled down there. A picture made of initials does neither.
  */
 @Composable
 internal fun ProfileHeaderPicture(
@@ -49,6 +50,7 @@ internal fun ProfileHeaderPicture(
     modifier: Modifier = Modifier,
     collapsing: Boolean = false,
     onOpenPhoto: ((photoId: Long) -> Unit)? = null,
+    pull: HeaderPicturePull? = null,
 ) {
     val size = MaterialTheme.sizes.avatarProfile
     val description = stringResource(R.string.profile_photo_description, name)
@@ -58,6 +60,7 @@ internal fun ProfileHeaderPicture(
         if (photo == null || photo.id == 0L || onOpenPhoto == null) {
             modifier.clip(shape)
         } else {
+            if (pull != null) PullsPicture(pull, fade)
             modifier.opensPicture(photo.id, shape, collapsing, onOpenPhoto)
         }
     Box(
@@ -76,6 +79,19 @@ internal fun ProfileHeaderPicture(
             shape = header.avatarShape,
         )
         if (photo != null) PhotoSizes(photo, fade)
+    }
+}
+
+/** Tells [pull] that this picture can be pulled once a size of it has loaded, and puts it to rest with another one. */
+@Composable
+private fun PullsPicture(
+    pull: HeaderPicturePull,
+    fade: PictureFade,
+) = DisposableEffect(pull, fade) {
+    pull.hasPicture = { fade.smallShown.bitmap != null || fade.bigShown.bitmap != null }
+    onDispose {
+        pull.hasPicture = { false }
+        pull.drop()
     }
 }
 
