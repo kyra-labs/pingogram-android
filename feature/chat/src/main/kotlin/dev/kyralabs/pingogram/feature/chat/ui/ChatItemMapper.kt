@@ -202,8 +202,8 @@ internal fun albumKey(mediaAlbumId: Long): String = "album:$mediaAlbumId"
 /**
  * [messages] (newest first) in items: consecutive photos and videos of one album together, every other message on
  * its own. Telegram also groups documents and songs in albums; those stay separate bubbles. A message is keyed by its
- * id and an album by the album ([albumKey]), so it stays one item as more of it loads; an album id that comes again in
- * another run keys that run by the album and its newest message.
+ * [Message.keyId] and an album by the album ([albumKey]), so it stays one item as more of it loads; an album id that
+ * comes again in another run keys that run by the album and its newest message.
  */
 internal fun itemUnits(messages: List<Message>): List<ItemUnit> {
     val units = ArrayList<ItemUnit>(messages.size)
@@ -220,7 +220,7 @@ internal fun itemUnits(messages: List<Message>): List<ItemUnit> {
         if (album.isNotEmpty() && (!message.isAlbumItem || message.mediaAlbumId != album.first().mediaAlbumId)) {
             closeAlbum()
         }
-        if (message.isAlbumItem) album += message else units += ItemUnit(listOf(message), message.id)
+        if (message.isAlbumItem) album += message else units += ItemUnit(listOf(message), message.keyId)
     }
     if (album.isNotEmpty()) closeAlbum()
     return units

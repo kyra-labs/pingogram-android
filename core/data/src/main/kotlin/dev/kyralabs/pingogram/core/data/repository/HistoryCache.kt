@@ -327,7 +327,8 @@ internal data class HistoryWindow(
         val belongs = replacedIndex >= 0 || (afterStart && beforeEnd)
         if (!belongs) return this
         val rest = if (replacedIndex >= 0) messages.removingAt(replacedIndex) else messages
-        return copy(messages = rest.upserting(message))
+        val placed = if (replacedIndex >= 0) message.copy(keyId = messages[replacedIndex].keyId) else message
+        return copy(messages = rest.upserting(placed))
     }
 
     private fun editing(

@@ -53,6 +53,11 @@ data class Message(
     val suggestedPost: SuggestedPost? = null,
     /** What it says and shows may be copied and saved: neither its chat nor its sender (a bot) protects it. */
     val canBeSaved: Boolean = true,
+    /**
+     * What the message is called in a list: its [id], or, once a message being sent got its final id or failed, the
+     * temporary id it was first listed under, so that the list keeps its row instead of replacing it.
+     */
+    val keyId: Long = id,
 )
 
 /** Who sent a message: a user, or a chat (a channel, or a group's anonymous admins). */
