@@ -15,6 +15,7 @@ import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalHapticFeedback
 import dev.kyralabs.pingogram.core.domain.model.DoubleTapAction
+import dev.kyralabs.pingogram.core.ui.trace.MessageMenuTrace
 import dev.kyralabs.pingogram.feature.chat.ui.effect.EffectEmoji
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.launch
@@ -75,6 +76,7 @@ private class BubbleTapsNode(
             if (touch && showsIt) tapped.tap(rowPressedAt(down.position))
         }
         val playing = effect?.takeIf { it.takesTaps }
+        if (touch && playing == null) MessageMenuTrace.begin()
         when {
             playing != null -> {
                 awaitEffectTaps(playing, open)
@@ -85,7 +87,9 @@ private class BubbleTapsNode(
             }
 
             else -> {
-                when (awaitQuickTap()) {
+                val next = awaitQuickTap()
+                if (next != QuickTap.None) MessageMenuTrace.end()
+                when (next) {
                     QuickTap.None -> open()
                     QuickTap.Tap -> onDoubleTap?.invoke()
                     QuickTap.Other -> Unit
