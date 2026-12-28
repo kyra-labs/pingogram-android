@@ -16,8 +16,9 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -28,7 +29,9 @@ import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.COMPACT
 import dev.kyralabs.pingogram.feature.settings.ui.ComponentActivityRegistration
+import dev.kyralabs.pingogram.feature.settings.ui.FONT_SCALE_200
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,7 +39,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
-/** The Message menu page's choices: how they are read and what a tap does. */
+/** The Message menu page's choices: how they are read, what a tap does, and how they stand. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
 class MessageMenuPageTest {
@@ -80,7 +83,7 @@ class MessageMenuPageTest {
 
     private fun choice(
         @StringRes name: Int,
-    ) = composeRule.onNode(isChoice and hasText(string(name)))
+    ) = composeRule.onNode(isChoice and hasContentDescription(string(name)))
 
     private val beside get() = choice(R.string.settings_message_menu_next_to_message)
     private val bottom get() = choice(R.string.settings_message_menu_from_bottom)
@@ -91,8 +94,17 @@ class MessageMenuPageTest {
 
         val group = SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
         composeRule.onAllNodes(isChoice and hasAnyAncestor(group)).assertCountEquals(2)
-        beside.assert(hasText(string(R.string.settings_message_menu_next_to_message_text)))
-        bottom.assert(hasText(string(R.string.settings_message_menu_from_bottom_text)))
+        val spoken = beside.fetchSemanticsNode().config[SemanticsProperties.ContentDescription]
+        assertEquals(
+            listOf(
+                string(R.string.settings_message_menu_next_to_message),
+                string(R.string.settings_message_menu_next_to_message_text),
+            ),
+            spoken,
+        )
+        bottom.assert(hasContentDescription(string(R.string.settings_message_menu_from_bottom_text)))
+        // The text below is what the chosen button already said.
+        composeRule.onNodeWithText(string(R.string.settings_message_menu_next_to_message_text)).assertDoesNotExist()
         composeRule.assertAccessible()
     }
 
@@ -114,5 +126,30 @@ class MessageMenuPageTest {
         setPage()
 
         composeRule.onNodeWithText(string(R.string.settings_message_menu_info)).performScrollTo().assertExists()
+    }
+
+    @Test
+    @Config(fontScale = FONT_SCALE_200)
+    fun `at 200 percent font scale the choices stand below each other`() {
+        setPage()
+
+        assertTrue(bottom.getBoundsInRoot().top >= beside.getBoundsInRoot().bottom)
+        composeRule.assertAccessible()
+    }
+
+    @Test
+    @Config(qualifiers = "w220dp-h640dp-xxhdpi")
+    fun `where a name does not fit in two lines the choices stand below each other`() {
+        setPage()
+
+        assertTrue(bottom.getBoundsInRoot().top >= beside.getBoundsInRoot().bottom)
+    }
+
+    @Test
+    fun `beside each other, the choices' radio buttons are at one height`() {
+        setPage()
+
+        assertEquals(beside.getBoundsInRoot().bottom, bottom.getBoundsInRoot().bottom)
+        assertEquals(beside.getBoundsInRoot().top, bottom.getBoundsInRoot().top)
     }
 }
