@@ -153,8 +153,8 @@ internal fun rememberLiftedWindow(
     val overscroll = rememberOverscrollEffect()
     val window = remember(motion, anchor) { LiftedWindow(anchor.row, overscroll) { motion.move.value } }
     DisposableEffect(lift, window) {
-        lift.showCopy(window)
-        onDispose { lift.showCopy(null) }
+        lift.copy = window
+        onDispose { lift.copy = null }
     }
     return window
 }

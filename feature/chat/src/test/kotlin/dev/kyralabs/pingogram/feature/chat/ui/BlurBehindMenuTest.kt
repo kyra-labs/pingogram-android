@@ -145,14 +145,14 @@ class BlurBehindMenuTest {
         assertEquals(setOf(1f), shown.toSet())
         draws = 0
 
-        lift.showCopy(window)
+        lift.copy = window
         assertEquals(setOf(0f), rowAt(0f).toSet())
         assertEquals("Hidden before the menu shows", 0, draws)
 
         rowAt(1f)
         assertEquals("The blurred content", 1, draws)
 
-        lift.showCopy(null)
+        lift.copy = null
         assertEquals(1f, rowAt(1f)[SIDE / 2], ONE_LEVEL)
         assertEquals("Shown again behind the open menu", 1, draws)
     }
@@ -163,7 +163,7 @@ class BlurBehindMenuTest {
         val screen = Span(0, SIDE)
 
         window.tall = TallMessage(whole = screen, shown = screen, room = Span(0, EDGE))
-        lift.showCopy(window)
+        lift.copy = window
 
         assertEquals(setOf(1f), rowAt(0f).toSet())
     }
