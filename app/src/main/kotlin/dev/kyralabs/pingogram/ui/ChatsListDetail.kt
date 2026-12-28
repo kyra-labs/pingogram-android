@@ -63,6 +63,7 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
 import dev.kyralabs.pingogram.core.ui.transition.FullBleedShape
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPlace
 import dev.kyralabs.pingogram.core.ui.transition.ProvideNavAnimatedVisibilityScope
 import dev.kyralabs.pingogram.core.ui.transition.rememberSeekableSteps
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
@@ -111,7 +112,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * - **Media**: a photo, video or GIF tapped in the conversation opens through [onOpenMedia], which pushes the media
  *   viewer full screen above the whole layout, whichever pane it was tapped in. So do the chat's scheduled messages,
  *   from the conversation's bar ([onOpenScheduledMessages]), a chat's own wallpaper from its More options
- *   ([onOpenWallpaper]), and a bot's Mini App ([onOpenMiniApp]).
+ *   ([onOpenWallpaper]), a bot's Mini App ([onOpenMiniApp]), and a photo of a profile in the extra pane
+ *   ([onOpenProfilePhoto]).
  * - **Containers**: with two panes or more, each is its own rounded container on the window's `surfaceContainer`
  *   ([paneContainer], `core:ui`). A drag handle between the list and the conversation resizes the list
  *   ([PaneDragHandle]) between Material's fixed widths and an even split; with three panes, another between the
@@ -159,6 +161,7 @@ internal fun ChatsListDetail(
     onOpenScheduledMessages: (chatId: Long) -> Unit = {},
     onOpenWallpaper: ((chatId: Long) -> Unit)? = null,
     onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
+    onOpenProfilePhoto: ((userId: Long, photoId: Long, place: MediaFlightPlace) -> Unit)? = null,
     headerActions: ChatListHeaderActions? = null,
     onOpenTopic: (chatId: Long, topicId: Int) -> Unit = { chatId, _ -> onOpenChat(chatId, null) },
     prefetch: PrefetchChatHistory? = null,
@@ -338,6 +341,7 @@ internal fun ChatsListDetail(
                                     onEditContact = onEditContact,
                                     onLeft = opener::closeChat,
                                     onOpenMiniApp = onOpenMiniApp,
+                                    onOpenPhoto = onOpenProfilePhoto,
                                 ),
                         )
                     }
