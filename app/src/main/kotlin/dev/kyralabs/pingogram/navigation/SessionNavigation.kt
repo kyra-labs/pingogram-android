@@ -21,6 +21,7 @@ import dev.kyralabs.pingogram.core.navigation.MediaViewerRoute
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.navigation.NewStoryRoute
 import dev.kyralabs.pingogram.core.navigation.PhotoEditorRoute
+import dev.kyralabs.pingogram.core.navigation.ProfilePhotoViewerRoute
 import dev.kyralabs.pingogram.core.navigation.QrScannerRoute
 import dev.kyralabs.pingogram.core.navigation.StoryViewerRoute
 import dev.kyralabs.pingogram.feature.auth.navigation.navigateToAuth
@@ -31,9 +32,9 @@ internal fun NavDestination?.isInMainGraph(): Boolean =
 
 /**
  * Whether this destination of the signed-in app takes the whole window, without the navigation bar or rail: the media
- * viewer, [MediaViewerRoute], the stories viewer, [StoryViewerRoute], posting a story, [NewStoryRoute], making a
- * sticker, [MakeStickerRoute], editing a photo, [PhotoEditorRoute], the QR code scanner, [QrScannerRoute], and a bot's
- * Mini App, [MiniAppRoute].
+ * viewer, [MediaViewerRoute], a user's profile photos in it, [ProfilePhotoViewerRoute], the stories viewer,
+ * [StoryViewerRoute], posting a story, [NewStoryRoute], making a sticker, [MakeStickerRoute], editing a photo,
+ * [PhotoEditorRoute], the QR code scanner, [QrScannerRoute], and a bot's Mini App, [MiniAppRoute].
  */
 internal fun NavDestination?.isFullScreen(): Boolean = this != null && FULL_SCREEN.any { route -> isRoute(route) }
 
@@ -41,6 +42,7 @@ internal fun NavDestination?.isFullScreen(): Boolean = this != null && FULL_SCRE
 private val FULL_SCREEN =
     listOf(
         MediaViewerRoute.serializer(),
+        ProfilePhotoViewerRoute.serializer(),
         StoryViewerRoute.serializer(),
         NewStoryRoute.serializer(),
         MakeStickerRoute.serializer(),

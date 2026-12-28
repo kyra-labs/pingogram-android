@@ -11,6 +11,7 @@ import dev.kyralabs.pingogram.core.data.attachment.MediaProcessor
 import dev.kyralabs.pingogram.core.data.attachment.Orientation
 import dev.kyralabs.pingogram.core.data.attachment.UploadFiles
 import dev.kyralabs.pingogram.core.data.attachment.stickerPlan
+import dev.kyralabs.pingogram.core.data.attachment.withNewFile
 import dev.kyralabs.pingogram.core.data.di.AccountScoped
 import dev.kyralabs.pingogram.core.domain.model.StickerDraft
 import dev.kyralabs.pingogram.core.domain.model.StickerSetLimits
@@ -20,7 +21,6 @@ import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.drinkless.tdlib.TdApi
 import java.io.File
 import java.io.IOException
@@ -60,13 +60,13 @@ class TdlibStickerMakerRepository internal constructor(
         }
 
     override suspend fun prepareSticker(image: ByteArray): Outcome<String> =
-        withContext(io) {
-            if (image.size > MAX_IMAGE_BYTES) return@withContext Outcome.Failure(DomainError.FileTooLarge)
+        withNewFile(io, { files.deleteUploads(listOf(it)) }) {
+            if (image.size > MAX_IMAGE_BYTES) return@withNewFile Outcome.Failure(DomainError.FileTooLarge)
             val directory =
                 try {
                     files.newUploadDirectory()
                 } catch (_: IOException) {
-                    return@withContext Outcome.Failure(DomainError.FileUnavailable)
+                    return@withNewFile Outcome.Failure(DomainError.FileUnavailable)
                 }
             val written = write(image, directory)
             if (written == null) directory.deleteRecursively()

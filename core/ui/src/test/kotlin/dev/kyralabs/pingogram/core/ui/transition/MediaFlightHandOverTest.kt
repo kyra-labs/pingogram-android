@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.core.ui.transition
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PixelMap
@@ -118,7 +119,42 @@ class MediaFlightHandOverTest : MediaFlightSceneTest() {
         frames.assertLandedWithTheBubblesPicture()
     }
 
+    /**
+     * A profile picture floats free, so its place draws nothing while it bounces. What bounces is the place's own
+     * picture all the same: the page never draws again after the first arrival, and the end changes no pixel.
+     */
+    @Test
+    fun `from its first arrival a profile picture bounces with its place's picture over an empty place`() {
+        bubblePlace = MediaFlightPlace.ProfileHeader
+        pageShown = true
+        show()
+        depart()
+        stepUntil({ flight.phase == MediaFlightPhase.Open })
+        step()
+        assertNull("the page did not take the still over", flight.still)
+
+        val frames = flyBack(nearPx = null)
+
+        val first = frames.indexOfFirst { it.still != null }
+        assertTrue("no frame between the arrival and the end: ${frames.map { it.still != null }}", first > 0)
+        val bouncing = frames.subList(first, frames.size - 1)
+        assertTrue("only ${bouncing.size} frames", bouncing.size > 1)
+        bouncing.forEachIndexed { at, frame ->
+            assertSame("frame ${first + at}: not the place's picture", bubblePicture, frame.still)
+            val centre = checkNotNull(frame.flying).center
+            frame.pixels.assertAt(centre.x.toInt(), centre.y.toInt(), BUBBLE_PICTURE)
+        }
+        // Past its place the picture is smaller than it, so the place shows beside it.
+        val uncovered = bouncing.filter { checkNotNull(it.flying).run { right < CORNER.x && bottom < CORNER.y } }
+        assertTrue("the picture never uncovered its place", uncovered.isNotEmpty())
+        uncovered.forEach { it.pixels.assertAt(CORNER.x.toInt(), CORNER.y.toInt(), BACKGROUND) }
+        assertNull(flight.still)
+    }
+
     private companion object {
         const val NEAR_LANDING_PX = 6f
+
+        /** Just inside the bottom right of the bubble, away from the page. */
+        val CORNER = Offset(BUBBLE.right - 2f, BUBBLE.bottom - 2f)
     }
 }
