@@ -547,6 +547,9 @@ a row of §6 or §13 differs, this subsection wins; the rows are edited, and the
   - Pinch zoom stops at its limits without a rubber band, and the stories viewer closes on a swipe down only (Q-24).
     The fast-scroll index's dot jumps between letters (Q-25). Story segments and the video seek bar keep their 32 ms
     steps (Q-23).
+  - A press on a profile picture that opens in full screen (owner decision 2026-12-26) makes the header's circle 0.7 as
+    round and a carousel photo's corners `large`, on `fastSpatialSpec`. Let go outside, they spring back; the flight to
+    the viewer leaves from the shape as it is. With reduced motion the shape stays.
   - Pulling a user's profile photo in the viewer (owner decision 2026-12-26, ADR 0053, decision 12). The finger's first
     movement decides: aside turns the page; up or down takes the photo, which then follows in every direction, the point
     under the finger staying under it. It gets smaller, down to 66%, and rounder, up to 0.62 of a circle if it goes
@@ -810,7 +813,9 @@ Material parts (`app/.../ui/PingogramNavigationBar.kt`):
   `LocalTabReselection` (`core:ui`), and a tab's screen follows with `ScrollToTopOnReselect` (the chat list).
 - **Motion**: the indicator fades in on `defaultEffectsSpec` and grows along one axis from the tab's center on
   `fastSpatialSpec`, as Material's navigation indicator does (both read in the draw or layout phase); the icon slides
-  in with `fastSpatialSpec` + `fastEffectsSpec`; the bar slides away on screens pushed above a tab
+  in with `fastSpatialSpec` + `fastEffectsSpec`; a tab's ripple reaches the far end of its pill as wide as it gets once
+  selected (`navigationTabRippleRadius`), as Android keeps a ripple's radius from the press on while the tab grows; the
+  bar slides away on screens pushed above a tab
   and back on return (`defaultSpatialSpec` in, `fastSpatialSpec` out), by its own height, fading on the
   matching effects springs, in its graphics layer (`FloatingNavigationBar`). It keeps the tab below the
   pushed screen selected on the way, and stays composed while hidden (not placed, not in the semantics
