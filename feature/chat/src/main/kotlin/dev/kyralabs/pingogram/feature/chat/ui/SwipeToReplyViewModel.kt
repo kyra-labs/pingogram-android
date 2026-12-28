@@ -33,5 +33,5 @@ class SwipeToReplyViewModel
         }
     }
 
-/** Which way the messages below are swiped to reply ([rememberSwipeReplyStyle]); the conversation's route provides it. */
+/** Which way the messages below are swiped to reply ([rememberSwipeReplyStyle]); the conversation's route sets it. */
 internal val LocalSwipeToReplyDirection = staticCompositionLocalOf { SwipeToReplyDirection.TowardEnd }

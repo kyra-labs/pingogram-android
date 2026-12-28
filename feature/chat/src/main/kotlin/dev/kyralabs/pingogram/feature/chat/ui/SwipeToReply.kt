@@ -40,8 +40,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * What every bubble's swipe to reply shares (`docs/DESIGN_SYSTEM.md` §5, §6 "Message actions", "Swipe to reply"): which
- * way it goes, if at all ([direction]), how far to reply ([distance], `sizes.swipeReplyDistance`), the reply [icon] in a
- * circle of [containerColor] revealed behind the bubble, the haptics, and the motion scheme's springs: the bubble
+ * way it goes, if at all ([direction]), how far to reply ([distance], `sizes.swipeReplyDistance`), the reply [icon] in
+ * a circle of [containerColor] revealed behind the bubble, the haptics, and the motion scheme's springs: the bubble
  * springs back on [settleSpec] (default spatial), the icon pops on [popSpec] (fast spatial) as the swipe passes the
  * distance. Built once for the list.
  */
@@ -104,8 +104,8 @@ internal fun rememberSwipeReplyStyle(): SwipeReplyStyle {
 }
 
 /**
- * A bubble's swipe to reply: how far it has moved the way of the swipe ([offset], in pixels), which the row reads in the
- * layout phase and its icon in the draw phase, so following the finger never recomposes (`docs/PERFORMANCE.md` §4).
+ * A bubble's swipe to reply: how far it has moved the way of the swipe ([offset], in pixels), which the row reads in
+ * the layout phase and its icon in the draw phase, so following the finger never recomposes (`docs/PERFORMANCE.md` §4).
  *
  * - Past the [SwipeReplyStyle.distance] it is armed: a `TextHandleMove` haptic, and the icon pops to its full size on
  *   the fast spatial spring; back under it, the icon shrinks again. Beyond it the bubble follows the finger at a
