@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.util.lerp
 import dev.kyralabs.pingogram.core.ui.theme.PingogramSizes
 import dev.kyralabs.pingogram.core.ui.theme.PingogramSpacing
-import dev.kyralabs.pingogram.core.ui.theme.avatarPlaceholderColors
+import dev.kyralabs.pingogram.core.ui.theme.VividAvatarPalette
 
 // How FolderTabsSample draws itself. Places are measured from the start edge and mirrored where they are drawn
 // (DrawScope.left), so right-to-left layouts get the mirrored picture with readable texts.
@@ -113,7 +113,7 @@ private fun DrawScope.drawNavigation(
     }
 }
 
-/** Two chats: an avatar in the app's placeholder colors and bars for the name and the message, the first one unread. */
+/** Two chats: an avatar in the app's avatar colors and bars for the name and the message, the first one unread. */
 private fun DrawScope.drawChats(
     look: SampleLook,
     top: Float,
@@ -134,12 +134,12 @@ private fun DrawScope.drawChats(
     val textWidth = size.width - textStart - gap - badge - gap
     repeat(SAMPLE_CHATS) { index ->
         val center = top + row * index + row / 2
-        val colors = look.theme.colors.avatarPlaceholderColors(index.toLong())
+        val colors = VividAvatarPalette.of(AvatarIds[index])
         pill(colors.container, Offset(gap, center - avatar / 2), Size(avatar, avatar))
         val bar = Size(textWidth * NameWidths[index], gap)
-        pill(look.theme.colors.outline, Offset(textStart, center - gap - gap / SAMPLE_GAP_PARTS), bar)
+        pill(look.theme.colors.onSurfaceVariant, Offset(textStart, center - gap - gap / SAMPLE_GAP_PARTS), bar)
         pill(
-            look.theme.colors.outlineVariant,
+            look.theme.colors.outline,
             Offset(textStart, center + gap / SAMPLE_GAP_PARTS),
             bar.copy(width = textWidth),
         )
@@ -293,6 +293,9 @@ private const val BADGE_ON_ICON = 0.75f
 /** The chats drawn, and how much of the text's room each one's name bar takes. */
 private const val SAMPLE_CHATS = 2
 private val NameWidths = listOf(0.5f, 0.35f)
+
+/** Whose avatar colors the chats have, as the other demos' chats: any ids do. */
+private val AvatarIds = listOf(4L, 1L)
 
 /** The gap between a chat's two bars is the drawing's gap divided by this, half above and half below its middle. */
 private const val SAMPLE_GAP_PARTS = 4
