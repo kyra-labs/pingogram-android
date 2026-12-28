@@ -377,8 +377,9 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   one is pinned; each acts on all of them and ends selection mode. No setting: they join the toolbar's other actions.
 - FR-X15 Should: **What a double tap does** (owner decision 2026-11-23). Settings → Chats → Messages → "Double-tap
   to react": on others' messages and on the user's own, each React (the default), Reply or Nothing; the switches
-  saved before read as React or Nothing. A single tap opens the message's actions (FR-C6), once no second tap can
-  follow (owner decision 2026-12-27) and unless something else on the page was touched meanwhile.
+  saved before read as React or Nothing. A drawn bubble above each side's choices shows what the chosen one does. A
+  single tap opens the message's actions (FR-C6), once no second tap can follow (owner decision 2026-12-27) and unless
+  something else on the page was touched meanwhile.
 - FR-X16 Should: **Drafts** (owner decision 2026-11-23). One page, opened from a chip in the Chats tab's header
   (owner decision 2026-12-21) that shows while a chat has a draft, listing every main or archived chat with a message the user started and has
   not sent, newest draft first, as the chat list previews it (a draft that is only a reply is left out); a tap opens
