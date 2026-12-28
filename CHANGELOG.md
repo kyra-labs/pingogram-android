@@ -29,6 +29,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Swipe actions in Settings shows on a drawn chat what a swipe to each side does.
 - Double-tap to react in Settings shows on a drawn message what a double tap does.
 - Compact chat list and Message previews in Settings show what they change on a drawn chat list and notification.
+- Privacy screen has a page of its own in Settings → Privacy and security, with two sample messages that show what
+  it covers. Its switch on the Privacy and security page works as before.
 
 ### Changed
 
