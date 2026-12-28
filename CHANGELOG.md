@@ -11,6 +11,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Added
 
+- The Folder tabs page in Settings starts with a small picture of the chat list that shows what each setting does as
+  you change it, with the names and icons of your own folders.
 - When a chat with unread messages takes more than two seconds to load, it shows the newest messages on your phone
   meanwhile. It then goes to the first unread message, or stays if you've begun to read or write. Nothing is marked as
   read before that.
@@ -81,6 +83,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   to read: a double tap fills the width. Before, it was blurred at any zoom.
 - A very long screenshot sent as a file opens in Pingogram's own viewer. Before, a tap on it asked for another app
   when Telegram had made no preview for it.
+- In a call, tapping the key's emojis now highlights the whole pill as it grows.
 
 ## [2.9.1] - 2026-12-26
 

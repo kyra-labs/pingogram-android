@@ -2,16 +2,38 @@ package dev.kyralabs.pingogram.feature.profile.ui
 
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animate
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
+import dev.kyralabs.pingogram.core.ui.theme.sizes
+import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import dev.kyralabs.pingogram.core.ui.transition.maxThrow
+import dev.kyralabs.pingogram.core.ui.transition.profilePictureSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
@@ -153,8 +175,91 @@ internal class HeaderPicturePull(
     }
 }
 
+/** The pull of a page that scrolls with [gridState] under a bar that collapses with [scrollBehavior]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun rememberHeaderPicturePull(
+    gridState: LazyGridState,
+    scrollBehavior: TopAppBarScrollBehavior,
+): HeaderPicturePull {
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val flingSpeed = with(density) { MaterialTheme.sizes.profilePictureFling.toPx() }
+    val spring = if (isReducedMotion()) null else MaterialTheme.motionScheme.profilePictureSpec<Float>()
+    // Another density is another layout: the picture starts at rest in it.
+    val pull =
+        remember(gridState, scrollBehavior, scope, density, flingSpeed) {
+            HeaderPicturePull(scope, flingSpeed) {
+                !gridState.canScrollBackward && scrollBehavior.state.collapsedFraction < NEARLY_EXPANDED
+            }
+        }
+    SideEffect { pull.spring = spring }
+    return pull
+}
+
+/**
+ * Lets [pull] take the scrolls of a page whose bar collapses with [scrollBehavior], after the page and the bar on the
+ * way down and before them on the way up, and tells it when a finger is on the page.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+internal fun Modifier.pullsHeaderPicture(
+    pull: HeaderPicturePull,
+    scrollBehavior: TopAppBarScrollBehavior,
+): Modifier =
+    this
+        .pointerInput(pull) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                if (down.type == PointerType.Touch || down.type == PointerType.Stylus) pull.touch()
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                } while (event.changes.any { it.pressed })
+                pull.leave()
+            }
+        }.nestedScroll(pull)
+        .nestedScroll(scrollBehavior.nestedScrollConnection)
+
+/**
+ * Makes a drag on the header itself do what one on the page does ([pullsHeaderPicture]). Material's bar would take it
+ * for itself, so the bar gets [withoutDrag].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun Modifier.dragsHeaderPicture(
+    pull: HeaderPicturePull,
+    scrollBehavior: TopAppBarScrollBehavior,
+): Modifier {
+    val bar = scrollBehavior.nestedScrollConnection
+    val source = NestedScrollSource.UserInput
+    return draggable(
+        orientation = Orientation.Vertical,
+        state =
+            rememberDraggableState { delta ->
+                var left = Offset(0f, delta)
+                left -= pull.onPreScroll(left, source)
+                left -= bar.onPreScroll(left, source)
+                val used = bar.onPostScroll(Offset.Zero, left, source)
+                pull.onPostScroll(used, left - used, source)
+            },
+        onDragStopped = { speed ->
+            val velocity = Velocity(0f, speed)
+            bar.onPostFling(Velocity.Zero, velocity - pull.onPreFling(velocity))
+        },
+    )
+}
+
+/** This behavior for a bar that isn't dragged by itself: all Material reads from `isPinned`. */
+@OptIn(ExperimentalMaterial3Api::class)
+internal fun TopAppBarScrollBehavior.withoutDrag(): TopAppBarScrollBehavior =
+    object : TopAppBarScrollBehavior by this {
+        override val isPinned = true
+    }
+
 /** How much of the finger's way the picture takes once it is as wide as the page. */
 private const val RESISTED = 0.3f
 
 /** From how much of the way on the picture opens when it is let go at rest. */
 private const val OPENS_FROM = 0.4f
+
+/** Material leaves a bar that is less collapsed than this as it is, rather than expand it. */
+private const val NEARLY_EXPANDED = 0.01f

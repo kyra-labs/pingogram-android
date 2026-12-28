@@ -20,7 +20,8 @@ import org.robolectric.annotation.Config
 
 /**
  * The Folder tabs page (owner decision 2026-12-28): the default settings, counters off, icons alone at the bottom,
- * loading, an expanded window, 200% font scale, and the audit's variants (`docs/DESIGN_SYSTEM.md` §12).
+ * each tab style, the tabs at the bottom, no folders, loading, an expanded window, 200% font scale, and the audit's
+ * variants (`docs/DESIGN_SYSTEM.md` §12).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -43,6 +44,24 @@ class FolderTabsScreenshotTest {
 
     @Test
     fun iconsBottomDark() = capture("iconsBottomDark", ThemeMode.Dark, content(iconsBottom))
+
+    @Test
+    fun iconsAndNamesLight() =
+        capture(
+            "iconsAndNamesLight",
+            ThemeMode.Light,
+            content(ChatListSettings(folderTabStyle = FolderTabStyle.IconAndText)),
+        )
+
+    @Test
+    fun tabsAtBottomLight() =
+        capture("tabsAtBottomLight", ThemeMode.Light, content(ChatListSettings(folderTabsAtBottom = true)))
+
+    @Test
+    fun noFoldersLight() = capture("noFoldersLight", ThemeMode.Light, noFolders)
+
+    @Test
+    fun noFoldersDark() = capture("noFoldersDark", ThemeMode.Dark, noFolders)
 
     @Test
     @Config(qualifiers = TALL, fontScale = FONT_SCALE_200)
@@ -78,6 +97,8 @@ class FolderTabsScreenshotTest {
             SampleFolder("Family", "Favorite"),
             SampleFolder("News", "Channels"),
         )
+
+    private val noFolders = FolderTabsUiState.Content(ChatListSettings())
 
     private fun content(settings: ChatListSettings = ChatListSettings()) = FolderTabsUiState.Content(settings, folders)
 

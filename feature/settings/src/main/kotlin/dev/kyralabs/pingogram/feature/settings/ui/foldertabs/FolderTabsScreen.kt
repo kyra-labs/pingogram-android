@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.settings.ui.foldertabs
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -61,9 +62,9 @@ internal fun FolderTabsRoute(
 }
 
 /**
- * Settings → Chat folders → Folder tabs (owner decision 2026-12-28): what each tab shows, then whether the tabs end in
- * "Edit folders", sit at the bottom, and show their unread counts (`REQUIREMENTS.md` FR-X10), with or without muted
- * chats.
+ * Settings → Chat folders → Folder tabs (owner decision 2026-12-28): a drawing of the chat list that follows every
+ * option ([FolderTabsSample]) above what each tab shows, then whether the tabs end in "Edit folders", sit at the
+ * bottom, and show their unread counts (`REQUIREMENTS.md` FR-X10), with or without muted chats.
  */
 @Composable
 internal fun FolderTabsScreen(
@@ -97,12 +98,14 @@ internal fun FolderTabsScreen(
     }
 }
 
-/** What each tab shows: its name, its icon and name, or its icon alone. */
+/** The drawing, and below it what each tab shows: its name, its icon and name, or its icon alone. */
 private fun SettingsGroupScope.styleItem(
     state: FolderTabsUiState.Content,
     onEvent: (FolderTabsEvent) -> Unit,
 ) = item(key = STYLE) { shapes ->
     SettingsSegment(shapes) {
+        val margin = MaterialTheme.spacing.large
+        FolderTabsSample(state.sample, Modifier.padding(start = margin, top = margin, end = margin))
         ChoiceRow(
             options = FolderTabStyles,
             selected = state.settings.folderTabStyle,
