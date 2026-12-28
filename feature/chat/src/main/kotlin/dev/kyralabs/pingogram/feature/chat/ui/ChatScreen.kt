@@ -150,7 +150,7 @@ import kotlinx.collections.immutable.toImmutableList
  * - **Message actions**: a long press on a bubble lifts it with its actions in a floating menu over the blurred
  *   conversation ([MessageActionsMenu], [lift]); screen readers and short windows get them in a sheet
  *   ([MessageActionsBottomSheet]). Deleting asks first ([DeleteMessagesAlert]); tapping a bubble's reaction chip
- *   toggles the user's reaction; swiping a bubble toward the end replies to it ([swipeToReply]).
+ *   toggles the user's reaction; swiping a bubble replies to it ([swipeToReply]).
  * - **Attach menu**: the composer's attach button opens it inside the bar, with what [attach] gives; back, Esc, a
  *   swipe down on it, and a tap or scroll on the messages close it ([AttachMenuEffects], [closesAttachMenu]). Picked
  *   photos, videos and files show in their preview, a new poll in its form ([AttachSheets]). Sending them now scrolls
