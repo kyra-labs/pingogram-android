@@ -73,8 +73,11 @@ internal class MessageLiftState(
     /** How far the floating menu shows, 0 to 1. Read in the draw phase only. */
     var visibility by mutableFloatStateOf(0f)
 
-    /** What the menu shows the floating copy of the lifted message through; null while there is no copy. */
-    private var copy by mutableStateOf<LiftedWindow?>(null)
+    /**
+     * What the menu shows the floating copy of the lifted message through, from the next frame drawn on
+     * ([rememberLiftedWindow]); null while there is no copy.
+     */
+    var copy by mutableStateOf<LiftedWindow?>(null)
 
     /**
      * Whether the floating menu takes the focus as it opens, so that Esc closes it and the keyboard moves through it:
@@ -144,14 +147,6 @@ internal class MessageLiftState(
     /** The link's menu is gone. */
     fun closeLink() {
         link = null
-    }
-
-    /**
-     * The menu shows the copy of the lifted message through [window] from the next frame drawn on
-     * ([rememberLiftedWindow]); null once the copy is gone.
-     */
-    fun showCopy(window: LiftedWindow?) {
-        copy = window
     }
 
     /**
