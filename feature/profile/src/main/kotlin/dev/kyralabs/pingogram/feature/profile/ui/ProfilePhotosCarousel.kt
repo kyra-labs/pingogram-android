@@ -112,7 +112,7 @@ private fun Modifier.opensPhoto(
 ): Modifier {
     val shapes = MaterialTheme.shapes
     val interactions = remember { MutableInteractionSource() }
-    val shape = rememberPressedShape(interactions, shapes.extraLarge.topStart, shapes.large.topStart).corners
+    val shape = rememberPressedShape(interactions, shapes.extraLarge, shapes.large).corners
     val drawInfo = item.carouselItemDrawInfo
     val mask = remember(drawInfo) { { drawInfo.maskRect } }
     val origin = mediaOrigin(photoId, shape, MediaFlightPlace.ProfileCarousel, mask)

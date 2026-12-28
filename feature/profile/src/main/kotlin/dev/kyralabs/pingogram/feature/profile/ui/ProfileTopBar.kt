@@ -37,6 +37,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import dev.kyralabs.pingogram.core.domain.model.Photo
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 import dev.kyralabs.pingogram.core.ui.component.HiddenTitle
 import dev.kyralabs.pingogram.core.ui.component.RoundBackButton
@@ -73,7 +74,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * Transparent on the page's color. Without [onBack] there is no back button. [actions] go at the bar's end, told
  * whether the bar is collapsed past half way (the profile's Call shows only then, and its ⋮ menu always). A tap on the
  * picture opens its photo with [onOpenPhoto], where given; that picture also grows as the page is pulled down with
- * [pull] ([HeaderLayers]).
+ * [pull] ([HeaderLayers]), as wide as the page the size of [sharpPhoto] that fills it.
  */
 @Composable
 internal fun ProfileTopBar(
@@ -83,6 +84,7 @@ internal fun ProfileTopBar(
     modifier: Modifier = Modifier,
     onOpenPhoto: ((photoId: Long) -> Unit)? = null,
     pull: HeaderPicturePull? = null,
+    sharpPhoto: Photo? = null,
     actions: @Composable RowScope.(collapsed: Boolean) -> Unit = {},
 ) {
     val collapsing by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.collapsedFraction > HALF } }
@@ -100,7 +102,9 @@ internal fun ProfileTopBar(
         tint = profileTint(header?.profileColor),
         modifier = if (pull == null) modifier else modifier.dragsHeaderPicture(pull, scrollBehavior),
         layer = {
-            if (isLifted && header != null) PulledParts(parts, header, colors.titleContentColor, onOpenPhoto)
+            if (isLifted && header != null) {
+                PulledParts(parts, header, colors.titleContentColor, onOpenPhoto, sharpPhoto)
+            }
         },
     ) {
         TwoRowsTopAppBar(
@@ -244,6 +248,7 @@ internal fun ProfileAvatar(
     collapsing: Boolean,
     onOpenPhoto: ((photoId: Long) -> Unit)?,
     pull: HeaderPicturePull?,
+    sharpPhoto: Photo?,
 ) {
     val size = MaterialTheme.sizes.avatarProfile
     val start = header.avatarShape.rememberPolygon(size)
@@ -258,7 +263,7 @@ internal fun ProfileAvatar(
         } else {
             Modifier
         }
-    ProfileHeaderPicture(header, header.name.resolve(), shape, pattern, collapsing, onOpenPhoto, pull)
+    ProfileHeaderPicture(header, header.name.resolve(), shape, pattern, collapsing, onOpenPhoto, pull, sharpPhoto)
 }
 
 /**
