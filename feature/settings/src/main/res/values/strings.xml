@@ -1549,6 +1549,8 @@
     <string name="settings_secret_chat_previews_summary">Telegram’s servers make the previews, so they see the links you send</string>
     <string name="settings_section_on_screen">On screen</string>
     <string name="settings_privacy_screen">Privacy screen</string>
+    <string name="settings_privacy_screen_use">Use privacy screen</string>
+    <string name="settings_privacy_screen_info">For reading in public: message text and photos in chats are blurred. Tap a message to show it until you scroll it away. The Quick Settings tile turns this on and off too.</string>
     <string name="settings_privacy_screen_summary">Blurs message text and photos in chats until you tap one, for reading in public</string>
     <string name="settings_hide_phone_numbers">Hide phone numbers</string>
     <!-- "Calling code", the "+44" part, never "country code": some places are regions. -->

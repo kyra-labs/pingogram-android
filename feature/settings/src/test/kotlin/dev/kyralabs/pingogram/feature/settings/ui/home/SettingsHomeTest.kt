@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
+import dev.kyralabs.pingogram.core.navigation.PrivacyScreenRoute
 import dev.kyralabs.pingogram.core.ui.text.LocalPhoneNumbersHidden
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.settings.R
@@ -321,6 +322,21 @@ class SettingsHomeTest {
         composeRule.onNode(hasText(string(R.string.settings_notes_and_names)) and hasClickAction()).performClick()
 
         assertEquals(listOf(SettingsPage.Chats), opened)
+    }
+
+    @Test
+    fun `search lists Privacy screen once and opens its own page`() {
+        show()
+        search("privacy screen")
+
+        composeRule
+            .onAllNodes(hasText(string(R.string.settings_privacy_screen)) and hasClickAction())
+            .assertCountEquals(1)
+        composeRule.onNode(hasText(string(R.string.settings_privacy_screen)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsSubPage.PrivacyScreen), openedSubPages)
+        assertEquals(emptyList<SettingsPage>(), opened)
+        assertEquals(PrivacyScreenRoute, SettingsSubPage.PrivacyScreen.route)
     }
 
     @Test
