@@ -102,6 +102,7 @@ class ProfileRecompositionTest {
                     onBack = {},
                     mediaActions = SharedMediaActions({ _, _ -> }, { _, _ -> }, {}),
                     gridState = gridState,
+                    onOpenPhoto = { _, _ -> },
                 )
             }
         }
