@@ -24,6 +24,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   at once, as many as can be forwarded together.
 - A picture you send as a file now has a small preview in its bubble, also a very long screenshot and a photo sent
   without compression. GIFs are sent as before.
+- Swipe actions in Settings shows on a drawn chat what a swipe to each side does.
 
 ### Changed
 
