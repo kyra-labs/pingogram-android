@@ -24,7 +24,8 @@ import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * The files of a header's [photo] for tests, on the device or on their way ([small], [big]): Coil gets each as [draw]
- * paints it, at the side it asks for ([asked]) and never larger than the file (160 px and 640 px, as TDLib's).
+ * paints it, at the side it asks for ([asked]) and never larger than the file (160 px and 640 px, as TDLib's). Any
+ * other file is there with [big], at most 1280 px.
  */
 class HeaderPictures(
     private val draw: (fileId: Int, side: Int) -> Bitmap,
@@ -79,7 +80,12 @@ class HeaderPictures(
         fileId: Int,
         side: Int?,
     ): ImageFetchResult {
-        val (file, own) = if (fileId == BIG) big to BIG_SIDE else small to SMALL_SIDE
+        val (file, own) =
+            when (fileId) {
+                SMALL -> small to SMALL_SIDE
+                BIG -> big to BIG_SIDE
+                else -> big to LARGEST_SIDE
+            }
         file.await()
         if (isGone) awaitCancellation()
         val picture = draw(fileId, minOf(own, side ?: own))
@@ -91,5 +97,6 @@ class HeaderPictures(
         const val BIG = 2
         private const val SMALL_SIDE = 160
         private const val BIG_SIDE = 640
+        private const val LARGEST_SIDE = 1280
     }
 }

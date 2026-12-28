@@ -16,6 +16,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import dev.kyralabs.pingogram.core.domain.model.Photo
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import kotlin.math.roundToInt
 
@@ -30,8 +31,8 @@ internal class HeaderParts(
     val pull: HeaderPicturePull?,
 ) {
     val picture =
-        movableContentOf { header: ProfileHeader, collapsing: Boolean, onOpenPhoto: ((Long) -> Unit)? ->
-            ProfileAvatar(header, collapsing, onOpenPhoto, pull)
+        movableContentOf { header: ProfileHeader, collapsing: Boolean, onOpenPhoto: ((Long) -> Unit)?, sharp: Photo? ->
+            ProfileAvatar(header, collapsing, onOpenPhoto, pull, sharp)
         }
     val name = movableContentOf { header: ProfileHeader -> ProfileName(header, expanded = true) }
     val status = movableContentOf { header: ProfileHeader -> ProfileSubtitle(header) }
@@ -92,7 +93,7 @@ internal fun ExpandedTitle(
     onOpenPhoto: ((photoId: Long) -> Unit)?,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Resting(parts.pictureRest, isLifted) { parts.picture(header, collapsing, onOpenPhoto) }
+        Resting(parts.pictureRest, isLifted) { parts.picture(header, collapsing, onOpenPhoto, null) }
         Spacer(Modifier.size(MaterialTheme.spacing.medium))
         Resting(parts.nameRest, isLifted) { parts.name(header) }
     }

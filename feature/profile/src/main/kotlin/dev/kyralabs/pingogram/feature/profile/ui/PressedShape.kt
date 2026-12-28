@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -27,8 +28,8 @@ import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 @Composable
 internal fun rememberPressedShape(
     interactions: InteractionSource,
-    rest: CornerSize,
-    pressed: CornerSize,
+    rest: CornerBasedShape,
+    pressed: CornerBasedShape,
 ): PressedShape {
     val progress = remember { Animatable(0f) }
     val spec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
@@ -40,27 +41,49 @@ internal fun rememberPressedShape(
 
 /** [corners] between a picture's own and its pressed ones, as far as [progress] says ([rememberPressedShape]). */
 internal class PressedShape(
-    private val rest: CornerSize,
-    private val pressed: CornerSize,
+    rest: CornerBasedShape,
+    pressed: CornerBasedShape,
     private val progress: () -> Float,
 ) {
     val corners: CornerBasedShape =
         RoundedCornerShape(
-            object : CornerSize {
-                override fun toPx(
-                    shapeSize: Size,
-                    density: Density,
-                ) = lerp(rest.toPx(shapeSize, density), pressed.toPx(shapeSize, density), progress())
-            },
+            topStart = between(rest.topStart, pressed.topStart),
+            topEnd = between(rest.topEnd, pressed.topEnd),
+            bottomEnd = between(rest.bottomEnd, pressed.bottomEnd),
+            bottomStart = between(rest.bottomStart, pressed.bottomStart),
         )
 
-    /** [shape] at rest, with the same corners as this one there, and [corners] from the first moment of a press. */
-    fun over(shape: Shape): Shape =
+    private fun between(
+        rest: CornerSize,
+        pressed: CornerSize,
+    ) = object : CornerSize {
+        override fun toPx(
+            shapeSize: Size,
+            density: Density,
+        ) = lerp(rest.toPx(shapeSize, density), pressed.toPx(shapeSize, density), progress())
+    }
+
+    /**
+     * [shape] at rest, with the same corners as this one there, and [corners] from the first moment of a press; nothing
+     * but the bounds while [isPulled], as the corners differ then (`Modifier.clipCorners`).
+     */
+    fun over(
+        shape: Shape,
+        isPulled: () -> Boolean = { false },
+    ): Shape =
         object : Shape {
             override fun createOutline(
                 size: Size,
                 layoutDirection: LayoutDirection,
                 density: Density,
-            ): Outline = (if (progress() > 0f) corners else shape).createOutline(size, layoutDirection, density)
+            ): Outline {
+                val cut =
+                    when {
+                        isPulled() -> RectangleShape
+                        progress() > 0f -> corners
+                        else -> shape
+                    }
+                return cut.createOutline(size, layoutDirection, density)
+            }
         }
 }

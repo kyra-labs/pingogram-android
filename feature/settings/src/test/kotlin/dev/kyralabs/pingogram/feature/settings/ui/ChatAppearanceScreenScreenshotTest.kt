@@ -4,7 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.kyralabs.pingogram.core.domain.model.BubbleCorners
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
+import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ChatWallpaper
+import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.model.ThemePalette
 import org.junit.Rule
@@ -49,7 +51,7 @@ class ChatAppearanceScreenScreenshotTest {
 
     @Test
     // Tall enough to show the whole page at twice the font size.
-    @Config(qualifiers = "w411dp-h2800dp-xxhdpi", fontScale = 2f)
+    @Config(qualifiers = "w411dp-h3600dp-xxhdpi", fontScale = 2f)
     fun largestTextAtTwiceTheFontSize() =
         capture(
             "largestTextAtTwiceTheFontSize",
@@ -70,6 +72,15 @@ class ChatAppearanceScreenScreenshotTest {
     @Test
     @Config(qualifiers = WHOLE)
     fun wholeRtl() = captureAudit(ScreenshotVariant.Rtl, "wholeRtl")
+
+    @Test
+    @Config(qualifiers = WHOLE)
+    fun wholeDetailedVibrant() =
+        capture(
+            "wholeDetailedVibrant",
+            ThemeMode.Light,
+            ChatAppearance(headerStyle = ChatHeaderStyle.Detailed, groupBubbles = GroupBubbles.Vibrant),
+        )
 
     @Test
     @Config(qualifiers = EXPANDED)
