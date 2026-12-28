@@ -298,6 +298,9 @@ differences:
   the photo it shows, if that was tapped there or if the carousel does not have it: one the user set for a contact, or a
   public one. Every other photo goes to its place in the carousel, which the carousel scrolls to at once while the
   viewer covers the page (`CarouselFollowsViewer`). The page itself never scrolls.
+- **The header's place can be as wide as the page,** where the user pulled the page down (`HeaderPicturePull`). The photo
+  leaves from there and lands there, square at the top and with `extraLarge` corners at the bottom, and the header's
+  scrim comes and goes with it.
 - **Its place is what shows of it.** A photo that the window, a list or the carousel's mask cuts off leaves from its
   visible part and lands on it, square where it is cut; one of which nothing shows has no place, and the viewer fades
   out. The place's corners are read in every frame, as a press may be changing them (`mediaOrigin`).

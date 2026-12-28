@@ -19,6 +19,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   swipe through all of their photos, zoom, save and share.
 - A profile picture in full screen follows your finger in every direction when you pull it up or down, getting smaller
   and rounder. Let go far enough out, and it closes; otherwise it springs back.
+- Pull someone's profile down at its top, and their picture grows until it's as wide as the page. Scroll up, and it goes
+  back.
 
 ### Changed
 

@@ -1,11 +1,15 @@
 package dev.kyralabs.pingogram.feature.profile.ui
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
@@ -15,8 +19,12 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.zIndex
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.kyralabs.pingogram.core.domain.model.Photo
+import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
+import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.core.ui.transition.ShownPicture
 import dev.kyralabs.pingogram.core.ui.transition.mediaOriginOverlay
 import dev.kyralabs.pingogram.core.ui.transition.mediaOriginPicture
@@ -24,8 +32,8 @@ import dev.kyralabs.pingogram.core.ui.transition.mediaOriginPicture
 /**
  * What a header's picture gets as [pull] makes it as wide as the page (`docs/DESIGN_SYSTEM.md` §6 "Profile header"):
  * the size of [photo] that is sharp there, over the smaller ones, or file [bigFileId] while the photo isn't known; and
- * a scrim at the top for the status bar and the bar's buttons. In a pane beside another, whose status bar they share,
- * the scrim has the page's color.
+ * a scrim at the top for the status bar and the bar's buttons, with light icons in the status bar. In a pane beside
+ * another, whose status bar they share, the icons stay, and the scrim has the page's color.
  */
 @Composable
 internal fun BoxScope.WidePicture(
@@ -67,6 +75,32 @@ internal fun BoxScope.WidePicture(
                 }
             },
     )
+    if (isWindowWide) LightStatusIcons(pull)
+}
+
+/**
+ * Light icons in the status bar while [pull] is past half its way and the page is in front, else the theme's. They are
+ * back before a screen that opens over the page sets its own, and light again once a viewer over it has gone. Changed
+ * only where they differ, as each change is a window relayout.
+ */
+@Composable
+private fun LightStatusIcons(pull: HeaderPicturePull) {
+    val window = LocalActivity.current?.window ?: return
+    val view = LocalView.current
+    val isCovered = LocalAnimationsPaused.current
+    val isWide by remember(pull, isCovered) { derivedStateOf { pull.progress > HALF && !isCovered() } }
+    val isDark by rememberUpdatedState(isDarkTheme())
+    if (!isWide) return
+    LifecycleResumeEffect(window, isDark) {
+        val bars = WindowCompat.getInsetsController(window, view)
+        if (bars.isAppearanceLightStatusBars) bars.isAppearanceLightStatusBars = false
+        var isOurs = true
+        onPauseOrDispose {
+            // Once: by the time a paused page goes, the icons are the next screen's.
+            if (isOurs && !isDark && !bars.isAppearanceLightStatusBars) bars.isAppearanceLightStatusBars = true
+            isOurs = false
+        }
+    }
 }
 
 /** How far the scrim at the top has come in: from half the way on, as the picture reaches the status bar. */
@@ -75,5 +109,5 @@ private fun topAlpha(progress: Float): Float = ((progress - HALF) / (1f - HALF))
 /** How far the picture is pulled when its sharp size covers the smaller ones. */
 private const val SHARP_AT = 0.2f
 
-/** How far the picture is pulled when it gets its scrim. */
+/** How far the picture is pulled when it gets its scrim and the status bar's icons change. */
 private const val HALF = 0.5f
