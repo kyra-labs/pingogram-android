@@ -22,6 +22,7 @@ import dev.kyralabs.pingogram.core.data.repository.AndroidDeviceTextFinder
 import dev.kyralabs.pingogram.core.data.repository.AndroidNetworkRepository
 import dev.kyralabs.pingogram.core.data.repository.AndroidPickedPhotoRepository
 import dev.kyralabs.pingogram.core.data.repository.AndroidPickedSongRepository
+import dev.kyralabs.pingogram.core.data.repository.AndroidPictureFiles
 import dev.kyralabs.pingogram.core.data.repository.AndroidSharedStorageRepository
 import dev.kyralabs.pingogram.core.data.repository.AndroidWebViewSupportRepository
 import dev.kyralabs.pingogram.core.data.repository.DefaultAccountGraphs
@@ -55,6 +56,7 @@ import dev.kyralabs.pingogram.core.domain.repository.NetworkRepository
 import dev.kyralabs.pingogram.core.domain.repository.PhotoDrawingRepository
 import dev.kyralabs.pingogram.core.domain.repository.PickedPhotoRepository
 import dev.kyralabs.pingogram.core.domain.repository.PickedSongRepository
+import dev.kyralabs.pingogram.core.domain.repository.PictureFiles
 import dev.kyralabs.pingogram.core.domain.repository.PowerSavingPolicy
 import dev.kyralabs.pingogram.core.domain.repository.SharedStorageRepository
 import dev.kyralabs.pingogram.core.domain.repository.ShownChatListRepository
@@ -118,6 +120,9 @@ interface DeviceModule {
 
     @Binds
     fun pickedSongRepository(repository: AndroidPickedSongRepository): PickedSongRepository
+
+    @Binds
+    fun pictureFiles(files: AndroidPictureFiles): PictureFiles
 
     @Binds
     fun sharedStorageRepository(repository: AndroidSharedStorageRepository): SharedStorageRepository

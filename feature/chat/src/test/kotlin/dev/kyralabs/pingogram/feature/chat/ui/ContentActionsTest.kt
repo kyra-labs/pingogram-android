@@ -3,6 +3,8 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
+import dev.kyralabs.pingogram.core.domain.model.TextEntity
+import dev.kyralabs.pingogram.core.domain.model.TextEntityType
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
@@ -83,6 +85,22 @@ class ContentActionsTest {
 
         assertTrue(resend !in messageShortcuts(failed.copy(canResend = false), MessageShortcuts()))
         assertTrue(resend in messageShortcuts(failed.copy(canResend = true), MessageShortcuts()))
+    }
+
+    @Test
+    fun `screen readers copy a message's code blocks at once, where the message may be copied`() {
+        val code =
+            FormattedText(
+                "a = 1\nand b = 2",
+                persistentListOf(TextEntity(0, 5, TextEntityType.Pre), TextEntity(10, 5, TextEntityType.PreCode(""))),
+            )
+        val message = bubble(MessageContent.Text(code, linkPreview = null)).copy(text = code)
+        val copyCode = ContentAction(R.string.message_action_copy_code, ReplyEvent.CopyCode(MESSAGE, "a = 1\n\nb = 2"))
+        val shortcuts = MessageShortcuts(canCopy = true)
+
+        assertTrue(copyCode in messageShortcuts(message, shortcuts))
+        assertTrue(copyCode !in messageShortcuts(message.copy(canBeSaved = false), shortcuts))
+        assertTrue(copyCode !in messageShortcuts(message, MessageShortcuts(canCopy = false)))
     }
 
     @Test

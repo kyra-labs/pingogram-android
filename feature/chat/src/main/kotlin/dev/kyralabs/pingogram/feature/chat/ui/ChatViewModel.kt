@@ -30,7 +30,6 @@ import dev.kyralabs.pingogram.core.domain.model.SenderAction
 import dev.kyralabs.pingogram.core.domain.model.Supergroup
 import dev.kyralabs.pingogram.core.domain.model.TextFindings
 import dev.kyralabs.pingogram.core.domain.model.isRichMediaId
-import dev.kyralabs.pingogram.core.domain.model.isViewableImage
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
 import dev.kyralabs.pingogram.core.domain.repository.AutoDownloadPolicy
 import dev.kyralabs.pingogram.core.domain.repository.BotButtonRepository
@@ -48,6 +47,7 @@ import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
 import dev.kyralabs.pingogram.core.domain.repository.LinkPreviewRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
+import dev.kyralabs.pingogram.core.domain.repository.PictureFiles
 import dev.kyralabs.pingogram.core.domain.repository.PollRepository
 import dev.kyralabs.pingogram.core.domain.repository.ScheduledMessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
@@ -386,6 +386,7 @@ class ChatViewModel internal constructor(
     private val textFinder: DeviceTextFinder? = null,
     unsent: UnsentAttachments = UnsentAttachments(),
     linkPreviews: LinkPreviewRepository? = null,
+    pictures: PictureFiles = PictureFiles { false },
 ) : ViewModel() {
     @AssistedInject
     constructor(
@@ -434,6 +435,7 @@ class ChatViewModel internal constructor(
         textFinder: DeviceTextFinder,
         unsent: UnsentAttachments,
         linkPreviews: LinkPreviewRepository,
+        pictures: PictureFiles,
         typingStatus: TypingStatusRepository,
         @ApplicationScope applicationScope: CoroutineScope,
         @Assisted("messageId") messageId: Long? = null,
@@ -491,6 +493,7 @@ class ChatViewModel internal constructor(
         textFinder = textFinder,
         unsent = unsent,
         linkPreviews = linkPreviews,
+        pictures = pictures,
     )
 
     /**
@@ -598,6 +601,8 @@ class ChatViewModel internal constructor(
         )
 
     private val files = ChatFiles(fileRepository, viewModelScope) { effectChannel.trySend(ChatEffect.ShowError(it)) }
+
+    private val opening = DocumentOpening(pictures, viewModelScope)
 
     private val autoDownloads = ChatAutoDownloads(fileRepository, files, autoDownloadPolicy.rules, viewModelScope)
 
@@ -1210,7 +1215,7 @@ class ChatViewModel internal constructor(
             is ChatEvent.OpenMedia -> uiState.value.mediaToOpen(event.messageId)?.let(effectChannel::trySend)
             is ChatEvent.DownloadFile -> autoDownloads.download(event.fileId, loadedMessages().holding(event.fileId))
             is ChatEvent.CancelDownload -> autoDownloads.cancelDownload(event.fileId)
-            is ChatEvent.OpenFile -> uiState.value.fileToOpen(event, transfers)?.let(effectChannel::trySend)
+            is ChatEvent.OpenFile -> uiState.value.items.openFile(event, transfers, opening, effectChannel::trySend)
             is ChatEvent.OpenLocation -> uiState.value.locationOf(event.messageId)?.let(effectChannel::trySend)
             is ChatEvent.OpenProfile -> effectChannel.trySend(ChatEffect.OpenProfile(event.userId))
             is ChatEvent.OpenChat -> effectChannel.trySend(ChatEffect.OpenChat(event.chatId))
@@ -1265,6 +1270,7 @@ class ChatViewModel internal constructor(
             composer.flush()
             playback.onStopped()
             recorder.onStopped()
+            opening.stop()
             views.setOpen(false)
         }
         viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -1426,28 +1432,6 @@ private fun ChatUiState.locationOf(messageId: Long): ChatEffect.OpenLocation? {
             ?.items
             ?.firstOrNull { it is ChatItem.Bubble && it.id == messageId } as? ChatItem.Bubble
     return bubble?.content?.openLocation()
-}
-
-/**
- * The document of the loaded message that [event] names, its file downloaded, as the effect that opens it in another
- * app; null for other messages and for files not on the device. Documents of chats that protect their content open
- * too: Telegram lets them be viewed, only not saved (`has_protected_content`), and Pingogram offers no saving here.
- */
-private fun ChatUiState.fileToOpen(
-    event: ChatEvent.OpenFile,
-    transfers: ChatTransfers,
-): ChatEffect? {
-    val bubble = items.firstOrNull { it is ChatItem.Bubble && it.id == event.messageId } as? ChatItem.Bubble
-    val document = (bubble?.content as? MessageContent.Document)?.document?.takeIf { it.file.id == event.fileId }
-    val path = (transfers.fileStates.value[event.fileId] as? FileState.Downloaded)?.path ?: return null
-    return when {
-        document == null -> null
-
-        // A picture sent as a file opens in the app's own viewer rather than asking for another app.
-        document.isViewableImage -> ChatEffect.OpenMedia(event.messageId)
-
-        else -> ChatEffect.OpenFile(path, document.mimeType.ifBlank { null })
-    }
 }
 
 /**

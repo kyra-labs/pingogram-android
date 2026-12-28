@@ -16,6 +16,7 @@ import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.createFontFamilyResolver
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.ui.theme.pingogramTypography
@@ -25,8 +26,9 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * How wide the floating navigation bar's labels are, kept for the process (`docs/PERFORMANCE.md` §2): every tab's label
- * in `labelLarge`, plus the most one grows when it is the selected tab's `labelLargeEmphasized`. [labelsFit] adds the
- * tabs' padding and the selected tab's icon to decide whether the labels show.
+ * in `labelLarge`, and as the selected tab's in `labelLargeEmphasized`. [labelsFit] adds the tabs' padding and the
+ * selected tab's icon to decide whether the labels show; a tab's ripple reaches as far as they make it wide
+ * ([navigationTabRippleRadius]).
  *
  * Measuring the three labels in two styles cost the first frame of every start (`StartupBenchmark`, without a baseline
  * profile: cold +19%, the warm first frame +18–22% after #494). Now [warmUp] measures them off the main thread while
@@ -45,16 +47,25 @@ internal object NavigationLabelWidths {
         val layoutDirection: LayoutDirection,
     )
 
-    private val widths = ConcurrentHashMap<Key, Int>()
+    /** Each label's width in pixels, in the tabs' order: at rest ([resting]) and as the selected tab's ([selected]). */
+    data class Widths(
+        val resting: List<Int>,
+        val selected: List<Int>,
+    ) {
+        /** All labels together where the one that grows most is selected. */
+        val total: Int = resting.sum() + resting.indices.maxOf { selected[it] - resting[it] }
+    }
 
-    /** The labels' width of [key] in pixels: kept, or measured with the [TextMeasurer] [measurer] makes and kept. */
-    fun widthPx(
+    private val widths = ConcurrentHashMap<Key, Widths>()
+
+    /** The labels' widths of [key]: kept, or measured with the [TextMeasurer] [measurer] makes and kept. */
+    fun widths(
         key: Key,
         measurer: () -> TextMeasurer,
-    ): Int = widths[key] ?: measure(key, measurer()).also { widths[key] = it }
+    ): Widths = widths[key] ?: measure(key, measurer()).also { widths[key] = it }
 
-    /** The width kept for [key], if any. */
-    fun cached(key: Key): Int? = widths[key]
+    /** The widths kept for [key], if any. */
+    fun cached(key: Key): Widths? = widths[key]
 
     /**
      * Measures the labels as the first frame will ask for them, with the context's language, density, font scale and
@@ -82,22 +93,23 @@ internal object NavigationLabelWidths {
                         LayoutDirection.Ltr
                     },
             )
-        widthPx(key) { TextMeasurer(createFontFamilyResolver(context), density, key.layoutDirection) }
+        widths(key) { TextMeasurer(createFontFamilyResolver(context), density, key.layoutDirection) }
     }
 
     /** Forgets every width, for tests. */
     fun clear() = widths.clear()
 
     /**
-     * Measures the labels' width of [key] with [measurer], keeping nothing, without emoji support: Compose's emoji
+     * Measures the labels' widths of [key] with [measurer], keeping nothing, without emoji support: Compose's emoji
      * status makes its snapshot state on the first paragraph with emoji support, on that paragraph's thread. Made by
      * [warmUp] after a composition took its snapshot, it could not be read in that composition, and the first frame
-     * measuring the labels as well ([labelsFit]) threw. The labels hold no emoji, so the width is the same.
+     * measuring the labels as well ([rememberNavigationLabelWidths]) threw. The labels hold no emoji, so the widths
+     * are the same.
      */
     fun measure(
         key: Key,
         measurer: TextMeasurer,
-    ): Int {
+    ): Widths {
         fun width(
             label: String,
             style: TextStyle,
@@ -105,9 +117,10 @@ internal object NavigationLabelWidths {
 
         val labelStyle = key.label.withoutEmojiSupport()
         val emphasizedStyle = key.emphasized.withoutEmojiSupport()
-        val plain = key.labels.map { width(it, labelStyle) }
-        val growth = key.labels.indices.maxOf { width(key.labels[it], emphasizedStyle) - plain[it] }
-        return plain.sum() + growth
+        return Widths(
+            resting = key.labels.map { width(it, labelStyle) },
+            selected = key.labels.map { width(it, emphasizedStyle) },
+        )
     }
 
     private fun TextStyle.withoutEmojiSupport(): TextStyle {
@@ -128,6 +141,17 @@ internal object NavigationLabelWidths {
         } else {
             0
         }
+}
+
+/**
+ * The bar's labels' widths in this composition: measured off the first frame by [NavigationLabelWidths.warmUp], and
+ * here only where it did not.
+ */
+@Composable
+internal fun rememberNavigationLabelWidths(): NavigationLabelWidths.Widths {
+    val key = rememberNavigationLabelsKey()
+    val textMeasurer = rememberTextMeasurer(cacheSize = 0)
+    return remember(key) { NavigationLabelWidths.widths(key) { textMeasurer } }
 }
 
 /**
