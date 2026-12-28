@@ -810,7 +810,9 @@ Material parts (`app/.../ui/PingogramNavigationBar.kt`):
   `LocalTabReselection` (`core:ui`), and a tab's screen follows with `ScrollToTopOnReselect` (the chat list).
 - **Motion**: the indicator fades in on `defaultEffectsSpec` and grows along one axis from the tab's center on
   `fastSpatialSpec`, as Material's navigation indicator does (both read in the draw or layout phase); the icon slides
-  in with `fastSpatialSpec` + `fastEffectsSpec`; the bar slides away on screens pushed above a tab
+  in with `fastSpatialSpec` + `fastEffectsSpec`; a tab's ripple reaches the far end of its pill as wide as it gets once
+  selected (`navigationTabRippleRadius`), as Android keeps a ripple's radius from the press on while the tab grows; the
+  bar slides away on screens pushed above a tab
   and back on return (`defaultSpatialSpec` in, `fastSpatialSpec` out), by its own height, fading on the
   matching effects springs, in its graphics layer (`FloatingNavigationBar`). It keeps the tab below the
   pushed screen selected on the way, and stays composed while hidden (not placed, not in the semantics
