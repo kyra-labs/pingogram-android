@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,9 +13,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -181,6 +184,25 @@ class EmojiStatusPlaysTwiceTest {
 
         assertEquals(4, statuses.turns(1))
         assertAtRest()
+    }
+
+    @Test
+    fun `it plays on where its content moves, and nothing once it rests`() {
+        var isMoved by mutableStateOf(false)
+        show {
+            val status = remember { movableContentOf { EmojiStatus(1) } }
+            if (isMoved) Row { status() } else Column { status() }
+        }
+        composeRule.windowFrames(TURN_MILLIS / 2)
+
+        isMoved = true
+        composeRule.windowFrames(TWO_TURNS_MILLIS)
+        assertEquals(listOf(0) + TWO_TURNS, statuses.frames(1))
+
+        isMoved = false
+        composeRule.windowFrames(TURN_MILLIS / 2)
+        assertAtRest()
+        assertEquals(listOf(0) + TWO_TURNS, statuses.frames(1))
     }
 
     @Test
