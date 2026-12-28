@@ -23,14 +23,13 @@ internal val SearchEntries: List<HomeEntry> by lazy {
 internal val SettingEntries: List<HomeEntry> by lazy {
     listOf(
         setting(SettingsPage.PrivacySecurity, R.string.settings_incognito_keyboard),
-        setting(SettingsPage.PrivacySecurity, R.string.settings_privacy_screen),
         setting(SettingsPage.PrivacySecurity, R.string.settings_clean_links),
         setting(SettingsPage.PrivacySecurity, R.string.settings_send_typing_status),
         setting(SettingsPage.PrivacySecurity, R.string.settings_share_phone_number),
         setting(SettingsPage.PrivacySecurity, R.string.settings_birthdays_row),
-        setting(SettingsPage.ChatFolders, R.string.settings_folder_tab_counters),
-        setting(SettingsPage.ChatFolders, R.string.settings_folder_tab_counters_include_muted),
-        setting(SettingsPage.ChatFolders, R.string.settings_folder_tabs_at_bottom),
+        setting(SettingsSubPage.FolderTabs, R.string.settings_folder_tab_counters),
+        setting(SettingsSubPage.FolderTabs, R.string.settings_folder_tab_counters_include_muted),
+        setting(SettingsSubPage.FolderTabs, R.string.settings_folder_tabs_at_bottom),
         setting(SettingsPage.Chats, R.string.settings_send_silently),
         setting(SettingsPage.Chats, R.string.settings_confirm_bot_commands),
         setting(SettingsPage.Chats, R.string.settings_mini_apps),
@@ -45,10 +44,21 @@ internal val SettingEntries: List<HomeEntry> by lazy {
         // foss only: found where the app offers it (SettingsSearchResults).
         setting(SettingsPage.Notifications, R.string.settings_unified_push),
         setting(SettingsPage.Appearance, R.string.settings_color_theme_chat_wallpaper),
-        setting(SettingsPage.Appearance, R.string.settings_shouts),
+        setting(SettingsSubPage.ChatAppearance, R.string.settings_chat_header),
+        setting(SettingsSubPage.ChatAppearance, R.string.settings_group_bubbles),
+        setting(SettingsSubPage.ChatAppearance, R.string.settings_shouts),
         setting(SettingsPage.Appearance, R.string.settings_holiday_decorations),
         setting(SettingsPage.Stickers, R.string.settings_stickers_open_packs),
     )
+}
+
+/** A setting on the page [subPage], above a page of Settings home: a tap opens that page, its parent below it. */
+private fun setting(
+    subPage: SettingsSubPage,
+    @StringRes title: Int,
+): HomeEntry {
+    val parent = parentEntry(subPage.parent)
+    return HomeEntry(HomeDestination.SubPage(subPage), title, subPageTitle(subPage), parent.icon)
 }
 
 private fun setting(
@@ -106,6 +116,8 @@ private fun subPageTitle(subPage: SettingsSubPage): Int =
         SettingsSubPage.Snippets -> R.string.settings_snippets
         SettingsSubPage.Transcription -> R.string.settings_transcription
         SettingsSubPage.RaiseToListen -> R.string.settings_raise_to_listen
+        SettingsSubPage.FolderTabs -> R.string.settings_folder_tabs
+        SettingsSubPage.PrivacyScreen -> R.string.settings_privacy_screen
         SettingsSubPage.TrendingStickers -> R.string.settings_stickers_trending
         SettingsSubPage.ArchivedStickers -> R.string.settings_stickers_archived
         SettingsSubPage.CustomEmoji -> R.string.settings_emoji

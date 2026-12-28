@@ -11,17 +11,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
-import androidx.compose.ui.unit.Dp
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
@@ -38,6 +35,8 @@ internal data class LiftAnchor(
     val privacy: () -> PrivacyHiding = { PrivacyHiding.None },
     val pressedAt: Float? = null,
     val row: LiftedRow? = null,
+    /** How the row's bubble showed the press, which fades in the copy as it does in the row. */
+    val press: BubblePress? = null,
 )
 
 /**
@@ -45,10 +44,10 @@ internal data class LiftAnchor(
  * which message a tap or a long press lifted and where it was ([anchor]), and how far the menu shows ([visibility],
  * from 0 hidden to 1 shown), which the conversation's blur and the menu's scrim follow in the draw phase.
  *
- * Either lifts its message ([lift]) unless the actions belong in their bottom sheet: with a screen reader that
- * explores by touch (TalkBack), and in windows shorter than `sizes.messageMenuMinWindowHeight` (phones in landscape),
- * where the message, its reactions and its menu would not fit together. Without [accessibility] and [window] (previews,
- * tests), each of them lifts.
+ * Either lifts its message ([lift]) unless the actions belong in their bottom sheet: where the user wants them there
+ * ([opensFromBottom], asked each time), with a screen reader that explores by touch (TalkBack), and in windows shorter
+ * than `sizes.messageMenuMinWindowHeight` (phones in landscape), where the message, its reactions and its menu would
+ * not fit together. Without [accessibility] and [window] (previews, tests), each of them lifts.
  *
  * Where it [showsPartMenus] (the conversation, its pinned and scheduled pages), a long press on a link or a bot's
  * button of a message opens that part's own menu instead ([link]), and a tap on a link of a message's text that would
@@ -61,7 +60,11 @@ internal class MessageLiftState(
     private val window: WindowInfo? = null,
     private val minWindowHeight: Int = 0,
     val showsPartMenus: Boolean = false,
+    private val opensFromBottom: () -> Boolean = { false },
 ) {
+    /** The text selected in the list, by holding a word of it. */
+    val textSelection = MessageTextSelection()
+
     /** The link whose menu a long press opened ([showLink]), until it closes; null for none. */
     var link by mutableStateOf<PressedPart.Link?>(null)
         private set
@@ -70,8 +73,20 @@ internal class MessageLiftState(
     var anchor by mutableStateOf(anchor)
         private set
 
+    /** The sheet of a message's actions, with which the list moves up ([keepsMessageAboveSheet]); null for none. */
+    var sheet by mutableStateOf<SheetOverMessage?>(null)
+
+    /** The message pressed last, and how far below its row's top edge. */
+    private var pressed: Pair<Long, Float>? = null
+
     /** How far the floating menu shows, 0 to 1. Read in the draw phase only. */
     var visibility by mutableFloatStateOf(0f)
+
+    /**
+     * What the menu shows the floating copy of the lifted message through, from the next frame drawn on
+     * ([rememberLiftedWindow]); null while there is no copy.
+     */
+    var copy by mutableStateOf<LiftedWindow?>(null)
 
     /**
      * Whether the floating menu takes the focus as it opens, so that Esc closes it and the keyboard moves through it:
@@ -109,11 +124,23 @@ internal class MessageLiftState(
     ) {
         val lifted =
             row?.takeIf { canLift() }?.let {
-                LiftAnchor(messageId, it.bounds, privacy, it.at, rowAt?.invoke(it.bounds))
+                LiftAnchor(messageId, it.bounds, privacy, it.at, rowAt?.invoke(it.bounds), it.press)
             }
         anchor = lifted
+        pressed = row?.at?.let { messageId to it - row.bounds.top }
         this.takesFocus = lifted != null && takesFocus
         this.returnFocus = returnFocus.takeIf { lifted != null }
+    }
+
+    /**
+     * How far below its row's top edge message [messageId] was pressed for the actions that open now; null where it
+     * wasn't: a key, a screen reader or a button asked for them.
+     */
+    fun pressedAt(messageId: Long): Float? = pressed?.takeIf { it.first == messageId }?.second
+
+    /** The sheet of a message's actions is gone, and with it where the message was pressed. */
+    fun forgetPress() {
+        pressed = null
     }
 
     /**
@@ -143,11 +170,21 @@ internal class MessageLiftState(
         link = null
     }
 
+    /**
+     * Whether the floating copy stands in for message [messageId], whose row then draws nothing the copy shows; not for
+     * one taller than its room, whose copy fades in and out over it. Read in the draw phase only.
+     */
+    fun standsInFor(messageId: Long): Boolean {
+        if (anchor?.messageId != messageId) return false
+        return copy?.isTall == false
+    }
+
     /** The menu is gone: nothing lifted, nothing blurred, and the focus back where a key had it. */
     fun clear() {
         anchor = null
         visibility = 0f
         takesFocus = false
+        pressed = null
         val back = returnFocus
         returnFocus = null
         back?.invoke()
@@ -156,7 +193,7 @@ internal class MessageLiftState(
     private fun canLift(): Boolean {
         val touchExploration = accessibility?.run { isEnabled && isTouchExplorationEnabled } == true
         val height = window?.containerSize?.height ?: Int.MAX_VALUE
-        return !touchExploration && height >= minWindowHeight
+        return !touchExploration && height >= minWindowHeight && !opensFromBottom()
     }
 }
 
@@ -167,12 +204,15 @@ internal fun rememberMessageLiftState(): MessageLiftState {
     val window = LocalWindowInfo.current
     val minHeight = MaterialTheme.sizes.messageMenuMinWindowHeight
     val density = LocalDensity.current
+    // Not a key: a choice changed meanwhile keeps the text that is selected, and the list where it is.
+    val style by rememberUpdatedState(LocalMessageMenuStyle.current)
     return remember(context, window, minHeight, density) {
         MessageLiftState(
             accessibility = context.getSystemService(AccessibilityManager::class.java),
             window = window,
             minWindowHeight = with(density) { minHeight.roundToPx() },
             showsPartMenus = true,
+            opensFromBottom = { style == MessageMenuStyle.FromBottom },
         )
     }
 }
@@ -185,26 +225,6 @@ internal fun HoldListUnderActions(lift: MessageLiftState) {
         onDispose { lift.showsMenu = false }
     }
 }
-
-/**
- * Blurs this content behind the floating message menu by [radius] as far as [lift] shows it (`RenderEffect`, API 31+;
- * below, the scrim alone sets the message off), read in the draw phase, so it never recomposes.
- */
-internal fun Modifier.blurBehindMenu(
-    lift: MessageLiftState,
-    radius: Dp,
-): Modifier =
-    graphicsLayer {
-        val shown = lift.visibility
-        if (shown > 0f && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            val px = radius.toPx() * shown
-            renderEffect = BlurEffect(px, px, TileMode.Clamp)
-            clip = true
-        } else {
-            renderEffect = null
-            clip = false
-        }
-    }
 
 /**
  * [content] with its endless animations held still while the floating menu shows over it ([LocalAnimationsPaused]):

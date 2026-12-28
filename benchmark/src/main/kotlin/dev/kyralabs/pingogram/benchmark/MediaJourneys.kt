@@ -67,7 +67,7 @@ internal fun MacrobenchmarkScope.closeMediaViewer() {
 
 /** The display's density, from the instrumentation's view of the app. */
 @Suppress("UnusedReceiverParameter") // Read as the device's, beside its display size.
-private fun UiDevice.displayDensity(): Float =
+internal fun UiDevice.displayDensity(): Float =
     InstrumentationRegistry
         .getInstrumentation()
         .targetContext.resources.displayMetrics.density

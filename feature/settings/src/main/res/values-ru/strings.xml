@@ -836,7 +836,6 @@
     <string name="settings_chat_folders_new">Новая папка</string>
     <string name="settings_chat_folders_none">Папок пока нет. Создайте свою или добавьте одну из предложенных Telegram.</string>
     <string name="settings_chat_folders_section_recommended">Предлагаемые папки</string>
-    <string name="settings_chat_folders_section_tabs">Вкладки папок</string>
     <string name="settings_chat_folders_add">Добавить</string>
     <string name="settings_chat_folders_add_named">Добавить %1$s</string>
     <string name="settings_chat_folders_adding">Добавление %1$s</string>
@@ -1249,7 +1248,6 @@
     <string name="settings_chat_type_icons">Значки типов чатов</string>
     <string name="settings_chat_type_icons_summary">Показывает значок перед названиями групп и каналов</string>
     <string name="settings_folder_tabs">Вкладки папок</string>
-    <string name="settings_folder_tabs_summary">Что показывает каждая вкладка папки. Если только значки, открытая папка всё равно показывает своё название.</string>
     <string name="settings_folder_tabs_text">Названия</string>
     <string name="settings_folder_tabs_icon_and_text">Значки и названия</string>
     <string name="settings_folder_tabs_icon">Значки</string>

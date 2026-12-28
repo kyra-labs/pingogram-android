@@ -18,6 +18,11 @@
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
     </plurals>
+    <!-- Snackbar when no more messages can be selected. %1$d is how many can be, always 100. -->
+    <plurals name="selection_limit">
+        <item quantity="one">You can select up to %1$d message</item>
+        <item quantity="other">You can select up to %1$d messages</item>
+    </plurals>
     <!-- The top bar's close button in selection mode, for screen readers. -->
     <string name="selection_clear">Clear selection</string>
     <!-- Screen readers: what tapping a message does in selection mode. -->

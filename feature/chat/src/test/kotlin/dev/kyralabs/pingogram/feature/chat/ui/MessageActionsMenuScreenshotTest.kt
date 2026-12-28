@@ -7,9 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.longClick
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.LayoutDirection
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -79,7 +76,7 @@ class MessageActionsMenuScreenshotTest {
     private fun capture(
         name: String,
         initial: ChatUiState,
-        bubble: String,
+        text: String,
         themeMode: ThemeMode = ThemeMode.Light,
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
     ) {
@@ -103,7 +100,7 @@ class MessageActionsMenuScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithContentDescription(bubble, substring = true).performTouchInput { longClick() }
+        composeRule.holdBubble(text)
         composeRule.waitForIdle()
         captureScreenRoboImage(goldenPath(javaClass, name))
     }
@@ -120,10 +117,10 @@ class MessageActionsMenuScreenshotTest {
             UiText.resource(R.string.message_actions_sent_at, UiText.Plain("Wednesday, September 17"), "12:41 PM")
 
         /** Grace's message 24 in [ChatPreviewData.groupChat], and the user's message 6 in the private chat. */
-        const val GRACE = "Grace Hopper, 10:12 AM"
-        const val OWN = "You, 9:39 AM"
+        const val GRACE = "Has anyone tried the expressive motion scheme yet?"
+        const val OWN = "Morning! I finished the draft of the talk."
 
         /** Ada's newest message in the private chat, on screen in every window. */
-        const val ADA_LAST = "Ada, 9:46 AM"
+        const val ADA_LAST = "See you there!"
     }
 }

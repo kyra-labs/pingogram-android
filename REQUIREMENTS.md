@@ -118,7 +118,8 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   typing indicator, online dot for users.
 - FR-L3 Must: Chat folders (TDLib `chatFolders`) as a secondary row of **M3 Expressive button
   group / segmented chips** below the top app bar; "All chats" first; archive entry.
-- FR-L4 Must: Swipe actions (archive, mark read / unread, pin, mute, delete) with haptics.
+- FR-L4 Must: Swipe actions (archive, mark read / unread, pin, mute, delete) with haptics. The page that sets them shows
+  what each side does on a drawn chat row, which plays a pick once.
 - FR-L5 Must: Pull-to-refresh is *not* needed (TDLib pushes updates) — show a subtle connection
   state pill ("Connecting…", "Updating…", "Waiting for network") in the app bar instead.
 - FR-L6 Must: Search (global), in tabs swiped between: Chats, Channels, Apps (bots and mini apps), Contacts, Posts,
@@ -186,17 +187,29 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   message is not sent to such a group either: its sheet stays and says how long to wait.
 - FR-C6 Must: Message actions in a menu anchored to the lifted message (a bottom sheet with TalkBack or in short
   windows), which a tap on the message or holding it opens (owner decision 2026-12-27): reply, copy, forward, edit,
-  pin, delete (for me / for all), select, report, save to downloads, react. The menu says when the message was sent,
+  pin, delete (for me / for all), select, report, save to downloads, react. A finger's tap or double tap in the
+  empty space beside the message, at its height and at most 48 dp from it, counts as one on it, but opens no photo
+  and plays no emoji's effect (owner decision 2026-12-27). The menu says when the message was sent,
   with the day and the time (owner decision 2026-12-27). The message's text can be copied, selected and quoted from
-  a selection only where TDLib lets the message be saved (`can_be_saved`; owner decision 2026-12-27). While the
-  actions are open, in the menu or in the bottom sheet, new messages neither move the conversation nor count as
-  read, nor does a sponsored message count as viewed (owner decision 2026-12-27). While the menu of a message taller
-  than the screen is open, the conversation scrolls with the message, and closing the menu leaves the user where
-  they scrolled to (owner decision 2026-12-27). Forwarding, and sharing into several chats, checks each picked
-  chat's slow mode when Send is tapped: while a group would refuse what goes (the user's wait still runs, or more
-  than one message would go, a comment counting as one and an album as one), nothing is sent to anyone and the sheet
-  says which chat and why. Where the slow mode cannot be read in time, it is sent and Telegram's own refusal shows
-  on the message.
+  a selection only where TDLib lets the message be saved (`can_be_saved`; owner decision 2026-12-27). There, holding
+  a code block copies it whole, without the menu (a rich message's code is held like the rest of that message), and
+  holding other text or a caption selects the word under the finger in the conversation itself, to copy or quote
+  (owner decision 2026-12-27). Holding the empty space beside a message starts selection mode with it, and sliding
+  on selects the messages the finger passes, sliding back takes them off again, the list scrolling at its ends, at
+  most 100 of them (as many as can be forwarded at once); in selection mode a hold anywhere on a message does the
+  same (owner decision 2026-12-27). While the actions are open, in the menu or in the bottom sheet, new messages
+  neither move the conversation nor count as read, nor does a sponsored message count as viewed (owner decision
+  2026-12-27). Under the bottom sheet the messages move up as far as the pressed one needs to stay in view, also
+  among the pinned and the scheduled messages, and back to where they were (owner decision 2026-12-27). The
+  "Message menu" setting says where the actions open: "Next to the message", at first, or "From the
+  bottom", always in the bottom sheet; it counts at once in the conversation and among its pinned messages, and
+  changes nothing on the page of scheduled messages, which has only the sheet (owner decision 2026-12-27). While the
+  menu of a message taller than the screen is open, the conversation scrolls with the
+  message, and closing the menu leaves the user where they scrolled to (owner decision 2026-12-27). Forwarding, and
+  sharing into several chats, checks each picked chat's slow mode when Send is tapped: while a group would refuse
+  what goes (the user's wait still runs, or more than one message would go, a comment counting as one and an album
+  as one), nothing is sent to anyone and the sheet says which chat and why. Where the slow mode cannot be read in
+  time, it is sent and Telegram's own refusal shows on the message.
 - FR-C7 Must: Reactions picker (quick row + full grid) with Expressive spring animations.
 - FR-C8 Must: Chat header → profile; typing/online status; muted state; call buttons (later).
 - FR-C9 Should: Threads / comments, topics in forums, pinned messages bar with cycling. A thread never read opens at its
@@ -240,8 +253,8 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   pages that belong to its chat or person: its sheets, scheduled messages and export, the profile, the info pages, owner decision 2026-12-23), Language (per-app language API), About (version, licenses, GitHub link).
 - FR-S2 Must: Appearance: System / Light / Dark, a color theme (wallpaper colors on Android 12+, the brand's or
   curated Material 3 themes, `docs/adr/0016-color-themes.md`), AMOLED black option, contrast levels
-  (standard/medium/high per M3), and how chats look (group bubbles; Chat appearance with the message text size,
-  bubble corners and wallpaper). How chats behave is on its own page, Settings → Chats (owner decision 2026-11-19):
+  (standard/medium/high per M3), and how chats look (Chat appearance with the message text size, bubble corners, chat
+  header, group bubbles, shouts and wallpaper; owner decision 2026-12-28). How chats behave is on its own page, Settings → Chats (owner decision 2026-11-19):
   double-tap to react, snippets, which Enter sends, voice messages (transcription, raise to listen, skip silence), and
   the chat list's swipes and chats shown first.
 - FR-S2a Must: Pingogram's look (`docs/DESIGN_SYSTEM.md` §13, `docs/adr/0035-experimental-ui.md`): first an opt-in
@@ -359,6 +372,10 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
 - FR-X10 Should: **Folder tabs without unread counters** (owner decision 2026-11-23). Settings → Chat folders →
   Folder tabs → "Unread counters", on by default: off, the folder tabs show no unread counts, whatever they show
   (names, icons and names, or icons), and screen readers hear their names alone.
+  The folder tabs' settings have a page of their own (owner decision 2026-12-28), opened by the "Folder tabs" row
+  of Chat folders, whose summary is what the tabs show: the three styles, then "Edit folders button", "Show tabs at
+  bottom", "Unread counters" and "Include muted chats". Settings search finds the page and opens it for each of its
+  settings.
 - FR-X11 Should: **Send silently by default** (owner decision 2026-11-23). Settings → Chats → Messages → "Send
   silently by default", off by default: on, messages sent from a chat (text, files and media, polls, checklists,
   locations, inline results, voice and round video messages) and from the share sheet go without a notification
@@ -374,8 +391,9 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   one is pinned; each acts on all of them and ends selection mode. No setting: they join the toolbar's other actions.
 - FR-X15 Should: **What a double tap does** (owner decision 2026-11-23). Settings → Chats → Messages → "Double-tap
   to react": on others' messages and on the user's own, each React (the default), Reply or Nothing; the switches
-  saved before read as React or Nothing. A single tap opens the message's actions (FR-C6), once no second tap can
-  follow (owner decision 2026-12-27) and unless something else on the page was touched meanwhile.
+  saved before read as React or Nothing. A drawn bubble above each side's choices shows what the chosen one does. A
+  single tap opens the message's actions (FR-C6), once no second tap can follow (owner decision 2026-12-27) and unless
+  something else on the page was touched meanwhile.
 - FR-X16 Should: **Drafts** (owner decision 2026-11-23). One page, opened from a chip in the Chats tab's header
   (owner decision 2026-12-21) that shows while a chat has a draft, listing every main or archived chat with a message the user started and has
   not sent, newest draft first, as the chat list previews it (a draft that is only a reply is left out); a tap opens
@@ -394,7 +412,7 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   reminders already set still ring.
 - FR-X19 Should: **Compact chat list** (owner decision 2026-11-23). Settings → Chats → Chat list → "Compact chat
   list", off by default: on, the chat list's rows show a 40 dp avatar on rows at least 56 dp high, so more chats fit;
-  they still grow with the font size.
+  they still grow with the font size. A drawn chat list in the switch's row shows it.
 - FR-X20 Should: **Notes and names on this phone** (owner decisions 2026-11-25). On the info page of a group, a
   channel or a bot, or the profile of someone who is not a contact, the user's own name for the chat (up to 64
   characters), shown wherever its title shows (chat list, conversation, search, pickers, notifications, the widget),
@@ -435,7 +453,9 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   not in backups; until the chosen time has passed since the phone began keeping it, nothing is suggested. Nothing
   acts by itself or on several chats at once. The settings go into backups.
 - FR-X25 Should: **Privacy screen** (owner decisions 2026-11-25). Privacy and security → "Privacy screen", off by
-  default, and a Quick Settings tile that turns the same switch. While it is on, a conversation's
+  default, and a Quick Settings tile that turns the same switch. The row's switch turns it on and off, and the row
+  opens its page (owner decision 2026-12-28): the switch again, two sample messages, never the user's, that are
+  covered while it is on and that a tap shows and covers again, and what it is for. While it is on, a conversation's
   bubbles blur (a tonal cover below Android 12) what somebody wrote and what names a person, a place or a file:
   message text, photos and videos, polls, checklists, a contact's name and number, a place's name, address and
   coordinates, a file's name and picture, a song's title and performer, a voice or round video message's transcript, a

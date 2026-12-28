@@ -5,8 +5,10 @@ import dev.kyralabs.pingogram.core.domain.model.AccountWallpapers
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.BubbleCorners
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
+import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ChatWallpaper
 import dev.kyralabs.pingogram.core.domain.model.FileRef
+import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.model.Wallpaper
 import dev.kyralabs.pingogram.core.domain.model.WallpaperChoice
@@ -27,6 +29,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -80,11 +83,11 @@ class ChatAppearanceViewModelTest {
             repository.save(AppearanceSettings())
             val viewModel = viewModel()
 
-            viewModel.setTextScale(1.12f)
+            viewModel.onEvent(ChatAppearanceEvent.SetTextScale(1.12f))
             runCurrent()
             assertEquals(1.1f, viewModel.appearance.textScale, STEP_TOLERANCE)
 
-            viewModel.setTextScale(2f)
+            viewModel.onEvent(ChatAppearanceEvent.SetTextScale(2f))
             runCurrent()
             assertEquals(ChatAppearance.MAX_TEXT_SCALE, viewModel.appearance.textScale, STEP_TOLERANCE)
         }
@@ -96,12 +99,31 @@ class ChatAppearanceViewModelTest {
             repository.save(AppearanceSettings(themeMode = ThemeMode.Dark, chat = chat))
             val viewModel = viewModel()
 
-            viewModel.setBubbleCorners(BubbleCorners.Large)
+            viewModel.onEvent(ChatAppearanceEvent.SetBubbleCorners(BubbleCorners.Large))
             runCurrent()
 
             val settings = repository.appearance.first()
             assertEquals(ThemeMode.Dark, settings.themeMode)
             assertEquals(chat.copy(bubbleCorners = BubbleCorners.Large), settings.chat)
+        }
+
+    @Test
+    fun `the chat header, the group bubbles and shouts are saved, keeping the rest of the appearance`() =
+        runTest {
+            val chat = ChatAppearance(textScale = 0.9f)
+            repository.save(AppearanceSettings(themeMode = ThemeMode.Dark, chat = chat))
+            val viewModel = viewModel()
+            assertTrue(viewModel.appearance.shouts)
+
+            viewModel.onEvent(ChatAppearanceEvent.SetChatHeaderStyle(ChatHeaderStyle.Detailed))
+            viewModel.onEvent(ChatAppearanceEvent.SetGroupBubbles(GroupBubbles.Vibrant))
+            viewModel.onEvent(ChatAppearanceEvent.SetShouts(false))
+            runCurrent()
+
+            val expected =
+                chat.copy(headerStyle = ChatHeaderStyle.Detailed, groupBubbles = GroupBubbles.Vibrant, shouts = false)
+            assertEquals(expected, viewModel.appearance)
+            assertEquals(AppearanceSettings(themeMode = ThemeMode.Dark, chat = expected), repository.appearance.first())
         }
 
     @Test
@@ -113,7 +135,7 @@ class ChatAppearanceViewModelTest {
             val error = DomainError.Unknown(0, "disk full")
             repository.failure = error
 
-            viewModel.setBubbleCorners(BubbleCorners.Medium)
+            viewModel.onEvent(ChatAppearanceEvent.SetBubbleCorners(BubbleCorners.Medium))
             runCurrent()
 
             assertEquals(listOf(ChatAppearanceEffect.ShowError(error)), effects)

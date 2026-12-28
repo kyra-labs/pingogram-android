@@ -321,7 +321,7 @@ class MessageKeysTest {
         val bubble = groupBubble()
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                Row { SenderAvatarColumn(bubble.avatar, bubble.senderUserId, ::onEvent) }
+                Row { SenderAvatarColumn(bubble.avatar, userId = bubble.senderUserId, onEvent = ::onEvent) }
             }
         }
 

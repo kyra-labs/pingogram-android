@@ -411,7 +411,7 @@ class ScheduledMessagesViewModelTest {
         }
 
     @Test
-    fun `open link and copy link of a message's link open it and copy it, as in the conversation`() =
+    fun `open link and copy link of a message's link do so, and a held code block is copied, as in the conversation`() =
         runTest {
             scheduleFour()
             val viewModel = viewModel()
@@ -419,12 +419,14 @@ class ScheduledMessagesViewModelTest {
 
             viewModel.onEvent(ScheduledEvent.OpenUrl("https://example.com/a?b=c"))
             viewModel.onEvent(ScheduledEvent.CopyUrl("https://example.com/d"))
+            viewModel.onEvent(ScheduledEvent.CopyCode("val a = 1"))
             runCurrent()
 
             assertEquals(
                 listOf(
                     ScheduledEffect.OpenUrl("https://example.com/a?b=c"),
                     ScheduledEffect.CopyLink("https://example.com/d"),
+                    ScheduledEffect.CopyCode("val a = 1"),
                 ),
                 effects,
             )
