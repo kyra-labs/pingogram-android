@@ -1,28 +1,22 @@
 package dev.kyralabs.pingogram.feature.settings.ui.messagemenu
 
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
 import dev.kyralabs.pingogram.core.ui.theme.sizes
+import dev.kyralabs.pingogram.feature.settings.ui.demo.ChoicePicture
 
 /**
  * A small phone whose chat has the menu of a message open as [style] opens it (`docs/DESIGN_SYSTEM.md` §13.10 "Message
@@ -37,25 +31,14 @@ internal fun MenuSample(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val frame = if (colors.surface.luminance() < HALF) colors.outline else colors.outlineVariant
-    val shape = MaterialTheme.shapes.largeIncreased
-    val frameWidth = MaterialTheme.sizes.selectedCardOutline
-    val phone =
-        Modifier.width(MaterialTheme.sizes.menuSample).aspectRatio(PHONE_ASPECT_RATIO).clip(shape).drawWithCache {
-            val outline = shape.createOutline(size, layoutDirection, this)
-            // Its outer half is outside the clip.
-            val stroke = Stroke(frameWidth.toPx() * 2)
-            onDrawBehind {
-                scale(scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f, scaleY = 1f) {
-                    when (style) {
-                        MessageMenuStyle.NextToMessage -> drawNextToMessage(colors, demo)
-                        MessageMenuStyle.FromBottom -> drawFromBottom(colors, demo)
-                    }
-                }
-                drawOutline(outline, lerp(frame, colors.primary, chosen()), style = stroke)
+    ChoicePicture(chosen, modifier.width(MaterialTheme.sizes.menuSample).aspectRatio(PHONE_ASPECT_RATIO)) {
+        scale(scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f, scaleY = 1f) {
+            when (style) {
+                MessageMenuStyle.NextToMessage -> drawNextToMessage(colors, demo)
+                MessageMenuStyle.FromBottom -> drawFromBottom(colors, demo)
             }
         }
-    Spacer(modifier.then(phone))
+    }
 }
 
 /** The message stays over the scrim; its reactions and its menu grow from it. */
@@ -206,4 +189,3 @@ private const val PHONE_ASPECT_RATIO = 0.56f
 private const val CORNER = 0.08f
 private const val FINGER = 0.06f
 private const val SCRIM_ALPHA = 0.32f
-private const val HALF = 0.5f
