@@ -27,5 +27,5 @@ internal fun mediaFlightSpec(
  * far past it; at this speed a flight passes its end by a few hundredths of the way, as a hard throw from afar does.
  * A spec that is no spring takes no velocity, so any limit does.
  */
-internal fun maxThrow(spec: FiniteAnimationSpec<Float>): Float =
+fun maxThrow(spec: FiniteAnimationSpec<Float>): Float =
     if (spec is SpringSpec<Float>) sqrt(spec.stiffness) else Float.MAX_VALUE
