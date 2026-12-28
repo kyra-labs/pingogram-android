@@ -73,6 +73,8 @@
     <!-- Settings → Appearance → Chats: the row that opens the account's wallpaper page, its summary what conversations show. -->
     <string name="settings_chat_wallpaper_row">Chat wallpaper</string>
     <string name="settings_chat_section_messages">Messages</string>
+    <!-- The settings of how group chats look, on the Chat appearance page -->
+    <string name="settings_chat_section_groups">Groups</string>
     <!-- Experimental UI only (docs/DESIGN_SYSTEM.md §13.6): how the bubbles of a group's people are colored. -->
     <string name="settings_group_bubbles">Group bubbles</string>
     <!-- Whether a group message of one short word in capitals ("YES", "SHIP!") shows large, without a bubble
@@ -741,6 +743,8 @@
     <string name="settings_notifications_notify_channels">New posts in channels</string>
     <string name="settings_notifications_preview">Message previews</string>
     <string name="settings_notifications_preview_summary">Show the text of messages in notifications</string>
+    <!-- When the sample notification below that switch came, beside the name of who wrote -->
+    <string name="settings_notifications_preview_sample_time">now</string>
     <string name="settings_notifications_stories">New stories</string>
     <string name="settings_notifications_stories_automatic">Automatic</string>
     <string name="settings_notifications_stories_all">All</string>
@@ -1052,7 +1056,6 @@
     <string name="settings_chat_folders_new">New folder</string>
     <string name="settings_chat_folders_none">No folders yet. Create one, or add one Telegram suggests.</string>
     <string name="settings_chat_folders_section_recommended">Suggested folders</string>
-    <string name="settings_chat_folders_section_tabs">Folder tabs</string>
     <string name="settings_chat_folders_add">Add</string>
     <!-- The screen reader's label of a suggested folder's button. %1$s is the folder's name. -->
     <string name="settings_chat_folders_add_named">Add %1$s</string>
@@ -1644,7 +1647,6 @@
     <string name="settings_holiday_decorations_summary">Snow in the Chats header and a winter picture in Catch-up, from 24 December to 1 January</string>
     <!-- Appearance → Chat list: what each folder tab above the chat list shows. -->
     <string name="settings_folder_tabs">Folder tabs</string>
-    <string name="settings_folder_tabs_summary">What each folder tab shows. With icons only, the open folder still shows its name.</string>
     <string name="settings_folder_tabs_text">Names</string>
     <string name="settings_folder_tabs_icon_and_text">Icons and names</string>
     <string name="settings_folder_tabs_icon">Icons</string>

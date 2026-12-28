@@ -10,7 +10,9 @@ import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.overscroll
+import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -18,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -135,6 +138,25 @@ internal class LiftedWindow(
         row?.scrollBy(pixels + behind.coerceIn(-abs(pixels), abs(pixels)))
         return offset - before
     }
+}
+
+/**
+ * What the copy of the message lifted at [anchor] shows through. [lift] knows it from the frame that first draws the
+ * copy to the one it is gone in, however the menu closes, for the message's row ([MessageLiftState.standsInFor]).
+ */
+@Composable
+internal fun rememberLiftedWindow(
+    motion: MenuMotion,
+    anchor: LiftAnchor,
+    lift: MessageLiftState,
+): LiftedWindow {
+    val overscroll = rememberOverscrollEffect()
+    val window = remember(motion, anchor) { LiftedWindow(anchor.row, overscroll) { motion.move.value } }
+    DisposableEffect(lift, window) {
+        lift.copy = window
+        onDispose { lift.copy = null }
+    }
+    return window
 }
 
 /**

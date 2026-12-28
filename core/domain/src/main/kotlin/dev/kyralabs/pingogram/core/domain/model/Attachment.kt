@@ -37,18 +37,25 @@ sealed interface Attachment {
         override fun toString() = "Video(size=$size, width=$width, height=$height, duration=$duration, …)"
     }
 
-    /** Any file, sent as it is under its original [fileName]; [mimeType] may be empty when unknown. */
+    /**
+     * Any file, sent as it is under its original [fileName]; [mimeType] may be empty when unknown. A picture has a
+     * small copy of itself as [thumbnail]; null for any other file, and if none could be made.
+     */
     data class Document(
         override val path: String,
         override val size: Long,
         val fileName: String,
         val mimeType: String,
+        val thumbnail: AttachmentThumbnail? = null,
     ) : Attachment {
         override fun toString() = "Document(size=$size, mimeType=$mimeType, …)"
     }
 }
 
-/** A JPEG still of a video in the app's cache, at most 320 pixels on its longer side, sent along with it. */
+/**
+ * A JPEG in the app's cache, at most 320 pixels on its longer side, sent along with a file: a still of a video, or a
+ * small copy of a picture sent as a file.
+ */
 data class AttachmentThumbnail(
     val path: String,
     val width: Int,

@@ -106,46 +106,16 @@ class AppearanceViewModelTest {
         }
 
     @Test
-    fun `a color theme and the group bubbles picked on the page are saved and shown`() =
+    fun `a color theme picked on the page is saved and shown`() =
         runTest {
             repository.save(AppearanceSettings())
             val viewModel = viewModel()
 
             send(viewModel, AppearanceEvent.SetColorTheme(ColorThemeOption.Palette(ThemePalette.Teal)))
-            send(viewModel, AppearanceEvent.SetGroupBubbles(GroupBubbles.Vibrant))
 
             val settings = (viewModel.state as AppearanceUiState.Content).settings
             assertEquals(ThemePalette.Teal, settings.palette)
             assertEquals(false, settings.dynamicColor)
-            assertEquals(ChatAppearance(groupBubbles = GroupBubbles.Vibrant), settings.chat)
-        }
-
-    @Test
-    fun `choosing the chat header saves it`() =
-        runTest {
-            val viewModel = viewModel()
-
-            send(viewModel, AppearanceEvent.SetChatHeaderStyle(ChatHeaderStyle.Detailed))
-
-            val settings = (viewModel.state as AppearanceUiState.Content).settings
-            assertEquals(ChatAppearance(headerStyle = ChatHeaderStyle.Detailed), settings.chat)
-        }
-
-    @Test
-    fun `shouts show at first, and turning them off saves it`() =
-        runTest {
-            repository.save(AppearanceSettings())
-            val viewModel = viewModel()
-            assertTrue((viewModel.state as AppearanceUiState.Content).settings.chat.shouts)
-
-            send(viewModel, AppearanceEvent.SetShouts(false))
-
-            assertFalse((viewModel.state as AppearanceUiState.Content).settings.chat.shouts)
-            assertFalse(
-                repository.appearance
-                    .first()
-                    .chat.shouts,
-            )
         }
 
     @Test

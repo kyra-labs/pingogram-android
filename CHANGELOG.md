@@ -14,20 +14,39 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - When a chat with unread messages takes more than two seconds to load, it shows the newest messages on your phone
   meanwhile. It then goes to the first unread message, or stays if you've begun to read or write. Nothing is marked as
   read before that.
-- The menu of a message now says when the message was sent, with the day and the time.
 - A tap on the picture in someone's profile, or on one of their photos below it, opens it in full screen. There you can
   swipe through all of their photos, zoom, save and share.
 - A profile picture in full screen follows your finger in every direction when you pull it up or down, getting smaller
   and rounder. Let go far enough out, and it closes; otherwise it springs back.
+- The menu of a message now says when the message was sent, with the day and the time.
+- Hold a code block in a message to copy all of it.
+- Hold a message's text to select it right in the chat, then copy or quote the part you need. Hold the message beside
+  its text to open its menu, or just tap it. Move your finger on to select more, or drag over the text with a mouse.
+- Hold the empty space beside a message to select it, and slide on to select more. Up to 100 messages can be selected
+  at once, as many as can be forwarded together.
+- A picture you send as a file now has a small preview in its bubble, also a very long screenshot and a photo sent
+  without compression. GIFs are sent as before.
+- Swipe actions in Settings shows on a drawn chat what a swipe to each side does.
+- Double-tap to react in Settings shows on a drawn message what a double tap does.
+- Compact chat list and Message previews in Settings show what they change on a drawn chat list and notification.
 
 ### Changed
 
-- A tap on a message now opens its reactions and menu. Holding it still does too, and a double tap still does what you
-  chose in Settings.
+- The folder tabs' settings moved to a page of their own: Settings → Chat folders → Folder tabs.
+- A tap on a message now opens its reactions and menu, and the message shows that you pressed it. Holding it still opens
+  them too, and a double tap still does what you chose in Settings.
+- A tap or double tap just beside a message now counts as one on it, so small messages are easier to hit.
 - With a screen reader, activating a message now opens its actions.
 - With a screen reader, a message's actions now open the links in its text.
 - While the menu of a long message is open, you can scroll the chat with it to read on, also beside the message, which
   fades out where it goes on. Closing the menu leaves you where you scrolled to.
+- A message's menu opens sooner after a tap.
+- Actions that take longer to find, such as "Translate", now slide into a message's open menu instead of making it jump.
+- The chat behind a message's menu is blurred less, so you still see where you are.
+- "Chat header", "Group bubbles" and "Shouts" are now in Settings → Appearance → Chat appearance, beside the other
+  settings of how chats look. Your choices stay as they are, and searching the settings finds all three.
+- Where a message's actions open from the bottom of the screen, the chat now moves up with them, so the message stays in
+  view.
 
 ### Fixed
 
@@ -51,9 +70,13 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The menu of a folder tab you hold opens right below the tab's place, instead of a little to the side.
 - A folder tab grows and shrinks smoothly as its unread count comes, goes or gets another digit. Before, the tabs after
   it jumped.
+- A tap on a tab in the bottom bar highlights the whole tab. Before, the highlight was a circle that ended short of the
+  tab's ends.
 - The picture at the top of a profile, group or channel page is sharp. Before, it was a small one scaled up.
 - A picture sent as a file stays sharp when you zoom in, and a long screenshot can be zoomed until its text is easy
   to read: a double tap fills the width. Before, it was blurred at any zoom.
+- A very long screenshot sent as a file opens in Pingogram's own viewer. Before, a tap on it asked for another app
+  when Telegram had made no preview for it.
 
 ## [2.9.1] - 2026-12-26
 
