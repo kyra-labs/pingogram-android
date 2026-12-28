@@ -59,6 +59,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.PressedLinkMenu
 import dev.kyralabs.pingogram.feature.chat.ui.ReplyEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ServiceMessageRow
 import dev.kyralabs.pingogram.feature.chat.ui.TappedLinkDialog
+import dev.kyralabs.pingogram.feature.chat.ui.TextSelectionBack
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ChatBottomBar
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerFocusState
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
@@ -66,7 +67,10 @@ import dev.kyralabs.pingogram.feature.chat.ui.composer.rememberComposerFocusStat
 import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
 import dev.kyralabs.pingogram.feature.chat.ui.content.PreviewImages
 import dev.kyralabs.pingogram.feature.chat.ui.contentType
+import dev.kyralabs.pingogram.feature.chat.ui.endsTextSelection
 import dev.kyralabs.pingogram.feature.chat.ui.entry
+import dev.kyralabs.pingogram.feature.chat.ui.keepsMessageAboveSheet
+import dev.kyralabs.pingogram.feature.chat.ui.liftViewport
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelEvent
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelUiState
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ScheduledPreviewStates
@@ -153,6 +157,7 @@ internal fun ScheduledMessagesScreen(
         }
         PressedLinkMenu(lift, onBubbleEvent)
         TappedLinkDialog(lift, onBubbleEvent)
+        TextSelectionBack(lift.textSelection)
     }
 }
 
@@ -235,7 +240,12 @@ private fun ScheduledList(
             bottom = contentPadding.calculateBottomPadding() + spacing.small,
         )
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .liftViewport(resources.lift, listState, contentPadding)
+                .keepsMessageAboveSheet(resources.lift, listState)
+                .endsTextSelection(resources.lift.textSelection),
         state = listState,
         contentPadding = listPadding,
         reverseLayout = true,
@@ -272,8 +282,9 @@ private fun ScheduledList(
 
 /**
  * The bubbles' events as the list of scheduled messages takes them: a long press, a tap and screen readers' actions
- * open the message's actions; tapped spoilers show; a screen reader's "Copy" copies; a link's "Open link" and "Copy
- * link" open or copy it. The rest (playing, opening media, replying) is not offered here.
+ * open the message's actions; tapped spoilers show; a screen reader's "Copy" copies, and holding a code block copies
+ * it; a link's "Open link" and "Copy link" open or copy it. The rest (playing, opening media, replying) is not offered
+ * here.
  */
 private fun ChatEvent.toScheduledEvent(): ScheduledEvent? =
     when (this) {
@@ -282,6 +293,7 @@ private fun ChatEvent.toScheduledEvent(): ScheduledEvent? =
         is ChatEvent.Copy -> ScheduledEvent.Act(messageId, ScheduledAction.Copy)
         is ReplyEvent.OpenUrl -> ScheduledEvent.OpenUrl(url)
         is ReplyEvent.CopyUrl -> ScheduledEvent.CopyUrl(url)
+        is ReplyEvent.CopyCode -> ScheduledEvent.CopyCode(code)
         else -> null
     }
 

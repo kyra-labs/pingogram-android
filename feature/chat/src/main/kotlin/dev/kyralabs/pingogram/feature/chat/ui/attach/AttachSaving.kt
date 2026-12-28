@@ -98,22 +98,29 @@ internal fun AttachmentRepository.discardUnsentIn(state: Bundle) {
 }
 
 /** This attachment as one string of its fields; [restoredAttachment] reads it back. */
-internal fun Attachment.saved(): String =
-    when (this) {
+internal fun Attachment.saved(): String {
+    val thumbnail =
+        when (this) {
+            is Attachment.Video -> thumbnail
+            is Attachment.Document -> thumbnail
+            is Attachment.Photo -> null
+        }
+    // An empty path for none.
+    val still = listOf(thumbnail?.path.orEmpty(), thumbnail?.width ?: 0, thumbnail?.height ?: 0)
+    return when (this) {
         is Attachment.Photo -> {
             listOf(PHOTO, path, size, width, height)
         }
 
         is Attachment.Video -> {
-            val still = thumbnail
-            listOf(VIDEO, path, size, width, height, duration) +
-                listOf(still?.path.orEmpty(), still?.width ?: 0, still?.height ?: 0)
+            listOf(VIDEO, path, size, width, height, duration) + still
         }
 
         is Attachment.Document -> {
-            listOf(DOCUMENT, path, size, fileName, mimeType)
+            listOf(DOCUMENT, path, size, fileName, mimeType) + still
         }
     }.joinToString(SEPARATOR)
+}
 
 /** The attachment that [Attachment.saved] wrote as [saved]; null for a string it cannot read. */
 internal fun restoredAttachment(saved: String): Attachment? {
@@ -132,7 +139,8 @@ internal fun restoredAttachment(saved: String): Attachment? {
 
         DOCUMENT -> {
             fields.getOrNull(FILE_NAME)?.let { fileName ->
-                Attachment.Document(path, size, fileName, fields.getOrNull(MIME_TYPE).orEmpty())
+                val thumbnail = fields.thumbnail(DOCUMENT_THUMBNAIL)
+                Attachment.Document(path, size, fileName, fields.getOrNull(MIME_TYPE).orEmpty(), thumbnail)
             }
         }
 
@@ -161,12 +169,14 @@ private fun restoredVideo(
     val height = fields.int(HEIGHT)
     val duration = fields.int(DURATION)
     if (width == null || height == null || duration == null) return null
-    val still =
-        fields.getOrNull(THUMBNAIL_PATH)?.takeIf { it.isNotEmpty() }?.let { stillPath ->
-            AttachmentThumbnail(stillPath, fields.int(THUMBNAIL_WIDTH) ?: 0, fields.int(THUMBNAIL_HEIGHT) ?: 0)
-        }
-    return Attachment.Video(path, size, width, height, duration, still)
+    return Attachment.Video(path, size, width, height, duration, fields.thumbnail(VIDEO_THUMBNAIL))
 }
+
+/** The thumbnail whose three fields start at [index]; null for none, and for a string from before it was saved. */
+private fun List<String>.thumbnail(index: Int): AttachmentThumbnail? =
+    getOrNull(index)?.takeIf { it.isNotEmpty() }?.let { path ->
+        AttachmentThumbnail(path, int(index + 1) ?: 0, int(index + 2) ?: 0)
+    }
 
 private fun List<String>.int(index: Int): Int? = getOrNull(index)?.toIntOrNull()
 
@@ -179,11 +189,10 @@ private const val DOCUMENT = "document"
 private const val WIDTH = 3
 private const val HEIGHT = 4
 private const val DURATION = 5
-private const val THUMBNAIL_PATH = 6
-private const val THUMBNAIL_WIDTH = 7
-private const val THUMBNAIL_HEIGHT = 8
+private const val VIDEO_THUMBNAIL = 6
 private const val FILE_NAME = 3
 private const val MIME_TYPE = 4
+private const val DOCUMENT_THUMBNAIL = 5
 
 /** The kind of the open preview ([AttachmentKind.name]), for process death; null for none. */
 internal const val KEY_PREVIEW_KIND = "chat.attachKind"

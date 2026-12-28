@@ -19,6 +19,17 @@ sealed interface SelectionEvent : ChatEvent {
         val messageId: Long,
     ) : SelectionEvent
 
+    /**
+     * A finger held beside the first of [messageIds] has slid over all of them: each is selected, or no longer is where
+     * the first one was selected; those it slid back from are as they were before ([SelectionSlide]).
+     */
+    data class Slide(
+        val messageIds: List<Long>,
+    ) : SelectionEvent
+
+    /** That finger is up: the next [Slide] starts from what is selected then. */
+    data object SlideEnd : SelectionEvent
+
     /** The selection bar's close button, or back: selection mode ends. */
     data object Clear : SelectionEvent
 
@@ -68,6 +79,9 @@ sealed interface SelectionEffect : ChatEffect {
     ) : SelectionEffect {
         override fun toString() = "CopyMessages(${messages.size})"
     }
+
+    /** No more messages can be selected ([MAX_SELECTED]): a snackbar says how many can. */
+    data object LimitReached : SelectionEffect
 
     /** Telegram's moderators have the report: a snackbar thanks the user. */
     data object Reported : SelectionEffect
