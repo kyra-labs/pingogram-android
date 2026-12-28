@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
  * @property avatarLarge an `Avatar` heading a screen on its own: the profile photo in Edit profile.
  * @property avatarProfile the `Avatar` heading a user's profile, under its large flexible top bar, the largest avatar
  *   of the app, as the profile is about that person.
+ * @property profilePictureFling how far in a second a finger must go for a profile picture it pulls down or back up to
+ *   follow its direction when let go, wherever it is.
  * @property profilePhotoItem the side of a photo in the profile's carousel of profile photos (square, as Telegram
  *   keeps them).
  * @property sharedMediaCell the smallest cell of a photo or video in the grid of a profile's shared media: three
@@ -152,6 +154,7 @@ data class PingogramSizes(
     val avatarMedium: Dp = 56.dp,
     val avatarLarge: Dp = 96.dp,
     val avatarProfile: Dp = 120.dp,
+    val profilePictureFling: Dp = 350.dp,
     val profilePhotoItem: Dp = 120.dp,
     val sharedMediaCell: Dp = 112.dp,
     val avatarExtraSmall: Dp = 32.dp,

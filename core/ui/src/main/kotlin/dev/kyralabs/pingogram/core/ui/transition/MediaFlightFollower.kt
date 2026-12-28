@@ -4,13 +4,11 @@ import androidx.compose.ui.geometry.MutableRect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import dev.kyralabs.pingogram.core.ui.theme.MediaDimShade
-import android.graphics.Path as AndroidPath
 
 /**
  * Draws what follows a flight, clipped to the frame's visible part and its corners with no mask and no offscreen
@@ -44,7 +42,7 @@ internal class MediaFlightFollower {
         translate(-origin.x, -origin.y) {
             for (part in 0 until parts.count) {
                 val radius = parts.radii[part]
-                if (radius > 0f) round(visible, radius)
+                if (radius > 0f) path.round(visible, radius)
                 for (band in 0 until bands.count) {
                     // A part with no radius is clipped to the visible part by its rectangle alone.
                     if (!bands.shared(band, parts.clips[part], visible.takeIf { radius <= 0f }, clip)) continue
@@ -90,22 +88,5 @@ internal class MediaFlightFollower {
         translate(-origin.x, -origin.y) {
             with(bubble) { ride(frame.origin, frame.visible, alpha) }
         }
-    }
-
-    /** Sets [path] to [visible] rounded by [radius]. */
-    fun round(
-        visible: MutableRect,
-        radius: Float,
-    ) {
-        path.rewind()
-        path.asAndroidPath().addRoundRect(
-            visible.left,
-            visible.top,
-            visible.right,
-            visible.bottom,
-            radius,
-            radius,
-            AndroidPath.Direction.CW,
-        )
     }
 }
