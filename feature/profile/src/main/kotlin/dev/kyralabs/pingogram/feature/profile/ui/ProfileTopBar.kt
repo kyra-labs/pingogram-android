@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -23,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.platform.LocalDensity
@@ -84,49 +82,38 @@ internal fun ProfileTopBar(
     actions: @Composable RowScope.(collapsed: Boolean) -> Unit = {},
 ) {
     val collapsing by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.collapsedFraction > HALF } }
-    val tint = profileTint(header?.profileColor)
     // Each row's title and the status only while that row can show (docs/PERFORMANCE.md, "Overdraw"): the hidden
     // copy held an emoji status that kept playing.
     val titles = rememberTwoRowTitles(scrollBehavior)
     val typography = MaterialTheme.typography
     val parts = remember { HeaderParts() }
-    TwoRowsTopAppBar(
-        title = { expanded ->
-            if (header != null) {
-                if (!titles.shows(expanded)) {
-                    HiddenTitle(if (expanded) typography.displaySmallEmphasized else typography.titleLargeEmphasized)
-                } else if (expanded) {
-                    ExpandedTitle(parts, header, collapsing, onOpenPhoto)
-                } else {
-                    ProfileName(header, expanded = false)
+    HeaderLayers(profileTint(header?.profileColor), modifier) {
+        TwoRowsTopAppBar(
+            title = { expanded ->
+                if (header != null) {
+                    if (!titles.shows(expanded)) {
+                        HiddenTitle(
+                            if (expanded) typography.displaySmallEmphasized else typography.titleLargeEmphasized,
+                        )
+                    } else if (expanded) {
+                        ExpandedTitle(parts, header, collapsing, onOpenPhoto)
+                    } else {
+                        ProfileName(header, expanded = false)
+                    }
                 }
-            }
-        },
-        modifier =
-            if (tint == Color.Transparent) {
-                modifier
-            } else {
-                modifier.clip(MaterialTheme.shapes.extraLarge.copy(topStart = ZeroCornerSize, topEnd = ZeroCornerSize))
             },
-        subtitle = { expanded ->
-            if (header != null && expanded &&
-                titles.shows(expanded = true)
-            ) {
-                parts.status(header)
-            }
-        },
-        navigationIcon = { if (onBack != null) ProfileBackButton(onBack) },
-        actions = { actions(collapsing) },
-        titleHorizontalAlignment = Alignment.CenterHorizontally,
-        collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight,
-        expandedHeight = expandedHeight(),
-        colors =
-            TopAppBarDefaults.topAppBarColors(
-                containerColor = tint,
-                scrolledContainerColor = tint,
-            ),
-        scrollBehavior = scrollBehavior,
-    )
+            subtitle = { expanded ->
+                if (header != null && expanded && titles.shows(expanded = true)) parts.status(header)
+            },
+            navigationIcon = { if (onBack != null) ProfileBackButton(onBack) },
+            actions = { actions(collapsing) },
+            titleHorizontalAlignment = Alignment.CenterHorizontally,
+            collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight,
+            expandedHeight = expandedHeight(),
+            colors = TopAppBarDefaults.topAppBarColors(Color.Transparent, Color.Transparent),
+            scrollBehavior = scrollBehavior,
+        )
+    }
 }
 
 /**
