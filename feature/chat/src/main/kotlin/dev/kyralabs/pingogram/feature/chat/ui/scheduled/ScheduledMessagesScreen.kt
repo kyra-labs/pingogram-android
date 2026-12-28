@@ -69,6 +69,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.content.PreviewImages
 import dev.kyralabs.pingogram.feature.chat.ui.contentType
 import dev.kyralabs.pingogram.feature.chat.ui.endsTextSelection
 import dev.kyralabs.pingogram.feature.chat.ui.entry
+import dev.kyralabs.pingogram.feature.chat.ui.liftViewport
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelEvent
 import dev.kyralabs.pingogram.feature.chat.ui.panel.EmojiPanelUiState
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ScheduledPreviewStates
@@ -238,7 +239,11 @@ private fun ScheduledList(
             bottom = contentPadding.calculateBottomPadding() + spacing.small,
         )
     LazyColumn(
-        modifier = Modifier.fillMaxSize().endsTextSelection(resources.lift.textSelection),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .liftViewport(resources.lift, listState, contentPadding)
+                .endsTextSelection(resources.lift.textSelection),
         state = listState,
         contentPadding = listPadding,
         reverseLayout = true,

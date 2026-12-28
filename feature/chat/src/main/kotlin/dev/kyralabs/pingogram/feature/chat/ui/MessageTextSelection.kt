@@ -91,7 +91,8 @@ internal class MessageTextSelection {
 /**
  * [content], the text of message [messageId] that [selection] is in, with the platform's handles and toolbar: Copy,
  * Select all and, where the user may reply ([canQuote]), Quote ([onEvent]). Presses on it stay the row's, which starts
- * the selection ([PressedPart.Text]), so that one on a link or on code selects no word.
+ * the selection ([PressedPart.Text]), so that one on a link or on code selects no word. The handles and the toolbar
+ * show only between the bars over the list ([endsAtBars]).
  */
 @Composable
 internal fun SelectedMessageText(
@@ -113,7 +114,7 @@ internal fun SelectedMessageText(
         } else {
             Modifier
         }
-    Box(modifier.clearOfBars(), propagateMinConstraints = true) {
+    Box(modifier.clearOfBars().endsAtBars(), propagateMinConstraints = true) {
         SelectionContainer(state = state, modifier = quote, content = content)
         // Over the container, which would start selecting by itself at the row's long-press timeout.
         Spacer(Modifier.matchParentSize().pointerInput(Unit) {})
