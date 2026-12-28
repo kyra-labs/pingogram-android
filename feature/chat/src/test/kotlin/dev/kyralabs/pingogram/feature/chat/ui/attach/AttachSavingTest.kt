@@ -31,6 +31,30 @@ class AttachSavingTest {
     }
 
     @Test
+    fun `a picture file keeps its thumbnail across saving`() {
+        val picture =
+            Attachment.Document(
+                "/cache/uploads/e/original/long.jpg",
+                90_000,
+                "long.jpg",
+                "image/jpeg",
+                AttachmentThumbnail("/cache/uploads/e/thumbnail.jpg", 23, 320),
+            )
+
+        assertEquals(picture, restoredAttachment(picture.saved()))
+    }
+
+    @Test
+    fun `a document saved without thumbnail fields reads back without a thumbnail`() {
+        val saved = "document\u0000/cache/uploads/f/a.png\u000012\u0000a.png\u0000image/png"
+
+        assertEquals(
+            Attachment.Document("/cache/uploads/f/a.png", 12, "a.png", "image/png", thumbnail = null),
+            restoredAttachment(saved),
+        )
+    }
+
+    @Test
     fun `strings that are no saved attachment read as nothing`() {
         assertNull(restoredAttachment(""))
         assertNull(restoredAttachment("photo\u0000/path\u0000not-a-size\u00001\u00001"))
