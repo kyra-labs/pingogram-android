@@ -18,6 +18,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -32,8 +33,8 @@ import kotlinx.coroutines.launch
  *
  * - **Selecting**: "Select" in a message's actions starts it ([select]); then a tap or a long press on a message
  *   selects it or no longer ([toggle]), an album as a whole. A finger held beside a message starts it too, or goes on
- *   with it, and slides over others ([slide]). Deselecting the last one ends it, as do the close button and back
- *   ([clear]).
+ *   with it, and slides over others ([slide]). At most [MAX_SELECTED] are selected; an album that would pass that is
+ *   not, and a snackbar says so. Deselecting the last one ends it, as do the close button and back ([clear]).
  * - **Kept** in the [savedState] by message id, so selection mode survives rotation and process death. A deleted
  *   message drops out at once, and the next change keeps only the others. One the history no longer holds, as it
  *   keeps a bounded window of messages while the user scrolls on, stays selected as it was last loaded ([held]), so
@@ -43,7 +44,7 @@ import kotlinx.coroutines.launch
  *   where there are some), unpinning where every one is pinned,
  *   reporting and deleting where TDLib allows it for every one of them (`getMessageProperties`, asked for all at
  *   once, from memory; `REQUIREMENTS.md` FR-X14). While TDLib answers for a changed selection, the toolbar keeps
- *   what it offered.
+ *   what it offered; so it does while a finger slides, until it rests or is up: only then TDLib is asked again.
  * - **Acting** ([perform]) asks TDLib again, as the properties change with time, and runs the action on the selected
  *   messages, oldest first, only if it is still allowed for all of them; else a snackbar says it is not available.
  *
@@ -64,7 +65,13 @@ internal class ChatSelection(
         get() = savedState.get<LongArray>(KEY_SELECTION)?.toSet().orEmpty()
 
     /** Selects with a finger held beside a message, and the messages it slides over. */
-    val slide = SelectionSlide(scope, current, selected = { selected }, write = ::write)
+    val slide =
+        SelectionSlide(
+            scope,
+            current,
+            selected = { selected },
+            write = ::write,
+        ) { onEffect(SelectionEffect.LimitReached) }
 
     /** The selected messages as last loaded, by id; changed on the main thread only, as everything here. */
     private val held = HashMap<Long, Message>()
@@ -77,18 +84,24 @@ internal class ChatSelection(
     fun state(history: Flow<ChatHistory>): Flow<MessageSelection?> =
         flow {
             var offered: ImmutableList<MessageAction> = persistentListOf()
+            var offeredFor: List<Message> = emptyList()
             val selection =
-                combine(ids, history) { ids, history -> selectedIn(history, ids.toSet()) }
+                combine(ids, history, slide.state) { ids, history, slide -> selectedIn(history, ids.toSet()) to slide }
                     .distinctUntilChanged()
-                    .transformLatest { messages ->
+                    .transformLatest { (messages, slide) ->
                         if (messages.isEmpty()) {
                             offered = persistentListOf()
+                            offeredFor = messages
                             emit(null)
                         } else {
                             val messageIds = messages.map { it.id }.toImmutableSet()
-                            emit(MessageSelection(messageIds, offered))
-                            offered = actionsFor(messages, reportsFailure = false)?.first ?: persistentListOf()
-                            emit(MessageSelection(messageIds, offered))
+                            emit(MessageSelection(messageIds, offered, slide.isFull))
+                            if (messages != offeredFor) {
+                                if (slide.isActive && offeredFor.isNotEmpty()) delay(REST_MILLIS)
+                                offered = actionsFor(messages, reportsFailure = false)?.first ?: persistentListOf()
+                                offeredFor = messages
+                                emit(MessageSelection(messageIds, offered, slide.isFull))
+                            }
                         }
                     }
             emitAll(selection)
@@ -99,7 +112,7 @@ internal class ChatSelection(
         scope.launch {
             val history = current()?.history ?: return@launch
             val loaded = history.messages.mapTo(HashSet()) { it.id }
-            write(selectedIn(history, selected).mapTo(LinkedHashSet()) { it.id } + messageIds.filter { it in loaded })
+            add(messageIds.filter { it in loaded }, to = selectedIn(history, selected).mapTo(LinkedHashSet()) { it.id })
         }
     }
 
@@ -110,9 +123,17 @@ internal class ChatSelection(
             val message = context.history.messages.findById(messageId) ?: return@launch
             val unit = context.albumOf(message).map { it.id }
             val ids = selectedIn(context.history, selected).mapTo(LinkedHashSet()) { it.id }
-            if (ids.containsAll(unit)) ids.removeAll(unit.toSet()) else ids.addAll(unit)
-            write(ids)
+            if (ids.containsAll(unit)) write(ids - unit.toSet()) else add(unit, to = ids)
         }
+    }
+
+    /** Selects [unit], a message or an album's every item, on top of [to]; if that is too many, only says so. */
+    private fun add(
+        unit: List<Long>,
+        to: Set<Long>,
+    ) {
+        val ids = to.plusWithinLimit(listOf(unit))
+        if (ids.containsAll(unit)) write(ids) else onEffect(SelectionEffect.LimitReached)
     }
 
     /** Ends selection mode. */
@@ -237,6 +258,9 @@ internal class ChatSelection(
     internal companion object {
         /** The selected message ids, which survive process death. */
         const val KEY_SELECTION = "chat.selection"
+
+        /** A finger that has passed no message for this long rests. */
+        const val REST_MILLIS = 300L
     }
 }
 

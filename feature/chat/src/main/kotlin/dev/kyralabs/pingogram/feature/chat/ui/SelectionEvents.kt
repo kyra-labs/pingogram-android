@@ -80,6 +80,9 @@ sealed interface SelectionEffect : ChatEffect {
         override fun toString() = "CopyMessages(${messages.size})"
     }
 
+    /** No more messages can be selected ([MAX_SELECTED]): a snackbar says how many can. */
+    data object LimitReached : SelectionEffect
+
     /** Telegram's moderators have the report: a snackbar thanks the user. */
     data object Reported : SelectionEffect
 

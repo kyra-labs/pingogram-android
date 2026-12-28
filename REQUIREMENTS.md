@@ -192,15 +192,16 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   a code block copies it whole, without the menu (a rich message's code is held like the rest of that message), and
   holding other text or a caption selects the word under the finger in the conversation itself, to copy or quote
   (owner decision 2026-12-27). Holding the empty space beside a message starts selection mode with it, and sliding
-  on selects the messages the finger passes, sliding back takes them off again; in selection mode a hold anywhere on
-  a message does the same (owner decision 2026-12-27). While the actions are open, in the menu or in the bottom
-  sheet, new messages neither move the conversation nor count as read, nor does a sponsored message count as viewed
-  (owner decision 2026-12-27). While the menu of a message taller than the screen is open, the conversation scrolls
-  with the message, and closing the menu leaves the user where they scrolled to (owner decision 2026-12-27).
-  Forwarding, and sharing into several chats, checks each picked chat's slow mode when Send is tapped: while a group
-  would refuse what goes (the user's wait still runs, or more than one message would go, a comment counting as one
-  and an album as one), nothing is sent to anyone and the sheet says which chat and why. Where the slow mode cannot
-  be read in time, it is sent and Telegram's own refusal shows on the message.
+  on selects the messages the finger passes, sliding back takes them off again, the list scrolling at its ends, at
+  most 100 of them (as many as can be forwarded at once); in selection mode a hold anywhere on a message does the
+  same (owner decision 2026-12-27). While the actions are open, in the menu or in the bottom sheet, new messages
+  neither move the conversation nor count as read, nor does a sponsored message count as viewed (owner decision
+  2026-12-27). While the menu of a message taller than the screen is open, the conversation scrolls with the
+  message, and closing the menu leaves the user where they scrolled to (owner decision 2026-12-27). Forwarding, and
+  sharing into several chats, checks each picked chat's slow mode when Send is tapped: while a group would refuse
+  what goes (the user's wait still runs, or more than one message would go, a comment counting as one and an album
+  as one), nothing is sent to anyone and the sheet says which chat and why. Where the slow mode cannot be read in
+  time, it is sent and Telegram's own refusal shows on the message.
 - FR-C7 Must: Reactions picker (quick row + full grid) with Expressive spring animations.
 - FR-C8 Must: Chat header → profile; typing/online status; muted state; call buttons (later).
 - FR-C9 Should: Threads / comments, topics in forums, pinned messages bar with cycling. A thread never read opens at its

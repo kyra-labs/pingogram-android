@@ -83,6 +83,9 @@ class ChatSelectionTest : ChatViewModelHarness() {
             message(5, date = NOW, content = photo.copy(photo = photo10()), mediaAlbumId = ALBUM),
         )
 
+    /** Texts 6 to [MANY], more than can be selected. */
+    private fun many(): Array<Message> = (6L..MANY).map { message(it, date = NOW) }.toTypedArray()
+
     /** The conversation without messages [deleted], as TDLib's updates leave it. */
     private fun TestScope.delete(vararg deleted: Long) {
         messages.setHistory(PRIVATE_CHAT, history(*messages().filter { it.id !in deleted }.toTypedArray()))
@@ -183,6 +186,69 @@ class ChatSelectionTest : ChatViewModelHarness() {
                 assertNull(viewModel.selection)
                 send(viewModel, SelectionEvent.Slide(listOf(3, 2)))
                 assertEquals(setOf(1L), viewModel.selectedIds)
+            }
+
+        @Test
+        fun `a slide takes at most 100 messages, says so once, and takes more again once it goes back`() =
+            runViewModelTest {
+                val viewModel = conversation(extra = many())
+
+                viewModel.effects.test {
+                    send(viewModel, SelectionEvent.Slide((6L..MANY).toList()))
+                    assertEquals((6L..105L).toSet(), viewModel.selectedIds)
+                    assertTrue(viewModel.selection!!.isFull)
+                    assertEquals(SelectionEffect.LimitReached, awaitItem())
+
+                    send(viewModel, SelectionEvent.Slide((6L..50L).toList()))
+                    assertFalse(viewModel.selection!!.isFull)
+                    send(viewModel, SelectionEvent.Slide((6L..MANY).toList()), SelectionEvent.SlideEnd)
+                    assertFalse(viewModel.selection!!.isFull, "the finger is up")
+                    expectNoEvents()
+                }
+            }
+
+        @Test
+        fun `an album that would pass the limit isn't taken, by a slide, a tap or Select, but one message still is`() =
+            runViewModelTest {
+                val viewModel = conversation(extra = many())
+                val almostAll = (6L..104L).toList()
+                send(viewModel, SelectionEvent.Slide(almostAll), SelectionEvent.SlideEnd)
+
+                viewModel.effects.test {
+                    // The album 4 and 5, then the message after it.
+                    send(viewModel, SelectionEvent.Slide(listOf(5, 3)), SelectionEvent.SlideEnd)
+                    send(viewModel, SelectionEvent.Toggle(5))
+                    send(viewModel, SelectionEvent.Select(5))
+
+                    repeat(3) { assertEquals(SelectionEffect.LimitReached, awaitItem()) }
+                    assertEquals(almostAll.toSet(), viewModel.selectedIds)
+                    send(viewModel, SelectionEvent.Toggle(3))
+                    assertEquals(MAX_SELECTED, viewModel.selectedIds!!.size)
+                    expectNoEvents()
+                }
+            }
+
+        @Test
+        fun `while a finger slides, TDLib is asked only once it rests or is up, and the count follows at once`() =
+            runViewModelTest {
+                val viewModel = conversation(extra = many())
+                send(viewModel, SelectionEvent.Slide(listOf(6)))
+                val offered = viewModel.selection!!.actions
+                assertTrue(offered.isNotEmpty())
+                messageActions.propertyRequests.clear()
+
+                (7L..20L).forEach { last -> send(viewModel, SelectionEvent.Slide((6L..last).toList())) }
+                assertEquals((6L..20L).toSet(), viewModel.selectedIds)
+                assertEquals(offered, viewModel.selection!!.actions)
+                assertEquals(emptyList<Long>(), messageActions.propertyRequests)
+
+                testScheduler.advanceTimeBy(ChatSelection.REST_MILLIS + 1)
+                assertEquals((6L..20L).toList(), messageActions.propertyRequests)
+                send(viewModel, SelectionEvent.SlideEnd)
+                assertEquals(15, messageActions.propertyRequests.size, "nothing new")
+
+                send(viewModel, SelectionEvent.Slide(listOf(30, 31)), SelectionEvent.SlideEnd)
+                assertEquals(15 + 17, messageActions.propertyRequests.size, "up, all at once")
             }
 
         @Test
@@ -816,6 +882,7 @@ class ChatSelectionTest : ChatViewModelHarness() {
 
     private companion object {
         const val ALBUM = 77L
+        const val MANY = 120L
         const val PHOTO_FILE = 600
         const val DOCUMENT_FILE = 700
         const val DOCUMENT_PATH = "/data/files/tdlib/files/documents/Report 2026.pdf"
