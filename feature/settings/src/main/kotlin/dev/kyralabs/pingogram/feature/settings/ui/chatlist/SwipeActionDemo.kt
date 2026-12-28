@@ -59,7 +59,7 @@ internal fun SwipeActionDemo(
     val towardEnd = side == SwipeSide.End
     Layout(
         content = {
-            Behind(demo.behind, reveal, iconFirst = towardEnd)
+            Behind(demo.behind, reveal)
             DemoChatRow(Modifier.background(settingsPageColor(), shape))
         },
         modifier =
@@ -91,7 +91,6 @@ internal fun SwipeActionDemo(
 private fun Behind(
     action: SwipeAction,
     reveal: Reveal?,
-    iconFirst: Boolean,
 ) {
     val spacing = MaterialTheme.spacing
     if (reveal == null) {
@@ -103,15 +102,13 @@ private fun Behind(
         horizontalArrangement = Arrangement.spacedBy(spacing.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val icon = @Composable { Icon(painterResource(reveal.icon), contentDescription = null, tint = reveal.content) }
-        if (iconFirst) icon()
+        Icon(painterResource(reveal.icon), contentDescription = null, tint = reveal.content)
         Text(
             text = stringResource(action.shortLabelRes()),
             modifier = Modifier.weight(1f, fill = false),
             color = reveal.content,
             style = MaterialTheme.typography.labelLarge,
         )
-        if (!iconFirst) icon()
     }
 }
 
