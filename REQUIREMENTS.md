@@ -540,9 +540,10 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
 - FR-X33 Should: **Which way a message is swiped to reply** (owner decision 2026-12-28). Toward the end (the default:
   to the right, and to the left in right-to-left layouts), toward the start, or off, for who goes back from the
   screen's edge and starts replies by accident. Chosen on a page of its own, Settings → Chats → Messages → "Swipe to
-  reply", which search finds. It belongs to the device, is backed up with the settings, and counts at once in an open
-  chat; a swipe the other way does nothing. Off, messages are not swiped at all. "Reply" in a message's menu and for
-  screen readers, and a double tap set to Reply (FR-X15), work whatever is chosen.
+  reply", where a drawing shows what the choice does, and which search finds. It belongs to the device, is backed up
+  with the settings, and counts at once in an open chat; a swipe the other way does nothing. Off, messages are not
+  swiped at all. "Reply" in a message's menu and for screen readers, and a double tap set to Reply (FR-X15), work
+  whatever is chosen.
 
 ## 6. Non-functional requirements
 
