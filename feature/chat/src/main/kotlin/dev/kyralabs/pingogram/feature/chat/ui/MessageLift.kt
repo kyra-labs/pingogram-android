@@ -11,12 +11,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
@@ -42,10 +44,10 @@ internal data class LiftAnchor(
  * which message a tap or a long press lifted and where it was ([anchor]), and how far the menu shows ([visibility],
  * from 0 hidden to 1 shown), which the conversation's blur and the menu's scrim follow in the draw phase.
  *
- * Either lifts its message ([lift]) unless the actions belong in their bottom sheet: with a screen reader that
- * explores by touch (TalkBack), and in windows shorter than `sizes.messageMenuMinWindowHeight` (phones in landscape),
- * where the message, its reactions and its menu would not fit together. Without [accessibility] and [window] (previews,
- * tests), each of them lifts.
+ * Either lifts its message ([lift]) unless the actions belong in their bottom sheet: where the user wants them there
+ * ([opensFromBottom], asked each time), with a screen reader that explores by touch (TalkBack), and in windows shorter
+ * than `sizes.messageMenuMinWindowHeight` (phones in landscape), where the message, its reactions and its menu would
+ * not fit together. Without [accessibility] and [window] (previews, tests), each of them lifts.
  *
  * Where it [showsPartMenus] (the conversation, its pinned and scheduled pages), a long press on a link or a bot's
  * button of a message opens that part's own menu instead ([link]), and a tap on a link of a message's text that would
@@ -58,6 +60,7 @@ internal class MessageLiftState(
     private val window: WindowInfo? = null,
     private val minWindowHeight: Int = 0,
     val showsPartMenus: Boolean = false,
+    private val opensFromBottom: () -> Boolean = { false },
 ) {
     /** The text selected in the list, by holding a word of it. */
     val textSelection = MessageTextSelection()
@@ -190,7 +193,7 @@ internal class MessageLiftState(
     private fun canLift(): Boolean {
         val touchExploration = accessibility?.run { isEnabled && isTouchExplorationEnabled } == true
         val height = window?.containerSize?.height ?: Int.MAX_VALUE
-        return !touchExploration && height >= minWindowHeight
+        return !touchExploration && height >= minWindowHeight && !opensFromBottom()
     }
 }
 
@@ -201,12 +204,15 @@ internal fun rememberMessageLiftState(): MessageLiftState {
     val window = LocalWindowInfo.current
     val minHeight = MaterialTheme.sizes.messageMenuMinWindowHeight
     val density = LocalDensity.current
+    // Not a key: a choice changed meanwhile keeps the text that is selected, and the list where it is.
+    val style by rememberUpdatedState(LocalMessageMenuStyle.current)
     return remember(context, window, minHeight, density) {
         MessageLiftState(
             accessibility = context.getSystemService(AccessibilityManager::class.java),
             window = window,
             minWindowHeight = with(density) { minHeight.roundToPx() },
             showsPartMenus = true,
+            opensFromBottom = { style == MessageMenuStyle.FromBottom },
         )
     }
 }
