@@ -7,6 +7,7 @@ import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
 import dev.kyralabs.pingogram.core.domain.model.UserProfilePhoto
 import dev.kyralabs.pingogram.core.domain.model.UserProfilePhotosPage
 import dev.kyralabs.pingogram.feature.media.ui.MediaCount
+import dev.kyralabs.pingogram.feature.media.ui.ProfilePhotoHomes
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -55,6 +56,15 @@ internal data class ProfilePhotoPages(
     val currentIndex: Int = photos.indexOfFirst { it.id == currentId }
 
     val currentPhoto: UserProfilePhoto? = photos.getOrNull(currentIndex)
+
+    /** Where each photo goes as the viewer closes. Until the list has loaded, the shown photo may be in it. */
+    val homes: ProfilePhotoHomes
+        get() =
+            ProfilePhotoHomes(
+                shown?.id,
+                onlyInHeader =
+                    listed.offset > 0 && listed.photos.none { it.id == shown?.id },
+            )
 
     /** Whether the next page is due: the current photo is not found yet, or near the end of what is loaded. */
     val needsMore: Boolean

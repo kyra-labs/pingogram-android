@@ -5,8 +5,10 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
@@ -14,6 +16,7 @@ import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.LocalHapticFeedback
 import dev.kyralabs.pingogram.core.domain.model.DoubleTapAction
+import dev.kyralabs.pingogram.core.ui.trace.MessageMenuTrace
 import dev.kyralabs.pingogram.feature.chat.ui.effect.EffectEmoji
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.launch
@@ -68,12 +71,9 @@ private class BubbleTapsNode(
         val touch = down.type != PointerType.Mouse
         if (!awaitShownTap(down, touch)) return
         val tapped = opener
-        val open = {
-            // This node may have gone on to another message, or out of the list, since the tap.
-            val showsIt = isAttached && opener.messageId == tapped.messageId
-            if (touch && showsIt) tapped.tap(rowPressedAt(down.position))
-        }
+        val open = { if (touch) open(tapped, down.position) }
         val playing = effect?.takeIf { it.takesTaps }
+        if (touch && playing == null) MessageMenuTrace.begin()
         when {
             playing != null -> {
                 awaitEffectTaps(playing, open)
@@ -84,13 +84,22 @@ private class BubbleTapsNode(
             }
 
             else -> {
-                when (awaitQuickTap()) {
+                when (if (touch) awaitPreparedTap(tapped) else awaitQuickTap()) {
                     QuickTap.None -> open()
                     QuickTap.Tap -> onDoubleTap?.invoke()
                     QuickTap.Other -> Unit
                 }
             }
         }
+    }
+
+    /** Opens [tapped]'s actions for a tap at [place], unless this node shows another message by now, or none. */
+    private fun open(
+        tapped: ActionsOpener,
+        place: Offset,
+    ) {
+        val showsIt = isAttached && opener.messageId == tapped.messageId
+        if (showsIt) tapped.tap(rowPressedAt(place)) else tapped.forget()
     }
 
     /** Whether the press that began with [down] is a tap; the bubble shows it where it is a [touch]. */
@@ -150,6 +159,24 @@ private class BubbleTapsNode(
         }
     }
 
+    /**
+     * What follows a tap that opens [tapped]'s actions if nothing does ([awaitQuickTap]). What they show is asked for
+     * meanwhile, and dropped where something else follows or this bubble leaves the list.
+     */
+    private suspend fun AwaitPointerEventScope.awaitPreparedTap(tapped: ActionsOpener): QuickTap {
+        var next = QuickTap.Other
+        tapped.prepare()
+        try {
+            next = awaitQuickTap()
+        } finally {
+            if (next != QuickTap.None) {
+                MessageMenuTrace.end()
+                tapped.forget()
+            }
+        }
+        return next
+    }
+
     /** What follows a tap within the double-tap timeout, on this bubble or anywhere else on the page. */
     private suspend fun AwaitPointerEventScope.awaitQuickTap(): QuickTap {
         val touches = opener.touches
@@ -183,14 +210,17 @@ private val ANSWER_LIMIT = 500.milliseconds
 
 /**
  * Whether the press that began with [down] is released within the long-press timeout and the touch slop, alone and not
- * taken by anything else; consumes the release.
+ * taken by anything else before [pass]; consumes the release.
  */
-private suspend fun AwaitPointerEventScope.awaitTapUp(down: PointerInputChange): Boolean {
+internal suspend fun AwaitPointerEventScope.awaitTapUp(
+    down: PointerInputChange,
+    pass: PointerEventPass = PointerEventPass.Main,
+): Boolean {
     val tapped =
         withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
             var tap: Boolean? = null
             while (tap == null) {
-                val event = awaitPointerEvent()
+                val event = awaitPointerEvent(pass)
                 val change = event.changes.singleOrNull()?.takeIf { it.id == down.id && !it.isConsumed }
                 tap =
                     when {

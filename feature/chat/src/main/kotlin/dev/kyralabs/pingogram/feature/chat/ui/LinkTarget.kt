@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
+import android.icu.text.BreakIterator
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.ui.Modifier
@@ -7,6 +8,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatableNode
@@ -21,14 +23,18 @@ import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.substring
 import androidx.compose.ui.unit.toSize
+import dev.kyralabs.pingogram.core.ui.text.TEXT_BLOCK_TAG
+import dev.kyralabs.pingogram.core.ui.text.TextBlock
 import dev.kyralabs.pingogram.core.ui.text.codeBlockAt
 import kotlinx.collections.immutable.toImmutableList
 
 /**
- * Marks a bubble's text, laid out as [layout] holds, as one whose links, and code blocks where the user [canCopy] it,
- * a long press on its row finds ([partUnder]): asked only when a long press needs it, never while the list scrolls
- * (`docs/PERFORMANCE.md` §4).
+ * Marks a bubble's text, laid out as [layout] holds, as one whose links, and code blocks and words where the user
+ * [canCopy] it, a long press on its row finds ([partUnder]): asked only when a long press needs it, never while the
+ * list scrolls (`docs/PERFORMANCE.md` §4).
  */
 internal fun Modifier.textTarget(
     layout: TextLayoutHolder,
@@ -52,6 +58,36 @@ internal fun DelegatableNode.partUnder(windowPosition: Offset): PressedPart? {
         if (part == null) TraverseDescendantsAction.ContinueTraversal else TraverseDescendantsAction.CancelTraversal
     }
     return part
+}
+
+/** The text at [windowPosition] inside this node that a mouse selects by dragging from there; null for none. */
+internal fun DelegatableNode.textUnder(windowPosition: Offset): PressedPart.Text? {
+    var text: PressedPart.Text? = null
+    traverseDescendants(PartTargetKey) { node ->
+        text = (node as? TextTargetNode)?.textFrom(windowPosition)
+        if (text == null) TraverseDescendantsAction.ContinueTraversal else TraverseDescendantsAction.CancelTraversal
+    }
+    return text
+}
+
+/**
+ * [text] as far as the finger or the mouse that started it reaches at [windowPosition], either way; null where it is
+ * gone. Looked for each time: once selected, the text is laid out in a container of its own.
+ */
+internal fun DelegatableNode.reach(
+    text: PressedPart.Text,
+    windowPosition: Offset,
+): PressedPart.Text? {
+    var reached: PressedPart.Text? = null
+    traverseDescendants(PartTargetKey) { node ->
+        if (node is TextTargetNode && node.layout === text.layout) {
+            reached = node.reach(text, windowPosition)
+            TraverseDescendantsAction.CancelTraversal
+        } else {
+            TraverseDescendantsAction.ContinueTraversal
+        }
+    }
+    return reached
 }
 
 private object PartTargetKey
@@ -96,8 +132,36 @@ private class TextTargetNode(
         val result = layout.result?.takeIf { isAttached } ?: return null
         val coordinates = requireLayoutCoordinates()
         val position = coordinates.windowToLocal(windowPosition)
-        return linkAt(position, result, coordinates) ?: codeAt(position, result)
+        return linkAt(position, result, coordinates) ?: codeAt(position, result) ?: wordAt(position, result)
     }
+
+    private fun wordAt(
+        position: Offset,
+        result: TextLayoutResult,
+    ): PressedPart? = if (canCopy) result.wordAt(position)?.let { PressedPart.Text(layout, it) } else null
+
+    /** The text from [windowPosition] on, character by character; null outside it and where it may not be copied. */
+    fun textFrom(windowPosition: Offset): PressedPart.Text? =
+        near(windowPosition)
+            ?.takeIf { canCopy && windowPosition in requireLayoutCoordinates().boundsInWindow() }
+            ?.let { PressedPart.Text(layout, it, byWords = false) }
+
+    /** The place between two characters nearest [windowPosition]. */
+    private fun near(windowPosition: Offset): TextRange? =
+        layout.result?.takeIf { isAttached }?.run {
+            TextRange(getOffsetForPosition(requireLayoutCoordinates().windowToLocal(windowPosition)))
+        }
+
+    /** From what [text] selects to the word, or the place, nearest [windowPosition]. */
+    fun reach(
+        text: PressedPart.Text,
+        windowPosition: Offset,
+    ): PressedPart.Text? =
+        near(windowPosition)?.let { place ->
+            val to = layout.result?.takeIf { text.byWords }?.getWordBoundary(place.start) ?: place
+            val selected = TextRange(minOf(text.selected.min, to.min), maxOf(text.selected.max, to.max))
+            text.copy(selected = selected, isDragged = true)
+        }
 
     /** The code block [position] is in, also beside its shorter lines. */
     private fun codeAt(
@@ -119,17 +183,42 @@ private class TextTargetNode(
         position: Offset,
         result: TextLayoutResult,
         coordinates: LayoutCoordinates,
-    ): PressedPart? {
-        val text = result.layoutInput.text
-        // The offset nearest the point is before the character under it, or after it in its right half.
-        val offset = result.getOffsetForPosition(position)
-        val near = listOf(offset, offset - 1)
-        val char = near.firstOrNull { it in text.indices && position in result.getBoundingBox(it) }
-        return char?.let { at ->
-            val link = text.getLinkAnnotations(at, at + 1).firstOrNull { it.item is LinkAnnotation.Url }
+    ): PressedPart? =
+        result.characterAt(position)?.let { at ->
+            val links = result.layoutInput.text.getLinkAnnotations(at, at + 1)
+            val link = links.firstOrNull { it.item is LinkAnnotation.Url }
             link?.let { linkBoxes(result, it, coordinates) }
         }
+}
+
+/** The character drawn at [position]; null beside the lines. */
+private fun TextLayoutResult.characterAt(position: Offset): Int? {
+    // The offset nearest the point is before the character under it, or after it in its right half.
+    val offset = getOffsetForPosition(position)
+    return listOf(offset, offset - 1).firstOrNull { it in layoutInput.text.indices && position in getBoundingBox(it) }
+}
+
+/**
+ * The word drawn at [position], the one before a space, or a symbol or an emoji alone; null beside the lines and in a
+ * spoiler that is still hidden.
+ */
+internal fun TextLayoutResult.wordAt(position: Offset): TextRange? {
+    val text = layoutInput.text
+    val at = characterAt(position)?.let { if (text[it].isWhitespace() && it > 0) it - 1 else it } ?: return null
+    val isHidden = text.getStringAnnotations(TEXT_BLOCK_TAG, at, at + 1).any { it.item == TextBlock.SPOILER }
+    val word = getWordBoundary(at)
+    return when {
+        isHidden || text[at].isWhitespace() -> null
+        text.substring(word).codePoints().anyMatch(Character::isLetterOrDigit) -> word
+        else -> text.text.symbolAt(at)
     }
+}
+
+/** The whole symbol, such as an emoji of several code points, that the character [at] is part of. */
+private fun String.symbolAt(at: Int): TextRange {
+    val symbols = BreakIterator.getCharacterInstance().apply { setText(this@symbolAt) }
+    val end = symbols.following(at)
+    return TextRange(symbols.previous(), end)
 }
 
 /**

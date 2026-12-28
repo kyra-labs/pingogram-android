@@ -33,6 +33,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -110,75 +111,127 @@ internal class ChatMessageActions(
     /** The delete confirmation shown; null while none is. */
     val deleteDialog: StateFlow<DeleteMessagesDialog?> = mutableDeleteDialog.asStateFlow()
 
-    /** The sheet being prepared, which a new long press replaces. */
-    private var opening: Job? = null
+    /** The sheet being prepared, or shown and still joined by late answers; a new one replaces it. */
+    private var opening: Opening? = null
 
     /**
      * Opens the actions sheet of message [messageId] once TDLib told what it allows, at its reactions picker if
      * [showsPicker] and the sheet has one, with "Add to calendar" and "Open in maps" for what the device finds in its
      * text ([findInText], asked only now, beside TDLib); then asks for the pictures of the custom emoji it shows. The
      * sheet does not wait for the device's classifier, which can take a while, nor for the language detection that
-     * "Translate" needs: what they find joins the open sheet once found.
+     * "Translate" needs: what they find joins the open sheet once found. What a tap already asked for ([prepare]) is
+     * not asked again.
      */
     fun show(
         messageId: Long,
         showsPicker: Boolean = false,
     ) {
-        opening?.cancel()
-        opening =
-            scope.launch {
-                val context = current() ?: return@launch
-                val message = context.history.messages.findById(messageId) ?: return@launch
-                val reactionsMessage = context.reactionsMessageOf(message)
-                val reactions = async { repository.availableReactions(chatId, reactionsMessage.id) }
-                val translate = async { translationAction(message) }
-                val found = async { findInText(message) }
-                when (val properties = repository.properties(chatId, messageId)) {
-                    is Outcome.Failure -> {
-                        reactions.cancel()
-                        translate.cancel()
-                        found.cancel()
-                        onEffect(ChatEffect.ShowError(properties.error))
-                    }
+        if (opening?.isPreparing(messageId) != true) prepare(messageId)
+        opening?.showsPicker?.complete(showsPicker)
+    }
 
-                    is Outcome.Success -> {
-                        val available = reactions.await().getOrNull() ?: NO_REACTIONS
-                        val quick = reactionOptions(available.top.take(MAX_QUICK_REACTIONS), reactionsMessage)
-                        val picker = reactionPicker(available, quick.size, reactionsMessage)
-                        val actions = context.actionsOf(message, properties.value, inThread)
-                        // What needs no detection ("Show original", a summary's actions) is usually in by now.
-                        val translation = if (translate.isCompleted) translate.await() else emptyList()
-                        val sheet =
-                            MessageActionsSheet(
-                                messageId = messageId,
-                                reactionsMessageId = reactionsMessage.id,
-                                reactions = quick,
-                                actions = sheetActions(actions, translation, TextFindings.None),
-                                picker = picker,
-                                showsPicker = showsPicker && picker != null,
-                                findings = TextFindings.None,
-                                canCopyText = properties.value.canBeSaved,
-                                sentAt = sentAt(message),
-                            )
-                        mutableSheet.value = sheet
-                        launch { loadCustomEmojiPictures(sheet) }
-                        joinLater(sheet, actions, translation, translate, found)
-                    }
-                }
-            }
+    /** Asks for what the actions sheet of message [messageId] needs, without showing anything until [show]. */
+    fun prepare(messageId: Long) {
+        opening?.job?.cancel()
+        val showsPicker = CompletableDeferred<Boolean>()
+        opening = Opening(messageId, showsPicker, scope.launch { open(messageId, showsPicker) })
+    }
+
+    /** Drops what [prepare] asked for message [messageId], if its sheet was not shown since. */
+    fun forget(messageId: Long) {
+        opening?.takeIf { it.isPreparing(messageId) }?.job?.cancel()
     }
 
     /**
-     * Adds to the open [sheet], which shows [actions] and [translation], what answers after it opened: the
-     * translation's actions ([translate], once the device detected the language) and what the classifier finds
-     * ([found]).
+     * Asks TDLib and the device about message [messageId] at once, and shows its sheet when [shows] says so, for the
+     * message as it is by then: none if it was deleted meanwhile, and all asked again if it was edited.
+     */
+    private suspend fun CoroutineScope.open(
+        messageId: Long,
+        shows: Deferred<Boolean>,
+    ) {
+        val context = current() ?: return
+        val message = context.history.messages.findById(messageId) ?: return
+        val asked = ask(message, reactionsMessageId = context.reactionsMessageOf(message).id)
+        val properties = repository.properties(chatId, messageId)
+        val showsPicker = shows.await()
+        if (properties is Outcome.Success) asked.reactions.join()
+        // Nothing waits from here on until the sheet shows.
+        val latest = current()
+        val now = latest?.history?.messages?.findById(messageId)
+        when {
+            latest == null || now == null -> {
+                asked.cancel()
+            }
+
+            now.content != message.content -> {
+                asked.cancel()
+                open(messageId, shows)
+            }
+
+            properties is Outcome.Success -> {
+                showSheet(latest, now, asked, properties.value, showsPicker)
+            }
+
+            properties is Outcome.Failure -> {
+                asked.cancel()
+                onEffect(ChatEffect.ShowError(properties.error))
+            }
+        }
+    }
+
+    /** Asks for the reactions of [reactionsMessageId], which shows those of [message], and what its text offers. */
+    private fun CoroutineScope.ask(
+        message: Message,
+        reactionsMessageId: Long,
+    ) = Asked(
+        reactions = async { repository.availableReactions(chatId, reactionsMessageId) },
+        translate = async { translationAction(message) },
+        found = async { findInText(message) },
+    )
+
+    /** Shows the sheet of [message] with what was [asked] for it, and adds what answers later. */
+    private suspend fun CoroutineScope.showSheet(
+        context: ActionContext,
+        message: Message,
+        asked: Asked,
+        properties: MessageProperties,
+        showsPicker: Boolean,
+    ) {
+        val reactionsMessage = context.reactionsMessageOf(message)
+        val available = asked.reactions.await().getOrNull() ?: NO_REACTIONS
+        val quick = reactionOptions(available.top.take(MAX_QUICK_REACTIONS), reactionsMessage)
+        val picker = reactionPicker(available, quick.size, reactionsMessage)
+        val actions = context.actionsOf(message, properties, inThread)
+        // What answered by now shows from the start: "Translate" too, after a tap's wait for a second one.
+        val translation = if (asked.translate.isCompleted) asked.translate.await() else emptyList()
+        val findings = if (asked.found.isCompleted) asked.found.await() else TextFindings.None
+        val sheet =
+            MessageActionsSheet(
+                messageId = message.id,
+                reactionsMessageId = reactionsMessage.id,
+                reactions = quick,
+                actions = sheetActions(actions, translation, findings),
+                picker = picker,
+                showsPicker = showsPicker && picker != null,
+                findings = findings,
+                canCopyText = properties.canBeSaved,
+                sentAt = sentAt(message),
+            )
+        mutableSheet.value = sheet
+        launch { loadCustomEmojiPictures(sheet) }
+        joinLater(sheet, actions, translation, asked)
+    }
+
+    /**
+     * Adds to the open [sheet], which shows [actions] and [translation], what was [asked] and answers after it opened:
+     * the translation's actions, once the device detected the language, and what the classifier finds.
      */
     private fun CoroutineScope.joinLater(
         sheet: MessageActionsSheet,
         actions: List<MessageAction>,
         translation: List<MessageAction>,
-        translate: Deferred<List<MessageAction>>,
-        found: Deferred<TextFindings>,
+        asked: Asked,
     ) {
         var translated = translation
         var findings = sheet.findings
@@ -191,15 +244,15 @@ internal class ChatMessageActions(
             }
         }
         launch {
-            val answered = translate.await()
+            val answered = asked.translate.await()
             if (answered != translated) {
                 translated = answered
                 join()
             }
         }
         launch {
-            val answered = found.await()
-            if (answered.actions.isNotEmpty()) {
+            val answered = asked.found.await()
+            if (answered != findings && answered.actions.isNotEmpty()) {
                 findings = answered
                 join()
             }
@@ -212,7 +265,7 @@ internal class ChatMessageActions(
     }
 
     fun dismiss() {
-        opening?.cancel()
+        opening?.job?.cancel()
         mutableSheet.value = null
     }
 
@@ -237,16 +290,18 @@ internal class ChatMessageActions(
     fun openStickerSet(setId: Long) = onEffect(ChatEffect.OpenStickerSet(setId))
 
     /**
-     * Replies to message [messageId] quoting what of its text the user [selected] in its lifted bubble (an album's
-     * item that holds the caption), where the user may reply to it; says so where the selection is not its text.
+     * Replies to message [messageId] quoting what of its text the user [selected] (an album's item that holds the
+     * caption), from [at] on where that is known, where the user may reply to it; says so where the selection is not
+     * its text.
      */
     fun quote(
         messageId: Long,
         selected: List<String>,
+        at: Int? = null,
     ) = act(messageId, MessageAction.Reply) { context, message, _ ->
         val quoted =
             context.albumOf(message).firstNotNullOfOrNull { item ->
-                quoteOf(item.textOrCaption, selected)?.let { item.id to it }
+                quoteOf(item.textOrCaption, selected, at)?.let { item.id to it }
             }
         if (quoted == null) {
             onEffect(ReplyEffect.QuoteUnavailable)
@@ -555,6 +610,28 @@ internal class ChatMessageActions(
         /** The longest calendar event title taken from a message's first line. */
         const val MAX_EVENT_TITLE = 100
     }
+}
+
+/**
+ * The actions sheet of message [messageId], whose answers [job] asks for: it shows once [showsPicker] tells whether at
+ * its reactions picker.
+ */
+private class Opening(
+    private val messageId: Long,
+    val showsPicker: CompletableDeferred<Boolean>,
+    val job: Job,
+) {
+    /** Whether it is that of message [id] and not to be shown yet. */
+    fun isPreparing(id: Long): Boolean = messageId == id && job.isActive && !showsPicker.isCompleted
+}
+
+/** What TDLib and the device were asked for a message's sheet, beside its properties. */
+private class Asked(
+    val reactions: Deferred<Outcome<AvailableReactions>>,
+    val translate: Deferred<List<MessageAction>>,
+    val found: Deferred<TextFindings>,
+) {
+    fun cancel() = listOf(reactions, translate, found).forEach { it.cancel() }
 }
 
 /** The custom emoji [this] shows: in its quick row, in its picker and on its message. */

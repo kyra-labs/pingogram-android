@@ -301,10 +301,10 @@ internal fun BubbleRowContent(
                 style = resources.share,
                 onShare = { onEvent(resources.share.eventFor(bubble)) },
                 modifier = Modifier,
-                bubble = { named(Modifier) },
+                bubble = { named(Modifier.messageArea()) },
             )
         } else {
-            named(Modifier)
+            named(Modifier.messageArea())
         }
     }
 }
@@ -571,6 +571,29 @@ internal fun BubbleHeader(
 }
 
 /**
+ * The text or caption ([BubbleWords]) as [textLayout] holds it, with the platform's selection once a word of it was
+ * held ([SelectedMessageText]) and until the privacy screen hides it. It keeps its size and every line its place.
+ */
+@Composable
+private fun BubbleText(
+    bubble: ChatItem.Bubble,
+    style: BubbleStyle,
+    resources: BubbleResources,
+    onEvent: (ChatEvent) -> Unit,
+    textLayout: TextLayoutHolder,
+    modifier: Modifier = Modifier,
+) {
+    val selection = resources.lift.textSelection
+    if (selection.isIn(textLayout) && !LocalPrivacyHidden.current) {
+        SelectedMessageText(selection, bubble.id, bubble.canBeRepliedTo(resources.shortcuts), onEvent, modifier) {
+            BubbleWords(bubble, style, resources, onEvent, textLayout)
+        }
+    } else {
+        BubbleWords(bubble, style, resources, onEvent, textLayout, modifier)
+    }
+}
+
+/**
  * The text or caption in the message text style (`bodyLarge` at the size chosen in Chat appearance,
  * `MaterialTheme.chatStyle`) with its entities ([AnnotatedTextCache]); tapping a spoiler reveals it. Its code,
  * code blocks and hidden spoilers are rounded `small` blocks drawn behind it from its layout ([textBlocks]), in the
@@ -579,10 +602,10 @@ internal fun BubbleHeader(
  * ([ChatItem.Bubble.myMentions]) are chips on `primary` in `onPrimary` and the emphasized weight. Its custom emoji show
  * their pictures over their fallback emoji ([customEmoji], from [LocalCustomEmoji]), drawn in the draw phase too, in
  * the text's color where they take it. Its layout is kept in [textLayout], for the bubble's layout to put the meta
- * after its last line, and for the row's long press to find the link or the code block under it ([textTarget]).
+ * after its last line, and for the row's long press to find the link, code block or word under it ([textTarget]).
  */
 @Composable
-private fun BubbleText(
+private fun BubbleWords(
     bubble: ChatItem.Bubble,
     style: BubbleStyle,
     resources: BubbleResources,

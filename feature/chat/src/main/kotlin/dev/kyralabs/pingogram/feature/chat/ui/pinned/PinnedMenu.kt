@@ -75,6 +75,8 @@ internal class PinnedMenu(
     fun onEvent(event: ChatEvent) {
         when (event) {
             is ChatEvent.ShowMessageActions -> menu.show(event.messageId)
+            is ChatEvent.PrepareMessageActions -> menu.prepare(event.messageId)
+            is ChatEvent.ForgetMessageActions -> menu.forget(event.messageId)
             is ChatEvent.ShowAllReactions -> menu.show(event.messageId, showsPicker = true)
             is ChatEvent.ShowInteractions -> menu.showInteractions(event.messageId, event.reactions)
             ChatEvent.ExpandReactions -> menu.showPicker(true)

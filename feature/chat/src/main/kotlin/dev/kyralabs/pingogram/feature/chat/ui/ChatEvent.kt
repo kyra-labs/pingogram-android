@@ -343,6 +343,19 @@ sealed interface ChatEvent {
     ) : ChatEvent
 
     /**
+     * Message [messageId] was tapped, which opens its actions unless a second tap follows: ask for what they show, so
+     * that [ShowMessageActions] has it at once. Nothing shows yet.
+     */
+    data class PrepareMessageActions(
+        val messageId: Long,
+    ) : ChatEvent
+
+    /** The tap on message [messageId] opens no actions after all: drops what [PrepareMessageActions] asked for. */
+    data class ForgetMessageActions(
+        val messageId: Long,
+    ) : ChatEvent
+
+    /**
      * The "+N" badge on message [messageId]'s bubble, or a screen reader's action for it: open the actions sheet at
      * its reactions picker, which shows every reaction of the message.
      */

@@ -34,6 +34,7 @@ import dev.kyralabs.pingogram.feature.media.ui.MediaActions
 import dev.kyralabs.pingogram.feature.media.ui.MediaCount
 import dev.kyralabs.pingogram.feature.media.ui.MediaItem
 import dev.kyralabs.pingogram.feature.media.ui.MediaViewerUiState
+import dev.kyralabs.pingogram.feature.media.ui.ProfilePhotoHomes
 import dev.kyralabs.pingogram.feature.media.ui.VideoPlayback
 import dev.kyralabs.pingogram.feature.media.ui.ViewerMedia
 import kotlinx.collections.immutable.persistentListOf
@@ -145,7 +146,7 @@ internal object MediaPreviewData {
             count = MediaCount(firstNumber = 1, total = 12),
             files = persistentMapOf(43 to FileState.Downloaded("/files/43.jpg", 240_000)),
             actions = MediaActions(canSave = true),
-            isProfile = true,
+            homes = ProfilePhotoHomes(headerPhotoId = PROFILE_PHOTO),
         )
 
     /** The photo, its full size on the device, with its caption. */

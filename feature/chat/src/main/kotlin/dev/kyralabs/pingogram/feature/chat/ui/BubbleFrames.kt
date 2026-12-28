@@ -368,7 +368,7 @@ internal fun SenderAvatarColumn(
             name = avatar.name.resolve(),
             id = avatar.id,
             size = size,
-            modifier = Modifier.openProfileTarget(userId, CircleShape, onEvent),
+            modifier = Modifier.messageArea().openProfileTarget(userId, CircleShape, onEvent),
             placeholderIcon = avatar.placeholderIcon,
         )
     } else {

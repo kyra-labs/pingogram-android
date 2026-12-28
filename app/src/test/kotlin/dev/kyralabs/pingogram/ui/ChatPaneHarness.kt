@@ -10,8 +10,11 @@ import android.os.Bundle
 import android.os.Parcel
 import android.provider.MediaStore
 import androidx.activity.BackEventCompat
+import androidx.activity.ComponentDialog
 import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
@@ -41,6 +44,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
 import java.io.File
 import dev.kyralabs.pingogram.feature.chat.R as ChatR
 
@@ -190,13 +194,24 @@ abstract class ChatPaneHarness {
         data: Intent?,
     ) = composeRule.runOnUiThread { shadowOf(activity.get()).receiveResult(launched, Activity.RESULT_OK, data) }
 
-    /** Closes the attach preview, then the chat. */
-    protected fun leaveTheChat() = repeat(2) { back() }
+    /** Closes the attach preview, which the first back may only make smaller, then the chat. */
+    protected fun leaveTheChat() {
+        composeRule.waitUntil("the preview is closed", TIMEOUT_MILLIS) {
+            val isClosed = openSheet() == null
+            if (!isClosed) back()
+            isClosed
+        }
+        back()
+    }
 
+    /** Goes back as the system does: to the open sheet or dialog, a window of its own, else to the activity. */
     protected fun back() {
-        composeRule.runOnUiThread { activity.get().onBackPressedDispatcher.onBackPressed() }
+        composeRule.runOnUiThread { (openSheet() ?: activity.get()).onBackPressedDispatcher.onBackPressed() }
         composeRule.waitForIdle()
     }
+
+    private fun openSheet(): ComponentDialog? =
+        (ShadowDialog.getLatestDialog() as? ComponentDialog)?.takeIf { it.isShowing }
 
     protected fun awaitNoCopies() =
         composeRule.waitUntil("the copies are deleted, not ${copies()}", TIMEOUT_MILLIS) {
@@ -233,8 +248,12 @@ abstract class ChatPaneHarness {
 
     protected fun shows(matcher: SemanticsMatcher) = composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
 
-    /** The row of the chat or topic [name]. */
-    protected fun rowOf(name: String) = hasContentDescription(name, substring = true) and isListRow()
+    /** The row of the chat or topic [name], which it says first: a forum's own row names its topics too. */
+    protected fun rowOf(name: String) =
+        SemanticsMatcher("row of $name") { node ->
+            val descriptions = node.config.getOrNull(SemanticsProperties.ContentDescription)
+            descriptions.orEmpty().any { it.startsWith("$name,") }
+        } and isListRow()
 
     /** The older message of [chat], which shows only in its conversation. */
     protected fun messageOf(chat: Long) =

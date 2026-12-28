@@ -161,15 +161,19 @@ internal class DismissState {
         moved()
     }
 
-    /** The finger let a profile photo go at [velocity]: [onDismiss], or the photo springs back on [spec]. */
+    /**
+     * The finger let a profile photo go at [velocity]: [onDismiss], or the photo springs back on [spec], as it always
+     * does where the pull [mayClose] nothing.
+     */
     fun onPullStopped(
         velocity: Offset,
         spec: AnimationSpec<Offset>,
         scope: CoroutineScope,
+        mayClose: Boolean = true,
         onDismiss: () -> Unit,
     ) {
         val pull = photoPull ?: return
-        if (pull.closesAt(velocity)) {
+        if (mayClose && pull.closesAt(velocity)) {
             releaseVelocity = velocity
             dismiss(onDismiss)
         } else {
@@ -214,6 +218,11 @@ internal class DismissState {
                 scale = zoom.scale * scale,
                 scrim = 1f - fraction(held.height),
                 velocity = releaseVelocity,
+                // Towards the shape it has at home, if that is on the screen; else it fades out as it is.
+                roundness =
+                    held.flight.away
+                        ?.takeIf { held.flight.origin(it) != null }
+                        ?.let { photoPull?.roundness(it.place) } ?: 0f,
             )
     }
 

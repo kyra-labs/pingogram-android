@@ -14,8 +14,14 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - When a chat with unread messages takes more than two seconds to load, it shows the newest messages on your phone
   meanwhile. It then goes to the first unread message, or stays if you've begun to read or write. Nothing is marked as
   read before that.
+- A profile picture in full screen follows your finger in every direction when you pull it up or down, getting smaller
+  and rounder. Let go far enough out, and it closes; otherwise it springs back.
 - The menu of a message now says when the message was sent, with the day and the time.
 - Hold a code block in a message to copy all of it.
+- Hold a message's text to select it right in the chat, then copy or quote the part you need. Hold the message beside
+  its text to open its menu, or just tap it. Move your finger on to select more, or drag over the text with a mouse.
+- Hold the empty space beside a message to select it, and slide on to select more. Up to 100 messages can be selected
+  at once, as many as can be forwarded together.
 - A picture you send as a file now has a small preview in its bubble, also a very long screenshot and a photo sent
   without compression. GIFs are sent as before.
 
@@ -27,6 +33,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - With a screen reader, a message's actions now open the links in its text.
 - While the menu of a long message is open, you can scroll the chat with it to read on, also beside the message, which
   fades out where it goes on. Closing the menu leaves you where you scrolled to.
+- A message's menu opens sooner after a tap.
+- Actions that take longer to find, such as "Translate", now slide into a message's open menu instead of making it jump.
 
 ### Fixed
 
