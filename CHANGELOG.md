@@ -26,6 +26,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   without compression. GIFs are sent as before.
 - Swipe actions in Settings shows on a drawn chat what a swipe to each side does.
 - Double-tap to react in Settings shows on a drawn message what a double tap does.
+- Compact chat list and Message previews in Settings show what they change on a drawn chat list and notification.
 - Privacy screen has a page of its own in Settings → Privacy and security, with two sample messages that show what
   it covers. Its switch on the Privacy and security page works as before.
 
@@ -44,6 +45,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The chat behind a message's menu is blurred less, so you still see where you are.
 - "Chat header", "Group bubbles" and "Shouts" are now in Settings → Appearance → Chat appearance, beside the other
   settings of how chats look. Your choices stay as they are, and searching the settings finds all three.
+- Where a message's actions open from the bottom of the screen, the chat now moves up with them, so the message stays in
+  view.
 
 ### Fixed
 

@@ -199,8 +199,10 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   most 100 of them (as many as can be forwarded at once); in selection mode a hold anywhere on a message does the
   same (owner decision 2026-12-27). While the actions are open, in the menu or in the bottom sheet, new messages
   neither move the conversation nor count as read, nor does a sponsored message count as viewed (owner decision
-  2026-12-27). While the menu of a message taller than the screen is open, the conversation scrolls with the
-  message, and closing the menu leaves the user where they scrolled to (owner decision 2026-12-27). Forwarding, and
+  2026-12-27). Under the bottom sheet the messages move up as far as the pressed one needs to stay in view, and
+  back to where they were (owner decision 2026-12-27). While the menu of a message taller than the screen is open,
+  the conversation scrolls with the message, and closing the menu leaves the user where they scrolled to (owner
+  decision 2026-12-27). Forwarding, and
   sharing into several chats, checks each picked chat's slow mode when Send is tapped: while a group would refuse
   what goes (the user's wait still runs, or more than one message would go, a comment counting as one and an album
   as one), nothing is sent to anyone and the sheet says which chat and why. Where the slow mode cannot be read in
@@ -405,7 +407,7 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   reminders already set still ring.
 - FR-X19 Should: **Compact chat list** (owner decision 2026-11-23). Settings → Chats → Chat list → "Compact chat
   list", off by default: on, the chat list's rows show a 40 dp avatar on rows at least 56 dp high, so more chats fit;
-  they still grow with the font size.
+  they still grow with the font size. A drawn chat list in the switch's row shows it.
 - FR-X20 Should: **Notes and names on this phone** (owner decisions 2026-11-25). On the info page of a group, a
   channel or a bot, or the profile of someone who is not a contact, the user's own name for the chat (up to 64
   characters), shown wherever its title shows (chat list, conversation, search, pickers, notifications, the widget),
