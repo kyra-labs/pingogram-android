@@ -22,9 +22,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import dev.kyralabs.pingogram.core.domain.repository.FolderTabStyle
 import dev.kyralabs.pingogram.core.ui.component.folderIconDrawable
+import dev.kyralabs.pingogram.core.ui.sticker.LocalAnimatedStickers
+import dev.kyralabs.pingogram.core.ui.sticker.playEffects
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
-import dev.kyralabs.pingogram.core.ui.transition.snapWhenReducedMotion
+import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import dev.kyralabs.pingogram.feature.settings.R
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -45,13 +47,15 @@ internal fun FolderTabsSample(
     modifier: Modifier = Modifier,
 ) {
     val look = sampleLook(state.folders)
+    // As every demo: nothing moves with animations off or while power saving holds stickers still.
+    val moves = LocalAnimatedStickers.current?.playEffects() ?: !isReducedMotion()
     val motion =
         SampleMotion(
-            names = part(state.showsNames, state.still),
-            icons = part(state.showsIcons, state.still),
-            counters = part(state.counters, state.still),
-            edit = part(state.editButton, state.still),
-            bottom = part(state.atBottom, state.still),
+            names = part(state.showsNames, moves),
+            icons = part(state.showsIcons, moves),
+            counters = part(state.counters, moves),
+            edit = part(state.editButton, moves),
+            bottom = part(state.atBottom, moves),
         )
     val sizes = MaterialTheme.sizes
     Spacer(
@@ -87,12 +91,12 @@ internal class SampleMotion(
 @Composable
 private fun part(
     shown: Boolean,
-    still: Boolean,
+    moves: Boolean,
 ): SamplePart {
     val motion = MaterialTheme.motionScheme
     val target = if (shown) 1f else 0f
-    val room = if (still) snap() else snapWhenReducedMotion(motion.defaultSpatialSpec<Float>())
-    val alpha = if (still) snap() else snapWhenReducedMotion(motion.defaultEffectsSpec<Float>())
+    val room = if (moves) motion.defaultSpatialSpec<Float>() else snap()
+    val alpha = if (moves) motion.defaultEffectsSpec<Float>() else snap()
     return SamplePart(
         animateFloatAsState(target, room, label = "sampleRoom"),
         animateFloatAsState(target, alpha, label = "sampleAlpha"),

@@ -29,13 +29,21 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
+import dev.kyralabs.pingogram.core.domain.model.FileState
+import dev.kyralabs.pingogram.core.domain.model.FileUpload
+import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.FolderTabStyle
+import dev.kyralabs.pingogram.core.ui.sticker.AnimatedStickers
+import dev.kyralabs.pingogram.core.ui.sticker.LocalAnimatedStickers
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.settings.ui.COMPACT
 import dev.kyralabs.pingogram.feature.settings.ui.ComponentActivityRegistration
 import dev.kyralabs.pingogram.feature.settings.ui.RecompositionCounter
 import dev.kyralabs.pingogram.feature.settings.ui.setAnimatorDurationScale
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -174,9 +182,9 @@ class FolderTabsSampleTest {
 
     @Test
     fun `while power saving holds stickers still a change is there at once`() {
-        val before = initial.copy(still = true)
+        stickers = AnimatedStickers(NoFiles, decoder = { null }, still = MutableStateFlow(true))
+        val before = initial
         setSample()
-        show(before)
         val next = before.copy(atBottom = true, style = FolderTabStyle.IconAndText)
         val new = direct(next)
         direct(before)
@@ -259,13 +267,19 @@ class FolderTabsSampleTest {
         assertFalse(isBare(rightToLeft, atLeft = false))
     }
 
+    private var stickers: AnimatedStickers? = null
+
     private fun setSample() {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 surface = MaterialTheme.colorScheme.surface.toArgb()
                 selectedTab = MaterialTheme.colorScheme.secondaryContainer.toArgb()
                 val density = Density(LocalDensity.current.density, fontScale)
-                CompositionLocalProvider(LocalLayoutDirection provides direction, LocalDensity provides density) {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides direction,
+                    LocalDensity provides density,
+                    LocalAnimatedStickers provides stickers,
+                ) {
                     Box(Modifier.width(WIDTH).testTag(SAMPLE)) {
                         key(generation) { FolderTabsSample(state) }
                     }
@@ -353,3 +367,19 @@ private val BAND = 28.dp
 
 private const val PART_WAY = 80L
 private const val ENOUGH = 3_000L
+
+/** No sticker shows here, so none asks for its file. */
+private object NoFiles : FileRepository {
+    override fun observe(fileId: Int) = emptyFlow<FileState>()
+
+    override fun observeUpload(fileId: Int) = emptyFlow<FileUpload>()
+
+    override suspend fun download(
+        fileId: Int,
+        priority: DownloadPriority,
+    ) = error("no files here")
+
+    override suspend fun cancelDownload(fileId: Int) = error("no files here")
+
+    override suspend fun cancelShownDownload(fileId: Int) = error("no files here")
+}

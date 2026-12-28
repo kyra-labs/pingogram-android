@@ -4,14 +4,10 @@ import app.cash.turbine.test
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.data.repository.OpenChats
 import dev.kyralabs.pingogram.core.data.repository.TdlibChatRepository
-import dev.kyralabs.pingogram.core.domain.model.PowerSaving
-import dev.kyralabs.pingogram.core.domain.model.PowerSavingPart
 import dev.kyralabs.pingogram.core.domain.repository.FolderTabStyle
 import dev.kyralabs.pingogram.core.testing.FakeChatListSettingsRepository
-import dev.kyralabs.pingogram.core.testing.FakePowerSavingPolicy
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.testing.TdApiFixtures
-import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -32,7 +28,6 @@ import org.junit.jupiter.api.Test
 class FolderTabsViewModelTest {
     private val client = FakeTdlibClient()
     private val chatListSettings = FakeChatListSettingsRepository()
-    private val powerSaving = FakePowerSavingPolicy()
 
     @BeforeEach
     fun setUp() {
@@ -56,7 +51,7 @@ class FolderTabsViewModelTest {
         val chats = TdlibChatRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), OpenChats())
         client.emit(TdApiFixtures.updateChatFolders(*folders))
         runCurrent()
-        return FolderTabsViewModel(chatListSettings, chats, powerSaving)
+        return FolderTabsViewModel(chatListSettings, chats)
     }
 
     private fun FolderTabsViewModel.content() = uiState.value as FolderTabsUiState.Content
@@ -217,22 +212,6 @@ class FolderTabsViewModelTest {
                 )
             assertEquals(expected, viewModel.content().folders)
             assertEquals(expected, viewModel.content().sample.folders)
-        }
-
-    @Test
-    fun `the drawing holds still while power saving holds stickers still`() =
-        runTest {
-            val viewModel = viewModel()
-            runCurrent()
-            assertFalse(viewModel.content().sample.still)
-
-            powerSaving.inEffect.value = PowerSaving(persistentSetOf(PowerSavingPart.AnimatedStickers))
-            runCurrent()
-            assertTrue(viewModel.content().sample.still)
-
-            powerSaving.inEffect.value = PowerSaving(persistentSetOf(PowerSavingPart.Autoplay))
-            runCurrent()
-            assertFalse(viewModel.content().sample.still)
         }
 
     @Test
