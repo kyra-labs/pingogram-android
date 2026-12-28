@@ -70,13 +70,6 @@ private fun setting(
     return HomeEntry(HomeDestination.Page(page), title, parent.title, parent.icon)
 }
 
-/** The same for a setting on a page above Settings home's pages, with its parent's icon. */
-private fun setting(
-    subPage: SettingsSubPage,
-    @StringRes title: Int,
-): HomeEntry =
-    HomeEntry(HomeDestination.SubPage(subPage), title, subPageTitle(subPage), parentEntry(subPage.parent).icon)
-
 /** Edit profile and the user's QR code, which the account card opens rather than a group. */
 private val AccountEntries: List<HomeEntry> =
     listOf(
