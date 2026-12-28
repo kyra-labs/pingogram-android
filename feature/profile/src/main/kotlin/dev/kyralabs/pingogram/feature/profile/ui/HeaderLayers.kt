@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.util.lerp
+import dev.kyralabs.pingogram.core.domain.model.Photo
 import kotlin.math.roundToInt
 
 /**
@@ -90,6 +91,7 @@ internal fun PulledParts(
     header: ProfileHeader,
     nameColor: Color,
     onOpenPhoto: ((photoId: Long) -> Unit)?,
+    sharpPhoto: Photo?,
 ) {
     SideEffect { parts.onTapPicture = { header.photo?.let { onOpenPhoto?.invoke(it.id) } } }
     val afterButtons =
@@ -98,7 +100,7 @@ internal fun PulledParts(
             traversalIndex = 1f
         }
     Box(afterButtons, propagateMinConstraints = true) {
-        parts.picture(header, false, onOpenPhoto)
+        parts.picture(header, false, onOpenPhoto, sharpPhoto)
     }
     Box(afterButtons) { CompositionLocalProvider(LocalContentColor provides nameColor) { parts.name(header) } }
     Box(afterButtons) { parts.status(header) }
