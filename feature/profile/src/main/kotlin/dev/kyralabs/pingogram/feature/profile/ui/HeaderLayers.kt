@@ -1,15 +1,23 @@
 package dev.kyralabs.pingogram.feature.profile.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.Placeable
@@ -19,8 +27,12 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.util.lerp
 import kotlin.math.roundToInt
 
@@ -38,12 +50,13 @@ internal fun HeaderLayers(
 ) {
     val pull = parts.pull
     val tintShape = MaterialTheme.shapes.extraLarge.copy(topStart = ZeroCornerSize, topEnd = ZeroCornerSize)
+    val shown = if (pull?.isLifted == true) Modifier.onlyTopRow(parts) else Modifier
     Layout(
         contents =
             listOf(
                 { if (tint != Color.Transparent) Box(Modifier.clip(tintShape).background(tint)) },
                 layer,
-                { Box(Modifier.onPlaced { parts.bar = it }) { bar() } },
+                { Box(Modifier.onPlaced { parts.bar = it }.then(shown)) { bar() } },
             ),
         modifier =
             modifier
@@ -61,6 +74,9 @@ internal fun HeaderLayers(
         layout(barPlaceable.width, height) {
             tintPlaceable?.place(0, 0)
             places.forEach { (part, at) -> part.place(at) }
+            places.firstOrNull()?.let { (picture, at) ->
+                parts.pulledPicture = IntRect(at, IntSize(picture.width, picture.height))
+            }
             barPlaceable.place(0, 0)
             if (places.isNotEmpty() && !parts.isAsMeasured(places[1].first, places[2].first)) pull?.drop()
         }
@@ -75,6 +91,7 @@ internal fun PulledParts(
     nameColor: Color,
     onOpenPhoto: ((photoId: Long) -> Unit)?,
 ) {
+    SideEffect { parts.onTapPicture = { header.photo?.let { onOpenPhoto?.invoke(it.id) } } }
     val afterButtons =
         Modifier.semantics {
             isTraversalGroup = true
@@ -122,6 +139,25 @@ private fun Measurable.measureAt(
     val placeable = measure(rest.constraints)
     return placeable to IntOffset(rest.left + (rest.size.width - placeable.width) / 2, height + rest.fromBottom)
 }
+
+/**
+ * Leaves of the bar only its top row, drawn and touched, as the rest is empty and lies over the pulled picture. There
+ * the bar passes on the taps that none of its buttons takes and that have the picture under them.
+ */
+private fun Modifier.onlyTopRow(parts: HeaderParts): Modifier =
+    graphicsLayer {
+        clip = true
+        shape =
+            object : Shape {
+                override fun createOutline(
+                    size: Size,
+                    layoutDirection: LayoutDirection,
+                    density: Density,
+                ) = Outline.Rectangle(Rect(0f, 0f, size.width, size.height + parts.pictureRest.fromBottom))
+            }
+    }.pointerInput(parts) {
+        detectTapGestures { tap -> if (parts.pulledPicture.contains(tap.round())) parts.onTapPicture() }
+    }
 
 /** How small the picture gets as it springs back, beside its size at rest. */
 private const val LEAST_SIZE = 2f / 3f
