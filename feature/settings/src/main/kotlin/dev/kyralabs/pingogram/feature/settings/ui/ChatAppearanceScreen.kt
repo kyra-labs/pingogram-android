@@ -68,8 +68,7 @@ internal fun ChatAppearanceRoute(
     }
     ChatAppearanceScreen(
         state = state,
-        onTextScale = viewModel::setTextScale,
-        onBubbleCorners = viewModel::setBubbleCorners,
+        onEvent = viewModel::onEvent,
         onOpenWallpaper = onOpenWallpaper,
         onBack = onBack,
         modifier = modifier,
@@ -80,14 +79,14 @@ internal fun ChatAppearanceRoute(
 /**
  * Settings → Appearance → Chat appearance (`REQUIREMENTS.md` FR-S1, `docs/DESIGN_SYSTEM.md` §6 "Chat appearance"): a
  * live preview of a conversation ([ChatPreview]) in the theme's chat style, which follows every change at once; then
- * the message text size and the bubbles' corners as sliders through their steps (a `SegmentTick` per step), and
- * "Wallpaper", which opens the wallpaper page ([onOpenWallpaper]).
+ * the message text size and the bubbles' corners as sliders through their steps (a `SegmentTick` per step), "Chat
+ * header", "Groups" with the group bubbles and shouts, and "Wallpaper", which opens the wallpaper page
+ * ([onOpenWallpaper]).
  */
 @Composable
 internal fun ChatAppearanceScreen(
     state: ChatAppearanceUiState,
-    onTextScale: (Float) -> Unit,
-    onBubbleCorners: (BubbleCorners) -> Unit,
+    onEvent: (ChatAppearanceEvent) -> Unit,
     onOpenWallpaper: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -108,7 +107,7 @@ internal fun ChatAppearanceScreen(
             }
 
             is ChatAppearanceUiState.Content -> {
-                ChatAppearanceContent(state, onTextScale, onBubbleCorners, onOpenWallpaper)
+                ChatAppearanceContent(state, onEvent, onOpenWallpaper)
             }
         }
     }
@@ -117,8 +116,7 @@ internal fun ChatAppearanceScreen(
 @Composable
 private fun ChatAppearanceContent(
     state: ChatAppearanceUiState.Content,
-    onTextScale: (Float) -> Unit,
-    onBubbleCorners: (BubbleCorners) -> Unit,
+    onEvent: (ChatAppearanceEvent) -> Unit,
     onOpenWallpaper: () -> Unit,
 ) {
     val appearance = state.appearance
@@ -135,8 +133,23 @@ private fun ChatAppearanceContent(
         }
     }
     SettingsGroup(title = stringResource(R.string.settings_chat_section_messages)) {
-        item { shapes -> TextSizeSegment(appearance.textScale, shapes, onTextScale) }
-        item { shapes -> BubbleCornersSegment(appearance.bubbleCorners, shapes, onBubbleCorners) }
+        item { shapes ->
+            TextSizeSegment(appearance.textScale, shapes) { onEvent(ChatAppearanceEvent.SetTextScale(it)) }
+        }
+        item { shapes ->
+            BubbleCornersSegment(appearance.bubbleCorners, shapes) { onEvent(ChatAppearanceEvent.SetBubbleCorners(it)) }
+        }
+    }
+    SettingsGroup {
+        item { shapes ->
+            ChatHeaderSegment(appearance.headerStyle, shapes) { onEvent(ChatAppearanceEvent.SetChatHeaderStyle(it)) }
+        }
+    }
+    SettingsGroup(title = stringResource(R.string.settings_chat_section_groups)) {
+        item { shapes ->
+            GroupBubblesSegment(appearance.groupBubbles, shapes) { onEvent(ChatAppearanceEvent.SetGroupBubbles(it)) }
+        }
+        item { shapes -> ShoutsItem(appearance.shouts, shapes) { onEvent(ChatAppearanceEvent.SetShouts(it)) } }
     }
     WallpaperGroup(appearance.wallpaper, set, onOpenWallpaper)
 }
@@ -251,8 +264,7 @@ private fun ChatAppearanceScreenPreview() {
     PingogramPreview {
         ChatAppearanceScreen(
             state = ChatAppearanceUiState.Content(ChatAppearance()),
-            onTextScale = {},
-            onBubbleCorners = {},
+            onEvent = {},
             onOpenWallpaper = {},
             onBack = {},
         )
@@ -271,8 +283,7 @@ private fun ChatAppearanceScreenCustomPreview() {
     PingogramTheme(dynamicColor = false, chat = appearance) {
         ChatAppearanceScreen(
             state = ChatAppearanceUiState.Content(appearance),
-            onTextScale = {},
-            onBubbleCorners = {},
+            onEvent = {},
             onOpenWallpaper = {},
             onBack = {},
         )
@@ -285,8 +296,7 @@ private fun ChatAppearanceScreenLoadingPreview() {
     PingogramPreview {
         ChatAppearanceScreen(
             state = ChatAppearanceUiState.Loading,
-            onTextScale = {},
-            onBubbleCorners = {},
+            onEvent = {},
             onOpenWallpaper = {},
             onBack = {},
         )

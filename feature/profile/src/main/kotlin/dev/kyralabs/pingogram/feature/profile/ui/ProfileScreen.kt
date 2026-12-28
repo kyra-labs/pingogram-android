@@ -36,6 +36,7 @@ import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationIt
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.calculateThreePaneScaffoldValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +74,8 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramVariantPreviews
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlightChat
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPlace
 import dev.kyralabs.pingogram.feature.profile.R
 import dev.kyralabs.pingogram.feature.profile.notes.ChatNoteGroup
 import dev.kyralabs.pingogram.feature.profile.notes.ChatNoteSlot
@@ -99,7 +102,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *
  * [onBack] is the top bar's back button; null hides it. [onEditContact], where the app has a contact editor, is what
  * "Add to contacts" or "Edit contact" opens; without it the row is left out. [onExportChat], where the app has the
- * export page, is what "Export chat" opens; without it that row is left out too.
+ * export page, is what "Export chat" opens; without it that row is left out too. [onOpenPhoto], where the app has the
+ * viewer, opens the picture and the photos of the carousel.
  */
 @Suppress("LongParameterList") // The states, where their events go, and the app's navigation.
 @Composable
@@ -120,6 +124,7 @@ internal fun ProfileScreen(
     stories: ProfileStoriesSlot? = null,
     profileMusic: ProfileMusicSlot? = null,
     notes: ChatNoteSlot? = null,
+    onOpenPhoto: OpenProfilePhoto? = null,
 ) {
     val person = (state as? ProfileUiState.Content)?.takeUnless { it.actions.isBot || it.isDeletedAccount }
     // Bots and deleted accounts keep no stories.
@@ -137,13 +142,21 @@ internal fun ProfileScreen(
             storiesTab,
             profileMusic,
             notes,
+            onOpenPhoto,
         )
-    if (twoPanes) {
-        ProfilePanes(page, onBack, snackbarHostState, modifier, gridState)
-    } else {
-        ProfilePage(page, onBack, snackbarHostState, modifier, gridState)
+    // Whose photos fly to the viewer: the flight's name for a user is their id.
+    val userId = (state as? ProfileUiState.Content)?.header?.userId ?: 0L
+    CompositionLocalProvider(LocalMediaFlightChat provides userId) {
+        if (twoPanes) {
+            ProfilePanes(page, onBack, snackbarHostState, modifier, gridState)
+        } else {
+            ProfilePage(page, onBack, snackbarHostState, modifier, gridState)
+        }
     }
 }
+
+/** Opens photo `photoId` of the profile in full screen, from the place that was tapped. */
+internal typealias OpenProfilePhoto = (photoId: Long, place: MediaFlightPlace) -> Unit
 
 /** What the page shows and where its events go, handed down as one. */
 internal class ProfilePageParts(
@@ -159,6 +172,7 @@ internal class ProfilePageParts(
     val profileMusic: ProfileMusicSlot? = null,
     /** "On this phone" (`REQUIREMENTS.md` FR-X20); the route gives it to bots and people who are not contacts. */
     val notes: ChatNoteSlot? = null,
+    val onOpenPhoto: OpenProfilePhoto? = null,
 )
 
 /**
@@ -203,7 +217,12 @@ internal fun ProfilePage(
         containerColor = profilePageColor(),
         topBar = {
             val content = page.state as? ProfileUiState.Content
-            ProfileTopBar(content?.header, scrollBehavior, onBack) { collapsed ->
+            ProfileTopBar(
+                header = content?.header,
+                scrollBehavior = scrollBehavior,
+                onBack = onBack,
+                onOpenPhoto = page.onOpenPhoto?.let { open -> { open(it, MediaFlightPlace.ProfileHeader) } },
+            ) { collapsed ->
                 content?.let { ProfileTopBarActions(it.actions, collapsed, page.onEvent) }
             }
         },
@@ -327,6 +346,7 @@ private fun LazyGridScope.profileItems(
                 onEvent = page.onEvent,
                 margin = inset,
                 modifier = Modifier.padding(top = MaterialTheme.spacing.extraLarge),
+                onOpenPhoto = page.onOpenPhoto?.let { open -> { open(it, MediaFlightPlace.ProfileCarousel) } },
             )
         }
     }
