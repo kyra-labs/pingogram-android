@@ -11,8 +11,10 @@ import dev.kyralabs.pingogram.core.navigation.CleanupRoute
 import dev.kyralabs.pingogram.core.navigation.ColorThemeRoute
 import dev.kyralabs.pingogram.core.navigation.ConnectedWebsitesRoute
 import dev.kyralabs.pingogram.core.navigation.DeleteAccountRoute
+import dev.kyralabs.pingogram.core.navigation.FolderTabsRoute
 import dev.kyralabs.pingogram.core.navigation.LockedChatsRoute
 import dev.kyralabs.pingogram.core.navigation.LoginEmailRoute
+import dev.kyralabs.pingogram.core.navigation.MessageMenuRoute
 import dev.kyralabs.pingogram.core.navigation.MutedWordsRoute
 import dev.kyralabs.pingogram.core.navigation.NetworkUsageRoute
 import dev.kyralabs.pingogram.core.navigation.NewChatPrivacyRoute
@@ -20,6 +22,7 @@ import dev.kyralabs.pingogram.core.navigation.OpenSourceLicensesRoute
 import dev.kyralabs.pingogram.core.navigation.PasscodeLockRoute
 import dev.kyralabs.pingogram.core.navigation.PasskeysRoute
 import dev.kyralabs.pingogram.core.navigation.PersonalChannelRoute
+import dev.kyralabs.pingogram.core.navigation.PrivacyScreenRoute
 import dev.kyralabs.pingogram.core.navigation.PrivacySettingRoute
 import dev.kyralabs.pingogram.core.navigation.ProfileColorRoute
 import dev.kyralabs.pingogram.core.navigation.ProxiesRoute
@@ -43,6 +46,7 @@ internal val SettingsSubPage.route: Any
             SettingsSubPage.ChatAppearance -> ChatAppearanceRoute
             SettingsSubPage.ChatWallpaper -> WallpaperRoute
             SettingsSubPage.DoubleTapReaction -> QuickReactionRoute
+            SettingsSubPage.MessageMenu -> MessageMenuRoute
             SettingsSubPage.SwipeActions -> SwipeActionsRoute
             SettingsSubPage.ChatsShownFirst -> ChatsShownFirstRoute
             SettingsSubPage.MutedWords -> MutedWordsRoute
@@ -50,6 +54,8 @@ internal val SettingsSubPage.route: Any
             SettingsSubPage.Snippets -> SnippetsRoute
             SettingsSubPage.Transcription -> TranscriptionSettingsRoute
             SettingsSubPage.RaiseToListen -> RaiseToListenRoute
+            SettingsSubPage.FolderTabs -> FolderTabsRoute
+            SettingsSubPage.PrivacyScreen -> PrivacyScreenRoute
             SettingsSubPage.TrendingStickers -> StickerSetListRoute(archived = false, emoji = false)
             SettingsSubPage.ArchivedStickers -> StickerSetListRoute(archived = true, emoji = false)
             SettingsSubPage.CustomEmoji -> StickersRoute(emoji = true)

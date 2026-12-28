@@ -36,6 +36,9 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
+import dev.kyralabs.pingogram.feature.chat.ui.KeepMessageAbove
+import dev.kyralabs.pingogram.feature.chat.ui.MessageLiftState
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ScheduleDialog
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ScheduledPreviewData
 import kotlinx.coroutines.launch
@@ -49,13 +52,16 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * `onSurfaceVariant`, beside the schedule-send symbol), a divider, then the actions as transparent list items with
  * their outlined icons, "Delete" in `error`. Choosing one hides the sheet on its spring, then sends its event; dragging
  * it down, the scrim and the predictive back gesture dismiss it ([ScheduledEvent.DismissActions]). It scrolls where the
- * window is too short.
+ * window is too short. The messages under it ([lift], [items]) move up with it as far as its message needs to stay in
+ * view ([KeepMessageAbove]).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ScheduledActionsBottomSheet(
     sheet: ScheduledActionsSheet,
     onEvent: (ScheduledEvent) -> Unit,
+    lift: MessageLiftState? = null,
+    items: List<ChatItem>? = null,
 ) {
     val sheetState =
         rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
@@ -65,6 +71,7 @@ internal fun ScheduledActionsBottomSheet(
         remember(sheetState, scope) {
             { event -> scope.launch { sheetState.hide() }.invokeOnCompletion { currentOnEvent(event) } }
         }
+    KeepMessageAbove(sheetState, sheet.messageId, items, lift)
     PingogramBottomSheet(
         onDismissRequest = { currentOnEvent(ScheduledEvent.DismissActions) },
         sheetState = sheetState,

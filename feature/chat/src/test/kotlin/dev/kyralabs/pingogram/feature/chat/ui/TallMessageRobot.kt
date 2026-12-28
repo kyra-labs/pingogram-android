@@ -27,6 +27,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.toSize
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.TallMessage.Span
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
 import kotlinx.collections.immutable.persistentListOf
@@ -42,6 +43,9 @@ internal class TallMessageRobot(
 
     /** The menu a long press opens: without reactions, so nothing but the message is above it. */
     var sheet = ChatPreviewData.incomingMessageActions.copy(reactions = persistentListOf(), picker = null)
+
+    /** Whether the actions go as soon as the menu closes; the view model may take some frames. */
+    var dismissesAtOnce = true
 
     fun setScreen(
         initial: ChatUiState = TallMessages.channel,
@@ -68,7 +72,7 @@ internal class TallMessageRobot(
         events += event
         if (event is ChatEvent.ShowMessageActions) {
             state = state.copy(messageActions = sheet.copy(messageId = event.messageId))
-        } else if (event is ChatEvent.DismissMessageActions || event is ReplyEvent.Quote) {
+        } else if ((event is ChatEvent.DismissMessageActions && dismissesAtOnce) || event is ReplyEvent.Quote) {
             state = state.copy(messageActions = null)
         }
     }
@@ -98,15 +102,33 @@ internal class TallMessageRobot(
 
     fun rowBottom(): Float = rowBounds().bottom
 
-    /** Holds the message at [y] until its menu is asked for, and stops the clock there, the finger up again. */
-    fun hold(y: Float) {
+    /**
+     * Holds the message at [y] until its menu is asked for, and stops the clock there, the finger up again. Returns the
+     * window shortly before that, the message pressed.
+     */
+    fun hold(y: Float): Bitmap {
+        val x = node(hasText(TallMessages.START, substring = true)).boundsInWindow.center.x
         composeRule.mainClock.autoAdvance = false
+        val downAt = composeRule.mainClock.currentTime
         composeRule.onRoot().performTouchInput {
-            down(Offset(centerX, y))
-            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 1)
+            down(Offset(x, y))
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis - PICTURE_MILLIS)
+            move()
+        }
+        val pressed = image()
+        composeRule.onRoot().performTouchInput {
+            val heldFor = composeRule.mainClock.currentTime - downAt
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 1 - heldFor)
             move()
             up()
         }
+        return pressed
+    }
+
+    /** Closes the menu as a screen reader does on the scrim: at once, where a tap lets the clock run on. */
+    fun closeNow() {
+        val close = composeRule.activity.getString(R.string.message_actions_close)
+        composeRule.onNode(hasContentDescription(close)).performSemanticsAction(SemanticsActions.OnClick)
     }
 
     /** Taps beside the menu, in the corner of the scrim. */
@@ -209,6 +231,9 @@ internal class TallMessageRobot(
         private const val FAR = 10_000f
         private const val MOST_FRAMES = 90
         private const val AT_REST = 8
+
+        /** Longer than taking a picture lets the clock run on. */
+        private const val PICTURE_MILLIS = 100L
         private const val BYTE = 0xff
         private const val BESIDE = 5
         private val CHANNELS = listOf(0, 8, 16)

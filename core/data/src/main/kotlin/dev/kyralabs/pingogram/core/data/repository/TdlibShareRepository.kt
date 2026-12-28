@@ -207,9 +207,10 @@ class TdlibShareRepository internal constructor(
     )
 }
 
-/** The copies TDLib uploads for this attachment: its file, and a video's still. */
+/** The copies TDLib uploads for this attachment: its file, and a video's still or a picture file's thumbnail. */
 private fun Attachment.localPaths(): List<String> =
     when (this) {
         is Attachment.Video -> listOfNotNull(path, thumbnail?.path)
-        is Attachment.Photo, is Attachment.Document -> listOf(path)
+        is Attachment.Document -> listOfNotNull(path, thumbnail?.path)
+        is Attachment.Photo -> listOf(path)
     }

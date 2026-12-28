@@ -92,6 +92,23 @@ class EmojiEffectTapsTest {
     }
 
     @Test
+    fun `beside an emoji with an effect one tap opens the message's actions and two react, without the effect`() {
+        screen.effects.answer = { WITH_EFFECT }
+        screen.show()
+
+        screen.tapBeside(NEWEST)
+        screen.draw(SOME_FRAMES)
+        assertEquals(1, screen.menus)
+        screen.tapBeside(NEWEST, times = 2)
+        screen.draw(SOME_FRAMES)
+
+        assertEquals(1, screen.menus)
+        assertEquals(listOf<ChatEvent>(ChatEvent.ToggleReaction(NEWEST, ReactionLabel.Emoji("❤"))), screen.doubleTaps)
+        assertEquals(emptyList<Any>(), screen.effects.tapped)
+        assertEquals(0, screen.playing)
+    }
+
+    @Test
     fun `an answer soon after the double-tap timeout still opens the message's actions`() {
         val answer = CompletableDeferred<Unit>()
         screen.effects.answer = { answer.await().let { NONE } }

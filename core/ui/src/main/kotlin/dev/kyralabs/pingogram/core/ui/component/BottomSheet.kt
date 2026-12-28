@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.platform.PlatformTextInputSession
@@ -55,12 +56,30 @@ fun PingogramBottomSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) = PingogramBottomSheet(
     onDismissRequest = onDismissRequest,
-    topInset = LocalScreenTopInset.current ?: WindowInsets.safeDrawing.only(WindowInsetsSides.Top),
+    topInset = screenTopInset(),
     modifier = modifier,
     sheetState = sheetState,
     properties = properties,
     content = content,
 )
+
+/**
+ * Where the top edge of the [PingogramBottomSheet] of [sheetState] is in the window, for what moves with the sheet;
+ * null before it was first laid out. Read it in the draw phase: it changes in every frame the sheet moves.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rememberSheetTop(sheetState: SheetState): () -> Float? {
+    val inset = screenTopInset()
+    val density = LocalDensity.current
+    return remember(sheetState, inset, density) {
+        { if (sheetState.hasExpandedState) inset.getTop(density) + sheetState.requireOffset() else null }
+    }
+}
+
+@Composable
+private fun screenTopInset(): WindowInsets =
+    LocalScreenTopInset.current ?: WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
 
 /** [PingogramBottomSheet] kept below [topInset]: the status bar in the app, a fixed inset in tests. */
 @OptIn(ExperimentalMaterial3Api::class)

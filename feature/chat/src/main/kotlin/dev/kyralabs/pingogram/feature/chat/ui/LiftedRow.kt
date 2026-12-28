@@ -55,7 +55,7 @@ internal class LiftedRow(
 }
 
 /** How far below the list's top edge [entry] starts, in pixels; less than 0 above it. */
-private fun LazyListLayoutInfo.topOf(entry: LazyListItemInfo): Int {
+internal fun LazyListLayoutInfo.topOf(entry: LazyListItemInfo): Int {
     val start = entry.offset - viewportStartOffset
     return if (reverseLayout) viewportSize.height - start - entry.size else start
 }

@@ -2,9 +2,15 @@ package dev.kyralabs.pingogram.feature.settings.ui
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -179,30 +185,74 @@ class PrivacySecurityScreenTest {
     }
 
     @Test
-    fun `the privacy screen switch is the first on screen, and sends its change`() {
+    fun `the privacy screen row is the first on screen, and its switch turns it on without opening the page`() {
         val changes = mutableListOf<Boolean>()
+        setPrivacyScreen(enabled = false, changes)
+
+        privacyScreenSwitch().assertIsOff().performClick()
+
+        assertEquals(listOf(true), changes)
+        assertEquals(emptyList<PrivacySecurityPage>(), pages)
+        val privacyScreen = privacyScreenSwitch().getUnclippedBoundsInRoot()
+        val phoneNumbers = composeRule.onNodeWithText(string(R.string.settings_hide_phone_numbers))
+        assertTrue(privacyScreen.top < phoneNumbers.getUnclippedBoundsInRoot().top)
+        composeRule.assertAccessible()
+    }
+
+    @Test
+    fun `the privacy screen switch turns it off without opening the page`() {
+        val changes = mutableListOf<Boolean>()
+        setPrivacyScreen(enabled = true, changes)
+
+        privacyScreenSwitch().assertIsOn().performClick()
+
+        assertEquals(listOf(false), changes)
+        assertEquals(emptyList<PrivacySecurityPage>(), pages)
+    }
+
+    @Test
+    fun `the privacy screen row's text opens its page without changing the setting`() {
+        val changes = mutableListOf<Boolean>()
+        setPrivacyScreen(enabled = false, changes)
+        val name =
+            string(R.string.settings_privacy_screen) + ", " + string(R.string.settings_privacy_screen_summary)
+
+        composeRule
+            .onNodeWithContentDescription(name)
+            .performScrollTo()
+            .assertHasClickAction()
+            .performClick()
+
+        assertEquals(listOf<PrivacySecurityPage>(PrivacySecurityPage.PrivacyScreen), pages)
+        assertEquals(emptyList<Boolean>(), changes)
+        composeRule.assertAccessible()
+    }
+
+    private fun setPrivacyScreen(
+        enabled: Boolean,
+        changes: MutableList<Boolean>,
+    ) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 PrivacySecurityScreen(
                     state = SettingsPreviewData.privacySecurity,
                     onEvent = {},
-                    onOpen = {},
+                    onOpen = { pages += it },
                     onBack = {},
                     phoneNumbersHidden = false,
-                    privacyScreen = false,
+                    privacyScreen = enabled,
                     onPrivacyScreenChange = { changes += it },
                 )
             }
         }
-
-        node(R.string.settings_privacy_screen).performClick()
-
-        assertEquals(listOf(true), changes)
-        val privacyScreen = composeRule.onNodeWithText(string(R.string.settings_privacy_screen))
-        val phoneNumbers = composeRule.onNodeWithText(string(R.string.settings_hide_phone_numbers))
-        assertTrue(privacyScreen.getUnclippedBoundsInRoot().top < phoneNumbers.getUnclippedBoundsInRoot().top)
-        composeRule.assertAccessible()
     }
+
+    private fun privacyScreenSwitch() =
+        composeRule
+            .onNode(
+                hasContentDescription(string(R.string.settings_privacy_screen)) and
+                    SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch),
+            ).performScrollTo()
 
     @Test
     fun `back leaves the page`() {
