@@ -66,9 +66,11 @@ class UploadFiles internal constructor(
     fun deleteUploads(paths: Collection<String>) {
         val root = uploads.canonicalOrNull() ?: return
         for (path in paths) {
-            var entry = File(path).takeIf { it.isUnder(uploads) }?.canonicalOrNull() ?: continue
-            while (entry.parentFile != root) entry = entry.parentFile ?: break
-            entry.deleteRecursively()
+            File(path)
+                .takeIf { it.isUnder(uploads) }
+                ?.canonicalOrNull()
+                ?.entryOf(root)
+                ?.deleteRecursively()
         }
     }
 
@@ -107,4 +109,14 @@ class UploadFiles internal constructor(
         const val UPLOADS = "uploads"
         const val CAMERA = "camera"
     }
+}
+
+/**
+ * The entry of [root] that this file is or lies in, however deep; null when it lies nowhere below [root], so that
+ * nothing outside it is ever taken for an upload's directory. Both as canonical files.
+ */
+internal fun File.entryOf(root: File): File? {
+    var entry: File? = this
+    while (entry != null && entry.parentFile != root) entry = entry.parentFile
+    return entry
 }

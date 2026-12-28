@@ -94,6 +94,24 @@ class UploadFilesTest {
     }
 
     @Test
+    fun `a file that lies nowhere below a directory has no entry in it, so nothing is deleted for it`() {
+        val root = File("/cache/uploads")
+
+        assertNull(File("/cache/other/id/original/photo.jpg").entryOf(root))
+        assertNull(File("/cache/uploads").entryOf(root))
+        assertNull(File("/").entryOf(root))
+    }
+
+    @Test
+    fun `a file's entry is the one directly in the directory, however deep the file lies`() {
+        val root = File("/cache/uploads")
+
+        assertEquals(File("/cache/uploads/id"), File("/cache/uploads/id/original/photo.jpg").entryOf(root))
+        assertEquals(File("/cache/uploads/id"), File("/cache/uploads/id/photo.jpg").entryOf(root))
+        assertEquals(File("/cache/uploads/loose.txt"), File("/cache/uploads/loose.txt").entryOf(root))
+    }
+
+    @Test
     fun `camera files are found by their path, and only in the camera directory`() {
         val camera = files.newCameraFile()
 
