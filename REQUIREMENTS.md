@@ -118,7 +118,8 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   typing indicator, online dot for users.
 - FR-L3 Must: Chat folders (TDLib `chatFolders`) as a secondary row of **M3 Expressive button
   group / segmented chips** below the top app bar; "All chats" first; archive entry.
-- FR-L4 Must: Swipe actions (archive, mark read / unread, pin, mute, delete) with haptics.
+- FR-L4 Must: Swipe actions (archive, mark read / unread, pin, mute, delete) with haptics. The page that sets them shows
+  what each side does on a drawn chat row, which plays a pick once.
 - FR-L5 Must: Pull-to-refresh is *not* needed (TDLib pushes updates) — show a subtle connection
   state pill ("Connecting…", "Updating…", "Waiting for network") in the app bar instead.
 - FR-L6 Must: Search (global), in tabs swiped between: Chats, Channels, Apps (bots and mini apps), Contacts, Posts,
@@ -231,7 +232,9 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
 
 - FR-P1 Must: Contacts list with sections, invite, add/edit contact.
 - FR-P2 Must: User profile: photo carousel, bio, username, phone (if visible), shared media
-  tabs, notifications toggle, block/report, start secret chat.
+  tabs, notifications toggle, block/report, start secret chat. A tap on the profile picture or on a photo of the
+  carousel opens it in full screen, in the media viewer: all of the user's photos in the carousel's order, with Save and
+  Share.
 - FR-P3 Must: Group/channel info: description, members (paged), admins, links, settings
   (title, photo, permissions, admin rights, invite links, slow mode) where TDLib allows.
 - FR-P4 Must: Create group / channel / supergroup, add members, leave/delete.
@@ -250,8 +253,8 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   pages that belong to its chat or person: its sheets, scheduled messages and export, the profile, the info pages, owner decision 2026-12-23), Language (per-app language API), About (version, licenses, GitHub link).
 - FR-S2 Must: Appearance: System / Light / Dark, a color theme (wallpaper colors on Android 12+, the brand's or
   curated Material 3 themes, `docs/adr/0016-color-themes.md`), AMOLED black option, contrast levels
-  (standard/medium/high per M3), and how chats look (group bubbles; Chat appearance with the message text size,
-  bubble corners and wallpaper). How chats behave is on its own page, Settings → Chats (owner decision 2026-11-19):
+  (standard/medium/high per M3), and how chats look (Chat appearance with the message text size, bubble corners, chat
+  header, group bubbles, shouts and wallpaper; owner decision 2026-12-28). How chats behave is on its own page, Settings → Chats (owner decision 2026-11-19):
   double-tap to react, snippets, which Enter sends, voice messages (transcription, raise to listen, skip silence), and
   the chat list's swipes and chats shown first.
 - FR-S2a Must: Pingogram's look (`docs/DESIGN_SYSTEM.md` §13, `docs/adr/0035-experimental-ui.md`): first an opt-in
@@ -369,6 +372,10 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
 - FR-X10 Should: **Folder tabs without unread counters** (owner decision 2026-11-23). Settings → Chat folders →
   Folder tabs → "Unread counters", on by default: off, the folder tabs show no unread counts, whatever they show
   (names, icons and names, or icons), and screen readers hear their names alone.
+  The folder tabs' settings have a page of their own (owner decision 2026-12-28), opened by the "Folder tabs" row
+  of Chat folders, whose summary is what the tabs show: the three styles, then "Edit folders button", "Show tabs at
+  bottom", "Unread counters" and "Include muted chats". Settings search finds the page and opens it for each of its
+  settings.
 - FR-X11 Should: **Send silently by default** (owner decision 2026-11-23). Settings → Chats → Messages → "Send
   silently by default", off by default: on, messages sent from a chat (text, files and media, polls, checklists,
   locations, inline results, voice and round video messages) and from the share sheet go without a notification
@@ -384,8 +391,9 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   one is pinned; each acts on all of them and ends selection mode. No setting: they join the toolbar's other actions.
 - FR-X15 Should: **What a double tap does** (owner decision 2026-11-23). Settings → Chats → Messages → "Double-tap
   to react": on others' messages and on the user's own, each React (the default), Reply or Nothing; the switches
-  saved before read as React or Nothing. A single tap opens the message's actions (FR-C6), once no second tap can
-  follow (owner decision 2026-12-27) and unless something else on the page was touched meanwhile.
+  saved before read as React or Nothing. A drawn bubble above each side's choices shows what the chosen one does. A
+  single tap opens the message's actions (FR-C6), once no second tap can follow (owner decision 2026-12-27) and unless
+  something else on the page was touched meanwhile.
 - FR-X16 Should: **Drafts** (owner decision 2026-11-23). One page, opened from a chip in the Chats tab's header
   (owner decision 2026-12-21) that shows while a chat has a draft, listing every main or archived chat with a message the user started and has
   not sent, newest draft first, as the chat list previews it (a draft that is only a reply is left out); a tap opens
@@ -404,7 +412,7 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   reminders already set still ring.
 - FR-X19 Should: **Compact chat list** (owner decision 2026-11-23). Settings → Chats → Chat list → "Compact chat
   list", off by default: on, the chat list's rows show a 40 dp avatar on rows at least 56 dp high, so more chats fit;
-  they still grow with the font size.
+  they still grow with the font size. A drawn chat list in the switch's row shows it.
 - FR-X20 Should: **Notes and names on this phone** (owner decisions 2026-11-25). On the info page of a group, a
   channel or a bot, or the profile of someone who is not a contact, the user's own name for the chat (up to 64
   characters), shown wherever its title shows (chat list, conversation, search, pickers, notifications, the widget),

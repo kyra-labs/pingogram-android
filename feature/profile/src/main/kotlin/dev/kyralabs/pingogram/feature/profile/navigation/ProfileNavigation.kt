@@ -7,6 +7,7 @@ import androidx.navigation.toRoute
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.navigation.ProfileRoute
 import dev.kyralabs.pingogram.core.ui.transition.AvatarTransformKey
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPlace
 import dev.kyralabs.pingogram.core.ui.transition.ProvideNavAnimatedVisibilityScope
 import dev.kyralabs.pingogram.core.ui.transition.avatarTransformTarget
 import dev.kyralabs.pingogram.core.ui.wallpaper.PersonColorsTheme
@@ -25,7 +26,8 @@ import dev.kyralabs.pingogram.feature.profile.ui.ProfileRoute as ProfileScreenRo
  * [onChatWallpaper], where the app has the chat wallpaper page, is what "Wallpaper for this chat" opens for it.
  * [stories], where given, is the Stories tab before the shared media's (not for bots), and [profileMusic] their profile
  * music below the header. [onChatDeleted] leaves it once the chat with a deleted account was deleted ([onBack] where
- * not given), as the conversation below it is gone too. [onOpenMiniApp] opens a bot's Mini App ("Open app"). It grows
+ * not given), as the conversation below it is gone too. [onOpenMiniApp] opens a bot's Mini App ("Open app"), and
+ * [onOpenPhoto] one of the user's photos in full screen, from the header's picture or the carousel. It grows
  * out of the conversation's avatar that opened it, and shrinks back into it (`docs/DESIGN_SYSTEM.md` §5,
  * [avatarTransformTarget]), and has the colors of the private chat with the user ([PersonColorsTheme]).
  */
@@ -42,6 +44,7 @@ fun NavGraphBuilder.profileScreen(
     profileMusic: ProfileMusicSlot? = null,
     onChatDeleted: (() -> Unit)? = null,
     onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
+    onOpenPhoto: ((userId: Long, photoId: Long, place: MediaFlightPlace) -> Unit)? = null,
 ) {
     composable<ProfileRoute> { entry ->
         val userId = entry.toRoute<ProfileRoute>().userId
@@ -62,6 +65,7 @@ fun NavGraphBuilder.profileScreen(
                     profileMusic = profileMusic,
                     onChatDeleted = onChatDeleted,
                     onOpenMiniApp = onOpenMiniApp,
+                    onOpenPhoto = onOpenPhoto?.let { open -> { photo, place -> open(userId, photo, place) } },
                 )
             }
         }

@@ -73,7 +73,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * reduced motion); the morph progress is read in the draw phase, and the collapse only flips a derived boolean.
  *
  * Transparent on the page's color. Without [onBack] there is no back button. [actions] go at the bar's end, told
- * whether the bar is collapsed past half way (the profile's Call shows only then, and its ⋮ menu always).
+ * whether the bar is collapsed past half way (the profile's Call shows only then, and its ⋮ menu always). A tap on the
+ * picture opens its photo with [onOpenPhoto], where given.
  */
 @Composable
 internal fun ProfileTopBar(
@@ -81,6 +82,7 @@ internal fun ProfileTopBar(
     scrollBehavior: TopAppBarScrollBehavior,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onOpenPhoto: ((photoId: Long) -> Unit)? = null,
     actions: @Composable RowScope.(collapsed: Boolean) -> Unit = {},
 ) {
     val collapsing by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.collapsedFraction > HALF } }
@@ -93,7 +95,7 @@ internal fun ProfileTopBar(
         title = { expanded ->
             header?.let {
                 if (titles.shows(expanded)) {
-                    ProfileTitle(it, expanded, collapsing)
+                    ProfileTitle(it, expanded, collapsing, onOpenPhoto)
                 } else {
                     HiddenTitle(if (expanded) typography.displaySmallEmphasized else typography.titleLargeEmphasized)
                 }
@@ -186,6 +188,7 @@ private fun ProfileTitle(
     header: ProfileHeader,
     expanded: Boolean,
     collapsing: Boolean,
+    onOpenPhoto: ((photoId: Long) -> Unit)?,
 ) {
     val name = header.name.resolve()
     val typography = MaterialTheme.typography
@@ -194,7 +197,7 @@ private fun ProfileTitle(
     val resources = LocalResources.current
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         if (expanded) {
-            ProfileAvatar(header, name, collapsing)
+            ProfileAvatar(header, name, collapsing, onOpenPhoto)
             Spacer(Modifier.size(MaterialTheme.spacing.medium))
         }
         Row(
@@ -238,6 +241,7 @@ private fun ProfileAvatar(
     header: ProfileHeader,
     name: String,
     collapsing: Boolean,
+    onOpenPhoto: ((photoId: Long) -> Unit)?,
 ) {
     val size = MaterialTheme.sizes.avatarProfile
     val start = header.avatarShape.rememberPolygon(size)
@@ -250,7 +254,7 @@ private fun ProfileAvatar(
         } else {
             Modifier
         }
-    ProfileHeaderPicture(header, name, shape, pattern)
+    ProfileHeaderPicture(header, name, shape, pattern, collapsing, onOpenPhoto)
 }
 
 /**

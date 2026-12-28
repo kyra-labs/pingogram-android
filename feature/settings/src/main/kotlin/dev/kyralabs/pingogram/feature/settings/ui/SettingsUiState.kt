@@ -119,6 +119,7 @@ enum class SettingsSubPage(
     Snippets(SettingsPage.Chats),
     Transcription(SettingsPage.Chats),
     RaiseToListen(SettingsPage.Chats),
+    FolderTabs(SettingsPage.ChatFolders),
     TrendingStickers(SettingsPage.Stickers),
     ArchivedStickers(SettingsPage.Stickers),
     CustomEmoji(SettingsPage.Stickers),

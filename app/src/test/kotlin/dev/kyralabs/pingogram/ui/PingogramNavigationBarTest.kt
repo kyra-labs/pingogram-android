@@ -117,7 +117,7 @@ class PingogramNavigationBarTest {
         NavigationLabelWidths.clear()
         NavigationLabelWidths.warmUp(RuntimeEnvironment.getApplication())
         var key: NavigationLabelWidths.Key? = null
-        var measured = 0
+        var measured: NavigationLabelWidths.Widths? = null
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 val firstFrame = rememberNavigationLabelsKey()
@@ -129,9 +129,9 @@ class PingogramNavigationBarTest {
         composeRule.waitForIdle()
         val firstFrame = checkNotNull(key)
 
-        // The first frame's key is the warm-up's, with the width it would have measured itself.
+        // The first frame's key is the warm-up's, with the widths it would have measured itself.
         assertEquals(measured, NavigationLabelWidths.cached(firstFrame))
-        assertEquals(measured, NavigationLabelWidths.widthPx(firstFrame) { error("measured again") })
+        assertEquals(measured, NavigationLabelWidths.widths(firstFrame) { error("measured again") })
     }
 
     @Test

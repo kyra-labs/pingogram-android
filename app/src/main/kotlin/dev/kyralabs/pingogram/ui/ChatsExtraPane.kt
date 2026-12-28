@@ -21,6 +21,7 @@ import dev.kyralabs.pingogram.core.ui.theme.predictiveBackPopExit
 import dev.kyralabs.pingogram.core.ui.theme.sharedAxisXEnter
 import dev.kyralabs.pingogram.core.ui.theme.sharedAxisXExit
 import dev.kyralabs.pingogram.core.ui.transition.LocalSharedTransitionScope
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPlace
 import dev.kyralabs.pingogram.feature.chat.navigation.chatExportScreen
 import dev.kyralabs.pingogram.feature.chat.navigation.navigateToChatExport
 import dev.kyralabs.pingogram.feature.chats.navigation.addMembersScreen
@@ -71,8 +72,8 @@ internal fun ChatsExtraPane(
 /**
  * Where the extra pane's pages lead outside it ([ChatsExtraPane]): [onClose] closes the pane, [onOpenChat] and
  * [onOpenMessage] show a chat in the detail pane, [onOpenMedia] opens the media viewer, [onEditContact] the contact
- * editor, [onLeft] returns to the list once the user left or deleted the group, and [onOpenMiniApp] opens a bot's
- * Mini App full screen.
+ * editor, [onLeft] returns to the list once the user left or deleted the group, [onOpenMiniApp] opens a bot's
+ * Mini App full screen, and [onOpenPhoto] a user's profile photo.
  */
 internal class ExtraPaneNavigation(
     val onClose: () -> Unit,
@@ -82,6 +83,7 @@ internal class ExtraPaneNavigation(
     val onEditContact: (userId: Long) -> Unit,
     val onLeft: () -> Unit,
     val onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
+    val onOpenPhoto: ((userId: Long, photoId: Long, place: MediaFlightPlace) -> Unit)? = null,
 )
 
 /** The extra pane's `NavHost`, starting at [start] ([ChatsExtraPane]). */
@@ -116,6 +118,7 @@ private fun ExtraPaneNavHost(
             onChatWallpaper = { chatId -> navController.navigateToChatWallpaper(chatId) },
             onChatDeleted = navigation.onLeft,
             onOpenMiniApp = navigation.onOpenMiniApp,
+            onOpenPhoto = navigation.onOpenPhoto,
         )
         chatInfoScreens(
             onOpen = { route -> navController.navigate(route) { launchSingleTop = true } },
