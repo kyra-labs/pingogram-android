@@ -358,8 +358,8 @@ internal fun WithAvatarColumn(
 @Composable
 internal fun SenderAvatarColumn(
     avatar: SenderAvatar?,
-    userId: Long? = null,
     modifier: Modifier = Modifier,
+    userId: Long? = null,
     onEvent: (ChatEvent) -> Unit = {},
 ) {
     val size = MaterialTheme.sizes.avatarExtraSmall
