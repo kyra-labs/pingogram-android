@@ -95,16 +95,7 @@ private fun SettingsGroupScope.scopeSwitches(
             onCheckedChange = { change(settings.copy(isMuted = !it)) },
         )
     }
-    item(key = PREVIEW) { shapes ->
-        SwitchItem(
-            title = stringResource(R.string.settings_notifications_preview),
-            summary = stringResource(R.string.settings_notifications_preview_summary),
-            checked = settings.showPreview,
-            shapes = shapes,
-            enabled = settings.dependentsEnabled,
-            onCheckedChange = { change(settings.copy(showPreview = it)) },
-        )
-    }
+    previewItem(scope, settings, change)
     if (scope == NotificationScope.GroupChats) {
         item(key = MENTIONS) { shapes ->
             SwitchItem(
@@ -128,6 +119,33 @@ private fun SettingsGroupScope.scopeSwitches(
                 onCheckedChange = { change(settings.copy(pinnedMessages = it)) },
             )
         }
+    }
+}
+
+/**
+ * "Message previews" of [scope], for private chats with a drawn notification ([MessagePreviewDemo]): its sample is
+ * from a friend, which a group's or a channel's is not.
+ */
+private fun SettingsGroupScope.previewItem(
+    scope: NotificationScope,
+    settings: ScopeNotificationSettings,
+    change: (ScopeNotificationSettings) -> Unit,
+) {
+    item(key = PREVIEW) { shapes ->
+        SwitchItem(
+            title = stringResource(R.string.settings_notifications_preview),
+            summary = stringResource(R.string.settings_notifications_preview_summary),
+            checked = settings.showPreview,
+            shapes = shapes,
+            enabled = settings.dependentsEnabled,
+            preview =
+                if (scope == NotificationScope.PrivateChats) {
+                    { MessagePreviewDemo(settings.showPreview, settings.dependentsEnabled) }
+                } else {
+                    null
+                },
+            onCheckedChange = { change(settings.copy(showPreview = it)) },
+        )
     }
 }
 

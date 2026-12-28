@@ -1,5 +1,8 @@
 package dev.kyralabs.pingogram.feature.profile.ui
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.carousel.CarouselItemScope
 import androidx.compose.material3.carousel.HorizontalUncontainedCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
@@ -19,11 +23,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPlace
+import dev.kyralabs.pingogram.core.ui.transition.ShownPicture
+import dev.kyralabs.pingogram.core.ui.transition.mediaOrigin
 import dev.kyralabs.pingogram.feature.profile.R
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -35,6 +43,10 @@ import kotlinx.coroutines.flow.filter
  * placeholder, and is a picture for screen readers ("Profile photo 2 of 5"). The next page loads as the carousel
  * nears the last photo loaded ([ProfileEvent.LoadMorePhotos]). Shown only with more than one photo: the first is the
  * avatar already.
+ *
+ * With [onOpenPhoto] a tap opens a photo, told its id, in full screen: it flies there from its place and back
+ * (`docs/adr/0053-media-viewer-flight.md`), its corners `large` while it is pressed, and the carousel follows the photo
+ * the viewer shows ([CarouselFollowsViewer]).
  */
 @Composable
 internal fun ProfilePhotosCarousel(
@@ -42,6 +54,7 @@ internal fun ProfilePhotosCarousel(
     onEvent: (ProfileEvent) -> Unit,
     margin: Dp,
     modifier: Modifier = Modifier,
+    onOpenPhoto: ((photoId: Long) -> Unit)? = null,
 ) {
     if (photos.totalCount <= 1 || photos.items.size <= 1) return
     val items = photos.items
@@ -57,6 +70,7 @@ internal fun ProfilePhotosCarousel(
             .filter { it }
             .collect { currentOnEvent(ProfileEvent.LoadMorePhotos) }
     }
+    if (onOpenPhoto != null) CarouselFollowsViewer(state, items)
     Column(modifier) {
         ProfileSectionHeader(stringResource(R.string.profile_section_photos), Modifier.padding(horizontal = margin))
         HorizontalUncontainedCarousel(
@@ -72,17 +86,43 @@ internal fun ProfilePhotosCarousel(
                 remember(index, photos.totalCount) {
                     resources.getString(R.string.profile_photo_position, index + 1, photos.totalCount)
                 }
+            val shown = remember(fileId) { ShownPicture() }
+            val cut =
+                if (onOpenPhoto == null) {
+                    Modifier.maskClip(MaterialTheme.shapes.extraLarge)
+                } else {
+                    Modifier.opensPhoto(this, item.id, onOpenPhoto)
+                }
             ProfileImage(
                 fileId = fileId,
                 sizePx = itemSizePx,
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .maskClip(MaterialTheme.shapes.extraLarge)
-                        .semantics { contentDescription = description },
+                modifier = cut.fillMaxSize().semantics { contentDescription = description },
+                shown = shown.takeIf { onOpenPhoto != null },
             )
         }
     }
+}
+
+/** Cuts photo [photoId] to [item]'s mask, its corners changed by a press, and opens it with [onOpen] on a tap. */
+@Composable
+private fun Modifier.opensPhoto(
+    item: CarouselItemScope,
+    photoId: Long,
+    onOpen: (photoId: Long) -> Unit,
+): Modifier {
+    val shapes = MaterialTheme.shapes
+    val interactions = remember { MutableInteractionSource() }
+    val shape = rememberPressedShape(interactions, shapes.extraLarge.topStart, shapes.large.topStart).corners
+    val drawInfo = item.carouselItemDrawInfo
+    val mask = remember(drawInfo) { { drawInfo.maskRect } }
+    val origin = mediaOrigin(photoId, shape, MediaFlightPlace.ProfileCarousel, mask)
+    return with(item) { origin.maskClip(shape) }.clickable(
+        interactionSource = interactions,
+        indication = LocalIndication.current,
+        onClickLabel = stringResource(R.string.profile_open_photo),
+        role = Role.Image,
+        onClick = { onOpen(photoId) },
+    )
 }
 
 /** How near the last photo loaded the next page is asked for. */

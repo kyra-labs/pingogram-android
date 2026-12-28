@@ -187,7 +187,9 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   message is not sent to such a group either: its sheet stays and says how long to wait.
 - FR-C6 Must: Message actions in a menu anchored to the lifted message (a bottom sheet with TalkBack or in short
   windows), which a tap on the message or holding it opens (owner decision 2026-12-27): reply, copy, forward, edit,
-  pin, delete (for me / for all), select, report, save to downloads, react. The menu says when the message was sent,
+  pin, delete (for me / for all), select, report, save to downloads, react. A finger's tap or double tap in the
+  empty space beside the message, at its height and at most 48 dp from it, counts as one on it, but opens no photo
+  and plays no emoji's effect (owner decision 2026-12-27). The menu says when the message was sent,
   with the day and the time (owner decision 2026-12-27). The message's text can be copied, selected and quoted from
   a selection only where TDLib lets the message be saved (`can_be_saved`; owner decision 2026-12-27). There, holding
   a code block copies it whole, without the menu (a rich message's code is held like the rest of that message), and
@@ -197,8 +199,10 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   most 100 of them (as many as can be forwarded at once); in selection mode a hold anywhere on a message does the
   same (owner decision 2026-12-27). While the actions are open, in the menu or in the bottom sheet, new messages
   neither move the conversation nor count as read, nor does a sponsored message count as viewed (owner decision
-  2026-12-27). While the menu of a message taller than the screen is open, the conversation scrolls with the
-  message, and closing the menu leaves the user where they scrolled to (owner decision 2026-12-27). Forwarding, and
+  2026-12-27). Under the bottom sheet the messages move up as far as the pressed one needs to stay in view, and
+  back to where they were (owner decision 2026-12-27). While the menu of a message taller than the screen is open,
+  the conversation scrolls with the message, and closing the menu leaves the user where they scrolled to (owner
+  decision 2026-12-27). Forwarding, and
   sharing into several chats, checks each picked chat's slow mode when Send is tapped: while a group would refuse
   what goes (the user's wait still runs, or more than one message would go, a comment counting as one and an album
   as one), nothing is sent to anyone and the sheet says which chat and why. Where the slow mode cannot be read in
@@ -244,8 +248,8 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   pages that belong to its chat or person: its sheets, scheduled messages and export, the profile, the info pages, owner decision 2026-12-23), Language (per-app language API), About (version, licenses, GitHub link).
 - FR-S2 Must: Appearance: System / Light / Dark, a color theme (wallpaper colors on Android 12+, the brand's or
   curated Material 3 themes, `docs/adr/0016-color-themes.md`), AMOLED black option, contrast levels
-  (standard/medium/high per M3), and how chats look (group bubbles; Chat appearance with the message text size,
-  bubble corners and wallpaper). How chats behave is on its own page, Settings → Chats (owner decision 2026-11-19):
+  (standard/medium/high per M3), and how chats look (Chat appearance with the message text size, bubble corners, chat
+  header, group bubbles, shouts and wallpaper; owner decision 2026-12-28). How chats behave is on its own page, Settings → Chats (owner decision 2026-11-19):
   double-tap to react, snippets, which Enter sends, voice messages (transcription, raise to listen, skip silence), and
   the chat list's swipes and chats shown first.
 - FR-S2a Must: Pingogram's look (`docs/DESIGN_SYSTEM.md` §13, `docs/adr/0035-experimental-ui.md`): first an opt-in
@@ -403,7 +407,7 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   reminders already set still ring.
 - FR-X19 Should: **Compact chat list** (owner decision 2026-11-23). Settings → Chats → Chat list → "Compact chat
   list", off by default: on, the chat list's rows show a 40 dp avatar on rows at least 56 dp high, so more chats fit;
-  they still grow with the font size.
+  they still grow with the font size. A drawn chat list in the switch's row shows it.
 - FR-X20 Should: **Notes and names on this phone** (owner decisions 2026-11-25). On the info page of a group, a
   channel or a bot, or the profile of someone who is not a contact, the user's own name for the chat (up to 64
   characters), shown wherever its title shows (chat list, conversation, search, pickers, notifications, the widget),

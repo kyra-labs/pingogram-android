@@ -52,9 +52,10 @@ internal fun ConversationMenus(
 }
 
 /**
- * What shows over the conversation: a message's actions where they are not in the floating menu ([actionsInSheet]),
- * the report of messages with its [reportComment], "About this ad" of a sponsored message, the confirmation before
- * messages are deleted, and why video messages need the camera ([cameraRationale]).
+ * What shows over the conversation: a message's actions where they are not in the floating menu, over the list of
+ * [lift], which keeps the message in view above them ([KeepMessageAbove]; null where the menu has them), the report of
+ * messages with its [reportComment], "About this ad" of a sponsored message, the confirmation before messages are
+ * deleted, and why video messages need the camera ([cameraRationale]).
  */
 @Composable
 internal fun ChatSheets(
@@ -62,9 +63,13 @@ internal fun ChatSheets(
     onEvent: (ChatEvent) -> Unit,
     reportComment: TextFieldState,
     cameraRationale: CameraRationale?,
-    actionsInSheet: Boolean,
+    lift: MessageLiftState?,
 ) {
-    if (actionsInSheet) state.messageActions?.let { MessageActionsBottomSheet(it, onEvent) }
+    if (lift != null) {
+        state.messageActions?.let {
+            MessageActionsBottomSheet(it, onEvent, lift, (state.content as? ChatContent.Content)?.items)
+        }
+    }
     state.report?.let { ReportMessagesSheet(it, reportComment, onEvent) }
     state.sponsoredSheet?.let { SponsoredMessageSheet(it, onEvent) }
     state.deleteDialog?.let { dialog ->
