@@ -17,9 +17,8 @@ import dev.kyralabs.pingogram.feature.settings.ui.SwitchItem
 import dev.kyralabs.pingogram.feature.settings.ui.chatlist.shortLabelRes
 
 /**
- * "Messages": the row of Double-tap to react ([pages]), where a message's actions open ([MessageMenuItem],
- * `REQUIREMENTS.md` FR-C6), the row of Snippets, which Enter sends on a keyboard and on the screen keyboard, whether
- * messages go without sound unless chosen (`REQUIREMENTS.md` FR-X11), whether a bot
+ * "Messages": the rows of Double-tap to react and of Snippets ([pages]), which Enter sends on a keyboard and on
+ * the screen keyboard, whether messages go without sound unless chosen (`REQUIREMENTS.md` FR-X11), whether a bot
  * command asks before it goes (FR-X12), whether bots' Mini Apps open (FR-X30, off by default), whether the message
  * box's menu offers Undo and Redo (FR-X13), and whether messages can be listened to (FR-X26).
  */
@@ -39,7 +38,6 @@ internal fun MessagesGroup(
                 pages.onOpenQuickReaction,
             )
         }
-        item { shapes -> MessageMenuItem(state.messageMenu, shapes, onEvent) }
         item { shapes ->
             PageRow(R.string.settings_snippets, R.string.settings_snippets_summary, shapes, pages.onOpenSnippets)
         }
