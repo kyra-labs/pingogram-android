@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.settings.ui.chats
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
 import dev.kyralabs.pingogram.core.domain.model.SendKeys
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.repository.ChatListSettings
@@ -21,8 +22,9 @@ import org.robolectric.annotation.Config
 
 /**
  * The Chats page (owner decision 2026-11-19): its defaults, the settings changed (raise to listen off, so "Pause when
- * lowered" is gone; send silently by default and confirm bot commands on and undo and redo off, FR-X11 to FR-X13,
- * light and dark), loading, 200% font scale, and the audit's variants (`docs/DESIGN_SYSTEM.md` §12).
+ * lowered" is gone; send silently by default and confirm bot commands on and undo and redo off, FR-X11 to FR-X13, a
+ * message's menu from the bottom, FR-C6, light and dark), loading, 200% font scale, and the audit's variants
+ * (`docs/DESIGN_SYSTEM.md` §12).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -47,7 +49,7 @@ class ChatsPageScreenshotTest {
 
     /** The whole page, down to the Chat list group, with "Drafts shortcut" off (`REQUIREMENTS.md` FR-X16). */
     @Test
-    @Config(qualifiers = "w411dp-h2400dp-xxhdpi")
+    @Config(qualifiers = "w411dp-h2700dp-xxhdpi")
     fun draftsButtonOffLight() =
         capture(
             "draftsButtonOffLight",
@@ -57,7 +59,7 @@ class ChatsPageScreenshotTest {
 
     /** The whole page, down to the Chat list group, with "Unanswered shortcut" off and its days dimmed (FR-X22). */
     @Test
-    @Config(qualifiers = "w411dp-h2400dp-xxhdpi")
+    @Config(qualifiers = "w411dp-h2700dp-xxhdpi")
     fun unansweredOffLight() =
         capture(
             "unansweredOffLight",
@@ -67,12 +69,12 @@ class ChatsPageScreenshotTest {
 
     /** The whole page, down to the Chat list group, with "Compact chat list" on (`REQUIREMENTS.md` FR-X19). */
     @Test
-    @Config(qualifiers = "w411dp-h2400dp-xxhdpi")
+    @Config(qualifiers = "w411dp-h2700dp-xxhdpi")
     fun compactOnLight() = capture("compactOnLight", ThemeMode.Light, defaults.copy(compactChatList = true))
 
     /** The whole page, down to the Chat list group, with "Notes and names on this phone" off (FR-X20). */
     @Test
-    @Config(qualifiers = "w411dp-h2400dp-xxhdpi")
+    @Config(qualifiers = "w411dp-h2700dp-xxhdpi")
     fun notesAndNamesOffLight() =
         capture("notesAndNamesOffLight", ThemeMode.Light, defaults.copy(notesAndNames = false))
 
@@ -106,6 +108,7 @@ class ChatsPageScreenshotTest {
             sendsSilently = true,
             confirmsBotCommands = true,
             showsUndoRedo = false,
+            messageMenu = MessageMenuStyle.FromBottom,
         )
 
     private fun captureAudit(variant: ScreenshotVariant) =

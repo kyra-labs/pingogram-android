@@ -811,7 +811,6 @@
     <string name="settings_chat_folders_new">Carpeta nueva</string>
     <string name="settings_chat_folders_none">Aún no hay carpetas. Crea una o añade una que sugiera Telegram.</string>
     <string name="settings_chat_folders_section_recommended">Carpetas sugeridas</string>
-    <string name="settings_chat_folders_section_tabs">Pestañas de carpetas</string>
     <string name="settings_chat_folders_add">Añadir</string>
     <string name="settings_chat_folders_add_named">Añadir %1$s</string>
     <string name="settings_chat_folders_adding">Añadiendo %1$s</string>
@@ -1217,7 +1216,6 @@
     <string name="settings_chat_type_icons">Iconos de tipo de chat</string>
     <string name="settings_chat_type_icons_summary">Muestra un símbolo antes de los nombres de grupos y canales</string>
     <string name="settings_folder_tabs">Pestañas de carpetas</string>
-    <string name="settings_folder_tabs_summary">Qué muestra cada pestaña de carpeta. Con solo iconos, la carpeta abierta sigue mostrando su nombre.</string>
     <string name="settings_folder_tabs_text">Nombres</string>
     <string name="settings_folder_tabs_icon_and_text">Iconos y nombres</string>
     <string name="settings_folder_tabs_icon">Iconos</string>

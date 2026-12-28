@@ -50,10 +50,26 @@ sealed interface ScheduledEvent {
         val url: String,
     ) : ScheduledEvent
 
+    /** A part of a message's text goes to the clipboard, by [effect]. */
+    sealed interface CopyPart : ScheduledEvent {
+        val effect: ScheduledEffect
+    }
+
     /** "Copy link" in "Open this link?" or in a link's menu: [url] goes to the clipboard. */
     data class CopyUrl(
         val url: String,
-    ) : ScheduledEvent
+    ) : CopyPart {
+        override val effect get() = ScheduledEffect.CopyLink(url)
+    }
+
+    /** Copies [code], a code block that was held, or a screen reader's "Copy code". */
+    data class CopyCode(
+        val code: String,
+    ) : CopyPart {
+        override val effect get() = ScheduledEffect.CopyCode(code)
+
+        override fun toString() = "CopyCode(…)"
+    }
 }
 
 /** One-off effects of [ScheduledMessagesViewModel], handled by the screen once each. */
@@ -96,4 +112,11 @@ sealed interface ScheduledEffect {
     data class CopyLink(
         val link: String,
     ) : ScheduledEffect
+
+    /** Put [code], a code block of a message, on the clipboard, as the conversation does. */
+    data class CopyCode(
+        val code: String,
+    ) : ScheduledEffect {
+        override fun toString() = "CopyCode(…)"
+    }
 }

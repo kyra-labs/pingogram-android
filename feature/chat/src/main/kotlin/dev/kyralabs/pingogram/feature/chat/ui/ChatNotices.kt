@@ -83,6 +83,10 @@ internal fun Context.selectionNotice(
             copiedNotice(resources)
         }
 
+        SelectionEffect.LimitReached -> {
+            resources.getQuantityString(R.plurals.selection_limit, MAX_SELECTED, MAX_SELECTED)
+        }
+
         SelectionEffect.Reported -> {
             resources.getString(R.string.report_sent)
         }

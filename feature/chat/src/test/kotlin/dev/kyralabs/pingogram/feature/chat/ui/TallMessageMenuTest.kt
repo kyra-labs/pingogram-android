@@ -17,6 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.math.abs
+import kotlin.math.sign
 
 /**
  * The menu of a message three screens tall (`docs/DESIGN_SYSTEM.md` §6 "Message actions"), held near its start, its
@@ -48,10 +49,10 @@ class TallMessageMenuTest(
         val shown = Span(maxOf(list.top, robot.rowTop().toInt()), minOf(list.bottom, robot.rowBottom().toInt()))
         val before = robot.image()
 
-        robot.hold(at)
+        val pressed = robot.hold(at)
         val opening = robot.frames()
         val moved = opening.last().text!! - opening.first().text!!
-        val pressed = robot.lineAt(at + moved)
+        val line = robot.lineAt(at + moved)
         val room = Span(MARGIN, bounds(MESSAGE_ACTIONS_TAG).top.toInt() - MARGIN)
         val message = Span((robot.rowTop() + moved).toInt(), (robot.rowBottom() + moved).toInt())
         val inRoom = Span(maxOf(message.top, room.top), minOf(message.bottom, room.bottom))
@@ -59,18 +60,18 @@ class TallMessageMenuTest(
         robot.tapBeside()
         val closing = robot.frames()
 
-        assertTrue("The first frame is the original", opening.first().image.sameAs(before))
+        assertTrue("The first frame is the pressed original", opening.first().image.sameAs(pressed))
         val copies = closing.filter { it.text != null }
         assertTrue("The last frame is the original", copies.last().image.sameAs(before))
         assertTrue("And so it is without the copy", closing.last().run { text == null && image.sameAs(before) })
 
         // The pressed line stays, or goes just as far as it takes to show all of it.
-        assertTrue("$pressed in $room", pressed.top >= room.top && pressed.bottom <= room.bottom)
+        assertTrue("$line in $room", line.top >= room.top && line.bottom <= room.bottom)
         if (at.toInt() in room.top + LINE..room.bottom - LINE) {
             val places = (opening + copies).map { it.text }.toSet()
             assertEquals("The text stays", setOf(opening.first().text), places)
         } else {
-            assertTrue("$moved, up to ${room.bottom}", moved < 0 && room.bottom - pressed.bottom <= LINE)
+            assertTrue("$moved, up to ${room.bottom}", moved < 0 && room.bottom - line.bottom <= LINE)
         }
 
         // What shows of the copy, by the color of its bubble in a column beside its text: in its room, all of the color
@@ -81,16 +82,21 @@ class TallMessageMenuTest(
                 inRoom.bottom - if (message.bottom > room.bottom) SOFT_EDGE else 0,
             )
         val middle = (inRoom.top + inRoom.bottom) / 2
-        assertEdges("Opening", opening.map { it.run(beside, middle) }, from = shown, to = solid)
+        // Meanwhile the press fades, which can move the place an edge is read at by a pixel.
+        assertEdges("Opening", opening.map { it.run(beside, middle) }, from = shown, to = solid, wobble = 1)
         assertEdges("Closing", copies.map { it.run(beside, middle) }, from = solid, to = shown)
     }
 
-    /** That [edges] go [from] one place [to] the other without turning back, but for a spring's small overshoot. */
+    /**
+     * That [edges] go [from] one place [to] the other without turning back, by more than [wobble], but for a spring's
+     * small overshoot.
+     */
     private fun assertEdges(
         name: String,
         edges: List<Span>,
         from: Span,
         to: Span,
+        wobble: Int = 0,
     ) {
         assertEnds("$name from", from, edges.first())
         assertEnds("$name to", to, edges.last())
@@ -100,7 +106,8 @@ class TallMessageMenuTest(
             val most = maxOf(side(from), side(to)) + CORNER
             assertTrue("$name, $least to $most: $way", way.all { it in least..most })
             val there = way.takeWhile { abs(it - side(to)) > CORNER }
-            val turnsBack = there.zipWithNext().any { (one, next) -> (next - one) * (side(to) - side(from)) < 0 }
+            val toward = (side(to) - side(from)).sign
+            val turnsBack = there.zipWithNext().any { (one, next) -> (next - one) * toward < -wobble }
             assertFalse("$name, back: $way", turnsBack)
         }
     }

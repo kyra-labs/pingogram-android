@@ -564,6 +564,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - Blur (reactions sheet, media viewer) via `RenderEffect` on API 31+, tonal scrim below. A blur is drawn again
   whenever what it covers changes: endless animations under one hold still while it shows (`LocalAnimationsPaused`,
   `core:ui`; the conversation behind the floating message menu), stickers and custom emoji on their frame.
+  And whenever its radius does, in new textures as it grows: a blur fades in by its opacity, over the sharp content, at
+  one radius, recording what it covers once (`feature:chat`'s `blurBehindMenu`).
 - Nothing fades in at a start, where nothing was on screen before to fade from: the floating navigation bar, its New
   chat button and the selected tab's icon are in place in the shell's first frame with a tab. Their fades drew three
   offscreen layers (`flush layers`) in every start (`PingogramNavigationBarTest`).
@@ -742,8 +744,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   `ConversationScrollBenchmark`, `OpenChatBenchmark`, `CloseChatBenchmark`, `SendMessageBenchmark`,
   `OpenMediaBenchmark`, `CatchUpBenchmark`, `BookmarksScrollBenchmark`, `CallsAndStoriesBenchmark`,
   `ChatListIdleMemoryBenchmark`, `VideoStickerBenchmark` (frame timing with two video stickers playing, no budget;
-  needs two video stickers as the latest messages in Saved Messages), `MessageMenuScrollBenchmark` (below, no budget);
-  generates Baseline Profiles.
+  needs two video stickers as the latest messages in Saved Messages), `MessageMenuScrollBenchmark` and
+  `MessageMenuOpenBenchmark` (below, no budget); generates Baseline Profiles.
   It drives `:app`'s `foss` flavor in two build types the Baseline Profile plugin adds:
   `benchmarkRelease` (R8 like `release`) for benchmarks and `nonMinifiedRelease` for profile
   generation. Both are non-debuggable and profileable, and are signed with the debug key, so they
@@ -832,6 +834,13 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   it at the end. Read it against `ConversationScrollBenchmark`, the same list with no blur; no budget yet. Run it as
   `SendMessageBenchmark` above, with
   `-Pandroid.testInstrumentationRunnerArguments.class=dev.kyralabs.pingogram.benchmark.MessageMenuScrollBenchmark`.
+- `MessageMenuOpenBenchmark` opens and closes the menu of one message, 10 times per compilation mode: the async section
+  `openMessageMenu`, from the tap's release (`feature:chat`'s `bubbleTaps`, so with the wait for a second tap where a
+  double tap does something) to the first frame that shows anything of the menu (`MenuMotion.open`), and the
+  frames both ways. It sends and changes nothing: send the text "Message menu benchmark" to Saved Messages once
+  yourself, and keep it on the first screen. No budget yet. Compare runs with the same double-tap setting. Run it as
+  `SendMessageBenchmark` above, with
+  `-Pandroid.testInstrumentationRunnerArguments.class=dev.kyralabs.pingogram.benchmark.MessageMenuOpenBenchmark`.
 - The photo editor (`docs/adr/0054-photo-editor.md` §6) is measured on a 50-megapixel photo of our own, which
   `tools/benchmark/photo_editor.py` draws (8160 × 6120, about 12 MB), puts on the phone and removes again, also when a
   run fails or is stopped with Ctrl+C. In PowerShell, from the repository, with the phone unlocked:

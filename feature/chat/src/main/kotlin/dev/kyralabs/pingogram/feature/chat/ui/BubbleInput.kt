@@ -4,11 +4,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Immutable
 
 /**
- * A bubble's input in a list: its row's focus, which it shows ([focus]), and the message's actions, which its taps open
- * ([opener]). The copy the menu lifts has none.
+ * What a bubble shows of its input, and what its taps open: in a list its row's focus ([focus]) and the message's
+ * actions ([opener]); in the copy the menu lifts only the press that opened it ([press]), as nothing there acts.
  */
 @Immutable
 internal class BubbleInput(
-    val focus: MutableInteractionSource,
-    val opener: ActionsOpener,
+    val press: BubblePress?,
+    val focus: MutableInteractionSource? = null,
+    val opener: ActionsOpener? = null,
 )
