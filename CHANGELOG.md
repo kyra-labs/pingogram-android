@@ -11,6 +11,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Added
 
+- The attach menu has a Video option next to Camera: it opens the camera app to record a video, which joins the
+  preview before it is sent like any other.
 - A preview of the first link you write now shows above the message field while you type. Its close
   button sends the message without the preview.
 - In groups with slow mode, the send button now counts down the time until you can write again, and a tap on it

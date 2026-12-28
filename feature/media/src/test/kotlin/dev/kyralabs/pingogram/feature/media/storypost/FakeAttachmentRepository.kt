@@ -80,6 +80,11 @@ internal class FakeAttachmentRepository : AttachmentRepository {
 
     override suspend fun newCameraFile(): Outcome<String> = cameraFile
 
+    override suspend fun newCameraVideoFile(): Outcome<String> = cameraFile
+
+    override suspend fun prepareCameraVideo(path: String): Outcome<Attachment> =
+        Outcome.Failure(DomainError.FileUnavailable)
+
     override suspend fun prepareCameraPhoto(path: String): Outcome<Attachment> = onPrepareCameraPhoto(path)
 
     override fun discardCameraFile(path: String) {

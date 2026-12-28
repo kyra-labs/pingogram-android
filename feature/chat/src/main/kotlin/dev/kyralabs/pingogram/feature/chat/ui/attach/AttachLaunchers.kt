@@ -82,7 +82,12 @@ internal class AttachLaunchers(
                 launching { contact.launch(Unit) }
             }
 
-            AttachOption.Camera, AttachOption.Location, AttachOption.Poll, AttachOption.Checklist -> {
+            AttachOption.Camera,
+            AttachOption.Video,
+            AttachOption.Location,
+            AttachOption.Poll,
+            AttachOption.Checklist,
+            -> {
                 false
             }
         }
@@ -105,6 +110,9 @@ internal class AttachLaunchers(
      * where it is not granted; `ChatEvent.PhotoTaken` says what came of it, and a snackbar why no camera app opened.
      */
     fun takePhoto(path: String) = photo.take(path)
+
+    /** Like [takePhoto], to record a video into the camera file at [path]. */
+    fun recordVideo(path: String) = photo.record(path)
 
     private inline fun launching(launch: () -> Unit): Boolean =
         try {
@@ -209,6 +217,10 @@ internal fun rememberAttachInputs(
                 when (option) {
                     AttachOption.Camera -> {
                         currentOnEvent(ChatEvent.TakePhoto)
+                    }
+
+                    AttachOption.Video -> {
+                        currentOnEvent(ChatEvent.RecordVideo)
                     }
 
                     AttachOption.Poll -> {

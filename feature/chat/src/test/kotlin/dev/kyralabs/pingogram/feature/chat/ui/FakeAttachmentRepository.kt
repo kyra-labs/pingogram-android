@@ -35,6 +35,9 @@ class FakeAttachmentRepository : AttachmentRepository {
     /** The path of every [prepareCameraPhoto] call. */
     val preparedCameraPhotos = mutableListOf<String>()
 
+    /** The path of every [prepareCameraVideo] call. */
+    val preparedCameraVideos = mutableListOf<String>()
+
     var onPrepareCameraPhoto: suspend (String) -> Outcome<Attachment> = { Outcome.Success(photo("camera")) }
 
     /** The paths of the copies that are gone, for [missing]. */
@@ -150,6 +153,13 @@ class FakeAttachmentRepository : AttachmentRepository {
         }?.let { Outcome.Success(it) } ?: Outcome.Failure(DomainError.FileUnavailable)
 
     override suspend fun newCameraFile(): Outcome<String> = cameraFile
+
+    override suspend fun newCameraVideoFile(): Outcome<String> = cameraFile
+
+    override suspend fun prepareCameraVideo(path: String): Outcome<Attachment> {
+        preparedCameraVideos += path
+        return Outcome.Success(Attachment.Video("/uploads/camera.mp4", 1L, 1, 1, 1, null))
+    }
 
     override suspend fun prepareCameraPhoto(path: String): Outcome<Attachment> {
         preparedCameraPhotos += path

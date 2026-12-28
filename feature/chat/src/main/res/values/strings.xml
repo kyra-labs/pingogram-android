@@ -406,6 +406,7 @@
     <string name="attach">Attach</string>
     <string name="attach_gallery">Gallery</string>
     <string name="attach_camera">Camera</string>
+    <string name="attach_video">Video</string>
     <string name="attach_file">File</string>
     <string name="attach_location">Location</string>
     <string name="attach_contact">Contact</string>

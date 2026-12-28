@@ -289,6 +289,7 @@
     <string name="attach">Anexar</string>
     <string name="attach_gallery">Galeria</string>
     <string name="attach_camera">Câmera</string>
+    <string name="attach_video">Vídeo</string>
     <string name="attach_file">Arquivo</string>
     <string name="attach_location">Localização</string>
     <string name="attach_contact">Contato</string>

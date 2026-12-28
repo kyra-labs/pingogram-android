@@ -221,6 +221,7 @@ internal val AttachOption.label: Int
         when (this) {
             AttachOption.Gallery -> R.string.attach_gallery
             AttachOption.Camera -> R.string.attach_camera
+            AttachOption.Video -> R.string.attach_video
             AttachOption.File -> R.string.attach_file
             AttachOption.Location -> R.string.attach_location
             AttachOption.Contact -> R.string.attach_contact
@@ -233,6 +234,7 @@ private val AttachOption.icon: Int
         when (this) {
             AttachOption.Gallery -> UiR.drawable.ic_photo_library_filled
             AttachOption.Camera -> UiR.drawable.ic_photo_camera_filled
+            AttachOption.Video -> UiR.drawable.ic_videocam_filled
             AttachOption.File -> UiR.drawable.ic_description_filled
             AttachOption.Location -> UiR.drawable.ic_location_on_filled
             AttachOption.Contact -> UiR.drawable.ic_person_filled

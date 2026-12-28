@@ -230,7 +230,10 @@ sealed interface ChatEvent {
     /** "Camera" in the attach menu: a file for the photo is made, then the camera app opens. */
     data object TakePhoto : ChatEvent
 
-    /** The camera app returned, with a photo if [taken]: it joins the preview. */
+    /** "Video" in the attach menu: a file for the video is made, then the camera app opens. */
+    data object RecordVideo : ChatEvent
+
+    /** The camera app returned, with a photo or video if [taken]: it joins the preview. */
     data class PhotoTaken(
         val taken: Boolean,
     ) : ChatEvent

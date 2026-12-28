@@ -67,6 +67,8 @@ internal class ChatAttachEvents(
 
             ChatEvent.TakePhoto -> attachments.takePhoto()
 
+            ChatEvent.RecordVideo -> attachments.recordVideo()
+
             is ChatEvent.PhotoTaken -> attachments.photoTaken(event.taken)
 
             is ChatEvent.AttachContact -> attachments.sendContact(event.uri)

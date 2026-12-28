@@ -202,3 +202,6 @@ internal const val KEY_PREVIEW_UNAPPLIED = "chat.attachUnapplied"
 
 /** The file the camera app was asked to write a photo into, while it is open; for process death. */
 internal const val KEY_CAMERA_FILE = "chat.cameraFile"
+
+/** Whether the camera file is for a video rather than a photo, while the camera app is open; for process death. */
+internal const val KEY_CAMERA_VIDEO = "chat.cameraVideo"
