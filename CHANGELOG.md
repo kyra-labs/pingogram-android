@@ -52,6 +52,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- Swiping back from a conversation now rounds the corners of the shrinking screen.
 - The privacy screen now also hides contacts, places, file names, song titles, voice transcripts, round videos and
   giveaway names. Voice messages and songs can still be played and paused while their words are hidden.
 - The privacy screen also hides a message's words in the pinned message bar, above the message field while you reply
