@@ -172,6 +172,24 @@ class FolderTabsSampleTest {
     }
 
     @Test
+    fun `while power saving holds stickers still a change is there at once`() {
+        val before = initial.copy(still = true)
+        setSample()
+        show(before)
+        val next = before.copy(atBottom = true, style = FolderTabStyle.IconAndText)
+        val new = direct(next)
+        direct(before)
+        composeRule.mainClock.autoAdvance = false
+
+        change { state = next }
+        // One frame recomposes, the next applies the snap: a spring has not moved anything by then.
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+
+        assertSame(new, picture())
+    }
+
+    @Test
     fun `nothing recomposes while the drawing moves`() {
         setSample()
         val counter = RecompositionCounter()

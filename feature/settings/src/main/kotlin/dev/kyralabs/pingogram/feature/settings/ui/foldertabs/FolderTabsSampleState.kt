@@ -13,9 +13,10 @@ data class SampleFolder(
 )
 
 /**
- * What [FolderTabsSample] draws: what each tab shows ([style]), whether "Edit folders" ends the bar
- * ([editButton]), whether the bar sits above the navigation bar ([atBottom]), whether the tabs carry counts
- * ([counters]), and the user's first [folders]; without any, bars stand in for two.
+ * What [FolderTabsSample] draws: what each tab shows ([style]), whether "Edit folders" ends the bar ([editButton]),
+ * whether the bar sits above the navigation bar ([atBottom]), whether the tabs carry counts ([counters]), and the
+ * user's first [folders]; without any, bars stand in for two. While [still] (power saving holds stickers still) a
+ * change shows at once.
  */
 @Immutable
 data class FolderTabsSampleState(
@@ -24,6 +25,7 @@ data class FolderTabsSampleState(
     val atBottom: Boolean = false,
     val counters: Boolean = true,
     val folders: ImmutableList<SampleFolder> = persistentListOf(),
+    val still: Boolean = false,
 ) {
     val showsNames: Boolean get() = style != FolderTabStyle.Icon
     val showsIcons: Boolean get() = style != FolderTabStyle.Text

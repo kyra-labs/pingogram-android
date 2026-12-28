@@ -10,6 +10,7 @@ import dev.kyralabs.pingogram.core.domain.repository.ChatListSettings
 import dev.kyralabs.pingogram.core.domain.repository.ChatListSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.FolderTabStyle
+import dev.kyralabs.pingogram.core.domain.repository.PowerSavingPolicy
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -28,10 +29,14 @@ import javax.inject.Inject
 sealed interface FolderTabsUiState {
     data object Loading : FolderTabsUiState
 
-    /** The folder tabs' [settings], and the user's first [folders], which the drawing names; empty without folders. */
+    /**
+     * The folder tabs' [settings], the user's first [folders], which the drawing names (empty without folders), and
+     * whether the drawing holds still as stickers do while power saving ([stillDrawing]).
+     */
     data class Content(
         val settings: ChatListSettings,
         val folders: ImmutableList<SampleFolder> = persistentListOf(),
+        val stillDrawing: Boolean = false,
     ) : FolderTabsUiState {
         /** What the drawing shows of [settings]. */
         val sample: FolderTabsSampleState
@@ -42,6 +47,7 @@ sealed interface FolderTabsUiState {
                     atBottom = settings.folderTabsAtBottom,
                     counters = settings.showFolderTabCounters,
                     folders = folders,
+                    still = stillDrawing,
                 )
     }
 }
@@ -93,11 +99,16 @@ class FolderTabsViewModel
     constructor(
         private val chatListSettingsRepository: ChatListSettingsRepository,
         chatRepository: ChatRepository,
+        powerSaving: PowerSavingPolicy,
     ) : ViewModel() {
         val uiState: StateFlow<FolderTabsUiState> =
-            combine(chatListSettingsRepository.settings, chatRepository.folders) { settings, folders ->
+            combine(
+                chatListSettingsRepository.settings,
+                chatRepository.folders,
+                powerSaving.inEffect,
+            ) { settings, folders, saving ->
                 val drawn = folders.take(SAMPLE_FOLDERS).map { SampleFolder(it.title.text, it.iconName) }
-                FolderTabsUiState.Content(settings, drawn.toImmutableList())
+                FolderTabsUiState.Content(settings, drawn.toImmutableList(), saving.stillStickers)
             }.stateIn(viewModelScope, SharingStarted.Eagerly, FolderTabsUiState.Loading)
 
         private val effectChannel = Channel<FolderTabsEffect>(Channel.BUFFERED)

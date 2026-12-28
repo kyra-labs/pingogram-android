@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.settings.ui.foldertabs
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import dev.kyralabs.pingogram.core.domain.repository.FolderTabStyle
@@ -33,8 +35,9 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * A small drawn chat list that follows the folder tabs' settings (owner decision 2026-12-28; `docs/DESIGN_SYSTEM.md`
  * §13.10): the tab bar with "All chats" and the user's first folders, two chats and the navigation bar. A change moves
  * and fades once from the old state to the new one, on the motion scheme's spatial and effects springs, at once with
- * reduced motion; everything is read in the draw phase, so nothing recomposes while it moves and it rests after.
- * Decorative: it has no semantics, and its texts keep their size at every font scale.
+ * reduced motion and while power saving holds stickers still; everything is read in the draw phase, so nothing
+ * recomposes while it moves and it rests after.
+ * Decorative: screen readers skip it, and its texts keep their size at every font scale.
  */
 @Composable
 internal fun FolderTabsSample(
@@ -44,11 +47,11 @@ internal fun FolderTabsSample(
     val look = sampleLook(state.folders)
     val motion =
         SampleMotion(
-            names = part(state.showsNames),
-            icons = part(state.showsIcons),
-            counters = part(state.counters),
-            edit = part(state.editButton),
-            bottom = part(state.atBottom),
+            names = part(state.showsNames, state.still),
+            icons = part(state.showsIcons, state.still),
+            counters = part(state.counters, state.still),
+            edit = part(state.editButton, state.still),
+            bottom = part(state.atBottom, state.still),
         )
     val sizes = MaterialTheme.sizes
     Spacer(
@@ -57,7 +60,8 @@ internal fun FolderTabsSample(
             .height(MaterialTheme.spacing.small * SAMPLE_GAPS + (sizes.avatarExtraSmall + sizes.avatarSmall) * 2)
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surface)
-            .drawBehind { drawSample(look, motion) },
+            .drawBehind { drawSample(look, motion) }
+            .clearAndSetSemantics {},
     )
 }
 
@@ -81,12 +85,17 @@ internal class SampleMotion(
 )
 
 @Composable
-private fun part(shown: Boolean): SamplePart {
+private fun part(
+    shown: Boolean,
+    still: Boolean,
+): SamplePart {
     val motion = MaterialTheme.motionScheme
     val target = if (shown) 1f else 0f
+    val room = if (still) snap() else snapWhenReducedMotion(motion.defaultSpatialSpec<Float>())
+    val alpha = if (still) snap() else snapWhenReducedMotion(motion.defaultEffectsSpec<Float>())
     return SamplePart(
-        animateFloatAsState(target, snapWhenReducedMotion(motion.defaultSpatialSpec()), label = "sampleRoom"),
-        animateFloatAsState(target, snapWhenReducedMotion(motion.defaultEffectsSpec()), label = "sampleAlpha"),
+        animateFloatAsState(target, room, label = "sampleRoom"),
+        animateFloatAsState(target, alpha, label = "sampleAlpha"),
     )
 }
 
