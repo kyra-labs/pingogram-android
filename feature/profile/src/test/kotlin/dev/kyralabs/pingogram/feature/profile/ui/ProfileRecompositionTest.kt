@@ -142,6 +142,7 @@ class ProfileRecompositionTest {
         const val RARE = 4
 
         /** The top bar's title, whose two rows compose as it collapses: the collapsed one's emoji status too. */
-        val BAR_PARTS = setOf("ProfileTitle", "ProfileAvatar", "ProfileSubtitle", "ProfileLabel", "EmojiStatus")
+        val BAR_PARTS =
+            setOf("ExpandedTitle", "ProfileAvatar", "ProfileName", "ProfileSubtitle", "ProfileLabel", "EmojiStatus")
     }
 }

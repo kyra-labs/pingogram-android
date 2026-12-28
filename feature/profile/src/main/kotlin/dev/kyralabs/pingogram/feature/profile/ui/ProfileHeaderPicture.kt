@@ -5,6 +5,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.MaterialTheme
@@ -105,26 +106,25 @@ private fun PhotoSizes(
     photo: ProfilePhoto,
     fade: PictureFade,
 ) {
-    val size = MaterialTheme.sizes.avatarProfile
-    val sizePx = with(LocalDensity.current) { size.roundToPx() }
-    FadingImage(
+    val sizePx = with(LocalDensity.current) { MaterialTheme.sizes.avatarProfile.roundToPx() }
+    MovingImage(
         fileId = photo.small.id,
         sizePx = sizePx,
         fade = fade.small,
         modifier =
             Modifier
-                .size(size)
+                .fillMaxSize()
                 .mediaOriginPicture(placeholder = true, picture = fade.smallShown)
                 .graphicsLayer { alpha = fade.smallAlpha },
         shown = fade.smallShown,
     )
-    FadingImage(
+    MovingImage(
         fileId = photo.big.id,
         sizePx = sizePx,
         fade = fade.big,
         modifier =
             Modifier
-                .size(size)
+                .fillMaxSize()
                 .mediaOriginPicture(picture = fade.bigShown)
                 .graphicsLayer { alpha = fade.big.value },
         shown = fade.bigShown,

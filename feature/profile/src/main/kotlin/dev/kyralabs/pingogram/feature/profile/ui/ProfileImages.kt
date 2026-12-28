@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.profile.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,7 +18,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import coil3.BitmapImage
 import coil3.compose.AsyncImage
+import coil3.compose.AsyncImagePainter
 import coil3.compose.LocalPlatformContext
+import coil3.compose.rememberAsyncImagePainter
 import coil3.decode.DataSource
 import coil3.request.ImageRequest
 import dev.kyralabs.pingogram.core.domain.model.Photo
@@ -81,34 +84,70 @@ internal fun FadingImage(
     colorFilter: ColorFilter? = null,
     shown: ShownPicture? = null,
 ) {
-    val context = LocalPlatformContext.current
-    val request =
-        remember(context, fileId, sizePx) {
-            ImageRequest
-                .Builder(context)
-                .data(TdlibFileImage(fileId))
-                .size(sizePx.coerceAtLeast(1))
-                .build()
-        }
-    val scope = rememberCoroutineScope()
-    val fadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     AsyncImage(
-        model = request,
+        model = rememberSquareRequest(fileId, sizePx),
         contentDescription = null,
         modifier = modifier,
         contentScale = ContentScale.Crop,
         colorFilter = colorFilter,
-        onSuccess = { state ->
-            shown?.bitmap = (state.result.image as? BitmapImage)?.bitmap?.asImageBitmap()
-            // Coil's own crossfade is a tween (DESIGN_SYSTEM.md §5), so the fade is ours.
-            val loaded = state.result.dataSource
-            if (loaded == DataSource.DISK || loaded == DataSource.NETWORK) {
-                scope.launch { fade.animateTo(1f, fadeIn) }
-            } else {
-                scope.launch(start = CoroutineStart.UNDISPATCHED) { fade.snapTo(1f) }
-            }
-        },
+        onSuccess = rememberFadeIn(fade, shown),
     )
+}
+
+/**
+ * [FadingImage] for a picture that moves to another place in the composition (`movableContentOf`): an `AsyncImage`
+ * leaves the layout for that, and would then be empty until it has asked for its image again.
+ */
+@Composable
+internal fun MovingImage(
+    fileId: Int,
+    sizePx: Int,
+    fade: Animatable<Float, AnimationVector1D>,
+    shown: ShownPicture,
+    modifier: Modifier = Modifier,
+) {
+    val painter =
+        rememberAsyncImagePainter(
+            model = rememberSquareRequest(fileId, sizePx),
+            onSuccess = rememberFadeIn(fade, shown),
+            contentScale = ContentScale.Crop,
+        )
+    Image(painter, contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop)
+}
+
+@Composable
+private fun rememberSquareRequest(
+    fileId: Int,
+    sizePx: Int,
+): ImageRequest {
+    val context = LocalPlatformContext.current
+    return remember(context, fileId, sizePx) {
+        ImageRequest
+            .Builder(context)
+            .data(TdlibFileImage(fileId))
+            .size(sizePx.coerceAtLeast(1))
+            .build()
+    }
+}
+
+/** Fades a loaded image in with [fade] and keeps its decoded copy in [shown]. */
+@Composable
+private fun rememberFadeIn(
+    fade: Animatable<Float, AnimationVector1D>,
+    shown: ShownPicture?,
+): (AsyncImagePainter.State.Success) -> Unit {
+    val scope = rememberCoroutineScope()
+    val fadeIn = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    return { state ->
+        shown?.bitmap = (state.result.image as? BitmapImage)?.bitmap?.asImageBitmap()
+        // Coil's own crossfade is a tween (DESIGN_SYSTEM.md §5), so the fade is ours.
+        val loaded = state.result.dataSource
+        if (loaded == DataSource.DISK || loaded == DataSource.NETWORK) {
+            scope.launch { fade.animateTo(1f, fadeIn) }
+        } else {
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { fade.snapTo(1f) }
+        }
+    }
 }
 
 /**
