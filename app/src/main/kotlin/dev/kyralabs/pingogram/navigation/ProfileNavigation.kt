@@ -13,6 +13,7 @@ import dev.kyralabs.pingogram.feature.chats.navigation.addMembersScreen
 import dev.kyralabs.pingogram.feature.contacts.navigation.navigateToEditContact
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToMediaViewer
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToNewStoryAlbum
+import dev.kyralabs.pingogram.feature.media.navigation.navigateToProfilePhoto
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToProfileStoryViewer
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToStoryAlbum
 import dev.kyralabs.pingogram.feature.media.profilemusic.ProfileMusicSection
@@ -30,10 +31,11 @@ import dev.kyralabs.pingogram.feature.settings.navigation.navigateToChatWallpape
  * conversation below it when that is the user's chat; otherwise the chat (also a secret chat just started, a group a
  * mention named, a file at its message) opens in the Chats tab's detail pane on expanded and wider windows
  * ([besideList], [navigateToChat]) and is pushed above the profile on others, so back returns to the profile. Another
- * profile and a photo, video or GIF in the media viewer are pushed above it. "Add to contacts" and "Edit contact" push
- * the contact editor (`EditContactRoute`, `feature:contacts`) above it, "Export chat" the export page
- * (`ChatExportRoute`, `feature:chat`), "Wallpaper for this chat" the chat's own wallpaper (`ChatWallpaperRoute`,
- * `feature:settings`). Its Stories tab is `feature:media`'s, a story or an album opening above it.
+ * profile, a photo, video or GIF in the media viewer, and the user's own photos in it, are pushed above it. "Add to
+ * contacts" and "Edit contact" push the contact editor (`EditContactRoute`, `feature:contacts`) above it, "Export
+ * chat" the export page (`ChatExportRoute`, `feature:chat`), "Wallpaper for this chat" the chat's own wallpaper
+ * (`ChatWallpaperRoute`, `feature:settings`). Its Stories tab is `feature:media`'s, a story or an album opening above
+ * it.
  */
 internal fun NavGraphBuilder.profile(
     navController: NavHostController,
@@ -55,6 +57,7 @@ internal fun NavGraphBuilder.profile(
         // Deleting the chat with a deleted account takes the conversation below with it.
         onChatDeleted = { navController.popBackStackToChats() },
         onOpenMiniApp = navController::navigateToMiniApp,
+        onOpenPhoto = navController::navigateToProfilePhoto,
     )
 }
 

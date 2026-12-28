@@ -87,6 +87,8 @@ sealed interface PrivacySecurityPage {
 
     data object LockedChats : PrivacySecurityPage
 
+    data object PrivacyScreen : PrivacySecurityPage
+
     data object DeleteAccount : PrivacySecurityPage
 
     data object LoginEmail : PrivacySecurityPage

@@ -49,7 +49,7 @@ class ChatsPageScreenshotTest {
 
     /** The whole page, down to the Chat list group, with "Drafts shortcut" off (`REQUIREMENTS.md` FR-X16). */
     @Test
-    @Config(qualifiers = "w411dp-h2400dp-xxhdpi")
+    @Config(qualifiers = "w411dp-h2700dp-xxhdpi")
     fun draftsButtonOffLight() =
         capture(
             "draftsButtonOffLight",
@@ -59,7 +59,7 @@ class ChatsPageScreenshotTest {
 
     /** The whole page, down to the Chat list group, with "Unanswered shortcut" off and its days dimmed (FR-X22). */
     @Test
-    @Config(qualifiers = "w411dp-h2400dp-xxhdpi")
+    @Config(qualifiers = "w411dp-h2700dp-xxhdpi")
     fun unansweredOffLight() =
         capture(
             "unansweredOffLight",
@@ -69,12 +69,12 @@ class ChatsPageScreenshotTest {
 
     /** The whole page, down to the Chat list group, with "Compact chat list" on (`REQUIREMENTS.md` FR-X19). */
     @Test
-    @Config(qualifiers = "w411dp-h2400dp-xxhdpi")
+    @Config(qualifiers = "w411dp-h2700dp-xxhdpi")
     fun compactOnLight() = capture("compactOnLight", ThemeMode.Light, defaults.copy(compactChatList = true))
 
     /** The whole page, down to the Chat list group, with "Notes and names on this phone" off (FR-X20). */
     @Test
-    @Config(qualifiers = "w411dp-h2400dp-xxhdpi")
+    @Config(qualifiers = "w411dp-h2700dp-xxhdpi")
     fun notesAndNamesOffLight() =
         capture("notesAndNamesOffLight", ThemeMode.Light, defaults.copy(notesAndNames = false))
 

@@ -1,10 +1,16 @@
 package dev.kyralabs.pingogram.feature.settings.ui.reactions
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kyralabs.pingogram.core.domain.model.DoubleTapAction
 import dev.kyralabs.pingogram.core.domain.model.DoubleTapReactions
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
+import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.settings.ui.COMPACT
 import dev.kyralabs.pingogram.feature.settings.ui.ComponentActivityRegistration
 import dev.kyralabs.pingogram.feature.settings.ui.FONT_SCALE_200
@@ -68,8 +74,37 @@ class QuickReactionScreenshotTest {
     fun medium() = captureAudit(ScreenshotVariant.Medium)
 
     @Test
-    @Config(qualifiers = "w411dp-h2200dp-xxhdpi", fontScale = FONT_SCALE_200)
+    @Config(qualifiers = "w411dp-h2500dp-xxhdpi", fontScale = FONT_SCALE_200)
     fun fontScale200() = capture("fontScale200", ThemeMode.Light)
+
+    /** The first tap on both bubbles, just after "Reply" and "React" were picked. */
+    @Test
+    fun tappedLight() = captureMidway("tappedLight", TAPPED_FRAMES)
+
+    /** The reply strip and the badge on their way. */
+    @Test
+    fun pickedMidwayLight() = captureMidway("pickedMidwayLight", MIDWAY_FRAMES)
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun captureMidway(
+        name: String,
+        frames: Int,
+    ) {
+        var state by mutableStateOf(QuickReactionPreviewStates.content)
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            PingogramTheme(themeMode = ThemeMode.Light, dynamicColor = false) {
+                QuickReactionScreen(state, onEvent = {}, onBack = {})
+            }
+        }
+        composeRule.waitForIdle()
+        state = state.copy(doubleTap = DoubleTapReactions(DoubleTapAction.Reply, DoubleTapAction.React))
+        repeat(frames) {
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.waitForIdle()
+        }
+        captureScreenRoboImage("src/test/snapshots/${javaClass.name}.$name.png")
+    }
 
     private fun capture(
         name: String,
@@ -85,4 +120,6 @@ class QuickReactionScreenshotTest {
         }
 }
 
-private const val TALL = "w411dp-h1200dp-xxhdpi"
+private const val TALL = "w411dp-h1400dp-xxhdpi"
+private const val TAPPED_FRAMES = 8
+private const val MIDWAY_FRAMES = 42

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -48,6 +49,16 @@ internal fun FlightFollowsPage(
             }
         }
     }
+}
+
+/**
+ * Takes away the profile picture that flew in where the viewer has no page for it and says why: the text would stand on
+ * it. A message's media has gone by itself then.
+ */
+@Composable
+internal fun FlightWithoutPage() {
+    val flight = LocalMediaFlight.current ?: return
+    LaunchedEffect(flight) { if (flight.away?.place?.isProfile == true) flight.still = null }
 }
 
 /**

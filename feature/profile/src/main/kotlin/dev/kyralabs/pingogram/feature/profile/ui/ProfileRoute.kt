@@ -43,7 +43,8 @@ import kotlinx.coroutines.launch
  * these, as features do not know each other. [onEditContact], where given, opens the contact editor for the user;
  * [onExportChat], where given, the export page of the private chat (`docs/adr/0021-chat-export.md`); [onChatWallpaper],
  * where given, the private chat's own wallpaper page (owner decision 2026-11-20); [onOpenMiniApp], where given, a bot's
- * Mini App screen ("Open app"), which says Pingogram can't open it without.
+ * Mini App screen ("Open app"), which says Pingogram can't open it without; [onOpenPhoto], where given, one of the
+ * user's photos in full screen.
  * Errors and what was done are snackbars; copied text goes to the clipboard (with a snackbar before Android 13, which
  * confirms copies itself), a phone number to the dialer (`ACTION_DIAL`, no permission), a username's link to the
  * system's share sheet. The dialogs, the note dialog and the report sheet show over the screen while the view model has
@@ -65,6 +66,7 @@ internal fun ProfileRoute(
     profileMusic: ProfileMusicSlot? = null,
     onChatDeleted: (() -> Unit)? = null,
     onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
+    onOpenPhoto: OpenProfilePhoto? = null,
     viewModel: ProfileViewModel = hiltViewModel(),
     notesViewModel: ChatNoteViewModel = hiltViewModel(),
 ) {
@@ -114,6 +116,7 @@ internal fun ProfileRoute(
             stories = stories,
             profileMusic = profileMusic,
             notes = ChatNoteSlot(notes, notesViewModel::onEvent).takeIf { hasLocalNotes(state) },
+            onOpenPhoto = onOpenPhoto,
         )
     }
     ProfileDialogs((state as? ProfileUiState.Content)?.dialog, viewModel::onEvent)

@@ -886,7 +886,6 @@
     <string name="settings_chat_folders_new">مجلد جديد</string>
     <string name="settings_chat_folders_none">لا توجد مجلدات بعد. أنشئ مجلدًا، أو أضف مجلدًا يقترحه Telegram.</string>
     <string name="settings_chat_folders_section_recommended">مجلدات مقترحة</string>
-    <string name="settings_chat_folders_section_tabs">تبويبات المجلدات</string>
     <string name="settings_chat_folders_add">إضافة</string>
     <string name="settings_chat_folders_add_named">إضافة %1$s</string>
     <string name="settings_chat_folders_adding">جارٍ إضافة %1$s</string>
@@ -1313,7 +1312,6 @@
     <string name="settings_chat_type_icons">أيقونات نوع الدردشة</string>
     <string name="settings_chat_type_icons_summary">يعرض رمزًا قبل أسماء المجموعات والقنوات</string>
     <string name="settings_folder_tabs">تبويبات المجلدات</string>
-    <string name="settings_folder_tabs_summary">ما يعرضه كل تبويب مجلد. مع الأيقونات فقط، يظل المجلد المفتوح يعرض اسمه.</string>
     <string name="settings_folder_tabs_text">الأسماء</string>
     <string name="settings_folder_tabs_icon_and_text">الأيقونات والأسماء</string>
     <string name="settings_folder_tabs_icon">الأيقونات</string>
