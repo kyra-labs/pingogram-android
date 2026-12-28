@@ -132,7 +132,7 @@ class MessageActionsMenuTest {
     fun `a long press lifts the message with its reactions and menu`() {
         setScreen()
 
-        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).assertExists()
@@ -159,7 +159,7 @@ class MessageActionsMenuTest {
     @Test
     fun `an action of the menu closes it and goes to the message`() {
         setScreen()
-        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(string(R.string.message_action_copy)).performClick()
@@ -172,7 +172,7 @@ class MessageActionsMenuTest {
     @Test
     fun `a tap beside the menu closes it`() {
         setScreen()
-        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
         composeRule.waitForIdle()
 
         // Near the top of the scrim, far from the lifted message near the bottom.
@@ -193,7 +193,7 @@ class MessageActionsMenuTest {
         shadowOf(accessibility).setTouchExplorationEnabled(true)
         setScreen()
 
-        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).assertDoesNotExist()
@@ -206,7 +206,7 @@ class MessageActionsMenuTest {
     fun `in a short window, a long press opens the sheet instead`() {
         setScreen()
 
-        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).assertDoesNotExist()
@@ -218,7 +218,7 @@ class MessageActionsMenuTest {
     @Config(shadows = [NoMagnifier::class])
     fun `a second long press selects the lifted message's text`() {
         setScreen()
-        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
         composeRule.waitForIdle()
 
         composeRule
@@ -235,7 +235,7 @@ class MessageActionsMenuTest {
     fun `where its text may not be copied, a second long press selects nothing`() {
         sheet = sheet.copy(canCopyText = false)
         setScreen()
-        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
         composeRule.waitForIdle()
 
         composeRule

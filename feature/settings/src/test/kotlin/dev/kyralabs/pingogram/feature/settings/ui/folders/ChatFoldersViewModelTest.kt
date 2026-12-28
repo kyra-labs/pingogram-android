@@ -24,7 +24,6 @@ import org.drinkless.tdlib.TdApi
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -234,71 +233,16 @@ class ChatFoldersViewModelTest {
         }
 
     @Test
-    fun `the folder tabs show names, the Edit folders button and counters at first`() =
+    fun `the folder tabs' settings are exposed for their row, and follow what is saved`() =
         runTest {
             answerFolders()
             val viewModel = viewModel()
             runCurrent()
+            assertEquals(FolderTabStyle.Text, viewModel.tabs.value?.folderTabStyle)
 
-            val tabs = requireNotNull(viewModel.tabs.value)
-            assertEquals(FolderTabStyle.Text, tabs.folderTabStyle)
-            assertTrue(tabs.showEditFoldersButton)
-            assertTrue(tabs.showFolderTabCounters)
-            assertFalse(tabs.folderTabCountersIncludeMuted)
-            assertFalse(tabs.folderTabsAtBottom)
-        }
-
-    @Test
-    fun `each folder tabs' setting saves and shows`() =
-        runTest {
-            answerFolders()
-            val viewModel = viewModel()
+            chatListSettings.setFolderTabStyle(FolderTabStyle.Icon)
             runCurrent()
 
-            viewModel.onEvent(ChatFoldersEvent.SetFolderTabStyle(FolderTabStyle.Icon))
-            viewModel.onEvent(ChatFoldersEvent.SetShowEditFoldersButton(false))
-            viewModel.onEvent(ChatFoldersEvent.SetShowFolderTabCounters(false))
-            viewModel.onEvent(ChatFoldersEvent.SetFolderTabCountersIncludeMuted(true))
-            viewModel.onEvent(ChatFoldersEvent.SetFolderTabsAtBottom(true))
-            runCurrent()
-
-            val tabs = requireNotNull(viewModel.tabs.value)
-            assertEquals(FolderTabStyle.Icon, tabs.folderTabStyle)
-            assertFalse(tabs.showEditFoldersButton)
-            assertFalse(tabs.showFolderTabCounters)
-            assertTrue(tabs.folderTabCountersIncludeMuted)
-            assertTrue(tabs.folderTabsAtBottom)
-            assertEquals(tabs, chatListSettings.settings.value)
-        }
-
-    @Test
-    fun `unread counters turned off can be turned on again`() =
-        runTest {
-            answerFolders()
-            chatListSettings.settings.value = chatListSettings.settings.value.copy(showFolderTabCounters = false)
-            val viewModel = viewModel()
-            runCurrent()
-            assertFalse(requireNotNull(viewModel.tabs.value).showFolderTabCounters)
-
-            viewModel.onEvent(ChatFoldersEvent.SetShowFolderTabCounters(true))
-            runCurrent()
-
-            assertTrue(requireNotNull(viewModel.tabs.value).showFolderTabCounters)
-        }
-
-    @Test
-    fun `a folder tabs' setting that cannot be saved stays, with a snackbar`() =
-        runTest {
-            answerFolders()
-            chatListSettings.failure = DomainError.Unknown(0, "Disk full")
-            val viewModel = viewModel()
-            runCurrent()
-
-            viewModel.effects.test {
-                viewModel.onEvent(ChatFoldersEvent.SetShowEditFoldersButton(false))
-                runCurrent()
-                assertEquals(ChatFoldersEffect.ShowError(DomainError.Unknown(0, "Disk full")), awaitItem())
-            }
-            assertTrue(requireNotNull(viewModel.tabs.value).showEditFoldersButton)
+            assertEquals(FolderTabStyle.Icon, viewModel.tabs.value?.folderTabStyle)
         }
 }

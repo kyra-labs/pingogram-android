@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
 import dev.kyralabs.pingogram.feature.chat.ui.videonote.VideoNotePermissionSheet
 import dev.kyralabs.pingogram.feature.chat.ui.voice.CameraRationale
@@ -27,7 +28,7 @@ internal fun LiftedMessageMenu(
  * The conversation's menus: the [LiftedMessageMenu] of [lifted], if a message is, drawn with the list's [resources],
  * files and playback ([state]); that of a long-pressed link ([PressedLinkMenu]); and "Open this link?" for a tapped
  * one ([TappedLinkDialog]). While a message's actions are open, here or in their sheet ([ChatSheets]), the list holds
- * still under them ([HoldListUnderActions]).
+ * still under them ([HoldListUnderActions]). Back ends a selection of text ([TextSelectionBack]).
  */
 @Composable
 internal fun ConversationMenus(
@@ -45,6 +46,9 @@ internal fun ConversationMenus(
     }
     PressedLinkMenu(lift, onEvent)
     TappedLinkDialog(lift, onEvent)
+    TextSelectionBack(lift.textSelection)
+    // Selecting messages takes the place of selecting one's text.
+    if (state.selection != null) SideEffect { lift.textSelection.end() }
 }
 
 /**

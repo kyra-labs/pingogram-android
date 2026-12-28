@@ -529,6 +529,9 @@ class FakeMessageActionRepository : MessageActionRepository {
 
     var reactions: Outcome<AvailableReactions> = Outcome.Success(AvailableReactions(persistentListOf()))
 
+    /** Holds the answer with the [reactions] back until it returns. */
+    var beforeReactions: suspend () -> Unit = {}
+
     var onAction: suspend (String) -> Outcome<Unit> = { Outcome.Success(Unit) }
 
     /** The custom emoji TDLib knows, by id; a failure fails every request. */
@@ -565,6 +568,7 @@ class FakeMessageActionRepository : MessageActionRepository {
         messageId: Long,
     ): Outcome<AvailableReactions> {
         reactionRequests += messageId
+        beforeReactions()
         return reactions
     }
 
