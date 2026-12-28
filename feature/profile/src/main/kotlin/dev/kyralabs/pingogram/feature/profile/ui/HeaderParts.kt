@@ -9,11 +9,15 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.unit.IntSize
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 
 /**
  * The parts of a profile's header that can show outside the bar too: its picture, name and status. Each is composed
- * once, so moving there and back they keep their state, and a screen reader its place.
+ * once, so moving there and back they keep their state, and a screen reader its place. [measureRoom] notes where the
+ * bar has them, to start from exactly there.
  */
 @Stable
 internal class HeaderParts {
@@ -23,6 +27,36 @@ internal class HeaderParts {
         }
     val name = movableContentOf { header: ProfileHeader -> ProfileName(header, expanded = true) }
     val status = movableContentOf { header: ProfileHeader -> ProfileSubtitle(header) }
+
+    val pictureRest = RestingPlace()
+    val nameRest = RestingPlace()
+    val statusRest = RestingPlace()
+
+    /** The bar and the page's size, as they were laid out last. */
+    var bar: LayoutCoordinates? = null
+    var page = IntSize.Zero
+    private var measuredPage = IntSize.Zero
+
+    /** Whether the page, and the [name] and [status] on it, still take the room that was measured. */
+    fun isAsMeasured(
+        name: Placeable,
+        status: Placeable,
+    ): Boolean = page == measuredPage && name.height == nameRest.size.height && status.height == statusRest.size.height
+
+    /**
+     * The way the picture has, with the bar still [collapsedBy] pixels short of its full height. Null where so large a
+     * picture takes too much of the page's height, or would push the name or the status out of it.
+     */
+    fun measureRoom(collapsedBy: Int): HeaderPictureRoom? {
+        val bar = bar?.takeIf { it.isAttached }
+        if (bar == null || !listOf(pictureRest, nameRest, statusRest).all { it.measure(bar) }) return null
+        measuredPage = page
+        val height = bar.size.height + collapsedBy
+        val top = height + pictureRest.fromBottom
+        val way = page.width - (top + pictureRest.size.height)
+        val fits = way > 0 && page.width <= page.height * MOST_OF_HEIGHT && height + way <= page.height
+        return if (fits) HeaderPictureRoom(way, page.width, top) else null
+    }
 }
 
 /** The expanded row of the bar: the picture, whose shape morphs while [collapsing], above the name. */
@@ -39,3 +73,6 @@ internal fun ExpandedTitle(
         parts.name(header)
     }
 }
+
+/** How much of the page's height a picture as wide as the page may take. */
+private const val MOST_OF_HEIGHT = 0.6f
