@@ -178,7 +178,8 @@ class SettingsHomeTest {
 
         composeRule.onNode(hasText(string(R.string.settings_folder_tab_counters)) and hasClickAction()).performClick()
 
-        assertEquals(listOf(SettingsPage.ChatFolders), opened)
+        assertEquals(listOf(SettingsSubPage.FolderTabs), openedSubPages)
+        assertEquals(emptyList<SettingsPage>(), opened)
     }
 
     @Test
@@ -190,7 +191,8 @@ class SettingsHomeTest {
             .onNode(hasText(string(R.string.settings_folder_tab_counters_include_muted)) and hasClickAction())
             .performClick()
 
-        assertEquals(listOf(SettingsPage.ChatFolders), opened)
+        assertEquals(listOf(SettingsSubPage.FolderTabs), openedSubPages)
+        assertEquals(emptyList<SettingsPage>(), opened)
     }
 
     @Test
@@ -202,7 +204,26 @@ class SettingsHomeTest {
             .onNode(hasText(string(R.string.settings_folder_tabs_at_bottom)) and hasClickAction())
             .performClick()
 
-        assertEquals(listOf(SettingsPage.ChatFolders), opened)
+        assertEquals(listOf(SettingsSubPage.FolderTabs), openedSubPages)
+        assertEquals(emptyList<SettingsPage>(), opened)
+    }
+
+    @Test
+    fun `search finds the Folder tabs page by its name, above Chat folders`() {
+        show()
+        search("folder tabs")
+
+        // The page comes first; its settings found by name, whose summary names it, follow.
+        composeRule
+            .onAllNodes(
+                hasText(string(R.string.settings_folder_tabs)) and
+                    hasText(string(R.string.settings_chat_folders)) and
+                    hasClickAction(),
+            )[0]
+            .performClick()
+
+        assertEquals(listOf(SettingsSubPage.FolderTabs), openedSubPages)
+        assertEquals(emptyList<SettingsPage>(), opened)
     }
 
     @Test

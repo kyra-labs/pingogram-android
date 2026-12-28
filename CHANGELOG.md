@@ -24,9 +24,12 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   at once, as many as can be forwarded together.
 - A picture you send as a file now has a small preview in its bubble, also a very long screenshot and a photo sent
   without compression. GIFs are sent as before.
+- Swipe actions in Settings shows on a drawn chat what a swipe to each side does.
+- Double-tap to react in Settings shows on a drawn message what a double tap does.
 
 ### Changed
 
+- The folder tabs' settings moved to a page of their own: Settings → Chat folders → Folder tabs.
 - A tap on a message now opens its reactions and menu, and the message shows that you pressed it. Holding it still opens
   them too, and a double tap still does what you chose in Settings.
 - With a screen reader, activating a message now opens its actions.

@@ -27,6 +27,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.toSize
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.TallMessage.Span
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
 import kotlinx.collections.immutable.persistentListOf
@@ -42,6 +43,9 @@ internal class TallMessageRobot(
 
     /** The menu a long press opens: without reactions, so nothing but the message is above it. */
     var sheet = ChatPreviewData.incomingMessageActions.copy(reactions = persistentListOf(), picker = null)
+
+    /** Whether the actions go as soon as the menu closes; the view model may take some frames. */
+    var dismissesAtOnce = true
 
     fun setScreen(
         initial: ChatUiState = TallMessages.channel,
@@ -68,7 +72,7 @@ internal class TallMessageRobot(
         events += event
         if (event is ChatEvent.ShowMessageActions) {
             state = state.copy(messageActions = sheet.copy(messageId = event.messageId))
-        } else if (event is ChatEvent.DismissMessageActions || event is ReplyEvent.Quote) {
+        } else if ((event is ChatEvent.DismissMessageActions && dismissesAtOnce) || event is ReplyEvent.Quote) {
             state = state.copy(messageActions = null)
         }
     }
@@ -119,6 +123,12 @@ internal class TallMessageRobot(
             up()
         }
         return pressed
+    }
+
+    /** Closes the menu as a screen reader does on the scrim: at once, where a tap lets the clock run on. */
+    fun closeNow() {
+        val close = composeRule.activity.getString(R.string.message_actions_close)
+        composeRule.onNode(hasContentDescription(close)).performSemanticsAction(SemanticsActions.OnClick)
     }
 
     /** Taps beside the menu, in the corner of the scrim. */
