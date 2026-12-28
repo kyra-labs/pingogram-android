@@ -1,6 +1,5 @@
 package dev.kyralabs.pingogram.feature.settings.ui.privacyscreen
 
-import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.clickable
@@ -10,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,17 +22,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
+import dev.kyralabs.pingogram.core.ui.privacy.privacyCoverFor
+import dev.kyralabs.pingogram.core.ui.privacy.privacyCovered
 import dev.kyralabs.pingogram.core.ui.sticker.LocalAnimatedStickers
 import dev.kyralabs.pingogram.core.ui.sticker.playEffects
 import dev.kyralabs.pingogram.core.ui.text.userContent
@@ -45,7 +35,6 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.demo.DemoFrame
-import kotlin.math.max
 
 /**
  * What the privacy screen does, on two sample messages, never the user's (`docs/DESIGN_SYSTEM.md` §13.10 "Demos"):
@@ -120,11 +109,7 @@ private fun SampleMessage(
     }
 }
 
-/**
- * Covers a sample's text as a conversation covers a message's: blurred by `privacyScreenBlur`, grown with the text's
- * size and never less (API 31+), else filled with `surfaceContainerHighest`; cut to the small shape, or the extra
- * small one where the text is one line.
- */
+/** Covers a sample's text as a conversation covers a message's ([privacyCovered]), as much as its fade has reached. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Modifier.sampleCover(cover: SampleCover): Modifier {
@@ -135,59 +120,7 @@ private fun Modifier.sampleCover(cover: SampleCover): Modifier {
             animationSpec = if (cover.fades) effects else snap(),
             label = "sampleCover",
         )
-    val text = MaterialTheme.chatStyle.messageText.fontSize
-    val reference = MaterialTheme.typography.bodyLarge.fontSize
-    val drawn = with(LocalDensity.current) { text.toDp() }
-    val radius = MaterialTheme.sizes.privacyScreenBlur * max(1f, drawn.value / reference.value)
-    val shapes = CoverShapes(MaterialTheme.shapes.small, MaterialTheme.shapes.extraSmall)
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        blurred(radius, shapes) { amount.value }
-    } else {
-        filled(MaterialTheme.colorScheme.surfaceContainerHighest, shapes) { amount.value }
-    }
+    return privacyCovered(privacyCoverFor(MaterialTheme.chatStyle.messageText)) { amount.value }
 }
-
-/** The cover's shape, and the one for a cover as low as a line of text, which [shape] would make a pill. */
-@Immutable
-private class CoverShapes(
-    val shape: CornerBasedShape,
-    val line: Shape,
-) {
-    fun of(
-        size: Size,
-        density: Density,
-    ): Shape = if (shape.topStart.toPx(size, density) * PILL_HEIGHTS > size.height) line else shape
-}
-
-private fun Modifier.blurred(
-    radius: Dp,
-    shapes: CoverShapes,
-    amount: () -> Float,
-): Modifier =
-    graphicsLayer {
-        val blur = radius.toPx() * amount()
-        if (blur > 0f) {
-            renderEffect = BlurEffect(blur, blur, TileMode.Decal)
-            shape = shapes.of(size, this)
-            clip = true
-        }
-    }
-
-private fun Modifier.filled(
-    color: Color,
-    shapes: CoverShapes,
-    amount: () -> Float,
-): Modifier =
-    drawWithContent {
-        val cover = amount()
-        // Fully covered, nothing of the text is drawn, as in a conversation.
-        if (cover < 1f) drawContent()
-        if (cover > 0f) {
-            drawOutline(shapes.of(size, this).createOutline(size, layoutDirection, this), color, alpha = cover)
-        }
-    }
 
 private val SampleTexts = listOf(R.string.settings_chat_sample_first, R.string.settings_chat_sample_reply)
-
-/** A cover lower than this many corner radii reads as a pill. */
-private const val PILL_HEIGHTS = 4
