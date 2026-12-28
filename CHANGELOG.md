@@ -25,9 +25,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A picture you send as a file now has a small preview in its bubble, also a very long screenshot and a photo sent
   without compression. GIFs are sent as before.
 - Swipe actions in Settings shows on a drawn chat what a swipe to each side does.
+- Double-tap to react in Settings shows on a drawn message what a double tap does.
 
 ### Changed
 
+- The folder tabs' settings moved to a page of their own: Settings → Chat folders → Folder tabs.
 - A tap on a message now opens its reactions and menu, and the message shows that you pressed it. Holding it still opens
   them too, and a double tap still does what you chose in Settings.
 - A tap or double tap just beside a message now counts as one on it, so small messages are easier to hit.
@@ -38,6 +40,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A message's menu opens sooner after a tap.
 - Actions that take longer to find, such as "Translate", now slide into a message's open menu instead of making it jump.
 - The chat behind a message's menu is blurred less, so you still see where you are.
+- "Chat header", "Group bubbles" and "Shouts" are now in Settings → Appearance → Chat appearance, beside the other
+  settings of how chats look. Your choices stay as they are, and searching the settings finds all three.
 - Where a message's actions open from the bottom of the screen, the chat now moves up with them, so the message stays in
   view.
 

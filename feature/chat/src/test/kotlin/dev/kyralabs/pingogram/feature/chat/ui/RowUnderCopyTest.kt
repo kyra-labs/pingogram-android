@@ -2,10 +2,14 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -16,11 +20,13 @@ import androidx.compose.ui.test.MouseButton
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.toSize
 import dev.kyralabs.pingogram.core.ui.privacy.LocalPrivacyScreen
@@ -62,6 +68,7 @@ class RowUnderCopyTest(
     private var items by mutableStateOf(listOf(NEWEST, MESSAGE, OLDER))
     private var actions by mutableStateOf<MessageActionsSheet?>(null)
     private var isPrivate by mutableStateOf(false)
+    private var isMoved by mutableStateOf(false)
 
     /** Where the text is in the row, in the window, and the window without a menu. */
     private lateinit var inRow: Rect
@@ -134,6 +141,77 @@ class RowUnderCopyTest(
         rest.forEachIndexed { index, frame -> assertShowsOnce(index, frame, hidden.image) }
     }
 
+    @Test
+    fun `it shows once in every frame after the list gave its own row back to it`() =
+        assertShowsOnceAfterScroll(listOf(NEAR))
+
+    @Test
+    fun `it shows once in every frame after other messages had its row`() =
+        assertShowsOnceAfterScroll(NEAR..FAR.size step NEAR)
+
+    /** Scrolls away over the list's entries [steps] and back at once, before and after its menu was open. */
+    private fun assertShowsOnceAfterScroll(steps: Iterable<Int>) {
+        items = items + FAR
+        setScreen()
+        steps.forEach(::scrollTo)
+        val away = image()
+
+        repeat(2) { time ->
+            scrollTo(0)
+            assertShowsOnceWithMenu("After $time menus")
+            steps.forEach(::scrollTo)
+            assertTrue("The other rows after ${time + 1} menus", image().isLike(away))
+        }
+        scrollTo(0)
+        assertTrue("Back once more", image().isLike(before))
+    }
+
+    @Test
+    fun `it shows again after its list was scrolled far away and back under its menu`() {
+        items = items + FAR
+        setScreen()
+        openMenu()
+        assertTrue("The copy stands in for it", frames().last().text != null)
+
+        scrollTo(items.lastIndex)
+        actions = null
+        composeRule.waitForIdle()
+        scrollTo(0)
+
+        assertTrue(image().isLike(before))
+    }
+
+    @Test
+    fun `it shows once in every frame after its page moved between one and two panes`() {
+        setScreen()
+
+        repeat(2) { time ->
+            composeRule.mainClock.autoAdvance = true
+            isMoved = !isMoved
+            composeRule.waitForIdle()
+            assertShowsOnceWithMenu("Moved ${time + 1} times")
+        }
+    }
+
+    /** The message shows as before its menu, and once in every frame as that opens and closes. */
+    private fun assertShowsOnceWithMenu(message: String) {
+        assertTrue(message, image().isLike(before))
+        composeRule.mainClock.autoAdvance = false
+        val opening = openMenu() + frames()
+        assertTrue("$message, the copy stands in for it", opening.last().text != null)
+        closeMenu()
+        (opening + frames()).forEachIndexed(::assertShowsOnce)
+    }
+
+    /** Scrolls the list to its entry [index] and waits until all is at rest, the date's pill gone too. */
+    private fun scrollTo(index: Int) {
+        composeRule.mainClock.autoAdvance = true
+        composeRule.onNode(hasScrollToIndexAction(), useUnmergedTree = true).performScrollToIndex(index)
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(AT_REST_MILLIS)
+        composeRule.waitForIdle()
+    }
+
     /** [frame] shows the message as [shown] does in its row, and nothing of it where the copy left the row's place. */
     private fun assertShowsOnce(
         index: Int,
@@ -155,7 +233,10 @@ class RowUnderCopyTest(
     private fun Frame.message(): Rect = inRow.translate(Offset(0f, (text ?: inRow.top) - inRow.top))
 
     private fun setScreen() {
-        composeRule.setContent { Screen() }
+        composeRule.setContent {
+            val page = remember { movableContentOf { Screen() } }
+            if (isMoved) Box { page() } else Column { page() }
+        }
         composeRule.waitForIdle()
         inRow = composeRule.onNode(ROW_TEXT, useUnmergedTree = true).fetchSemanticsNode().bounds()
         before = image()
@@ -245,6 +326,7 @@ class RowUnderCopyTest(
         private const val FEW = 4
         private const val MOST_FRAMES = 90
         private const val AT_REST = 8
+        private const val AT_REST_MILLIS = 5_000L
 
         /** Past the bubble's padding below its text, and a column beside all bubbles. */
         private const val BELOW = 12
@@ -261,6 +343,13 @@ class RowUnderCopyTest(
         private val NEWEST = ChatPreviewData.bubble(41, "Ok", time = "9:48 AM", isOutgoing = true)
         private val MESSAGE = ChatPreviewData.bubble(40, TEXT, time = "9:47 AM", isOutgoing = true)
         private val OLDER = ChatPreviewData.bubble(39, "Hi", time = "9:46 AM", sender = UiText.Plain("Ada"))
+
+        /** The message is out of the list from this entry on; its row waits for the next message to come into view. */
+        private const val NEAR = 8
+
+        /** Messages of the same kind, whose rows the list reuses for each other. */
+        private val FAR =
+            List(60) { ChatPreviewData.bubble(38L - it, "Far $it", time = "9:40 AM", isOutgoing = it % 2 == 0) }
 
         private val IN_COPY = hasAnyAncestor(hasTestTag(LIFTED_MESSAGE_TAG))
         private val COPY_TEXT = hasText(TEXT, substring = true) and IN_COPY
