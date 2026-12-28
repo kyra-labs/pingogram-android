@@ -148,8 +148,8 @@ class ChatPaneTurnedTest : ChatPaneHarness() {
             assertEquals("In $window", copies, copies())
         }
 
-        // The preview, then the topic, back to the group's topics.
-        repeat(2) { back() }
+        // Back to the group's topics.
+        leaveTheChat()
         await(rowOf(ForumScript.TOPIC_NAME))
         awaitNoCopies()
     }
