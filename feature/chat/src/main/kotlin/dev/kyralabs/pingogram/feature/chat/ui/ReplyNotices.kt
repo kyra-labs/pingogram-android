@@ -23,8 +23,12 @@ internal fun Context.replyNotice(
     when (effect) {
         is ReplyEffect.CopyLink -> {
             copyText(effect.link)
-            val confirmsItself = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-            if (confirmsItself) "" else resources.getString(R.string.message_link_copied)
+            if (confirmsCopies) "" else resources.getString(R.string.message_link_copied)
+        }
+
+        is ReplyEffect.CopyCode -> {
+            copyText(effect.code)
+            if (confirmsCopies) "" else resources.getString(R.string.message_code_copied)
         }
 
         is ReplyEffect.Pick -> {
@@ -52,3 +56,6 @@ private fun Context.opens(intent: Intent): Boolean =
     } catch (_: ActivityNotFoundException) {
         false
     }
+
+/** Whether Android says itself that something was copied. */
+private val confirmsCopies: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU

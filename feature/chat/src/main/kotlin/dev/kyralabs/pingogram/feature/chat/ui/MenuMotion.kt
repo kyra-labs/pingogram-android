@@ -9,8 +9,12 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import dev.kyralabs.pingogram.core.ui.trace.MessageMenuTrace
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -38,6 +42,17 @@ internal class MenuMotion(
         fade = scope.launch { fadeTo(1f, motionScheme.defaultEffectsSpec()) }
         scope.launch { pop.animateTo(1f, motionScheme.fastSpatialSpec()) }
         scope.launch { move.animateTo(1f, motionScheme.defaultSpatialSpec()) }
+        scope.launch { endTrace() }
+    }
+
+    /**
+     * Ends [MessageMenuTrace] once the menu shows ([MessageLiftState.visibility], 0 in the frame that composes it): as
+     * the frame after the first one with anything of it starts, so that one has been drawn.
+     */
+    private suspend fun endTrace() {
+        snapshotFlow { lift.visibility > 0f }.first { it }
+        withFrameNanos { }
+        MessageMenuTrace.end()
     }
 
     /**

@@ -11,8 +11,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 /**
- * What [quoteOf] quotes of a message's text from what is selected in its lifted bubble: the part found in the text,
- * where the selection says it is, trimmed and cut to Telegram's length, with the formatting a quote keeps.
+ * What [quoteOf] quotes of a message's text from what is selected in it: the part found in the text, where the
+ * selection says it is, trimmed and cut to Telegram's length, with the formatting a quote keeps.
  */
 class QuoteSelectionTest {
     private fun text(
@@ -25,6 +25,21 @@ class QuoteSelectionTest {
     @Test
     fun `a part inside the text is quoted where it first occurs`() {
         assertEquals(TextQuote(plain("on"), 3), quoteOf(plain("Go on, go on"), listOf("on")))
+    }
+
+    @Test
+    fun `of two equal words, the one the selection began at is quoted`() {
+        assertEquals(TextQuote(plain("on"), 10), quoteOf(plain("Go on, go on"), listOf("on"), at = 10))
+        assertEquals(TextQuote(plain("on"), 3), quoteOf(plain("Go on, go on"), listOf("on"), at = 3))
+    }
+
+    @Test
+    fun `a selection made longer or moved on quotes the place over or nearest to where it began`() {
+        val text = plain("go on, go on, go on")
+
+        assertEquals(TextQuote(plain("go on"), 7), quoteOf(text, listOf("go on"), at = 10), "over it")
+        assertEquals(TextQuote(plain("go"), 7), quoteOf(text, listOf("go "), at = 10), "before it")
+        assertEquals(TextQuote(plain("on"), 17), quoteOf(text, listOf(" on"), at = 15), "after it")
     }
 
     @Test

@@ -98,15 +98,27 @@ internal class TallMessageRobot(
 
     fun rowBottom(): Float = rowBounds().bottom
 
-    /** Holds the message at [y] until its menu is asked for, and stops the clock there, the finger up again. */
-    fun hold(y: Float) {
+    /**
+     * Holds the message at [y] until its menu is asked for, and stops the clock there, the finger up again. Returns the
+     * window shortly before that, the message pressed.
+     */
+    fun hold(y: Float): Bitmap {
+        val x = node(hasText(TallMessages.START, substring = true)).boundsInWindow.center.x
         composeRule.mainClock.autoAdvance = false
+        val downAt = composeRule.mainClock.currentTime
         composeRule.onRoot().performTouchInput {
-            down(Offset(centerX, y))
-            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 1)
+            down(Offset(x, y))
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis - PICTURE_MILLIS)
+            move()
+        }
+        val pressed = image()
+        composeRule.onRoot().performTouchInput {
+            val heldFor = composeRule.mainClock.currentTime - downAt
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 1 - heldFor)
             move()
             up()
         }
+        return pressed
     }
 
     /** Taps beside the menu, in the corner of the scrim. */
@@ -209,6 +221,9 @@ internal class TallMessageRobot(
         private const val FAR = 10_000f
         private const val MOST_FRAMES = 90
         private const val AT_REST = 8
+
+        /** Longer than taking a picture lets the clock run on. */
+        private const val PICTURE_MILLIS = 100L
         private const val BYTE = 0xff
         private const val BESIDE = 5
         private val CHANNELS = listOf(0, 8, 16)
