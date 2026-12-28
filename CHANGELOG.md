@@ -14,6 +14,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - When a chat with unread messages takes more than two seconds to load, it shows the newest messages on your phone
   meanwhile. It then goes to the first unread message, or stays if you've begun to read or write. Nothing is marked as
   read before that.
+- A profile picture in full screen follows your finger in every direction when you pull it up or down, getting smaller
+  and rounder. Let go far enough out, and it closes; otherwise it springs back.
 - The menu of a message now says when the message was sent, with the day and the time.
 - Hold a code block in a message to copy all of it.
 - Hold a message's text to select it right in the chat, then copy or quote the part you need. Hold the message beside
@@ -55,6 +57,10 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A folder tab grows and shrinks smoothly as its unread count comes, goes or gets another digit. Before, the tabs after
   it jumped.
 - The picture at the top of a profile, group or channel page is sharp. Before, it was a small one scaled up.
+- A picture sent as a file stays sharp when you zoom in, and a long screenshot can be zoomed until its text is easy
+  to read: a double tap fills the width. Before, it was blurred at any zoom.
+- A very long screenshot sent as a file opens in Pingogram's own viewer. Before, a tap on it asked for another app
+  when Telegram had made no preview for it.
 
 ## [2.9.1] - 2026-12-26
 

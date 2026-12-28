@@ -69,16 +69,31 @@ internal class MediaDownloads(
         fileIds.getOrNull(currentIndex)?.let(shown::add)
         for ((fileId, priority) in wanted) {
             if (!needsAsking(fileId, priority, streamed, states)) continue
-            requested[fileId] = priority
-            scope.launch {
-                files.download(fileId, priority).onFailure { if (priority == DownloadPriority.Visible) onError(it) }
-            }
+            ask(fileId, priority)
         }
         val inReach = (currentIndex - KEEP_DISTANCE..currentIndex + KEEP_DISTANCE).mapNotNull(fileIds::getOrNull)
         for (fileId in requested.keys - inReach.toSet() - setOfNotNull(motion)) cancel(fileId, scope)
         // Asked for as a neighbour while the rules allowed it; a save stays the user's.
         val denied = pages.filterNot { it.mayPrefetch }.map { it.id }.toSet() - wanted.keys
         for (fileId in denied) if (requested[fileId].isOurs) cancel(fileId, scope)
+    }
+
+    /** Asks once more for [fileId], the shown item's, after its download failed; not if it came since ([states]). */
+    fun retry(
+        fileId: Int,
+        states: Map<Int, FileState>,
+    ) {
+        if (states[fileId].needsDownload) ask(fileId, DownloadPriority.Visible)
+    }
+
+    private fun ask(
+        fileId: Int,
+        priority: DownloadPriority,
+    ) {
+        requested[fileId] = priority
+        scope.launch {
+            files.download(fileId, priority).onFailure { if (priority == DownloadPriority.Visible) onError(it) }
+        }
     }
 
     /**

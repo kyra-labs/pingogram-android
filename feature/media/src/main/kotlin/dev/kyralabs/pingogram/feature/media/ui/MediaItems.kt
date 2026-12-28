@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.media.ui
 
 import dev.kyralabs.pingogram.core.common.time.WallClock
 import dev.kyralabs.pingogram.core.domain.model.Document
+import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
@@ -9,7 +10,9 @@ import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.Photo
 import dev.kyralabs.pingogram.core.domain.model.PhotoSize
 import dev.kyralabs.pingogram.core.domain.model.User
+import dev.kyralabs.pingogram.core.domain.model.UserProfilePhoto
 import dev.kyralabs.pingogram.core.domain.model.isViewableImage
+import dev.kyralabs.pingogram.core.domain.model.shapeThumbnail
 import dev.kyralabs.pingogram.core.ui.R
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.fullName
@@ -72,18 +75,52 @@ internal fun MessageContent.toViewerMedia(): ViewerMedia? =
     }
 
 /**
+ * This profile photo at its largest square size, in the crop every profile shows it in, so nothing moves as a sharper
+ * size takes its place; at its largest one if none is square.
+ */
+internal fun UserProfilePhoto.toViewerMedia(): ViewerMedia.Image {
+    val square = photo.sizes.filter { it.width == it.height }
+    return ViewerMedia.Image(photo, checkNotNull(largestPhotoSize(square) ?: largestPhotoSize(photo.sizes)))
+}
+
+/**
  * The one size of a picture sent as a file: its file, in the shape of its thumbnail (TDLib gives a file no size of its
- * own), as large as the viewer ever decodes ([DOCUMENT_IMAGE_SIDE] on its longer side, which the window then caps).
+ * own). Without a thumbnail its shape is unknown, 0 by 0, until its file was read ([shaped]).
  */
 private fun documentImageSize(document: Document): PhotoSize {
-    val thumbnail = checkNotNull(document.thumbnail)
-    val longest = maxOf(thumbnail.width, thumbnail.height)
+    val thumbnail = document.shapeThumbnail
+    return filePictureSize(document.file, thumbnail?.width ?: 0, thumbnail?.height ?: 0)
+}
+
+/**
+ * [file] as a picture's one size in the shape [width] by [height], as large as the viewer ever decodes
+ * ([DOCUMENT_IMAGE_SIDE] on its longer side, which the window then caps) and no side below 1; 0 by 0 for no shape.
+ */
+private fun filePictureSize(
+    file: FileRef,
+    width: Int,
+    height: Int,
+): PhotoSize {
+    val longest = maxOf(width, height)
+    val known = width > 0 && height > 0
     return PhotoSize(
         type = DOCUMENT_SIZE_TYPE,
-        width = thumbnail.width * DOCUMENT_IMAGE_SIDE / longest,
-        height = thumbnail.height * DOCUMENT_IMAGE_SIDE / longest,
-        file = document.file,
+        width = if (known) (width.toLong() * DOCUMENT_IMAGE_SIDE / longest).toInt().coerceAtLeast(1) else 0,
+        height = if (known) (height.toLong() * DOCUMENT_IMAGE_SIDE / longest).toInt().coerceAtLeast(1) else 0,
+        file = file,
     )
+}
+
+/** Whether this picture's shape is known: false for a picture sent as a file without a thumbnail, until [shaped]. */
+internal val ViewerMedia.Image.hasShape: Boolean get() = width > 0 && height > 0
+
+/** This picture sent as a file in the shape read from its file, [width] by [height] pixels. */
+internal fun ViewerMedia.Image.shaped(
+    width: Int,
+    height: Int,
+): ViewerMedia.Image {
+    val size = filePictureSize(full.file, width, height)
+    return copy(photo = photo.copy(sizes = persistentListOf(size)), full = size)
 }
 
 /** The longer side a picture sent as a file is taken to have, in pixels: more than a window's with zoom room. */
@@ -169,6 +206,29 @@ internal class MediaItemMapper(
                     sender = senderName(message.sender, users, chatTitles),
                     date = formatter.format(message.date, now),
                     revealed = message.id in revealed,
+                )
+            }.toImmutableList()
+    }
+
+    /**
+     * The items of a user's profile [photos], sent by the user themselves ([name]), each on the day it was added; no
+     * date for the one the profile shows until TDLib says it.
+     */
+    fun map(
+        photos: List<UserProfilePhoto>,
+        name: UiText,
+    ): ImmutableList<MediaItem> {
+        val formatter = formatter()
+        val now = clock.now()
+        return photos
+            .map { photo ->
+                MediaItem(
+                    messageId = photo.id,
+                    media = photo.toViewerMedia(),
+                    sender = name,
+                    date = if (photo.addedDate > 0) formatter.format(photo.addedDate, now) else "",
+                    caption = FormattedText("", persistentListOf()),
+                    isHidden = false,
                 )
             }.toImmutableList()
     }
