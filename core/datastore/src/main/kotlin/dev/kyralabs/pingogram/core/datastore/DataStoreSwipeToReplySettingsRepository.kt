@@ -45,5 +45,5 @@ class DataStoreSwipeToReplySettingsRepository
 private fun savedDirection(name: String?): SwipeToReplyDirection =
     SwipeToReplyDirection.entries.firstOrNull { it.name == name } ?: SwipeToReplyDirection.TowardEnd
 
-// The key in the settings file, whose values are the directions' names; renaming either loses what users saved under it.
+// The key in the settings file, its values the directions' names; renaming either loses what users saved under it.
 private val DIRECTION = stringPreferencesKey("chat.swipe_to_reply")
