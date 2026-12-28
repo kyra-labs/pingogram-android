@@ -211,7 +211,7 @@ internal fun DelegatableNode.rowPressedAt(position: Offset): PressedRow? =
 
 /**
  * A bubble row's gestures: in selection mode ([selecting]) its taps and long presses [toggle] it; otherwise a long
- * press opens its actions ([showActions]) and, where it has a [swipe], a swipe toward the end replies (mirrored in
+ * press opens its actions ([showActions]) and, where it has a [swipe], a swipe its way replies (mirrored in
  * right-to-left layouts, [isRtl]); moving on after the long press drags its files out where there is [dragOut].
  */
 internal fun Modifier.bubbleGestures(

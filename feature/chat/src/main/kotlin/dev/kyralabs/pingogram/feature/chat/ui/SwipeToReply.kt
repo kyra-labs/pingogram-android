@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.LayoutDirection
+import dev.kyralabs.pingogram.core.domain.model.SwipeToReplyDirection
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -38,15 +39,16 @@ import kotlin.math.roundToInt
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * What every bubble's swipe to reply shares (`docs/DESIGN_SYSTEM.md` §5, §6 "Message actions", "Swipe to reply"): how
- * far a swipe goes to reply ([distance], `sizes.swipeReplyDistance`), the reply [icon] in a circle of [containerColor]
- * revealed behind the bubble, the haptics, and the motion scheme's springs: the bubble springs back on [settleSpec]
- * (default spatial), the icon pops on [popSpec] (fast spatial) as the swipe passes the distance. Built once for the
- * list.
+ * What every bubble's swipe to reply shares (`docs/DESIGN_SYSTEM.md` §5, §6 "Message actions", "Swipe to reply"): which
+ * way it goes, if at all ([direction]), how far to reply ([distance], `sizes.swipeReplyDistance`), the reply [icon] in a
+ * circle of [containerColor] revealed behind the bubble, the haptics, and the motion scheme's springs: the bubble
+ * springs back on [settleSpec] (default spatial), the icon pops on [popSpec] (fast spatial) as the swipe passes the
+ * distance. Built once for the list.
  */
 @Suppress("LongParameterList") // One holder for what every bubble's swipe shares, so the bubbles take none of it.
 @Stable
 internal class SwipeReplyStyle(
+    val direction: SwipeToReplyDirection,
     val distance: Float,
     val circle: Float,
     val iconSize: Float,
@@ -57,11 +59,20 @@ internal class SwipeReplyStyle(
     val scope: CoroutineScope,
     val settleSpec: FiniteAnimationSpec<Float>,
     val popSpec: FiniteAnimationSpec<Float>,
-)
+) {
+    val isOn = direction != SwipeToReplyDirection.Off
 
-/** The [SwipeReplyStyle] of the conversation's bubbles: the icon of a small icon button in its tonal colors. */
+    /** Whether bubbles are swiped toward the start instead of the end. */
+    val isTowardStart = direction == SwipeToReplyDirection.TowardStart
+}
+
+/**
+ * The [SwipeReplyStyle] of the conversation's bubbles: the user's direction ([LocalSwipeToReplyDirection]) and the icon
+ * of a small icon button in its tonal colors.
+ */
 @Composable
 internal fun rememberSwipeReplyStyle(): SwipeReplyStyle {
+    val direction = LocalSwipeToReplyDirection.current
     val density = LocalDensity.current
     val distance = MaterialTheme.sizes.swipeReplyDistance
     val circle = IconButtonDefaults.smallContainerSize().width
@@ -73,9 +84,10 @@ internal fun rememberSwipeReplyStyle(): SwipeReplyStyle {
     val scope = rememberCoroutineScope()
     // Not keyed on the icon: painterResource hands out a new painter of the same vector as the screen recomposes,
     // which would recompose every bubble; the first one draws the same.
-    return remember(density, distance, circle, iconSize, scheme, motion, haptics, scope) {
+    return remember(direction, density, distance, circle, iconSize, scheme, motion, haptics, scope) {
         with(density) {
             SwipeReplyStyle(
+                direction = direction,
                 distance = distance.toPx(),
                 circle = circle.toPx(),
                 iconSize = iconSize.toPx(),
@@ -92,7 +104,7 @@ internal fun rememberSwipeReplyStyle(): SwipeReplyStyle {
 }
 
 /**
- * A bubble's swipe to reply: how far it has moved toward the end ([offset], in pixels), which the row reads in the
+ * A bubble's swipe to reply: how far it has moved the way of the swipe ([offset], in pixels), which the row reads in the
  * layout phase and its icon in the draw phase, so following the finger never recomposes (`docs/PERFORMANCE.md` §4).
  *
  * - Past the [SwipeReplyStyle.distance] it is armed: a `TextHandleMove` haptic, and the icon pops to its full size on
@@ -106,7 +118,9 @@ internal class SwipeToReplyState(
     private val style: SwipeReplyStyle,
     private val onReply: () -> Unit,
 ) {
-    /** How far the bubble is from its place, toward the end. */
+    val isTowardStart = style.isTowardStart
+
+    /** How far the bubble is from its place, the way of the swipe. */
     var offset by mutableFloatStateOf(0f)
         private set
 
@@ -165,16 +179,17 @@ internal class SwipeToReplyState(
     }
 
     /**
-     * The reply icon in its circle, at the start of the row in the room the bubble leaves, growing and fading in with
-     * the swipe until it is armed.
+     * The reply icon in its circle, at the side of the row whose room the bubble leaves (the start, or the end where it
+     * is swiped toward the start), growing and fading in with the swipe until it is armed.
      */
     fun DrawScope.drawIcon() {
         val shown = offset
         if (shown <= 0f) return
         val progress = (shown / style.distance).coerceIn(0f, 1f)
         val scale = progress * iconScale
-        val fromStart = minOf(shown, style.distance) / 2
-        val center = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - fromStart else fromStart, center.y)
+        val fromSide = minOf(shown, style.distance) / 2
+        val leavesLeft = (layoutDirection == LayoutDirection.Rtl) == isTowardStart
+        val center = Offset(if (leavesLeft) fromSide else size.width - fromSide, center.y)
         drawCircle(style.containerColor, radius = style.circle / 2 * scale, center = center, alpha = progress)
         val icon = style.iconSize * scale
         translate(center.x - icon / 2, center.y - icon / 2) {
@@ -204,9 +219,9 @@ internal fun rememberSwipeToReply(
     remember(messageId, onEvent, style) { SwipeToReplyState(style) { onEvent(ChatEvent.Reply(messageId)) } }
 
 /**
- * Swipes this row toward the end to reply ([state]): a horizontal drag, so the list's vertical scroll and a long press
- * keep theirs (whichever passes its touch slop first wins), mirrored in right-to-left layouts ([isRtl]); the reply icon
- * is drawn behind the row.
+ * Swipes this row to reply ([state]), toward the end or the start: a horizontal drag, so the list's vertical scroll and
+ * a long press keep theirs (whichever passes its touch slop first wins), mirrored in right-to-left layouts ([isRtl]);
+ * the reply icon is drawn behind the row.
  */
 internal fun Modifier.swipeToReply(
     state: SwipeToReplyState,
@@ -217,12 +232,15 @@ internal fun Modifier.swipeToReply(
         orientation = Orientation.Horizontal,
         onDragStarted = state.onStarted,
         onDragStopped = state.onStopped,
-        reverseDirection = isRtl,
+        reverseDirection = isRtl != state.isTowardStart,
     ).drawBehind { with(state) { drawIcon() } }
 
-/** Moves this content by [state]'s offset toward the end, in the placement phase (mirrored in right-to-left). */
+/** Moves this content by [state]'s offset the way of its swipe, in the placement phase (mirrored in right-to-left). */
 internal fun Modifier.swipeOffset(state: SwipeToReplyState): Modifier =
     layout { measurable, constraints ->
         val placeable = measurable.measure(constraints)
-        layout(placeable.width, placeable.height) { placeable.placeRelative(state.offset.roundToInt(), 0) }
+        layout(placeable.width, placeable.height) {
+            val offset = state.offset.roundToInt()
+            placeable.placeRelative(if (state.isTowardStart) -offset else offset, 0)
+        }
     }
