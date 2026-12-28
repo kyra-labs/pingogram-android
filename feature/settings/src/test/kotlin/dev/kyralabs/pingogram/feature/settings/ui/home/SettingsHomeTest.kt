@@ -320,6 +320,16 @@ class SettingsHomeTest {
     }
 
     @Test
+    fun `search finds the message menu and opens its page`() {
+        show()
+        search("message menu")
+
+        composeRule.onNode(hasText(string(R.string.settings_message_menu)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsSubPage.MessageMenu), openedSubPages)
+    }
+
+    @Test
     fun `search that finds nothing says so`() {
         show()
         search("zebra")

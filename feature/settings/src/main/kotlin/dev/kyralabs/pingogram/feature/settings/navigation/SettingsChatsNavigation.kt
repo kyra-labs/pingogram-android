@@ -6,6 +6,7 @@ import dev.kyralabs.pingogram.core.navigation.ChatAppearanceRoute
 import dev.kyralabs.pingogram.core.navigation.ChatsShownFirstRoute
 import dev.kyralabs.pingogram.core.navigation.CleanupRoute
 import dev.kyralabs.pingogram.core.navigation.ColorThemeRoute
+import dev.kyralabs.pingogram.core.navigation.MessageMenuRoute
 import dev.kyralabs.pingogram.core.navigation.MutedWordsRoute
 import dev.kyralabs.pingogram.core.navigation.QuickReactionRoute
 import dev.kyralabs.pingogram.core.navigation.RaiseToListenRoute
@@ -16,6 +17,7 @@ import dev.kyralabs.pingogram.core.navigation.TranscriptionSettingsRoute
 import dev.kyralabs.pingogram.core.navigation.WallpaperRoute
 import dev.kyralabs.pingogram.feature.settings.ui.chats.ChatsPagePages
 import dev.kyralabs.pingogram.feature.settings.ui.chats.ChatsPageRoute
+import dev.kyralabs.pingogram.feature.settings.ui.messagemenu.MessageMenuPageRoute
 import dev.kyralabs.pingogram.feature.settings.ui.wallpaper.WallpaperPageRoute
 import dev.kyralabs.pingogram.feature.settings.ui.AppearanceRoute as AppearanceScreenRoute
 import dev.kyralabs.pingogram.feature.settings.ui.ChatAppearanceRoute as ChatAppearanceScreenRoute
@@ -59,8 +61,8 @@ private fun NavGraphBuilder.appearancePages(
 }
 
 /**
- * The Chats page and the pages it opens with [onOpen]: Double-tap to react, Snippets, voice message transcription,
- * Raise to listen, Swipe actions, Chats shown first, Muted words and Cleanup suggestions.
+ * The Chats page and the pages it opens with [onOpen]: Double-tap to react, Message menu, Snippets, voice message
+ * transcription, Raise to listen, Swipe actions, Chats shown first, Muted words and Cleanup suggestions.
  */
 private fun NavGraphBuilder.chatPages(
     onOpen: (route: Any) -> Unit,
@@ -71,6 +73,7 @@ private fun NavGraphBuilder.chatPages(
             pages =
                 ChatsPagePages(
                     onOpenQuickReaction = { onOpen(QuickReactionRoute) },
+                    onOpenMessageMenu = { onOpen(MessageMenuRoute) },
                     onOpenSnippets = { onOpen(SnippetsRoute) },
                     onOpenTranscription = { onOpen(TranscriptionSettingsRoute) },
                     onOpenSwipeActions = { onOpen(SwipeActionsRoute) },
@@ -83,6 +86,7 @@ private fun NavGraphBuilder.chatPages(
         )
     }
     settingsPage<QuickReactionRoute> { QuickReactionScreenRoute(onBack = onBack) }
+    settingsPage<MessageMenuRoute> { MessageMenuPageRoute(onBack = onBack) }
     settingsPage<RaiseToListenRoute> { RaiseToListenScreenRoute(onBack = onBack) }
     settingsPage<SwipeActionsRoute> { SwipeActionsScreenRoute(onBack = onBack) }
     settingsPage<ChatsShownFirstRoute> { ChatsShownFirstScreenRoute(onBack = onBack) }
