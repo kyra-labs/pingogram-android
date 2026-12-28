@@ -498,7 +498,7 @@ Scheduled by the owner on 2026-12-20.
   duplicate; `StoryViewerViewModel`'s own downloads and ticker; `flowOn` and fewer `SharingStarted.Eagerly` in
   `feature:settings`; per-chat DataStore keys removed with their chat; `ChatViewModel` under detekt's LargeClass
   limit
-- [ ] Tall image documents decoded at the width they show, and in regions when zoomed, rather than whole (the review of
+- [x] Tall image documents decoded at the width they show, and in regions when zoomed, rather than whole (the review of
   2026-11-26, moved from v2.7.0)
 - [ ] A native sticker renderer only if a trace shows Lottie's software rendering missing frames after v2.5.0's
   scheduling fixes; no Rust toolchain (the review of 2026-11-23: the slow paths are mapping and flows, and the APK

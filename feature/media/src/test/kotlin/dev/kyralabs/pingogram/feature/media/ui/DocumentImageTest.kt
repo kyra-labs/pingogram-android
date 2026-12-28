@@ -8,7 +8,9 @@ import dev.kyralabs.pingogram.core.domain.model.Thumbnail
 import dev.kyralabs.pingogram.core.domain.model.ThumbnailFormat
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /** A picture sent as a file in the viewer: its own file as the photo, in its thumbnail's shape. */
@@ -28,9 +30,42 @@ class DocumentImageTest {
     }
 
     @Test
-    fun `other files, and pictures without a thumbnail, are not shown`() {
+    fun `a picture sent as a file without a thumbnail shows as an image of its file with no shape yet`() {
+        val image = file("image/jpeg", thumbnail = null).toViewerMedia() as ViewerMedia.Image
+
+        assertFalse(image.hasShape)
+        assertEquals(listOf(0, 0), listOf(image.width, image.height))
+        assertEquals(FILE_ID, image.full.file.id)
+        assertEquals(listOf(FILE_ID), image.followedFileIds)
+    }
+
+    @Test
+    fun `a shape read from the file keeps its proportions with the longest side at 8192`() {
+        val image = file("image/png", thumbnail = null).toViewerMedia() as ViewerMedia.Image
+
+        val shaped = image.shaped(1440, 20_000)
+
+        assertTrue(shaped.hasShape)
+        assertEquals(listOf(589, 8192), listOf(shaped.width, shaped.height))
+        assertEquals(image.full.file, shaped.full.file)
+        assertTrue(shaped.isFilePicture)
+    }
+
+    @Test
+    fun `no side of a shape is below 1, however thin the picture`() {
+        val image = file("image/png", thumbnail = null).toViewerMedia() as ViewerMedia.Image
+
+        val tall = image.shaped(1, 20_000)
+        val wide = image.shaped(20_000, 1)
+
+        assertEquals(listOf(1, 8192), listOf(tall.width, tall.height))
+        assertEquals(listOf(8192, 1), listOf(wide.width, wide.height))
+    }
+
+    @Test
+    fun `other files are not shown`() {
         assertNull(file("application/pdf", Thumbnail(ThumbnailFormat.Jpeg, 320, 180, FileRef(2, 900))).toViewerMedia())
-        assertNull(file("image/jpeg", thumbnail = null).toViewerMedia())
+        assertNull(file("application/pdf", thumbnail = null).toViewerMedia())
         assertNull(file("image/heic", Thumbnail(ThumbnailFormat.Jpeg, 320, 180, FileRef(2, 900))).toViewerMedia())
     }
 

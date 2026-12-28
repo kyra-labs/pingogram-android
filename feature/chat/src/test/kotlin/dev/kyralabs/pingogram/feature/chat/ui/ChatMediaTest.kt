@@ -20,7 +20,9 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.text
 import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -162,6 +164,86 @@ class ChatMediaTest : ChatViewModelHarness() {
             viewModel.effects.test {
                 send(viewModel, ChatEvent.OpenFile(messageId = 1, fileId = picture.document.file.id))
                 assertEquals(ChatEffect.OpenMedia(1), awaitItem())
+            }
+        }
+
+    private val untitledPicture = ContentPreviewData.document("long.png", "image/png")
+
+    private fun TestScope.showingPicture(): ChatViewModel {
+        files.setFile(documentFile, FileState.Downloaded(path = "/files/documents/long.png", size = 4))
+        return showing(chat(), history(message(1, content = untitledPicture)))
+    }
+
+    private val openPicture = ChatEvent.OpenFile(messageId = 1, fileId = untitledPicture.document.file.id)
+
+    @Test
+    fun `a picture with a thumbnail opens without its file being read`() =
+        runTest {
+            val picture = ContentPreviewData.imageDocument
+            files.setFile(picture.document.file.id, FileState.Downloaded(path = "/files/documents/IMG.jpg", size = 4))
+            val viewModel = showing(chat(), history(message(1, content = picture)))
+
+            viewModel.effects.test {
+                send(viewModel, ChatEvent.OpenFile(messageId = 1, fileId = picture.document.file.id))
+                assertEquals(ChatEffect.OpenMedia(1), awaitItem())
+            }
+            assertEquals(emptyList<String>(), pictures.reads)
+        }
+
+    @Test
+    fun `a readable picture without a thumbnail opens in the media viewer`() =
+        runTest {
+            val viewModel = showingPicture()
+
+            viewModel.effects.test {
+                send(viewModel, openPicture)
+                assertEquals(ChatEffect.OpenMedia(1), awaitItem())
+            }
+            assertEquals(listOf("/files/documents/long.png"), pictures.reads)
+        }
+
+    @Test
+    fun `a damaged picture without a thumbnail opens in another app`() =
+        runTest {
+            pictures.readable = false
+            val viewModel = showingPicture()
+
+            viewModel.effects.test {
+                send(viewModel, openPicture)
+                assertEquals(ChatEffect.OpenFile("/files/documents/long.png", "image/png"), awaitItem())
+            }
+        }
+
+    @Test
+    fun `a second tap while a picture is read opens it once`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>().also { pictures.gate = it }
+            val viewModel = showingPicture()
+
+            viewModel.effects.test {
+                send(viewModel, openPicture)
+                send(viewModel, openPicture)
+                gate.complete(Unit)
+                runCurrent()
+                assertEquals(ChatEffect.OpenMedia(1), awaitItem())
+                expectNoEvents()
+            }
+            assertEquals(1, pictures.reads.size)
+        }
+
+    @Test
+    fun `nothing opens once the chat was left while a picture was read`() =
+        runTest {
+            val gate = CompletableDeferred<Unit>().also { pictures.gate = it }
+            val viewModel = showingPicture()
+
+            viewModel.effects.test {
+                send(viewModel, ChatEvent.Started)
+                send(viewModel, openPicture)
+                send(viewModel, ChatEvent.Stopped)
+                gate.complete(Unit)
+                runCurrent()
+                expectNoEvents()
             }
         }
 

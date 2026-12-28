@@ -44,6 +44,8 @@ import kotlin.math.sign
  *
  * In a viewer whose media a flight carries ([flown]), none of that moves the content: every move is written to the
  * flight as the finger's hold ([DismissFlight]), in the frame it happens, and the media's page follows the flight.
+ *
+ * A profile photo is pulled in every direction, not swiped: [photoPull] then has what [dragOffset] has for others.
  */
 @Stable
 internal class DismissState {
@@ -74,8 +76,17 @@ internal class DismissState {
     /** Whether a flight carries this viewer's media: the finger then holds the flight, not the content. */
     val flown: Boolean get() = flight?.flight?.away != null
 
+    /** The pull of a profile photo; null for chat media and stories, which a vertical swipe moves. */
+    var photoPull by mutableStateOf<ProfilePhotoPull?>(null)
+
+    /** Where a swipe or a pull has the content. */
+    val dragged: Offset get() = photoPull?.offset ?: Offset(0f, dragOffset)
+
+    /** The size a pull has the content at, as a share of its own. */
+    val draggedScale: Float get() = photoPull?.scale ?: 1f
+
     private var backFromRight = false
-    private var releaseVelocity = 0f
+    private var releaseVelocity = Offset.Zero
 
     /** Closes the viewer with [onDismiss], once: nothing after the first. */
     fun dismiss(onDismiss: () -> Unit) {
@@ -98,8 +109,8 @@ internal class DismissState {
 
     /** How far towards gone, 0–1, for a page [height] pixels tall: the background fades out with it. */
     fun fraction(height: Float): Float {
-        val dragged = if (height > 0f) abs(dragOffset) / (height * DRAG_FADE_HEIGHT_FRACTION) else 0f
-        return maxOf(backProgress, dragged).coerceIn(0f, 1f)
+        val swiped = if (height > 0f) abs(dragOffset) / (height * DRAG_FADE_HEIGHT_FRACTION) else 0f
+        return maxOf(backProgress, photoPull?.fraction ?: swiped).coerceIn(0f, 1f)
     }
 
     /** A drag started: it takes over from a content springing back. */
@@ -126,7 +137,7 @@ internal class DismissState {
         val flung = abs(velocity) > height * FLING_HEIGHTS_PER_SECOND && sign(velocity) == sign(dragOffset)
         val towardsClose = !downOnly || dragOffset > 0f
         if ((farEnough || flung) && towardsClose) {
-            releaseVelocity = velocity
+            releaseVelocity = Offset(0f, velocity)
             dismiss(if (dragOffset < 0 && onSwipeUp != null) onSwipeUp else onDismiss)
         } else {
             settling =
@@ -136,6 +147,37 @@ internal class DismissState {
                         moved()
                     }
                 }
+        }
+    }
+
+    /** A finger on a profile photo moved by [delta] to [touch] ([ProfilePhotoPull.follow]). */
+    fun onPulled(
+        touch: Offset,
+        delta: Offset,
+        height: Float,
+    ) {
+        if (isDismissed) return
+        photoPull?.follow(touch, delta, height)
+        moved()
+    }
+
+    /**
+     * The finger let a profile photo go at [velocity]: [onDismiss], or the photo springs back on [spec], as it always
+     * does where the pull [mayClose] nothing.
+     */
+    fun onPullStopped(
+        velocity: Offset,
+        spec: AnimationSpec<Offset>,
+        scope: CoroutineScope,
+        mayClose: Boolean = true,
+        onDismiss: () -> Unit,
+    ) {
+        val pull = photoPull ?: return
+        if (mayClose && pull.closesAt(velocity)) {
+            releaseVelocity = velocity
+            dismiss(onDismiss)
+        } else {
+            settling = scope.launch { pull.settle(velocity, spec, ::moved) }
         }
     }
 
@@ -164,16 +206,23 @@ internal class DismissState {
      */
     private fun moved(leaving: Boolean = false) {
         val held = flight?.takeIf { flown && !isDismissed } ?: return
-        val scale = predictiveBackScale(backProgress)
-        val aside = predictiveBackShift(scale, held.backShift) * if (backFromRight) -1 else 1
-        val gestured = backProgress != 0f || dragOffset != 0f
+        val backScale = predictiveBackScale(backProgress)
+        val aside = predictiveBackShift(backScale, held.backShift) * if (backFromRight) -1 else 1
+        val at = dragged
+        val scale = backScale * draggedScale
+        val gestured = backProgress != 0f || at != Offset.Zero
         val zoom = if (gestured || leaving) held.zoom() else Zoom.Fit
         held.flight.hold =
             MediaFlightHold(
-                offset = zoom.pan * scale + Offset(aside, dragOffset),
+                offset = zoom.pan * scale + Offset(aside + at.x, at.y),
                 scale = zoom.scale * scale,
                 scrim = 1f - fraction(held.height),
-                velocity = Offset(0f, releaseVelocity),
+                velocity = releaseVelocity,
+                // Towards the shape it has at home, if that is on the screen; else it fades out as it is.
+                roundness =
+                    held.flight.away
+                        ?.takeIf { held.flight.origin(it) != null }
+                        ?.let { photoPull?.roundness(it.place) } ?: 0f,
             )
     }
 
@@ -194,17 +243,18 @@ internal fun rememberDismissState(): DismissState = remember { DismissState() }
 
 /**
  * The content following [state]: down to 90% of its size with a predictive back gesture, along Material's
- * back-progress curve ([predictiveBackScale]), and moved with a swipe; read in the draw phase. Once the gesture left
- * the viewer, its scale is the layout's ([layoutFollowingDismiss]).
+ * back-progress curve ([predictiveBackScale]), and moved with a swipe or a pull; read in the draw phase. Once the
+ * gesture left the viewer, its scale is the layout's ([layoutFollowingDismiss]).
  */
 internal fun Modifier.followingDismiss(state: DismissState): Modifier =
     graphicsLayer {
         // A flown viewer's media follows its flight, which has the finger's hold.
         if (state.flown) return@graphicsLayer
-        val scale = if (state.leftAtScale < 1f) 1f else predictiveBackScale(state.backProgress)
+        val scale = (if (state.leftAtScale < 1f) 1f else predictiveBackScale(state.backProgress)) * state.draggedScale
         scaleX = scale
         scaleY = scale
-        translationY = state.dragOffset
+        translationX = state.dragged.x
+        translationY = state.dragged.y
     }
 
 /**
