@@ -14,6 +14,7 @@ import dev.kyralabs.pingogram.core.domain.model.PrivacySetting
 import dev.kyralabs.pingogram.core.domain.model.StickerSetKind
 import dev.kyralabs.pingogram.core.domain.model.Wallpaper
 import dev.kyralabs.pingogram.core.domain.model.WallpaperImage
+import dev.kyralabs.pingogram.core.domain.repository.ChatListSettings
 import dev.kyralabs.pingogram.core.domain.repository.RaiseToListenSettings
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -32,6 +33,8 @@ import dev.kyralabs.pingogram.feature.settings.ui.focus.FocusScreen
 import dev.kyralabs.pingogram.feature.settings.ui.folders.ChatFolderEditScreen
 import dev.kyralabs.pingogram.feature.settings.ui.folders.ChatFoldersScreen
 import dev.kyralabs.pingogram.feature.settings.ui.folders.invite.FolderInviteContent
+import dev.kyralabs.pingogram.feature.settings.ui.foldertabs.FolderTabsScreen
+import dev.kyralabs.pingogram.feature.settings.ui.foldertabs.FolderTabsUiState
 import dev.kyralabs.pingogram.feature.settings.ui.keywords.KeywordAlertsPreviewStates
 import dev.kyralabs.pingogram.feature.settings.ui.keywords.KeywordAlertsScreen
 import dev.kyralabs.pingogram.feature.settings.ui.keywords.KeywordFoldersContent
@@ -370,6 +373,10 @@ class SettingsAccessibilityChecksTest {
         check {
             ChatFoldersScreen(state = ChatFoldersPreviewStates.content, onEvent = {}, onOpenFolder = {}, onBack = {})
         }
+
+    @Test
+    fun folderTabs() =
+        check { FolderTabsScreen(FolderTabsUiState.Content(ChatListSettings()), onEvent = {}, onBack = {}) }
 
     @Test
     fun chatFolderEdit() =
