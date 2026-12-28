@@ -48,7 +48,8 @@ class MessageMenuTraceTest {
 
         tap { click(it) }
         assertEquals(1, open())
-        while (robot.lift.visibility == 0f) {
+        // The frames before its springs start are drawn, but with nothing to see.
+        while (robot.lift.visibility <= BARELY) {
             assertEquals(1, open())
             composeRule.mainClock.advanceTimeByFrame()
         }
@@ -66,6 +67,21 @@ class MessageMenuTraceTest {
         tap { doubleClick(it) }
         composeRule.mainClock.advanceTimeByFrame()
 
+        assertEquals(0, open())
+        assertEquals(1, ended())
+    }
+
+    @Test
+    fun `a menu closed before it shows ends it`() {
+        setScreen()
+
+        tap { click(it) }
+        while (robot.copy() == null) composeRule.mainClock.advanceTimeByFrame()
+        assertEquals(1, open())
+        robot.tapBeside()
+        repeat(2) { composeRule.mainClock.advanceTimeByFrame() }
+
+        assertEquals(null, robot.copy())
         assertEquals(0, open())
         assertEquals(1, ended())
     }
@@ -100,4 +116,9 @@ class MessageMenuTraceTest {
     private fun open() = ShadowTrace.getCurrentAsyncSections().count { it.sectionName == MessageMenuTrace.SECTION }
 
     private fun ended() = ShadowTrace.getPreviousAsyncSections().count { it.sectionName == MessageMenuTrace.SECTION }
+
+    private companion object {
+        /** More of the menu than this can be seen. */
+        const val BARELY = 0.01f
+    }
 }
