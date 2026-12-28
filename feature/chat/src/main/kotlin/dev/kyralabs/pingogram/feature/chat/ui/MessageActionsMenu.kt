@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -309,6 +310,7 @@ private fun MenuGroups(
     modifier: Modifier = Modifier,
 ) {
     val groups = remember(actions) { actionGroups(actions) }
+    val late = rememberLateActions(actions)
     val scroll = rememberScrollState()
     Column(
         // Room below the last group for its shadow, which the scroll would clip.
@@ -327,11 +329,14 @@ private fun MenuGroups(
                     MenuDefaults.DropdownMenuGroupLabel(padding = menuLabelPadding()) { Text(sentAt.resolve()) }
                 }
                 group.forEachIndexed { index, action ->
-                    MenuAction(
-                        action,
-                        action.label,
-                        MenuDefaults.itemShape(index, group.size).shape,
-                    ) { onAction(action) }
+                    key(action) {
+                        MenuAction(
+                            action,
+                            action.label,
+                            MenuDefaults.itemShape(index, group.size).shape,
+                            late(action),
+                        ) { onAction(action) }
+                    }
                 }
             }
         }
@@ -344,6 +349,7 @@ private fun MenuAction(
     action: MessageAction,
     @StringRes label: Int,
     shape: Shape,
+    modifier: Modifier,
     onClick: () -> Unit,
 ) {
     val error = MaterialTheme.colorScheme.error
@@ -352,7 +358,7 @@ private fun MenuAction(
         text = { Text(stringResource(label)) },
         shape = shape,
         // "message_action_Delete": `benchmark/`'s journeys find the actions by it.
-        modifier = Modifier.fillMaxWidth().testTag("message_action_${action.name}"),
+        modifier = modifier.fillMaxWidth().testTag("message_action_${action.name}"),
         leadingIcon = { Icon(painterResource(action.icon), contentDescription = null) },
         colors =
             if (action.isDestructive) {
