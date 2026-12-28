@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.core.ui.sticker
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
@@ -23,13 +24,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.kyralabs.pingogram.core.domain.model.CustomEmoji
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.core.ui.transition.focusedUnless
+import kotlinx.coroutines.CoroutineScope
 
 /**
  * Custom emoji [customEmojiId] on its own (a reaction's), drawn by [renderer] as texts draw theirs (`customEmoji`):
  * its picture in the largest square this composable's size holds, centred, in [tint] where it takes the text's color;
  * [placeholder] until it is there, and where it never loads. A newly loaded emoji or a new frame redraws only its own
- * graphics layer. An animated one [playsTwice] (an emoji status), or as custom emoji in texts play. Decorative: the
- * component around it describes it.
+ * graphics layer. An animated one [playsTwice] (an emoji status), or as custom emoji in texts play; the former plays on
+ * where its content moves to another place (`movableContentOf`), rather than from the start. Decorative: the component
+ * around it describes it.
  */
 @Composable
 fun CustomEmojiImage(
@@ -40,7 +43,9 @@ fun CustomEmojiImage(
     playsTwice: Boolean = false,
     placeholder: DrawScope.() -> Unit = {},
 ) {
-    val image = CustomEmojiImageElement(renderer, customEmojiId, tint, playsTwice, placeholder)
+    // The composition's scope lasts through a move, which ends the node's own.
+    val turns = if (playsTwice) rememberCoroutineScope() else null
+    val image = CustomEmojiImageElement(renderer, customEmojiId, tint, turns, placeholder)
     Spacer(modifier.graphicsLayer().then(image))
 }
 
@@ -48,13 +53,12 @@ private data class CustomEmojiImageElement(
     val renderer: CustomEmojiRenderer,
     val customEmojiId: Long,
     val tint: ColorProducer,
-    val playsTwice: Boolean,
+    val turns: CoroutineScope?,
     val placeholder: DrawScope.() -> Unit,
 ) : ModifierNodeElement<CustomEmojiImageNode>() {
-    override fun create() = CustomEmojiImageNode(renderer, customEmojiId, tint, playsTwice, placeholder)
+    override fun create() = CustomEmojiImageNode(renderer, customEmojiId, tint, turns, placeholder)
 
-    override fun update(node: CustomEmojiImageNode) =
-        node.update(renderer, customEmojiId, tint, playsTwice, placeholder)
+    override fun update(node: CustomEmojiImageNode) = node.update(renderer, customEmojiId, tint, turns, placeholder)
 
     override fun InspectorInfo.inspectableProperties() {
         name = "customEmojiImage"
@@ -65,13 +69,14 @@ private data class CustomEmojiImageElement(
 /**
  * Keeps the emoji's picture in [CustomEmojiFrames], brought in line with its size and the renderer's custom emoji
  * whenever it is measured and whenever the custom emoji change (read in [observeReads]), before it draws, so a cached
- * picture shows in its first frame.
+ * picture shows in its first frame. With [turns] it is an emoji status, which plays there twice and keeps its picture
+ * while it moves.
  */
 private class CustomEmojiImageNode(
     private var renderer: CustomEmojiRenderer,
     private var customEmojiId: Long,
     private var tint: ColorProducer,
-    private var playsTwice: Boolean,
+    private var turns: CoroutineScope?,
     private var placeholder: DrawScope.() -> Unit,
 ) : Modifier.Node(),
     DrawModifierNode,
@@ -89,21 +94,30 @@ private class CustomEmojiImageNode(
         renderer: CustomEmojiRenderer,
         customEmojiId: Long,
         tint: ColorProducer,
-        playsTwice: Boolean,
+        turns: CoroutineScope?,
         placeholder: DrawScope.() -> Unit,
     ) {
         this.tint = tint
         this.placeholder = placeholder
-        if (renderer != this.renderer || customEmojiId != this.customEmojiId || playsTwice != this.playsTwice) {
+        if (renderer != this.renderer || customEmojiId != this.customEmojiId || turns != this.turns) {
             this.renderer = renderer
             this.customEmojiId = customEmojiId
-            this.playsTwice = playsTwice
+            this.turns = turns
             reset()
         }
         invalidateDraw()
     }
 
-    override fun onDetach() = reset()
+    // Attached again after a move, it reads the custom emoji anew.
+    override fun onAttach() {
+        if (side > 0) follow()
+    }
+
+    override fun onDetach() {
+        if (turns == null) reset()
+    }
+
+    override fun onReset() = reset()
 
     override fun onRemeasured(size: IntSize) {
         side = minOf(size.width, size.height)
@@ -134,8 +148,15 @@ private class CustomEmojiImageNode(
         syncedEmoji = emoji
         val known = if (emoji == null) emptyMap() else mapOf(customEmojiId to emoji)
         val windowInfo = currentValueOf(LocalWindowInfo).focusedUnless(currentValueOf(LocalAnimationsPaused))
-        val lifecycle = if (playsTwice) currentValueOf(LocalLifecycleOwner).lifecycle else null
-        return frames.sync(renderer, mapOf(customEmojiId to side), known, coroutineScope, windowInfo, lifecycle)
+        val lifecycle = if (turns != null) currentValueOf(LocalLifecycleOwner).lifecycle else null
+        return frames.sync(
+            renderer,
+            mapOf(customEmojiId to side),
+            known,
+            turns ?: coroutineScope,
+            windowInfo,
+            lifecycle,
+        )
     }
 
     override fun ContentDrawScope.draw() {
