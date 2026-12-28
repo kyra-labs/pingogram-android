@@ -15,15 +15,18 @@ import androidx.compose.ui.unit.IntSize
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 
 /**
- * The parts of a profile's header that can show outside the bar too: its picture, name and status. Each is composed
- * once, so moving there and back they keep their state, and a screen reader its place. [measureRoom] notes where the
- * bar has them, to start from exactly there.
+ * The parts of a profile's header that a pull moves ([HeaderPicturePull]): its picture, name and status. Each is
+ * composed once: the bar shows them at rest, and while the header is pulled the layer behind the bar does
+ * ([HeaderLayers]), as Material clips the bar's rows. Moving there and back they keep their state, and a screen reader
+ * its place. [measureRoom] notes where the bar has them, so the layer starts from exactly there.
  */
 @Stable
-internal class HeaderParts {
+internal class HeaderParts(
+    val pull: HeaderPicturePull?,
+) {
     val picture =
         movableContentOf { header: ProfileHeader, collapsing: Boolean, onOpenPhoto: ((Long) -> Unit)? ->
-            ProfileAvatar(header, collapsing, onOpenPhoto)
+            ProfileAvatar(header, collapsing, onOpenPhoto, pull)
         }
     val name = movableContentOf { header: ProfileHeader -> ProfileName(header, expanded = true) }
     val status = movableContentOf { header: ProfileHeader -> ProfileSubtitle(header) }
@@ -63,14 +66,15 @@ internal class HeaderParts {
 @Composable
 internal fun ExpandedTitle(
     parts: HeaderParts,
+    isLifted: Boolean,
     header: ProfileHeader,
     collapsing: Boolean,
     onOpenPhoto: ((photoId: Long) -> Unit)?,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        parts.picture(header, collapsing, onOpenPhoto)
+        Resting(parts.pictureRest, isLifted) { parts.picture(header, collapsing, onOpenPhoto) }
         Spacer(Modifier.size(MaterialTheme.spacing.medium))
-        parts.name(header)
+        Resting(parts.nameRest, isLifted) { parts.name(header) }
     }
 }
 
