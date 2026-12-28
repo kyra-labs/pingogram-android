@@ -2,7 +2,6 @@ package dev.kyralabs.pingogram.feature.settings.ui.foldertabs
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -12,12 +11,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import dev.kyralabs.pingogram.core.domain.repository.FolderTabStyle
@@ -28,6 +25,7 @@ import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import dev.kyralabs.pingogram.feature.settings.R
+import dev.kyralabs.pingogram.feature.settings.ui.demo.DemoFrame
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import java.text.NumberFormat
@@ -39,7 +37,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * and fades once from the old state to the new one, on the motion scheme's spatial and effects springs, at once with
  * reduced motion and while power saving holds stickers still; everything is read in the draw phase, so nothing
  * recomposes while it moves and it rests after.
- * Decorative: screen readers skip it, and its texts keep their size at every font scale.
+ * In a [DemoFrame], so screen readers skip it, and its texts keep their size at every font scale.
  */
 @Composable
 internal fun FolderTabsSample(
@@ -58,15 +56,14 @@ internal fun FolderTabsSample(
             bottom = part(state.atBottom, moves),
         )
     val sizes = MaterialTheme.sizes
-    Spacer(
-        modifier
-            .fillMaxWidth()
-            .height(MaterialTheme.spacing.small * SAMPLE_GAPS + (sizes.avatarExtraSmall + sizes.avatarSmall) * 2)
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surface)
-            .drawBehind { drawSample(look, motion) }
-            .clearAndSetSemantics {},
-    )
+    DemoFrame(modifier) {
+        Spacer(
+            Modifier
+                .fillMaxWidth()
+                .height(MaterialTheme.spacing.small * SAMPLE_GAPS + (sizes.avatarExtraSmall + sizes.avatarSmall) * 2)
+                .drawBehind { drawSample(look, motion) },
+        )
+    }
 }
 
 /** How far a part of the drawing is shown: its room on the spatial spring, its opacity on the effects spring. */

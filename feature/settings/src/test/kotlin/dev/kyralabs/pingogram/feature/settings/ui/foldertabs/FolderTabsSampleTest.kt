@@ -343,12 +343,13 @@ class FolderTabsSampleTest {
             (px(AVATAR_COLUMN) until picture.width).any { picture.getPixel(it, y) == selectedTab }
         }
 
-    /** Whether the outer band of the second chat's row, on the left or the right, is all background. */
+    /** Whether the outer band of the second chat's row, at the left or the right, is bare inside the outline. */
     private fun isBare(
         picture: Bitmap,
         atLeft: Boolean,
     ): Boolean {
-        val columns = if (atLeft) 0 until px(BAND) else picture.width - px(BAND) until picture.width
+        val outline = px(OUTLINE)
+        val columns = if (atLeft) outline until px(BAND) else picture.width - px(BAND) until picture.width - outline
         val rows = px(SECOND_ROW_TOP) until px(SECOND_ROW_BOTTOM)
         return columns.all { x -> rows.all { picture.getPixel(x, it) == surface } }
     }
@@ -359,6 +360,9 @@ private val WIDTH = 300.dp
 
 /** Past the avatars at the drawing's start. */
 private val AVATAR_COLUMN = 48.dp
+
+/** The frame's outline at the drawing's edges. */
+private val OUTLINE = 1.dp
 
 /** The second chat's row with the tabs at the top, and the outer band of it that only an avatar reaches. */
 private val SECOND_ROW_TOP = 90.dp
