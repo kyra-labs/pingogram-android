@@ -1,8 +1,12 @@
 package dev.kyralabs.pingogram.feature.profile.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -20,6 +24,10 @@ import androidx.compose.ui.semantics.role
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.theme.sizes
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPlace
+import dev.kyralabs.pingogram.core.ui.transition.ShownPicture
+import dev.kyralabs.pingogram.core.ui.transition.mediaOrigin
+import dev.kyralabs.pingogram.core.ui.transition.mediaOriginPicture
 import dev.kyralabs.pingogram.feature.profile.R
 
 /**
@@ -27,6 +35,10 @@ import dev.kyralabs.pingogram.feature.profile.R
  * header"), cut once, to [shape]. An `Avatar` shows only the photo's small size (160 px), too coarse for a picture this
  * large: here the big one fades in over it, decoded at the size it is drawn. Where that one cannot be loaded, e.g.
  * offline, the small one stays.
+ *
+ * With [onOpenPhoto] a tap opens the photo, told its id, in full screen. The picture is less round while it is pressed,
+ * and flies there and back (`docs/adr/0053-media-viewer-flight.md`), but not while the bar is [collapsing], as [shape]
+ * is another then. A picture made of initials never opens.
  */
 @Composable
 internal fun ProfileHeaderPicture(
@@ -34,13 +46,21 @@ internal fun ProfileHeaderPicture(
     name: String,
     shape: Shape,
     modifier: Modifier = Modifier,
+    collapsing: Boolean = false,
+    onOpenPhoto: ((photoId: Long) -> Unit)? = null,
 ) {
     val size = MaterialTheme.sizes.avatarProfile
     val description = stringResource(R.string.profile_photo_description, name)
     val photo = header.photo
     val fade = remember(photo?.small?.id, photo?.big?.id) { PictureFade() }
+    val cut =
+        if (photo == null || photo.id == 0L || onOpenPhoto == null) {
+            modifier.clip(shape)
+        } else {
+            modifier.opensPicture(photo.id, shape, collapsing, onOpenPhoto)
+        }
     Box(
-        modifier.clip(shape).size(size).clearAndSetSemantics {
+        cut.size(size).clearAndSetSemantics {
             contentDescription = description
             role = Role.Image
         },
@@ -58,6 +78,27 @@ internal fun ProfileHeaderPicture(
     }
 }
 
+/** Cuts the picture of photo [photoId] to [shape], which a press changes, and opens it with [onOpen] on a tap. */
+@Composable
+private fun Modifier.opensPicture(
+    photoId: Long,
+    shape: Shape,
+    collapsing: Boolean,
+    onOpen: (photoId: Long) -> Unit,
+): Modifier {
+    val interactions = remember { MutableInteractionSource() }
+    val pressed = rememberPressedShape(interactions, CornerSize(CIRCLE_PERCENT), CornerSize(PRESSED_PERCENT))
+    val cut = remember(pressed, shape, collapsing) { if (collapsing) shape else pressed.over(shape) }
+    val origin =
+        if (collapsing) this else mediaOrigin(photoId, pressed.corners, MediaFlightPlace.ProfileHeader)
+    return origin.clip(cut).clickable(
+        interactionSource = interactions,
+        indication = LocalIndication.current,
+        onClickLabel = stringResource(R.string.profile_open_photo),
+        onClick = { onOpen(photoId) },
+    )
+}
+
 /** The small size of [photo] and the big one over it, as far in as [fade] says. */
 @Composable
 private fun PhotoSizes(
@@ -66,19 +107,46 @@ private fun PhotoSizes(
 ) {
     val size = MaterialTheme.sizes.avatarProfile
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
-    FadingImage(photo.small.id, sizePx, fade.small, Modifier.size(size).graphicsLayer { alpha = fade.smallAlpha })
-    FadingImage(photo.big.id, sizePx, fade.big, Modifier.size(size).graphicsLayer { alpha = fade.big.value })
+    FadingImage(
+        fileId = photo.small.id,
+        sizePx = sizePx,
+        fade = fade.small,
+        modifier =
+            Modifier
+                .size(size)
+                .mediaOriginPicture(placeholder = true, picture = fade.smallShown)
+                .graphicsLayer { alpha = fade.smallAlpha },
+        shown = fade.smallShown,
+    )
+    FadingImage(
+        fileId = photo.big.id,
+        sizePx = sizePx,
+        fade = fade.big,
+        modifier =
+            Modifier
+                .size(size)
+                .mediaOriginPicture(picture = fade.bigShown)
+                .graphicsLayer { alpha = fade.big.value },
+        shown = fade.bigShown,
+    )
 }
 
 /**
  * How far a header photo's sizes have faded in, from 0 to 1. What is under one stays opaque until that one covers it,
  * so nothing behind the picture shines through on the way, and is not drawn from then on. Read in the draw phase.
+ * [smallShown] and [bigShown] keep the decoded copies, the better of which the picture flies to the viewer with.
  */
 @Stable
 private class PictureFade {
     val small = Animatable(0f)
     val big = Animatable(0f)
+    val smallShown = ShownPicture()
+    val bigShown = ShownPicture()
 
     val placeholderAlpha: Float get() = if (small.value < 1f && big.value < 1f) 1f else 0f
     val smallAlpha: Float get() = if (big.value < 1f) small.value else 0f
 }
+
+/** The corners of a circle, and of a pressed one: 0.7 as round. */
+private const val CIRCLE_PERCENT = 50
+private const val PRESSED_PERCENT = 35
