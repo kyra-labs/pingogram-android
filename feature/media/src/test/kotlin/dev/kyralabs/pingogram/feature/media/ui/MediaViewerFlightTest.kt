@@ -53,6 +53,7 @@ import dev.kyralabs.pingogram.core.ui.transition.MediaFlightEnd
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightHold
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPhase
+import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPlace
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightSpecs
 import dev.kyralabs.pingogram.core.ui.transition.mediaFlightPage
 import dev.kyralabs.pingogram.core.ui.transition.mediaOrigin
@@ -309,6 +310,24 @@ class MediaViewerFlightTest : MediaViewerFlightScene() {
     }
 
     @Test
+    fun `a profile photo that was swiped to goes home to the carousel, and the header's own back to the header`() {
+        showOverlay(viewer = { if (followerOn) FlightFollowsPage(follows, ProfilePhotoHomes(MESSAGE)) })
+        openViewer()
+        framesUntil { flight.phase == MediaFlightPhase.Open }
+        val header = FLOWN_KEY.copy(place = MediaFlightPlace.ProfileHeader)
+        flight.away = header
+
+        follows = OTHER_MESSAGE
+        followerOn = true
+        repeat(2) { frame() }
+
+        assertEquals(OTHER_FLOWN_KEY.copy(place = MediaFlightPlace.ProfileCarousel), flight.away)
+        follows = MESSAGE
+        repeat(2) { frame() }
+        assertEquals(header, flight.away)
+    }
+
+    @Test
     fun `a flight that is still opening keeps the message that is away`() {
         follows = OTHER_MESSAGE
         showFollower()
@@ -477,6 +496,21 @@ class MediaViewerFlightTest : MediaViewerFlightScene() {
         assertTrue("the hold did not move on: ${flight.hold}", flight.hold.offset.y > first.offset.y)
         assertTrue("the scrim rose: ${flight.hold}", flight.hold.scrim < first.scrim)
         assertEquals(flight.hold.scrim, flight.fade, 0.0001f)
+    }
+
+    @Test
+    fun `a chat's photo keeps the straight swipe, also where the finger goes aside too`() {
+        restOpen()
+
+        composeRule.onRoot().performTouchInput {
+            dragDown(SHORT_DRAG)
+            moveBy(Offset(width * 0.1f, height * 0.05f))
+        }
+        frame()
+
+        val hold = flight.hold
+        assertTrue("not moved: $hold", hold.offset.y > 0f)
+        assertEquals(MediaFlightHold(Offset(0f, hold.offset.y), scale = 1f, scrim = hold.scrim), hold)
     }
 
     @Test

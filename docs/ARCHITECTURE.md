@@ -1424,6 +1424,10 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   pushed profile or info page with a container transform (`core:ui`'s `avatarTransform` / `avatarTransformTarget`, keyed
   by `AvatarTransformKey`), which steps aside with reduced motion like every `containerTransform`; not into the third
   pane, which comes in with the scaffold's own motion.
+- A user's profile photos (`ProfilePhotoViewerRoute(userId, photoId)`, `feature:media`'s `profilephoto/`): an overlay of
+  its own that shows the media viewer's screen with `ProfilePhotoViewerViewModel`'s state. `ProfilePhotoPages` puts the
+  photo the profile shows in front of `UserProfileRepository.profilePhotos`' where the list leaves it out, each photo
+  once, and keeps the current one by its id as the list changes; `ProfilePhotoLoader` loads the pages.
 - "Show in chat" in the media viewer pops it and pushes `ChatRoute(chatId, messageId)` in place of the
   conversation of the same chat below it, if there is one.
 - Forwarding (FR-C6): the forward sheet (`ChatForwarding` and `ForwardBottomSheet`, `feature:chat`) exists once. The

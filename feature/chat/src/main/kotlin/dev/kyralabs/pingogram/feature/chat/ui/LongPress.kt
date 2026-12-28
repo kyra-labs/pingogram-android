@@ -277,6 +277,9 @@ internal class ActionsOpener(
         }
     }
 
+    /** Whether the menu's floating copy stands in for the message ([MessageLiftState.standsInFor]). */
+    val isCopied: Boolean get() = lift.standsInFor(messageId)
+
     /** What was touched on the message's page ([PageTouches.count]). */
     val touches: Int get() = lift.touches.count
 
