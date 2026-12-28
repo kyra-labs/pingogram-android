@@ -187,7 +187,9 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   message is not sent to such a group either: its sheet stays and says how long to wait.
 - FR-C6 Must: Message actions in a menu anchored to the lifted message (a bottom sheet with TalkBack or in short
   windows), which a tap on the message or holding it opens (owner decision 2026-12-27): reply, copy, forward, edit,
-  pin, delete (for me / for all), select, report, save to downloads, react. The menu says when the message was sent,
+  pin, delete (for me / for all), select, report, save to downloads, react. A finger's tap or double tap in the
+  empty space beside the message, at its height and at most 48 dp from it, counts as one on it, but opens no photo
+  and plays no emoji's effect (owner decision 2026-12-27). The menu says when the message was sent,
   with the day and the time (owner decision 2026-12-27). The message's text can be copied, selected and quoted from
   a selection only where TDLib lets the message be saved (`can_be_saved`; owner decision 2026-12-27). There, holding
   a code block copies it whole, without the menu (a rich message's code is held like the rest of that message), and
