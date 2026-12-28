@@ -244,8 +244,8 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   pages that belong to its chat or person: its sheets, scheduled messages and export, the profile, the info pages, owner decision 2026-12-23), Language (per-app language API), About (version, licenses, GitHub link).
 - FR-S2 Must: Appearance: System / Light / Dark, a color theme (wallpaper colors on Android 12+, the brand's or
   curated Material 3 themes, `docs/adr/0016-color-themes.md`), AMOLED black option, contrast levels
-  (standard/medium/high per M3), and how chats look (group bubbles; Chat appearance with the message text size,
-  bubble corners and wallpaper). How chats behave is on its own page, Settings → Chats (owner decision 2026-11-19):
+  (standard/medium/high per M3), and how chats look (Chat appearance with the message text size, bubble corners, chat
+  header, group bubbles, shouts and wallpaper; owner decision 2026-12-28). How chats behave is on its own page, Settings → Chats (owner decision 2026-11-19):
   double-tap to react, snippets, which Enter sends, voice messages (transcription, raise to listen, skip silence), and
   the chat list's swipes and chats shown first.
 - FR-S2a Must: Pingogram's look (`docs/DESIGN_SYSTEM.md` §13, `docs/adr/0035-experimental-ui.md`): first an opt-in

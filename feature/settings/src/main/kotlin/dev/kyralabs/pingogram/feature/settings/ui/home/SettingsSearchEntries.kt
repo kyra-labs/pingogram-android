@@ -45,7 +45,9 @@ internal val SettingEntries: List<HomeEntry> by lazy {
         // foss only: found where the app offers it (SettingsSearchResults).
         setting(SettingsPage.Notifications, R.string.settings_unified_push),
         setting(SettingsPage.Appearance, R.string.settings_color_theme_chat_wallpaper),
-        setting(SettingsPage.Appearance, R.string.settings_shouts),
+        setting(SettingsSubPage.ChatAppearance, R.string.settings_chat_header),
+        setting(SettingsSubPage.ChatAppearance, R.string.settings_group_bubbles),
+        setting(SettingsSubPage.ChatAppearance, R.string.settings_shouts),
         setting(SettingsPage.Appearance, R.string.settings_holiday_decorations),
         setting(SettingsPage.Stickers, R.string.settings_stickers_open_packs),
     )
@@ -67,6 +69,13 @@ private fun setting(
     val parent = parentEntry(page)
     return HomeEntry(HomeDestination.Page(page), title, parent.title, parent.icon)
 }
+
+/** The same for a setting on a page above Settings home's pages, with its parent's icon. */
+private fun setting(
+    subPage: SettingsSubPage,
+    @StringRes title: Int,
+): HomeEntry =
+    HomeEntry(HomeDestination.SubPage(subPage), title, subPageTitle(subPage), parentEntry(subPage.parent).icon)
 
 /** Edit profile and the user's QR code, which the account card opens rather than a group. */
 private val AccountEntries: List<HomeEntry> =
