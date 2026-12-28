@@ -1,22 +1,20 @@
-package dev.kyralabs.pingogram.feature.chat.ui.privacy
+package dev.kyralabs.pingogram.core.ui.privacy
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
+import dev.kyralabs.pingogram.core.ui.component.ComponentActivityRegistration
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.chatStyle
-import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -82,15 +80,6 @@ class PrivacyCoverShapeTest {
         assertEquals(theme.shapes.extraSmall, theme.shapeAt(corner * 4 - 1))
     }
 
-    @Test
-    fun `has no cover while the message is not hidden`() {
-        var cover: PrivacyCover? = null
-
-        setContent(hidden = false) { cover = currentPrivacyCover(MaterialTheme.chatStyle.messageText) }
-
-        assertNull(cover)
-    }
-
     /** The message text's cover, cut to [shape], and what it is measured against, in the app's theme. */
     @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     private fun measure(shape: @Composable () -> Shape? = { null }): Measured {
@@ -100,7 +89,7 @@ class PrivacyCoverShapeTest {
             val density = LocalDensity.current
             measured =
                 Measured(
-                    textCover = checkNotNull(currentPrivacyCover(message, shape())),
+                    textCover = privacyCoverFor(message, shape()),
                     shapes = MaterialTheme.shapes,
                     density = density,
                     messageLine = with(density) { message.lineHeight.toPx() },
@@ -114,15 +103,8 @@ class PrivacyCoverShapeTest {
         return measured
     }
 
-    private fun setContent(
-        hidden: Boolean = true,
-        content: @Composable () -> Unit,
-    ) {
-        composeRule.setContent {
-            PingogramTheme(dynamicColor = false) {
-                CompositionLocalProvider(LocalPrivacyHidden provides hidden, content = content)
-            }
-        }
+    private fun setContent(content: @Composable () -> Unit) {
+        composeRule.setContent { PingogramTheme(dynamicColor = false, content = content) }
         composeRule.waitForIdle()
     }
 

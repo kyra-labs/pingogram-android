@@ -1,4 +1,4 @@
-package dev.kyralabs.pingogram.feature.chat.ui.privacy
+package dev.kyralabs.pingogram.core.ui.privacy
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -14,14 +14,12 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
+import dev.kyralabs.pingogram.core.ui.component.ComponentActivityRegistration
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.chatStyle
 import dev.kyralabs.pingogram.core.ui.theme.sizes
-import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
-import dev.kyralabs.pingogram.feature.chat.ui.FONT_SCALE_200
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -92,14 +90,6 @@ class PrivacyBlurRadiusTest {
     }
 
     @Test
-    fun `covers nothing while the message is not hidden`() {
-        val measured = measure(hidden = false) { MaterialTheme.chatStyle.messageText }
-
-        assertNull(measured.at100)
-        assertNull(measured.at200)
-    }
-
-    @Test
     fun `keeps the base radius for text without a size`() {
         val radius = privacyBlurRadius(BASE, TextUnit.Unspecified, REFERENCE, Density(1f, FONT_SCALE_200))
 
@@ -109,7 +99,6 @@ class PrivacyBlurRadiusTest {
     /** The cover's radius for [style] at font scales 100% and 200%, in the app's theme. */
     private fun measure(
         textScale: Float = ChatAppearance.DEFAULT_TEXT_SCALE,
-        hidden: Boolean = true,
         style: @Composable () -> TextStyle,
     ): Measured {
         val measured = Measured()
@@ -119,10 +108,10 @@ class PrivacyBlurRadiusTest {
                 measured.base = MaterialTheme.sizes.privacyScreenBlur
                 measured.text = text.fontSize
                 measured.reference = MaterialTheme.typography.bodyLarge.fontSize
-                AtFontScale(1f, hidden) { measured.at100 = currentPrivacyCover(text)?.radius }
-                AtFontScale(FONT_SCALE_200, hidden) {
+                AtFontScale(1f) { measured.at100 = privacyCoverFor(text).radius }
+                AtFontScale(FONT_SCALE_200) {
                     measured.drawn200 = with(LocalDensity.current) { text.fontSize.toDp() }
-                    measured.at200 = currentPrivacyCover(text)?.radius
+                    measured.at200 = privacyCoverFor(text).radius
                 }
             }
         }
@@ -133,12 +122,10 @@ class PrivacyBlurRadiusTest {
     @Composable
     private fun AtFontScale(
         fontScale: Float,
-        hidden: Boolean,
         content: @Composable () -> Unit,
     ) {
         CompositionLocalProvider(
             LocalDensity provides Density(LocalDensity.current.density, fontScale),
-            LocalPrivacyHidden provides hidden,
             content = content,
         )
     }
@@ -171,6 +158,7 @@ class PrivacyBlurRadiusTest {
 
     private companion object {
         const val TOLERANCE = 0.01f
+        const val FONT_SCALE_200 = 2f
         const val LARGE_TEXT = 1.5f
         const val LEAST_GROWTH_AT_200 = 1.5f
         val BASE = 6.dp
