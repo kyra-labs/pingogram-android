@@ -26,6 +26,7 @@ import dev.kyralabs.pingogram.core.domain.model.Document
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.isViewableImage
+import dev.kyralabs.pingogram.core.domain.model.shapeThumbnail
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.BubbleColors
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
@@ -83,7 +84,7 @@ internal fun MessageDocument(
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (document.isViewableImage) {
+        if (document.isViewableImage && document.shapeThumbnail != null) {
             DocumentThumbnail(document)
         } else {
             ContentIcon(documentKind(document).icon, colors)

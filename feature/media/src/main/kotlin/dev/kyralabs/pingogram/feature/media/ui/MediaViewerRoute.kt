@@ -144,7 +144,7 @@ internal fun MediaViewerRoute(
 
 /** "Tap to show controls" in a snackbar, the first time on this phone the user hides the controls (board 25). */
 @Composable
-private fun ControlsHintEffect(
+internal fun ControlsHintEffect(
     hint: ControlsHintViewModel,
     snackbarHostState: SnackbarHostState,
 ) {
@@ -174,7 +174,7 @@ private fun ControlsHintEffect(
  *   ([ActivityCompat.shouldShowRequestPermissionRationale]), and the system's request, whose answer goes back.
  */
 @Composable
-private fun MediaViewerEffects(
+internal fun MediaViewerEffects(
     effects: Flow<MediaViewerEffect>,
     snackbarHostState: SnackbarHostState,
     onEvent: (MediaViewerEvent) -> Unit,
@@ -246,13 +246,14 @@ private fun MediaViewerEffects(
 
 /**
  * Where the viewer's navigation effects lead: [onBack] leaves it, [onShowInChat] opens the conversation at a message,
- * [onForward] the forward sheet above the viewer, [onMakeSticker] the sticker maker in its place.
+ * [onForward] the forward sheet above the viewer, [onMakeSticker] the sticker maker in its place. A profile photo has
+ * only the first.
  */
-private class ViewerExits(
+internal class ViewerExits(
     private val onBack: () -> Unit,
-    private val onShowInChat: (chatId: Long, messageId: Long) -> Unit,
-    private val onForward: (chatId: Long, messageIds: List<Long>) -> Unit,
-    private val onMakeSticker: (fileId: Int) -> Unit,
+    private val onShowInChat: (chatId: Long, messageId: Long) -> Unit = { _, _ -> },
+    private val onForward: (chatId: Long, messageIds: List<Long>) -> Unit = { _, _ -> },
+    private val onMakeSticker: (fileId: Int) -> Unit = {},
 ) {
     /** Follows [effect] if it leads somewhere ([MediaViewerEffect.ShowInChat], `Forward`, `Close`); whether it did. */
     fun follow(effect: MediaViewerEffect): Boolean {

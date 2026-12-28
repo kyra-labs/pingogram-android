@@ -36,6 +36,16 @@ internal class PhotoEditFiles(
         }
     }
 
+    /**
+     * Deletes the edit [write] wrote to [path], and its photo's directory only if nothing is left in it, as when the
+     * photo was deleted while the edit was written.
+     */
+    fun delete(path: String) {
+        val file = File(path).takeIf { uploads.isUpload(path) } ?: return
+        file.delete()
+        file.parentFile?.delete()
+    }
+
     /** The edit [write] wrote to [path]; null when it is gone, damaged or in another version. */
     fun read(path: String): PhotoEdit? =
         try {
