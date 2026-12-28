@@ -8,17 +8,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Badge
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import dev.kyralabs.pingogram.core.ui.theme.VividAvatarPalette
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
-import java.text.NumberFormat
 
 /**
  * A row of the chat list as a drawing, as tall as a real one: a plain avatar, bars for the chat's name and its last
@@ -42,9 +38,7 @@ internal fun DemoChatRow(modifier: Modifier = Modifier) {
             DemoLine(NAME_WIDTH, colors.onSurfaceVariant)
             DemoLine(MESSAGE_WIDTH, colors.outline)
         }
-        Badge(containerColor = colors.primary, contentColor = colors.onPrimary) {
-            Text(NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0]).format(UNREAD))
-        }
+        DemoBadge(UNREAD)
     }
 }
 
