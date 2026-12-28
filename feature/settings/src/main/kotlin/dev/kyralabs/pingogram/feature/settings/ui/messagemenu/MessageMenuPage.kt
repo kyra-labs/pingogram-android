@@ -2,7 +2,6 @@ package dev.kyralabs.pingogram.feature.settings.ui.messagemenu
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -10,8 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -25,10 +22,10 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.feature.settings.R
-import dev.kyralabs.pingogram.feature.settings.ui.RadioItem
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsInfoFooter
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsPageScaffold
+import dev.kyralabs.pingogram.feature.settings.ui.SettingsSegment
 import kotlinx.coroutines.launch
 
 /** The Message menu page: hoists [MessageMenuPageViewModel] and shows in snackbars what could not be saved. */
@@ -57,7 +54,7 @@ internal fun MessageMenuPageRoute(
 
 /**
  * Settings → Chats → Message menu (`docs/DESIGN_SYSTEM.md` §13.10 "Message menu", owner decision 2026-12-28): where a
- * message's menu opens, and when it always opens from the bottom.
+ * message's menu opens, with drawn examples ([MessageMenuChoices]), and when it always opens from the bottom.
  */
 @Composable
 internal fun MessageMenuPage(
@@ -79,23 +76,10 @@ internal fun MessageMenuPage(
                 DelayedLoadingIndicator(Modifier.semantics { contentDescription = loading })
             }
         } else {
-            val haptics = LocalHapticFeedback.current
-            SettingsGroup(rowsModifier = Modifier.selectableGroup()) {
-                MessageMenuStyle.entries.forEach { style ->
-                    item(key = style) { shapes ->
-                        RadioItem(
-                            label = stringResource(style.nameRes),
-                            selected = style == state.style,
-                            enabled = true,
-                            shapes = shapes,
-                            onClick = {
-                                if (style != state.style) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    onEvent(MessageMenuPageEvent.SetStyle(style))
-                                }
-                            },
-                            summary = stringResource(style.textRes),
-                        )
+            SettingsGroup {
+                item { shapes ->
+                    SettingsSegment(shapes) {
+                        MessageMenuChoices(state.style, { onEvent(MessageMenuPageEvent.SetStyle(it)) })
                     }
                 }
             }

@@ -34,7 +34,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Privacy screen has a page of its own in Settings → Privacy and security, with two sample messages that show what
   it covers. Its switch on the Privacy and security page works as before.
 - Settings → Chats → "Message menu" lets a message's menu open from the bottom of the screen instead of next to the
-  message.
+  message. The page shows an example of both.
 
 ### Changed
 

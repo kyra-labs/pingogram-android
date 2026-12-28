@@ -1,0 +1,150 @@
+package dev.kyralabs.pingogram.feature.settings.ui.messagemenu
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
+import dev.kyralabs.pingogram.core.ui.theme.spacing
+
+/**
+ * Where a message's menu opens (`docs/DESIGN_SYSTEM.md` §13.10 "Message menu"): a drawn phone for each choice
+ * ([MenuSample]) with its name and a radio button below, beside each other, or below each other at 200% font and where
+ * a name takes more than two lines; then the text of the [chosen] one. One radio group for screen readers, each button
+ * read with its name and its text, so both can be compared before choosing.
+ */
+@Composable
+internal fun MessageMenuChoices(
+    chosen: MessageMenuStyle,
+    onChoose: (MessageMenuStyle) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = MaterialTheme.spacing
+    Column(modifier.padding(spacing.large), verticalArrangement = Arrangement.spacedBy(spacing.large)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
+            val lines = nameLines((maxWidth - spacing.medium) / 2 - spacing.small * 2)
+            val choice: @Composable (MessageMenuStyle, Modifier) -> Unit = { style, place ->
+                MessageMenuChoice(style, style == chosen, lines ?: 1, { onChoose(style) }, place)
+            }
+            if (lines != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(spacing.medium)) {
+                    MessageMenuStyle.entries.forEach { choice(it, Modifier.weight(1f)) }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.large)) {
+                    MessageMenuStyle.entries.forEach { choice(it, Modifier.fillMaxWidth()) }
+                }
+            }
+        }
+        ChosenText(chosen)
+    }
+}
+
+/** How many lines the names need at [width] each; null where the choices stand below each other instead. */
+@Composable
+private fun nameLines(width: Dp): Int? {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelLargeEmphasized
+    val density = LocalDensity.current
+    val names = MessageMenuStyle.entries.map { stringResource(it.nameRes) }
+    return remember(names, style, density, width) {
+        val room = with(density) { width.roundToPx() }.coerceAtLeast(0)
+        val layouts = names.map { measurer.measure(it, style, constraints = Constraints(maxWidth = room)) }
+        val lines = layouts.maxOf { it.lineCount }
+        val breaksWord = layouts.any { it.multiParagraph.intrinsics.minIntrinsicWidth > room }
+        lines.takeIf { it <= MOST_LINES && !breaksWord && density.fontScale < STACKED_FONT_SCALE }
+    }
+}
+
+/** One choice: its phone, its name and its radio button. */
+@Composable
+private fun MessageMenuChoice(
+    style: MessageMenuStyle,
+    isChosen: Boolean,
+    nameLines: Int,
+    onChoose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = LocalHapticFeedback.current
+    val motion = MaterialTheme.motionScheme
+    val typography = MaterialTheme.typography
+    val frame = animateFloatAsState(if (isChosen) 1f else 0f, motion.defaultEffectsSpec(), label = "MessageMenuFrame")
+    val name = stringResource(style.nameRes)
+    val text = stringResource(style.textRes)
+    Column(
+        modifier =
+            modifier
+                .clip(MaterialTheme.shapes.large)
+                .selectable(selected = isChosen, role = Role.RadioButton) {
+                    if (!isChosen) {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        onChoose()
+                    }
+                }.padding(MaterialTheme.spacing.small),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+    ) {
+        MenuSample(style, chosen = { frame.value })
+        // The name and the text are both descriptions, as one text would not be read beside a description.
+        Text(
+            text = name,
+            modifier = Modifier.semantics { contentDescription = name },
+            textAlign = TextAlign.Center,
+            minLines = nameLines,
+            style = if (isChosen) typography.labelLargeEmphasized else typography.labelLarge,
+        )
+        RadioButton(isChosen, onClick = null, Modifier.semantics { contentDescription = text })
+    }
+}
+
+/**
+ * The text of the [chosen] style, in the room of the longest, so that nothing below moves as it changes. Not for screen
+ * readers, which hear it with its button.
+ */
+@Composable
+private fun ChosenText(chosen: MessageMenuStyle) {
+    val spec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    Box(Modifier.clearAndSetSemantics {}) {
+        MessageMenuStyle.entries.forEach { style ->
+            val shown = animateFloatAsState(if (style == chosen) 1f else 0f, spec, label = "MessageMenuText")
+            Text(
+                text = stringResource(style.textRes),
+                modifier = Modifier.graphicsLayer { alpha = shown.value },
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
+
+private const val MOST_LINES = 2
+
+/** From this font scale on the choices stand below each other. */
+private const val STACKED_FONT_SCALE = 2f

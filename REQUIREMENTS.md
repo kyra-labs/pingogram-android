@@ -204,7 +204,8 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   "Message menu" setting says where the actions open: "Next to the message", at first, or "From the
   bottom", always in the bottom sheet; it counts at once in the conversation and among its pinned messages, and
   changes nothing on the page of scheduled messages, which has only the sheet (owner decision 2026-12-27). It has a
-  page of its own, Settings → Chats → Messages → "Message menu" (owner decision 2026-12-28). While the
+  page of its own, Settings → Chats → Messages → "Message menu", with a drawn example of each choice (owner decision
+  2026-12-28). While the
   menu of a message taller than the screen is open, the conversation scrolls with the
   message, and closing the menu leaves the user where they scrolled to (owner decision 2026-12-27). Forwarding, and
   sharing into several chats, checks each picked chat's slow mode when Send is tapped: while a group would refuse
