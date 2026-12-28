@@ -926,7 +926,7 @@ private fun uiStateOf(
     }
 
 /** A snackbar for [error]; none for `DomainError.Silent`. */
-private fun SendChannel<MediaViewerEffect>.showError(error: DomainError) {
+internal fun SendChannel<MediaViewerEffect>.showError(error: DomainError) {
     if (error != DomainError.Silent) trySend(MediaViewerEffect.ShowError(error))
 }
 
@@ -982,7 +982,7 @@ private fun ViewerMedia.playTarget(
  * The states of [fileIds], by id, as TDLib reports them, starting from those [known] already, so a page turned to
  * does not lose its states for a moment; a file not reported yet is left out until it is.
  */
-private fun FileRepository.statesOf(
+internal fun FileRepository.statesOf(
     fileIds: Set<Int>,
     known: Map<Int, FileState>,
 ): Flow<ImmutableMap<Int, FileState>> =
