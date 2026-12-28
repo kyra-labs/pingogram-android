@@ -35,12 +35,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import dev.kyralabs.pingogram.core.ui.sticker.LocalAnimatedStickers
+import dev.kyralabs.pingogram.core.ui.sticker.playEffects
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.chatStyle
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
-import dev.kyralabs.pingogram.core.ui.transition.snapWhenReducedMotion
+import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.demo.DemoFrame
 import kotlin.math.max
@@ -49,15 +51,16 @@ import kotlin.math.max
  * What the privacy screen does, on two sample messages, never the user's (`docs/DESIGN_SYSTEM.md` §13.10 "Demos"):
  * while [covered] their text is covered as in a conversation, a tap on one shows it and another covers it again,
  * without changing the setting. The cover fades once on the effects spring, at once with reduced motion and while
- * [still] (power saving holds stickers still), and is read in the draw phase. Screen readers skip the samples.
+ * power saving holds stickers still, and is read in the draw phase. Screen readers skip the samples.
  */
 @Composable
 internal fun PrivacyScreenSamples(
     covered: Boolean,
     modifier: Modifier = Modifier,
-    still: Boolean = false,
 ) {
     // Turning the setting off and on again covers both anew, as a conversation's messages are.
+    // As every demo: nothing fades with animations off or while power saving holds stickers still.
+    val fades = LocalAnimatedStickers.current?.playEffects() ?: !isReducedMotion()
     var shown by remember(covered) { mutableStateOf(emptySet<Int>()) }
     DemoFrame(modifier) {
         Column(
@@ -68,7 +71,7 @@ internal fun PrivacyScreenSamples(
                 SampleMessage(
                     text = stringResource(text),
                     outgoing = index == SampleTexts.lastIndex,
-                    cover = SampleCover(covered, hidden = covered && index !in shown, still = still),
+                    cover = SampleCover(covered, hidden = covered && index !in shown, fades = fades),
                     onTap = { shown = if (index in shown) shown - index else shown + index },
                 )
             }
@@ -76,12 +79,12 @@ internal fun PrivacyScreenSamples(
     }
 }
 
-/** Whether a sample can be [covered] at all, is [hidden] now, and shows a change at once ([still]). */
+/** Whether a sample can be [covered] at all, is [hidden] now, and [fades] to a change or shows it at once. */
 @Immutable
 private data class SampleCover(
     val covered: Boolean,
     val hidden: Boolean,
-    val still: Boolean,
+    val fades: Boolean,
 )
 
 /** One sample bubble in the conversation's colors and shape, the user's own at the end edge. */
@@ -129,7 +132,7 @@ private fun Modifier.sampleCover(cover: SampleCover): Modifier {
     val amount =
         animateFloatAsState(
             targetValue = if (cover.hidden) 1f else 0f,
-            animationSpec = if (cover.still) snap() else snapWhenReducedMotion(effects),
+            animationSpec = if (cover.fades) effects else snap(),
             label = "sampleCover",
         )
     val text = MaterialTheme.chatStyle.messageText.fontSize

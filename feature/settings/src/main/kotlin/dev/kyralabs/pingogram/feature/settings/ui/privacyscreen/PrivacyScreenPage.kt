@@ -36,10 +36,9 @@ internal fun PrivacyScreenRoute(
     viewModel: PrivacyScreenViewModel = hiltViewModel(),
 ) {
     val enabled by viewModel.enabled.collectAsStateWithLifecycle()
-    val still by viewModel.still.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     SwitchErrors(snackbarHostState, viewModel.errors)
-    PrivacyScreenPage(enabled, viewModel::onCheckedChange, onBack, modifier, still, snackbarHostState)
+    PrivacyScreenPage(enabled, viewModel::onCheckedChange, onBack, modifier, snackbarHostState)
 }
 
 /**
@@ -53,7 +52,6 @@ internal fun PrivacyScreenPage(
     onEnabledChange: (Boolean) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    still: Boolean = false,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     SettingsPageScaffold(
@@ -76,7 +74,7 @@ internal fun PrivacyScreenPage(
             SettingsGroup {
                 item { shapes ->
                     SettingsSegment(shapes) {
-                        PrivacyScreenSamples(enabled, Modifier.padding(MaterialTheme.spacing.large), still)
+                        PrivacyScreenSamples(enabled, Modifier.padding(MaterialTheme.spacing.large))
                     }
                 }
             }

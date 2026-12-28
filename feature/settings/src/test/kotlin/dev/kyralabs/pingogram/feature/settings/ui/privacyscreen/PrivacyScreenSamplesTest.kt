@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,6 +34,12 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
+import dev.kyralabs.pingogram.core.domain.model.FileState
+import dev.kyralabs.pingogram.core.domain.model.FileUpload
+import dev.kyralabs.pingogram.core.domain.repository.FileRepository
+import dev.kyralabs.pingogram.core.ui.sticker.AnimatedStickers
+import dev.kyralabs.pingogram.core.ui.sticker.LocalAnimatedStickers
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.chatStyle
@@ -45,6 +52,8 @@ import dev.kyralabs.pingogram.feature.settings.ui.ComponentActivityRegistration
 import dev.kyralabs.pingogram.feature.settings.ui.FONT_SCALE_200
 import dev.kyralabs.pingogram.feature.settings.ui.RecompositionCounter
 import dev.kyralabs.pingogram.feature.settings.ui.setAnimatorDurationScale
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -72,7 +81,7 @@ class PrivacyScreenSamplesTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private var covered by mutableStateOf(true)
-    private var still by mutableStateOf(false)
+    private var stickers: AnimatedStickers? = null
 
     /** Null shows the samples; else the reference in their place, blurred to this share of the full strength. */
     private var reference by mutableStateOf<Float?>(null)
@@ -187,7 +196,7 @@ class PrivacyScreenSamplesTest {
 
     @Test
     fun `while power saving holds stickers still a change is there at once`() {
-        still = true
+        stickers = AnimatedStickers(NoFiles, decoder = { null }, still = MutableStateFlow(true))
         assertAtOnce()
     }
 
@@ -353,14 +362,16 @@ class PrivacyScreenSamplesTest {
 
     private fun setSamples() {
         composeRule.setContent {
-            PingogramTheme(dynamicColor = false) {
-                WithoutRipple {
-                    Box(Modifier.width(WIDTH).testTag(SAMPLES)) {
-                        val strength = reference
-                        if (strength == null) {
-                            PrivacyScreenSamples(covered, still = still)
-                        } else {
-                            ReferenceSample(strength)
+            CompositionLocalProvider(LocalAnimatedStickers provides stickers) {
+                PingogramTheme(dynamicColor = false) {
+                    WithoutRipple {
+                        Box(Modifier.width(WIDTH).testTag(SAMPLES)) {
+                            val strength = reference
+                            if (strength == null) {
+                                PrivacyScreenSamples(covered)
+                            } else {
+                                ReferenceSample(strength)
+                            }
                         }
                     }
                 }
@@ -425,3 +436,19 @@ private const val SDK_TONAL = 30
 
 private const val PART_WAY = 80L
 private const val ENOUGH = 3_000L
+
+/** No sticker shows here, so none asks for its file. */
+private object NoFiles : FileRepository {
+    override fun observe(fileId: Int) = emptyFlow<FileState>()
+
+    override fun observeUpload(fileId: Int) = emptyFlow<FileUpload>()
+
+    override suspend fun download(
+        fileId: Int,
+        priority: DownloadPriority,
+    ) = error("no files here")
+
+    override suspend fun cancelDownload(fileId: Int) = error("no files here")
+
+    override suspend fun cancelShownDownload(fileId: Int) = error("no files here")
+}
