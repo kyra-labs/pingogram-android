@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -19,6 +22,7 @@ import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
 import androidx.test.ext.junit.rules.ActivityScenarioRule
+import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
 
 /**
  * A page with nothing but [header] at its top, for tests of how it is pulled: as wide as the window, or a pane of at
@@ -34,9 +38,12 @@ internal class HeaderPullPage(
     lateinit var pull: HeaderPicturePull
         private set
 
+    /** The photos that were opened, and null for a tap on back. */
+    val taps = mutableListOf<Long?>()
+
     fun show() {
         rule.setContent {
-            ScreenshotTheme(variant) {
+            Themed {
                 val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
                 pull = rememberHeaderPicturePull(rememberLazyGridState(), behavior)
                 Box(
@@ -49,9 +56,9 @@ internal class HeaderPullPage(
                     ProfileTopBar(
                         header = header,
                         scrollBehavior = behavior,
-                        onBack = {},
+                        onBack = { taps += null },
                         modifier = Modifier.testTag(HEADER),
-                        onOpenPhoto = {},
+                        onOpenPhoto = { taps += it },
                         pull = pull,
                     )
                 }
@@ -59,6 +66,13 @@ internal class HeaderPullPage(
         }
         rule.waitForIdle()
     }
+
+    /** The theme and what the header's background emoji is drawn with. */
+    @Composable
+    private fun Themed(content: @Composable () -> Unit) =
+        ScreenshotTheme(variant) {
+            CompositionLocalProvider(LocalCustomEmoji provides remember { patternRenderer() }, content = content)
+        }
 
     /** A finger that came down on the page has moved by [pixels]; it stays there. */
     fun drag(pixels: Float) {
@@ -85,6 +99,12 @@ internal class HeaderPullPage(
         val way = Offset(0f, pixels)
         val taken = pull.onPreScroll(way, NestedScrollSource.UserInput)
         pull.onPostScroll(taken, way - taken, NestedScrollSource.UserInput)
+    }
+
+    /** Pulls the picture from rest to [progress] of its way. */
+    fun pullTo(progress: Float) {
+        drag(BARELY)
+        drag(pull.way * progress - BARELY)
     }
 
     fun picture(): Bitmap = rule.onNodeWithTag(PAGE).captureToImage().asAndroidBitmap()

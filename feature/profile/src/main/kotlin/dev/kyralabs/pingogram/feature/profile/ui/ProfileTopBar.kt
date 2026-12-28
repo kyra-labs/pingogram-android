@@ -2,8 +2,10 @@ package dev.kyralabs.pingogram.feature.profile.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -17,7 +19,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.TwoRowsTopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -53,7 +54,6 @@ import dev.kyralabs.pingogram.core.ui.theme.rememberMorphShape
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.profile.R
-import kotlin.math.roundToInt
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -91,11 +91,10 @@ internal fun ProfileTopBar(
     val titles = rememberTwoRowTitles(scrollBehavior)
     val typography = MaterialTheme.typography
     val colors = TopAppBarDefaults.topAppBarColors(Color.Transparent, Color.Transparent)
-    val parts = remember(pull) { HeaderParts(pull) }
+    val parts = rememberHeaderParts(pull, scrollBehavior)
     val isLifted = pull?.isLifted == true
     val barBehavior =
         remember(scrollBehavior, pull) { pull?.let { scrollBehavior.withoutDrag() } ?: scrollBehavior }
-    SideEffect { pull?.measureRoom = { parts.measureRoom(-scrollBehavior.state.heightOffset.roundToInt()) } }
     HeaderLayers(
         parts = parts,
         tint = profileTint(header?.profileColor),

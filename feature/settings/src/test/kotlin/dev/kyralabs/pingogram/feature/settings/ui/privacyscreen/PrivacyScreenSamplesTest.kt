@@ -3,13 +3,18 @@ package dev.kyralabs.pingogram.feature.settings.ui.privacyscreen
 import android.graphics.Bitmap
 import android.graphics.Rect
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +30,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -54,6 +60,7 @@ import dev.kyralabs.pingogram.feature.settings.ui.RecompositionCounter
 import dev.kyralabs.pingogram.feature.settings.ui.setAnimatorDurationScale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -87,6 +94,7 @@ class PrivacyScreenSamplesTest {
     private var reference by mutableStateOf<Float?>(null)
     private var textScale = 0f
     private var container = 0
+    private var textColors = emptySet<Int>()
 
     @Before
     fun animationsOn() = setAnimatorDurationScale(1f)
@@ -156,6 +164,53 @@ class PrivacyScreenSamplesTest {
         assertSame(uncovered, picture())
         tap(first = false)
         assertSame(uncovered, picture())
+    }
+
+    @Test
+    fun `while not covered a tap on a sample gives no press feedback`() {
+        covered = false
+        val presses = PressCount()
+        setSamples { samples -> CompositionLocalProvider(LocalIndication provides presses, content = samples) }
+
+        tap(first = true)
+        tap(first = false)
+        assertEquals("a sample answered a tap while the setting is off", 0, presses.count)
+
+        show(covered = true)
+        tap(first = true)
+        tap(first = false)
+        assertEquals("the measure sees no press", 2, presses.count)
+    }
+
+    @Test
+    @Config(sdk = [SDK_TONAL])
+    fun `before Android 12 the text shows through a fading cover and none of it under a whole one`() {
+        // Corners cut this deep leave the ends of each line outside the cover: text drawn under it would show there.
+        setSamples { samples ->
+            val cut = CutCornerShape(percent = 50)
+            MaterialTheme(shapes = MaterialTheme.shapes.copy(small = cut, extraSmall = cut), content = samples)
+        }
+        assertEquals("text under a whole cover", 0, picture().textPixels())
+        val uncovered = show(covered = false)
+        assertTrue("the measure finds no text", uncovered.textPixels() > 0)
+        referencePicture(strength = 0f)
+        val text = textBounds()
+        change { reference = null }
+        composeRule.waitForIdle()
+        // The middle of the first line, clear of the cut corners.
+        text.inset(text.height(), 0)
+        composeRule.mainClock.autoAdvance = false
+
+        change { covered = true }
+        composeRule.mainClock.advanceTimeBy(PART_WAY)
+        val between = picture().crop(text)
+        composeRule.mainClock.advanceTimeBy(ENOUGH)
+        val whole = picture()
+
+        assertEquals("no fill over the text yet", 0, between.textPixels())
+        assertTrue("the text is gone before the cover is whole", between.colors() > 1)
+        assertEquals("the cover is not one fill", 1, whole.crop(text).colors())
+        assertEquals("text under a whole cover", 0, whole.textPixels())
     }
 
     @Test
@@ -279,11 +334,17 @@ class PrivacyScreenSamplesTest {
     private fun Bitmap.crop(area: Rect): Bitmap =
         Bitmap.createBitmap(this, area.left, area.top, area.width(), area.height())
 
+    private fun Bitmap.pixels(): IntArray =
+        IntArray(width * height).also { getPixels(it, 0, width, 0, 0, width, height) }
+
+    /** How many pixels have exactly a sample's text color, the incoming or the outgoing one. */
+    private fun Bitmap.textPixels(): Int = pixels().count { it in textColors }
+
+    private fun Bitmap.colors(): Int = pixels().distinct().size
+
     /** The largest distance of any pixel's color from the bubble's: low where nothing of a text can be made out. */
-    private fun Bitmap.contrast(): Float {
-        val pixels = IntArray(width * height)
-        getPixels(pixels, 0, width, 0, 0, width, height)
-        return pixels.maxOf { pixel ->
+    private fun Bitmap.contrast(): Float =
+        pixels().maxOf { pixel ->
             val squares =
                 CHANNEL_SHIFTS.sumOf { shift ->
                     val difference = (pixel shr shift and CHANNEL) - (container shr shift and CHANNEL)
@@ -291,7 +352,6 @@ class PrivacyScreenSamplesTest {
                 }
             sqrt(squares.toFloat())
         }
-    }
 
     /**
      * The first sample's text in its bubble's place, colors and style, blurred by [strength] of what the cover owes
@@ -360,17 +420,23 @@ class PrivacyScreenSamplesTest {
         assertSame(new, picture())
     }
 
-    private fun setSamples() {
+    /** The samples, or the reference in their place, inside what [around] puts them in. */
+    private fun setSamples(around: @Composable (@Composable () -> Unit) -> Unit = { it() }) {
         composeRule.setContent {
             CompositionLocalProvider(LocalAnimatedStickers provides stickers) {
                 PingogramTheme(dynamicColor = false) {
+                    val bubbles = MaterialTheme.pingogramColors
+                    textColors =
+                        setOf(bubbles.incomingBubble.content.toArgb(), bubbles.outgoingBubble.content.toArgb())
                     WithoutRipple {
-                        Box(Modifier.width(WIDTH).testTag(SAMPLES)) {
-                            val strength = reference
-                            if (strength == null) {
-                                PrivacyScreenSamples(covered)
-                            } else {
-                                ReferenceSample(strength)
+                        around {
+                            Box(Modifier.width(WIDTH).testTag(SAMPLES)) {
+                                val strength = reference
+                                if (strength == null) {
+                                    PrivacyScreenSamples(covered)
+                                } else {
+                                    ReferenceSample(strength)
+                                }
                             }
                         }
                     }
@@ -436,6 +502,24 @@ private const val SDK_TONAL = 30
 
 private const val PART_WAY = 80L
 private const val ENOUGH = 3_000L
+
+/** Counts the presses that the samples' clickables show, in place of the theme's ripple. */
+private class PressCount : IndicationNodeFactory {
+    var count = 0
+
+    override fun create(interactionSource: InteractionSource): DelegatableNode =
+        object : Modifier.Node() {
+            override fun onAttach() {
+                coroutineScope.launch {
+                    interactionSource.interactions.collect { if (it is PressInteraction.Press) count++ }
+                }
+            }
+        }
+
+    override fun equals(other: Any?) = other === this
+
+    override fun hashCode() = System.identityHashCode(this)
+}
 
 /** No sticker shows here, so none asks for its file. */
 private object NoFiles : FileRepository {
