@@ -51,6 +51,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The chat behind a message's menu is blurred less, so you still see where you are.
 - "Chat header", "Group bubbles" and "Shouts" are now in Settings → Appearance → Chat appearance, beside the other
   settings of how chats look. Your choices stay as they are, and searching the settings finds all three.
+- "Chat header" and "Group bubbles" now show a small picture of each choice, so you see how it looks before you pick it.
 - Where a message's actions open from the bottom of the screen, the messages now move up with them, so that message
   stays in view, also among pinned and scheduled messages.
 
