@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -14,7 +15,13 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
+import dev.kyralabs.pingogram.core.domain.model.FileState
+import dev.kyralabs.pingogram.core.domain.model.FileUpload
+import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.testing.windowFrames
+import dev.kyralabs.pingogram.core.ui.sticker.AnimatedStickers
+import dev.kyralabs.pingogram.core.ui.sticker.LocalAnimatedStickers
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.settings.ui.COMPACT
 import dev.kyralabs.pingogram.feature.settings.ui.ComponentActivityRegistration
@@ -22,6 +29,8 @@ import dev.kyralabs.pingogram.feature.settings.ui.MessagePreviewDemo
 import dev.kyralabs.pingogram.feature.settings.ui.RecompositionCounter
 import dev.kyralabs.pingogram.feature.settings.ui.chatlist.CompactListDemo
 import dev.kyralabs.pingogram.feature.settings.ui.setAnimatorDurationScale
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -105,6 +114,26 @@ class SwitchDemosTest {
         assertEquals(setOf(1f), List(FRAMES) { frame() }.drop(1).toSet())
     }
 
+    @Test
+    fun `while power saving holds stickers still it is there at once`() {
+        showDemo(AnimatedStickers(NoFiles, decoder = { null }, still = MutableStateFlow(true)))
+
+        on = true
+
+        assertEquals(setOf(1f), List(FRAMES) { frame() }.drop(1).toSet())
+    }
+
+    @Test
+    fun `while stickers move it plays`() {
+        showDemo(AnimatedStickers(NoFiles, decoder = { null }))
+
+        on = true
+        val places = List(FRAMES) { frame() }
+
+        assertTrue("it jumped: $places", places.count { it > 0f && it < 1f } > 1)
+        assertRestsAt(1f)
+    }
+
     private fun assertEndsAsOpened(content: @Composable () -> Unit) {
         composeRule.setContent { PingogramTheme(dynamicColor = false) { key(opening) { content() } } }
         val off = opened(with = false)
@@ -148,13 +177,15 @@ class SwitchDemosTest {
             picture()
         }
 
-    private fun showDemo() {
+    private fun showDemo(stickers: AnimatedStickers? = null) {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
-            PingogramTheme(dynamicColor = false) {
-                val motion = MaterialTheme.motionScheme
-                demo = remember { SwitchDemo(on, motion.defaultSpatialSpec()) }
-                PlayOnPick(demo, on)
+            CompositionLocalProvider(LocalAnimatedStickers provides stickers) {
+                PingogramTheme(dynamicColor = false) {
+                    val motion = MaterialTheme.motionScheme
+                    demo = remember { SwitchDemo(on, motion.defaultSpatialSpec()) }
+                    PlayOnPick(demo, on)
+                }
             }
         }
         assertRestsAt(0f)
@@ -189,4 +220,20 @@ class SwitchDemosTest {
         const val QUICK_FRAMES = 4
         const val HALF = 0.5f
     }
+}
+
+/** No sticker shows here, so none asks for its file. */
+private object NoFiles : FileRepository {
+    override fun observe(fileId: Int) = emptyFlow<FileState>()
+
+    override fun observeUpload(fileId: Int) = emptyFlow<FileUpload>()
+
+    override suspend fun download(
+        fileId: Int,
+        priority: DownloadPriority,
+    ) = error("no files here")
+
+    override suspend fun cancelDownload(fileId: Int) = error("no files here")
+
+    override suspend fun cancelShownDownload(fileId: Int) = error("no files here")
 }
