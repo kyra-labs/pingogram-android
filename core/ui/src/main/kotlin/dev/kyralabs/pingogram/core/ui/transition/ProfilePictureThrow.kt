@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.geometry.Offset
@@ -127,3 +128,18 @@ private fun overshoot(
 
 /** How small a landing profile picture gets beside its home, however deep the spring dips. */
 internal const val LEAST_LANDING_SIZE = 2f / 3f
+
+/**
+ * Lets go of what the finger had hold of, on [spring], as a profile picture turns round on its way back: it goes on
+ * from where it is. A finger that takes hold meanwhile keeps its own.
+ */
+internal suspend fun MediaFlight.letGo(spring: FiniteAnimationSpec<Float>) {
+    val held = hold
+    var last = held
+    animate(initialValue = 1f, targetValue = 0f, animationSpec = spring) { value, _ ->
+        if (hold == last) {
+            last = held.at(value.coerceAtLeast(0f))
+            hold = last
+        }
+    }
+}

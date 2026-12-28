@@ -297,6 +297,13 @@ differences:
 - **It goes home by which photo it is** (`ProfilePhotoHomes`), not by where the viewer was opened. The header takes back
   the photo it shows, if that was tapped there or if the carousel does not have it: one the user set for a contact, or a
   public one. Every other photo goes to its place in the carousel.
+- **Its place is what shows of it.** A photo that the window, a list or the carousel's mask cuts off leaves from its
+  visible part and lands on it, square where it is cut; one of which nothing shows has no place, and the viewer fades
+  out. The place's corners are read in every frame, as a press may be changing them (`mediaOrigin`).
+- **It doesn't wait for the network.** A photo far down the carousel is several pages of TDLib's list away. The still
+  flies at once, and stays in the viewer until that photo's page is there, or says why it cannot be.
+- **It turns round without a jump.** Opened again on its way back, it goes on from where the finger let it go, the hold
+  easing out on the same spring; a message's media lets go of it at once.
 - **Its corners are relative.** An end's corners are a share of the largest radius its size has room for: 1 is a
   circle, 0 a square. They follow the flight's progress, past its ends too, and each frame takes its radius from the
   size it shows at. Radii in pixels, which bubbles keep, would flatten a growing circle in the first quarter of the way.
