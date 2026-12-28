@@ -14,6 +14,7 @@ import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroupScope
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsRow
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsSplitRow
 import dev.kyralabs.pingogram.feature.settings.ui.SwitchItem
+import dev.kyralabs.pingogram.feature.settings.ui.chatlist.CompactListDemo
 import dev.kyralabs.pingogram.feature.settings.ui.chatlist.shortLabelRes
 
 /**
@@ -212,6 +213,7 @@ internal fun ChatListBehaviorGroup(
                 summary = stringResource(R.string.settings_compact_chat_list_summary),
                 checked = state.compactChatList,
                 shapes = shapes,
+                preview = { CompactListDemo(state.compactChatList) },
                 onCheckedChange = { onEvent(ChatsPageEvent.SetCompactChatList(it)) },
             )
         }
