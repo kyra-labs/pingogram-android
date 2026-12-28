@@ -12,8 +12,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import coil3.BitmapImage
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.decode.DataSource
@@ -22,6 +24,7 @@ import dev.kyralabs.pingogram.core.domain.model.Photo
 import dev.kyralabs.pingogram.core.domain.model.Thumbnail
 import dev.kyralabs.pingogram.core.domain.model.ThumbnailFormat
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
+import dev.kyralabs.pingogram.core.ui.transition.ShownPicture
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
@@ -60,7 +63,7 @@ internal fun ProfileImage(
 /**
  * TDLib file [fileId] decoded by Coil at [sizePx] × [sizePx], cropped to a square. [fade], from 0, goes to 1 as it can
  * show: on the motion scheme's default effects spring once it is loaded from disk, at once when Coil's memory cache
- * has it. [modifier] draws the image that far in.
+ * has it. [modifier] draws the image that far in. [shown] gets the decoded copy.
  */
 @Composable
 internal fun FadingImage(
@@ -69,6 +72,7 @@ internal fun FadingImage(
     fade: Animatable<Float, AnimationVector1D>,
     modifier: Modifier = Modifier,
     colorFilter: ColorFilter? = null,
+    shown: ShownPicture? = null,
 ) {
     val context = LocalPlatformContext.current
     val request =
@@ -88,6 +92,7 @@ internal fun FadingImage(
         contentScale = ContentScale.Crop,
         colorFilter = colorFilter,
         onSuccess = { state ->
+            shown?.bitmap = (state.result.image as? BitmapImage)?.bitmap?.asImageBitmap()
             // Coil's own crossfade is a tween (DESIGN_SYSTEM.md §5), so the fade is ours.
             val loaded = state.result.dataSource
             if (loaded == DataSource.DISK || loaded == DataSource.NETWORK) {

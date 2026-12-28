@@ -358,6 +358,7 @@ internal fun WithAvatarColumn(
 @Composable
 internal fun SenderAvatarColumn(
     avatar: SenderAvatar?,
+    modifier: Modifier = Modifier,
     userId: Long? = null,
     onEvent: (ChatEvent) -> Unit = {},
 ) {
@@ -368,7 +369,7 @@ internal fun SenderAvatarColumn(
             name = avatar.name.resolve(),
             id = avatar.id,
             size = size,
-            modifier = Modifier.messageArea().openProfileTarget(userId, CircleShape, onEvent),
+            modifier = modifier.messageArea().openProfileTarget(userId, CircleShape, onEvent),
             placeholderIcon = avatar.placeholderIcon,
         )
     } else {

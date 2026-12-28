@@ -263,10 +263,14 @@ internal fun BubbleRowContent(
     LocalPrivacyHidden provides privacy.hidden,
     LocalPrivacyPartReveal provides privacy.partReveal(),
 ) {
+    // Each part the floating copy shows too, so that the share button beside them, which it does not, stays.
+    val shown = Modifier.hiddenUnderCopy(input?.opener)
     WithAvatarColumn(
         isOutgoing = bubble.isOutgoing,
         modifier = modifier.privacyReveal(privacy),
-        avatarColumn = { if (bubble.hasAvatarColumn) SenderAvatarColumn(bubble.avatar, bubble.senderUserId, onEvent) },
+        avatarColumn = {
+            if (bubble.hasAvatarColumn) SenderAvatarColumn(bubble.avatar, shown, bubble.senderUserId, onEvent)
+        },
     ) {
         val messageBubble: @Composable (Modifier) -> Unit = { bubbleModifier ->
             MessageBubble(
@@ -301,10 +305,10 @@ internal fun BubbleRowContent(
                 style = resources.share,
                 onShare = { onEvent(resources.share.eventFor(bubble)) },
                 modifier = Modifier,
-                bubble = { named(Modifier.messageArea()) },
+                bubble = { named(shown.messageArea()) },
             )
         } else {
-            named(Modifier.messageArea())
+            named(shown.messageArea())
         }
     }
 }

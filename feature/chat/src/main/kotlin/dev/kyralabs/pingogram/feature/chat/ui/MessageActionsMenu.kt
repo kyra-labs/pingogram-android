@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -110,8 +109,7 @@ internal fun MessageActionsMenu(
     val scope = rememberCoroutineScope()
     val motionScheme = MaterialTheme.motionScheme
     val motion = remember(lift, scope) { MenuMotion(lift, scope, motionScheme) }
-    val overscroll = rememberOverscrollEffect()
-    val window = remember(motion, anchor) { LiftedWindow(anchor.row, overscroll) { motion.move.value } }
+    val window = rememberLiftedWindow(motion, anchor, lift)
     LaunchedEffect(motion) { motion.open() }
     ReportWindowDrags(window, onEvent)
     // However the menu leaves (its own close, or the actions closing elsewhere), nothing stays lifted or blurred.
