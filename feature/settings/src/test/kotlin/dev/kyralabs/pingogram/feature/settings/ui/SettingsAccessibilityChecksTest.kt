@@ -161,8 +161,7 @@ class SettingsAccessibilityChecksTest {
         check {
             ChatAppearanceScreen(
                 state = ChatAppearanceUiState.Content(ChatAppearance()),
-                onTextScale = {},
-                onBubbleCorners = {},
+                onEvent = {},
                 onOpenWallpaper = {},
                 onBack = {},
             )

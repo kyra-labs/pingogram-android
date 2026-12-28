@@ -256,13 +256,18 @@ class SettingsHomeTest {
     }
 
     @Test
-    fun `search finds the shouts switch by its name`() {
-        show()
-        search("shouts")
+    fun `search finds shouts, the chat header and the group bubbles, which open Chat appearance`() {
+        val resources = RuntimeEnvironment.getApplication().resources
+        for (title in listOf(
+            R.string.settings_shouts,
+            R.string.settings_chat_header,
+            R.string.settings_group_bubbles,
+        )) {
+            val entry = searchEntries(SearchEntries, string(title), resources, Locale.US).single { it.title == title }
 
-        composeRule.onNode(hasText(string(R.string.settings_shouts)) and hasClickAction()).performClick()
-
-        assertEquals(listOf(SettingsPage.Appearance), opened)
+            assertEquals(HomeDestination.SubPage(SettingsSubPage.ChatAppearance), entry.destination)
+            assertEquals(R.string.settings_chat_appearance, entry.summary)
+        }
     }
 
     @Test
@@ -558,7 +563,7 @@ class SettingsHomeTest {
             SettingsSubPage.ChatWallpaper to appearance,
             SettingsSubPage.ColorTheme to appearance,
         )) {
-            val entry = SearchEntries.single { it.destination == HomeDestination.SubPage(subPage) }
+            val entry = SubPageEntries.single { it.destination == HomeDestination.SubPage(subPage) }
             assertEquals(parent, resources.getString(entry.summary))
         }
         val found = searchEntries(SearchEntries, "swipe", resources, Locale.US).map { it.destination }
@@ -582,7 +587,7 @@ class SettingsHomeTest {
                 SettingsSubPage.ProfileColor to R.string.settings_edit_profile_button,
             )
         for ((subPage, parent) in expected) {
-            val entry = SearchEntries.single { it.destination == HomeDestination.SubPage(subPage) }
+            val entry = SubPageEntries.single { it.destination == HomeDestination.SubPage(subPage) }
             assertEquals(string(parent), resources.getString(entry.summary))
             val found = searchEntries(SearchEntries, resources.getString(entry.title), resources, Locale.US)
             assertTrue("$subPage", entry in found)

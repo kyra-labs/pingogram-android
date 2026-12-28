@@ -37,6 +37,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A message's menu opens sooner after a tap.
 - Actions that take longer to find, such as "Translate", now slide into a message's open menu instead of making it jump.
 - The chat behind a message's menu is blurred less, so you still see where you are.
+- "Chat header", "Group bubbles" and "Shouts" are now in Settings → Appearance → Chat appearance, beside the other
+  settings of how chats look. Your choices stay as they are, and searching the settings finds all three.
 
 ### Fixed
 
