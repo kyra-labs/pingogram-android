@@ -8,7 +8,6 @@
     <string name="account_menu_switch">切换到%1$s</string>
     <string name="account_menu_current">活跃账户</string>
     <plurals name="account_menu_unread_chats">
-        <item quantity="one">%1$d unread chat</item>
         <item quantity="other">%1$d条未读聊天记录</item>
     </plurals>
     <string name="shortcut_new_chat_long">开启新的聊天</string>
@@ -19,7 +18,6 @@
     <string name="widget_unread_description">有多少条消息等着你，还有你的提及次数</string>
     <string name="widget_unread_unread">未读</string>
     <plurals name="widget_unread_mentions">
-        <item quantity="one">%d mention</item>
         <item quantity="other">%d次提及</item>
     </plurals>
     <string name="widget_unread_all_read">全部已读</string>
@@ -39,7 +37,7 @@
     <string name="widget_conversation_retry">点击重试</string>
     <string name="widget_conversation_empty">暂无消息</string>
     <string name="widget_privacy_screen">消息被隐私屏隐藏</string>
-    <string name="widget_conversation_reply">回复...…</string>
+    <string name="widget_conversation_reply">回复…</string>
     <string name="widget_conversation_reply_to">回复%1$s</string>
     <string name="widget_conversation_picker_title">为小部件选择一个聊天</string>
     <string name="widget_conversation_picker_search">搜索聊天</string>
@@ -52,17 +50,16 @@
     <string name="widget_title">聊天</string>
     <string name="widget_new_chat">新聊天</string>
     <string name="widget_signed_out">登录 Pingogram 查看你的聊天记录</string>
-    <string name="widget_locked">ingogram 已锁定。打开它查看你的聊天记录</string>
+    <string name="widget_locked">Pingogram 已锁定。打开它查看你的聊天记录</string>
     <string name="widget_no_chats">没有聊天记录</string>
     <string name="widget_secret_chat">秘密聊天</string>
     <string name="widget_muted">静音</string>
     <string name="widget_unread_mention">未读提及</string>
     <plurals name="widget_unread_messages">
-        <item quantity="one">%d unread message</item>
         <item quantity="other">%d封未读消息</item>
     </plurals>
     <string name="chats_no_chat_selected_title">选择一个聊天记录开始聊天</string>
-    <string name="link_opening">打开链接...…</string>
+    <string name="link_opening">打开链接…</string>
     <string name="link_not_yet">Pingogram 暂时无法打开此类链接</string>
     <string name="link_open_in_browser">在浏览器打开</string>
     <string name="link_no_browser">你的设备上暂时没有打开此链接的应用</string>

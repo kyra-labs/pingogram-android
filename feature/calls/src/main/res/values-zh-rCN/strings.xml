@@ -5,15 +5,15 @@
     <string name="group_call_confirm_title">加入群聊？</string>
     <string name="group_call_confirm_text">任何拥有其链接的人都可以加入。它是端到端加密的，你在关闭麦克风的情况下加入。</string>
     <string name="group_call_join">加入</string>
-    <string name="call_status_requesting">正在呼叫...…</string>
-    <string name="call_status_calling">正在呼叫...…</string>
+    <string name="call_status_requesting">正在呼叫…</string>
+    <string name="call_status_calling">正在呼叫…</string>
     <string name="call_status_incoming">来电语音</string>
     <string name="call_status_incoming_video">来电视频电话</string>
-    <string name="call_status_ringing">铃响...…</string>
-    <string name="call_status_connecting">连接中...…</string>
+    <string name="call_status_ringing">铃响…</string>
+    <string name="call_status_connecting">连接中…</string>
     <string name="call_status_connected">电话</string>
     <string name="call_status_connected_spoken">已连接</string>
-    <string name="call_status_reconnecting">重新连接中...…</string>
+    <string name="call_status_reconnecting">重新连接中…</string>
     <string name="call_status_on_hold">等待中</string>
     <string name="call_status_ended">通话结束</string>
     <string name="call_end_no_answer">无答复</string>
@@ -43,7 +43,7 @@
     <string name="call_sharing_screen">您正在共享屏幕</string>
     <string name="call_sharing_stop">挂断</string>
     <string name="call_open_settings">打开设置</string>
-    <string name="group_call_joining">加入通话中...…</string>
+    <string name="group_call_joining">加入通话中…</string>
     <string name="call_route_speaker">免提</string>
     <string name="call_end_busy">忙碌</string>
     <string name="call_signal_good">连接良好</string>
@@ -112,7 +112,6 @@
     <string name="call_rating_title">给本通话评分</string>
     <string name="call_rating_group">评分，%1$d，满分 %2$d</string>
     <plurals name="call_rating_stars">
-        <item quantity="one">%d star</item>
         <item quantity="other">%d 星</item>
     </plurals>
     <string name="call_rating_problems">哪里出了问题？</string>
@@ -125,7 +124,7 @@
     <string name="call_rating_not_now">现在不行</string>
     <string name="call_rating_send">发送</string>
     <string name="group_call_add_people">添加人员</string>
-    <string name="call_end_upgraded">转到群聊...…</string>
+    <string name="call_end_upgraded">转到群聊…</string>
     <string name="call_invite_title">添加人员</string>
     <string name="call_invite_text">每个人都会在与你的聊天中收到通话邀请。</string>
     <string name="call_invite_search">搜索联系人</string>
@@ -134,22 +133,18 @@
     <string name="call_invite_cancel">取消</string>
     <string name="call_invite_add">添加</string>
     <plurals name="call_invite_add_count">
-        <item quantity="one">Add %d</item>
         <item quantity="other">添加 %d</item>
     </plurals>
     <plurals name="call_invite_sent">
-        <item quantity="one">%d invitation sent</item>
         <item quantity="other">发送%d次邀请</item>
     </plurals>
     <string name="call_invite_sent_one">邀请已发送</string>
     <plurals name="call_invite_refused">
-        <item quantity="one">%d person couldn\'t be invited.</item>
         <item quantity="other">%d的人无法被邀请。</item>
     </plurals>
     <string name="group_call_comments">评论</string>
     <string name="group_call_comments_count">评论 ·%1$s</string>
     <plurals name="group_call_comments_new">
-        <item quantity="one">%1$d new comment. %2$s: %3$s</item>
         <item quantity="other">%1$d新评论%2$s%3$s</item>
     </plurals>
     <string name="group_call_comments_options">评论选项</string>

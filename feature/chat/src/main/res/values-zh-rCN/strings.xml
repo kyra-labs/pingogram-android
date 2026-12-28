@@ -18,33 +18,27 @@
     <string name="chat_menu_clear_history_confirm">清楚</string>
     <string name="chat_menu_history_cleared">历史已清除</string>
     <plurals name="chat_subtitle_online">
-        <item quantity="one">%d online</item>
         <item quantity="other">%d在线</item>
     </plurals>
     <string name="chat_jump_to_mention">跳转到提及</string>
     <plurals name="chat_unread_posts_divider">
-        <item quantity="one">%d unread post</item>
         <item quantity="other">%d未读帖子</item>
     </plurals>
     <plurals name="chat_unread_messages_divider">
-        <item quantity="one">%d unread message</item>
         <item quantity="other">%d封未读消息</item>
     </plurals>
     <plurals name="chat_unread_mentions">
-        <item quantity="one">%d unread mention</item>
         <item quantity="other">%d未读提及</item>
     </plurals>
-    <string name="chat_waiting_for_network">等待网络连接...…</string>
-    <string name="chat_connecting_to_proxy">正在连接到代理...…</string>
-    <string name="chat_connecting">连接中...…</string>
-    <string name="chat_updating">正在更新...…</string>
+    <string name="chat_waiting_for_network">等待网络连接…</string>
+    <string name="chat_connecting_to_proxy">正在连接到代理…</string>
+    <string name="chat_connecting">连接中…</string>
+    <string name="chat_updating">正在更新…</string>
     <string name="chat_subtitle_bot">机器人</string>
     <plurals name="chat_subtitle_members">
-        <item quantity="one">%,d member</item>
         <item quantity="other">%,d成员</item>
     </plurals>
     <plurals name="chat_subtitle_subscribers">
-        <item quantity="one">%,d subscriber</item>
         <item quantity="other">%,d订阅者</item>
     </plurals>
     <string name="chat_subtitle_group">组</string>
