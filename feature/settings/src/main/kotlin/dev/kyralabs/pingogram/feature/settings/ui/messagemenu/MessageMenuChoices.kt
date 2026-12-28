@@ -14,7 +14,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,7 +36,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
+import dev.kyralabs.pingogram.core.ui.sticker.LocalAnimatedStickers
+import dev.kyralabs.pingogram.core.ui.sticker.playEffects
 import dev.kyralabs.pingogram.core.ui.theme.spacing
+import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 
 /**
  * Where a message's menu opens (`docs/DESIGN_SYSTEM.md` §13.10 "Message menu"): a drawn phone for each choice
@@ -83,7 +90,10 @@ private fun nameLines(width: Dp): Int? {
     }
 }
 
-/** One choice: its phone, its name and its radio button. */
+/**
+ * One choice; picking it plays its phone's demo once, picking it again plays it again. The phone stays still with
+ * animations off or saved for power.
+ */
 @Composable
 private fun MessageMenuChoice(
     style: MessageMenuStyle,
@@ -95,6 +105,10 @@ private fun MessageMenuChoice(
     val haptics = LocalHapticFeedback.current
     val motion = MaterialTheme.motionScheme
     val typography = MaterialTheme.typography
+    val moves = LocalAnimatedStickers.current?.playEffects() ?: !isReducedMotion()
+    val demo = remember { MenuDemo() }
+    var plays by remember { mutableIntStateOf(0) }
+    LaunchedEffect(plays) { if (plays > 0) demo.play(motion) }
     val frame = animateFloatAsState(if (isChosen) 1f else 0f, motion.defaultEffectsSpec(), label = "MessageMenuFrame")
     val name = stringResource(style.nameRes)
     val text = stringResource(style.textRes)
@@ -103,6 +117,7 @@ private fun MessageMenuChoice(
             modifier
                 .clip(MaterialTheme.shapes.large)
                 .selectable(selected = isChosen, role = Role.RadioButton) {
+                    if (moves) plays++
                     if (!isChosen) {
                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onChoose()
@@ -111,7 +126,7 @@ private fun MessageMenuChoice(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
     ) {
-        MenuSample(style, chosen = { frame.value })
+        MenuSample(style, demo, chosen = { frame.value })
         // The name and the text are both descriptions, as one text would not be read beside a description.
         Text(
             text = name,
