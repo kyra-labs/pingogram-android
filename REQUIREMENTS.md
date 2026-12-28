@@ -118,7 +118,8 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   typing indicator, online dot for users.
 - FR-L3 Must: Chat folders (TDLib `chatFolders`) as a secondary row of **M3 Expressive button
   group / segmented chips** below the top app bar; "All chats" first; archive entry.
-- FR-L4 Must: Swipe actions (archive, mark read / unread, pin, mute, delete) with haptics.
+- FR-L4 Must: Swipe actions (archive, mark read / unread, pin, mute, delete) with haptics. The page that sets them shows
+  what each side does on a drawn chat row, which plays a pick once.
 - FR-L5 Must: Pull-to-refresh is *not* needed (TDLib pushes updates) — show a subtle connection
   state pill ("Connecting…", "Updating…", "Waiting for network") in the app bar instead.
 - FR-L6 Must: Search (global), in tabs swiped between: Chats, Channels, Apps (bots and mini apps), Contacts, Posts,
