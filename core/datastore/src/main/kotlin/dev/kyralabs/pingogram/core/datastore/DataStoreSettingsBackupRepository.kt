@@ -107,6 +107,7 @@ internal val BackedUpSettings: Set<String> =
         "calls.data_saving",
         "chat.listen",
         "chat.message_menu",
+        "chat.swipe_to_reply",
         "chat.double_tap.incoming",
         "chat.double_tap.outgoing",
         "chat.double_tap.incoming_action",
