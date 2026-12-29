@@ -27,7 +27,8 @@ import kotlinx.coroutines.launch
  *
  * - **Allowed** only where Telegram lets the content leave it: the chat does not protect its content ([isProtected],
  *   true while the chat is not known) and TDLib says the message can be saved ([canBeSaved], `ChatMediaRepository`),
- *   asked once per item for the viewer's life; until it answers, and if it fails, the actions do not show.
+ *   asked once per item for the viewer's life, and again once one that was being sent is sent ([ask]); until it
+ *   answers, and if it fails, the actions do not show.
  *   Self-destructing media never reaches the viewer.
  * - **The file** is the item's full one, which the viewer downloads anyway at visible priority ([MediaDownloads]).
  *   A tap while it downloads waits for it, with the download's progress on the button; turning the page drops the
@@ -131,8 +132,17 @@ internal class MediaSharing(
 
     private fun canSave(messageId: Long): Boolean = !isProtected.value && savable.value[messageId] == true
 
-    private fun ask(messageId: Long) {
-        if (messageId in savable.value || !asking.add(messageId)) return
+    /**
+     * Asks TDLib about item [messageId], once; [again] as it was sent since, the answer so far standing until the new
+     * one.
+     */
+    fun ask(
+        messageId: Long,
+        again: Boolean = false,
+    ) {
+        val isKnown = messageId in savable.value || messageId in asking
+        if (isKnown && !again) return
+        asking += messageId
         scope.launch {
             canBeSaved(messageId).onSuccess { canBeSaved -> savable.update { it.putting(messageId, canBeSaved) } }
             asking.remove(messageId)

@@ -20,6 +20,7 @@ import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
+import dev.kyralabs.pingogram.core.domain.model.MessageIdChange
 import dev.kyralabs.pingogram.core.domain.model.MessageProperties
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.PowerSaving
@@ -31,6 +32,7 @@ import dev.kyralabs.pingogram.core.domain.repository.ChatMediaRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
+import dev.kyralabs.pingogram.core.domain.repository.OutgoingMediaRepository
 import dev.kyralabs.pingogram.core.domain.repository.PowerSavingPolicy
 import dev.kyralabs.pingogram.core.domain.repository.SharedStorageRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
@@ -87,6 +89,10 @@ import javax.inject.Inject
  *   [SavedStateHandle]: after process death the viewer opens on it again.
  * - **Position**: "N of total" ([MediaCount]) from TDLib's position of the opened message and its counts, or from the
  *   loaded media once an end is reached (secret chats, where TDLib cannot tell a position).
+ * - **Media being sent** from this device keeps its item, under the temporary id its message had, once it is sent
+ *   ([OutgoingMediaRepository.changedIds]): the picture and its zoom stay as they are, and the toolbar's actions ask
+ *   for the message by its id of the moment ([messageIdOf]). Its file is this device's copy, held until the viewer
+ *   closes ([OutgoingMediaRepository.hold]), so nothing is downloaded again.
  * - **Deletions** ([ChatMediaRepository.deletedMessages]) drop items; a deleted current item gives way to the one
  *   that takes its place, and the viewer shows [MediaViewerUiState.Unavailable] once nothing is left.
  * - **Files** ([MediaDownloads]): the shown item's full file downloads at visible priority, its neighbours' at
@@ -121,6 +127,7 @@ class MediaViewerViewModel internal constructor(
     route: MediaViewerRoute,
     private val savedStateHandle: SavedStateHandle,
     private val mediaRepository: ChatMediaRepository,
+    private val outgoingMedia: OutgoingMediaRepository,
     fileRepository: FileRepository,
     userRepository: UserRepository,
     chatRepository: ChatRepository,
@@ -140,6 +147,7 @@ class MediaViewerViewModel internal constructor(
     constructor(
         savedStateHandle: SavedStateHandle,
         mediaRepository: ChatMediaRepository,
+        outgoingMedia: OutgoingMediaRepository,
         fileRepository: FileRepository,
         userRepository: UserRepository,
         chatRepository: ChatRepository,
@@ -157,6 +165,7 @@ class MediaViewerViewModel internal constructor(
         savedStateHandle.toRoute<MediaViewerRoute>(),
         savedStateHandle,
         mediaRepository,
+        outgoingMedia,
         fileRepository,
         userRepository,
         chatRepository,
@@ -185,6 +194,9 @@ class MediaViewerViewModel internal constructor(
             MutableStateFlow(Viewer(knownLoad(current), current))
         }
 
+    /** The ids of now of the messages sent since the viewer opened, by the temporary ones; main thread only. */
+    private val newIds = mutableMapOf<Long, Long>()
+
     private val revealedSpoilers = MutableStateFlow<PersistentSet<Long>>(persistentSetOf(route.messageId))
 
     /** The sides loading a page, and those whose last page failed; main thread only. */
@@ -212,7 +224,7 @@ class MediaViewerViewModel internal constructor(
     private val deletion =
         MediaDeletion(
             properties = { id -> messageActions.properties(chatId, messageIdOf(id)).map { it.forItem(id) } },
-            delete = { messageId, forEveryone -> messageActions.delete(chatId, listOf(messageId), forEveryone) },
+            delete = { id, forEveryone -> messageActions.delete(chatId, listOf(messageIdOf(id)), forEveryone) },
             scope = viewModelScope,
             onFailure = effectChannel::showError,
             // Deleting the last item closes the viewer; TDLib's report of the deletion may come before or after.
@@ -257,14 +269,19 @@ class MediaViewerViewModel internal constructor(
     /** The last [files], whose states carry over while the next ones are subscribed; main thread only. */
     private var knownFiles: Map<Int, FileState> = emptyMap()
 
+    /** The paths of the files shown so far, held until the viewer closes ([hold]); main thread only. */
+    private val held = mutableSetOf<String>()
+
     /** The states of the files of the current item and its neighbours, while they are those. */
     private val files: StateFlow<ImmutableMap<Int, FileState>> =
         viewer
             .map { it.nearbyFileIds() }
             .distinctUntilChanged()
             .flatMapLatest { ids -> fileRepository.statesOf(ids, knownFiles) }
-            .onEach { knownFiles = it }
-            .stateIn(viewModelScope, SharingStarted.Eagerly, persistentMapOf())
+            .onEach {
+                knownFiles = it
+                hold(it)
+            }.stateIn(viewModelScope, SharingStarted.Eagerly, persistentMapOf())
 
     /** The titles of the chats that sent loaded media (channels, groups' anonymous admins), by id. */
     private val senderChatTitles: Flow<ImmutableMap<Long, String>> =
@@ -351,7 +368,9 @@ class MediaViewerViewModel internal constructor(
         addCloseable {
             playback.release()
             downloads.cancelAll(files.value, applicationScope)
+            outgoingMedia.release(held)
         }
+        viewModelScope.launch { outgoingMedia.changedIds(chatId).collect(::onIdChanged) }
         viewModelScope.launch { mediaRepository.deletedMessages(chatId).collect(::onDeleted) }
         viewModelScope.launch { powerSaving.collect { playback.setAutoplay(!it.noAutoplay) } }
         viewModelScope.launch {
@@ -490,7 +509,7 @@ class MediaViewerViewModel internal constructor(
         val isLoaded = (state.window?.indexOf(messageId) ?: -1) >= 0
         if (messageId == state.currentId || !isLoaded) return
         viewer.value = state.copy(currentId = messageId)
-        savedStateHandle[KEY_CURRENT] = messageId
+        keepCurrent(messageId)
         failedEdges.clear()
         loadMoreIfNear()
     }
@@ -702,19 +721,35 @@ class MediaViewerViewModel internal constructor(
 
     private fun onDeleted(deleted: Set<Long>) {
         val state = viewer.value
-        // A rich message's media go with their message.
-        val richMedia =
-            state.window
-                ?.messages
-                ?.map { it.id }
-                ?.filter { isRichMediaId(it) && richMediaMessageId(it) in deleted }
-                .orEmpty()
-        val ids = deleted + richMedia
+        // A rich message's media go with their message, a message sent meanwhile by its new id.
+        val ids = state.itemIds().filterTo(HashSet()) { it in deleted || messageIdOf(it) in deleted }
         val next = state.without(ids)
         if (next != state) {
             viewer.value = next
-            savedStateHandle[KEY_CURRENT] = next.currentId
+            keepCurrent(next.currentId)
         }
+    }
+
+    /** A message was sent, or could not be: its items stay as they are, and TDLib is asked about it by its new id. */
+    private fun onIdChanged(change: MessageIdChange) {
+        val ids = viewer.value.itemIds().filter { messageIdOf(it) == change.oldId }
+        newIds[change.oldId] = change.newId
+        for (id in ids) {
+            sharing.ask(id, again = true)
+            deletion.ask(id, again = true)
+        }
+        keepCurrent(viewer.value.currentId)
+    }
+
+    /** Remembers item [id] as the current one across process death, by the id its message is found by after that. */
+    private fun keepCurrent(id: Long) {
+        savedStateHandle[KEY_CURRENT] = newIds[id] ?: id
+    }
+
+    /** Holds the files of [states] that are on the device until the viewer closes ([OutgoingMediaRepository.hold]). */
+    private fun hold(states: Map<Int, FileState>) {
+        val shown = states.values.mapNotNull { (it as? FileState.Downloaded)?.path }.filter(held::add)
+        if (shown.isNotEmpty()) outgoingMedia.hold(shown)
     }
 
     /**
@@ -758,8 +793,11 @@ class MediaViewerViewModel internal constructor(
         playback.startAt(message.id, seconds * MILLIS_PER_SECOND)
     }
 
-    /** The message of item [id]: its own, or for a rich message's media, that message. */
-    private fun messageIdOf(id: Long): Long = if (isRichMediaId(id)) richMediaMessageId(id) else id
+    /** The message of item [id], by its id of now ([newIds]): its own, or for a rich message's media, that message. */
+    private fun messageIdOf(id: Long): Long {
+        val messageId = if (isRichMediaId(id)) richMediaMessageId(id) else id
+        return newIds[messageId] ?: messageId
+    }
 
     private fun updateWindow(transform: (MediaWindow) -> MediaWindow) =
         viewer.update { viewer ->
@@ -826,6 +864,9 @@ private data class Viewer(
 
     /** The current item's message id while it is loaded; null otherwise. */
     val loadedCurrentId: Long? get() = currentId.takeIf { (window?.indexOf(it) ?: -1) >= 0 }
+
+    /** The ids of the items loaded. */
+    fun itemIds(): List<Long> = window?.messages.orEmpty().map { it.id }
 
     /** Nothing but message [messageId] is loaded, or nothing at all. */
     fun showsNothingBut(messageId: Long): Boolean = window?.messages.orEmpty().all { it.id == messageId }
