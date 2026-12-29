@@ -141,6 +141,8 @@ class SettingsSearchSwitchesTest {
                 "AppearanceItems.kt",
                 "SettingsHeroSwitch.kt",
                 "SettingsSplitRow.kt",
+                // One for each action of a message's menu; search finds their page.
+                "MenuActionSwitches.kt",
                 // What a website may do, asked as the user logs in there; not a setting.
                 "OauthLoginParts.kt",
             )
