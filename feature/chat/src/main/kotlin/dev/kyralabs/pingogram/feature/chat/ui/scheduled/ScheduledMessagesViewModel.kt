@@ -250,7 +250,7 @@ class ScheduledMessagesViewModel internal constructor(
             is ScheduledEvent.RevealSpoilers -> revealedSpoilers.update { it.adding(event.messageId) }
             ScheduledEvent.Retry -> attempts.update { it + 1 }
             is ScheduledEvent.OpenUrl -> effectChannel.trySend(ScheduledEffect.OpenUrl(event.url))
-            is ScheduledEvent.CopyUrl -> effectChannel.trySend(ScheduledEffect.CopyLink(event.url))
+            is ScheduledEvent.CopyPart -> effectChannel.trySend(event.effect)
         }
     }
 

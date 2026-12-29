@@ -33,6 +33,8 @@ import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.DeleteMessagesAlert
+import dev.kyralabs.pingogram.feature.chat.ui.LocalMessageMenuStyle
+import dev.kyralabs.pingogram.feature.chat.ui.MessageMenuViewModel
 import dev.kyralabs.pingogram.feature.chat.ui.OnDemand
 import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
 import dev.kyralabs.pingogram.feature.chat.ui.content.LocalVideoNoteSurface
@@ -82,8 +84,13 @@ internal fun PinnedMessagesRoute(
     val videoNoteSurface = remember(viewModel) { { surface: Surface? -> viewModel.videoNoteSurface = surface } }
     val votersSheet by viewModel.votersSheet.collectAsStateWithLifecycle()
     val actions by viewModel.messageActions.collectAsStateWithLifecycle()
+    val messageMenuViewModel: MessageMenuViewModel = hiltViewModel()
+    val messageMenu by messageMenuViewModel.style.collectAsStateWithLifecycle()
     ConversationColors(chatId) {
-        CompositionLocalProvider(LocalVideoNoteSurface provides videoNoteSurface) {
+        CompositionLocalProvider(
+            LocalVideoNoteSurface provides videoNoteSurface,
+            LocalMessageMenuStyle provides messageMenu,
+        ) {
             PinnedMessagesScreen(
                 state = state,
                 onEvent = viewModel::onEvent,

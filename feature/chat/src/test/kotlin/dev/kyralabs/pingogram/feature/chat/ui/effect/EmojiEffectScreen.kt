@@ -23,6 +23,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.common.result.Outcome
@@ -166,23 +167,25 @@ internal class EmojiEffectScreen(
     fun tap(
         id: Long,
         times: Int = 1,
+    ) = tapAt(id, EMOJI_CENTER, times)
+
+    /** Taps the empty space of message [id]'s row beside its emoji, [times] times in quick succession. */
+    fun tapBeside(
+        id: Long,
+        times: Int = 1,
+    ) = tapAt(id, BESIDE_EMOJI, times)
+
+    private fun tapAt(
+        id: Long,
+        fromStart: Dp,
+        times: Int,
     ) {
         row(id).performTouchInput {
+            val start = fromStart.toPx()
+            val x = if (variant.layoutDirection == LayoutDirection.Rtl) width - start else start
             repeat(times) {
                 if (it > 0) advanceEventTime(BETWEEN_TAPS_MILLIS)
-                val fromStart = EMOJI_CENTER.toPx()
-                click(
-                    Offset(
-                        if (variant.layoutDirection ==
-                            LayoutDirection.Rtl
-                        ) {
-                            width - fromStart
-                        } else {
-                            fromStart
-                        },
-                        centerY,
-                    ),
-                )
+                click(Offset(x, centerY))
             }
         }
     }
@@ -236,6 +239,7 @@ internal class EmojiEffectScreen(
         private const val MAX_FRAMES = 80
         private const val BETWEEN_TAPS_MILLIS = 100L
         private val EMOJI_CENTER = 60.dp
+        private val BESIDE_EMOJI = 150.dp
 
         val EFFECT = sticker(EFFECT_FILE)
 

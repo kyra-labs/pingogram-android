@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.interaction.Interaction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -57,6 +58,7 @@ class PressedLinkMenuTest {
                     }
                 },
             lift = lift,
+            press = BubblePress(snap()),
         )
 
     private fun setScreen() {

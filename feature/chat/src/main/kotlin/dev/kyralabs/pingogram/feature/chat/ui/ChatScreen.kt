@@ -150,7 +150,7 @@ import kotlinx.collections.immutable.toImmutableList
  * - **Message actions**: a long press on a bubble lifts it with its actions in a floating menu over the blurred
  *   conversation ([MessageActionsMenu], [lift]); screen readers and short windows get them in a sheet
  *   ([MessageActionsBottomSheet]). Deleting asks first ([DeleteMessagesAlert]); tapping a bubble's reaction chip
- *   toggles the user's reaction; swiping a bubble toward the end replies to it ([swipeToReply]).
+ *   toggles the user's reaction; swiping a bubble replies to it ([swipeToReply]).
  * - **Attach menu**: the composer's attach button opens it inside the bar, with what [attach] gives; back, Esc, a
  *   swipe down on it, and a tap or scroll on the messages close it ([AttachMenuEffects], [closesAttachMenu]). Picked
  *   photos, videos and files show in their preview, a new poll in its form ([AttachSheets]). Sending them now scrolls
@@ -288,7 +288,7 @@ internal fun ChatScreen(
         }
         ConversationMenus(state, lifted, lift, bubbleResources, onEvent)
     }
-    ChatSheets(state, onEvent, reportComment, recordMode.rationale, actionsInSheet = lifted == null)
+    ChatSheets(state, onEvent, reportComment, recordMode.rationale, lift.takeIf { lifted == null })
     AttachSheets(state, attach, onEvent, scrollToSent)
 }
 
@@ -530,7 +530,9 @@ internal fun ChatBody(
                             bubbleResources,
                             contentPadding,
                             onEvent,
-                            if (pull != null) Modifier.pullAway(pull) else Modifier,
+                            (if (pull != null) Modifier.pullAway(pull) else Modifier)
+                                .keepsMessageAboveSheet(bubbleResources.lift, listState)
+                                .slidesSelection(listState, content.items, state.selection?.isFull == true, onEvent),
                         )
                     }
                     // At alpha 0 until pulled: composed only while it shows, not under every read channel's end.

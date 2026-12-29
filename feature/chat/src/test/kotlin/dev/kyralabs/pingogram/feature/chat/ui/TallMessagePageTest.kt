@@ -90,7 +90,7 @@ class TallMessagePageTest {
     private fun assertScrollsAndStays(around: @Composable (@Composable () -> Unit) -> Unit = { it() }) {
         robot.setScreen(around = around)
         robot.scrollTopTo(-robot.rowBounds().height / 3)
-        composeRule.onRoot().performTouchInput { longClick() }
+        composeRule.holdBubble(TallMessages.START)
         composeRule.waitForIdle()
         val row = robot.rowTop()
 

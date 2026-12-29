@@ -67,6 +67,12 @@ class MessageMappersTest {
     }
 
     @Test
+    fun `a message whose chat or sender protects it cannot be saved`() {
+        assertEquals(true, TdApiFixtures.message().toMessage().canBeSaved)
+        assertEquals(false, TdApiFixtures.message(canBeSaved = false).toMessage().canBeSaved)
+    }
+
+    @Test
     fun `a channel post is sent by the channel and keeps its signature`() {
         val message =
             TdApiFixtures

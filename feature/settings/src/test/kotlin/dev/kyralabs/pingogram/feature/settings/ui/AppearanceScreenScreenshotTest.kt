@@ -86,12 +86,31 @@ class AppearanceScreenScreenshotTest {
     @Config(qualifiers = MEDIUM)
     fun medium() = captureAudit(ScreenshotVariant.Medium, defaults)
 
+    // The whole page on a tall window, down to the rows of the "Chats" group.
+
+    @Test
+    @Config(qualifiers = WHOLE)
+    fun wholeLight() = capture("wholeLight", ThemeMode.Light, defaults)
+
+    @Test
+    @Config(qualifiers = WHOLE)
+    fun wholeDark() = capture("wholeDark", ThemeMode.Dark, defaults)
+
+    @Test
+    @Config(qualifiers = WHOLE)
+    fun wholeRtl() = captureAudit(ScreenshotVariant.Rtl, defaults, "wholeRtl")
+
+    @Test
+    @Config(qualifiers = "w411dp-h2900dp-xxhdpi", fontScale = FONT_SCALE_200)
+    fun wholeFontScale200() = capture("wholeFontScale200", ThemeMode.Light, defaults)
+
     private val defaults = AppearanceUiState.Content(AppearanceSettings())
 
     private fun captureAudit(
         variant: ScreenshotVariant,
         state: AppearanceUiState,
-    ) = composeRule.captureScreen(javaClass, variant.goldenName, variant) {
+        name: String = variant.goldenName,
+    ) = composeRule.captureScreen(javaClass, name, variant) {
         AppearanceScreen(state = state, onEvent = {}, onBack = {})
     }
 
@@ -110,3 +129,5 @@ class AppearanceScreenScreenshotTest {
         )
     }
 }
+
+private const val WHOLE = "w411dp-h1900dp-xxhdpi"

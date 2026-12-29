@@ -136,6 +136,10 @@ import androidx.compose.ui.unit.dp
  *   third of the page's width.
  * @property masterSwitchMinHeight the least height of a settings page's master switch card, as tall as Android's
  *   Settings draws its own (`docs/DESIGN_SYSTEM.md` §13.10, "Master switch").
+ * @property menuSample the width of the small phones on Settings' Message menu page (`docs/DESIGN_SYSTEM.md` §13.10),
+ *   two beside each other on the narrowest phones.
+ * @property choicePicture the widest a picture that one of a setting's choices is chosen by gets (§13.10 "Picture
+ *   choices").
  * @property snowPieceMin the smallest a piece of the holidays' snow in the Chats header is across (`REQUIREMENTS.md`
  *   FR-X31).
  * @property snowPieceMax the largest a piece of that snow is across.
@@ -174,7 +178,7 @@ data class PingogramSizes(
     val reactionTile: Dp = 64.dp,
     val swipeReplyDistance: Dp = 64.dp,
     val nextChatPullDistance: Dp = 96.dp,
-    val messageMenuBlur: Dp = 16.dp,
+    val messageMenuBlur: Dp = 6.dp,
     val privacyScreenBlur: Dp = 16.dp,
     val messageMenuMinWindowHeight: Dp = 480.dp,
     val mediaMaxWidth: Dp = 320.dp,
@@ -223,6 +227,8 @@ data class PingogramSizes(
     val rowChipMaxWidth: Dp = 96.dp,
     val sideTapZone: Dp = 96.dp,
     val masterSwitchMinHeight: Dp = 72.dp,
+    val menuSample: Dp = 112.dp,
+    val choicePicture: Dp = 160.dp,
     val snowPieceMin: Dp = 8.dp,
     val snowPieceMax: Dp = 16.dp,
     val snowSway: Dp = 6.dp,

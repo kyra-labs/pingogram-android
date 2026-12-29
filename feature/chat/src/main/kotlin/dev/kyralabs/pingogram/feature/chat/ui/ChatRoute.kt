@@ -209,6 +209,8 @@ internal fun ConversationRoute(
     val connectionViewModel: ChatConnectionViewModel = hiltViewModel()
     val sendKeysViewModel: SendKeysViewModel = hiltViewModel()
     val doubleTapViewModel: DoubleTapViewModel = hiltViewModel()
+    val messageMenuViewModel: MessageMenuViewModel = hiltViewModel()
+    val swipeToReplyViewModel: SwipeToReplyViewModel = hiltViewModel()
     val welcomeViewModel = welcomeViewModel(chatId, topic)
     val actionBarViewModel: ChatActionBarViewModel =
         hiltViewModel<ChatActionBarViewModel, ChatActionBarViewModel.Factory>(key = "actionbar-$chatId") {
@@ -293,6 +295,8 @@ internal fun ConversationRoute(
     val sendsSilently by sendKeysViewModel.sendsSilently.collectAsStateWithLifecycle()
     val showsUndoRedo by sendKeysViewModel.showsUndoRedo.collectAsStateWithLifecycle()
     val doubleTap by doubleTapViewModel.doubleTap.collectAsStateWithLifecycle()
+    val messageMenu by messageMenuViewModel.style.collectAsStateWithLifecycle()
+    val swipeToReply by swipeToReplyViewModel.direction.collectAsStateWithLifecycle()
     ChatStartedEffect(viewModel)
     MarkWhen(OpenChatTrace.CONTENT_FIRST, state.content !is ChatContent.Loading)
     OpenChatTraceEffect(chatId, shown = state.content !is ChatContent.Loading)
@@ -390,6 +394,8 @@ internal fun ConversationRoute(
         LocalSendsSilently provides sendsSilently,
         LocalShowsUndoRedo provides showsUndoRedo,
         LocalDoubleTapReaction provides doubleTap,
+        LocalMessageMenuStyle provides messageMenu,
+        LocalSwipeToReplyDirection provides swipeToReply,
         LocalBirthdaySuggestions provides birthdays,
         LocalReminderChips provides reminderChips,
         LocalVideoNoteSurface provides videoNoteSurface,

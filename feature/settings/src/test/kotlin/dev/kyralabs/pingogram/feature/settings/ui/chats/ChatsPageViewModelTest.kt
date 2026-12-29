@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.settings.ui.chats
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
 import dev.kyralabs.pingogram.core.domain.model.SendKeys
 import dev.kyralabs.pingogram.core.domain.repository.RaiseToListenSettings
 import dev.kyralabs.pingogram.core.domain.repository.SwipeAction
@@ -9,6 +10,7 @@ import dev.kyralabs.pingogram.core.testing.FakeChatListSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeCompactChatListRepository
 import dev.kyralabs.pingogram.core.testing.FakeComposerSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeListenSettingsRepository
+import dev.kyralabs.pingogram.core.testing.FakeMessageMenuSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeMiniAppSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeNotesAndNamesRepository
 import dev.kyralabs.pingogram.core.testing.FakePlaybackSettingsRepository
@@ -45,6 +47,7 @@ class ChatsPageViewModelTest {
     private val transcriptionSettings = FakeTranscriptionSettingsRepository()
     private val transcriber = FakeVoiceTranscriber()
     private val miniAppSettings = FakeMiniAppSettingsRepository()
+    private val messageMenu = FakeMessageMenuSettingsRepository()
 
     @BeforeEach
     fun setUp() {
@@ -60,7 +63,7 @@ class ChatsPageViewModelTest {
         ChatsPageViewModel(
             composerSettings,
             playbackSettings,
-            MessageOptions(listenSettings, miniAppSettings),
+            MessageOptions(listenSettings, miniAppSettings, messageMenu),
             ChatListOptions(chatListSettings, compactChatList, notesAndNames, unanswered),
             transcriptionSettings,
             transcriber,
@@ -283,6 +286,18 @@ class ChatsPageViewModelTest {
 
             assertFalse(viewModel.content.listens)
             assertFalse(listenSettings.enabled.value)
+        }
+
+    @Test
+    fun `where a message's menu opens shows, also after its page changes it`() =
+        runTest {
+            val viewModel = viewModel()
+            assertEquals(MessageMenuStyle.NextToMessage, viewModel.content.messageMenu)
+
+            messageMenu.setStyle(MessageMenuStyle.FromBottom)
+            runCurrent()
+
+            assertEquals(MessageMenuStyle.FromBottom, viewModel.content.messageMenu)
         }
 
     @Test
