@@ -21,7 +21,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** [AppUpdateRepository] on the releases of Pingogram's repository: [feed] asks, [store] remembers for [build]. */
+/**
+ * [AppUpdateRepository] on the releases of Pingogram's repository: [feed] asks, [store] remembers for [build], and
+ * [keepOnly] deletes what was downloaded of any other release than the one a check found.
+ */
 internal class GitHubAppUpdateRepository(
     private val build: InstalledBuild,
     private val conditions: UpdateConditions,
@@ -29,6 +32,7 @@ internal class GitHubAppUpdateRepository(
     private val store: DataStoreAppUpdateStore,
     private val clock: WallClock,
     private val io: CoroutineDispatcher,
+    private val keepOnly: suspend (AppUpdate?) -> Unit = {},
 ) : AppUpdateRepository {
     private val checking = Mutex()
 
@@ -71,9 +75,11 @@ internal class GitHubAppUpdateRepository(
 
     private suspend fun save(release: UpdateManifest): AppUpdateCheck {
         val isNewer = release.isNewerFor(build)
+        val update = if (isNewer) release.updateFor(build) else null
         // A newer release without this build's file is no "up to date".
-        if (isNewer && release.targetFor(build) == null) return failed(AppUpdateCheck.Failed)
-        val saved = store.saveCheck(clock.now(), if (isNewer) release.toStoredJson(build) else null)
+        if (isNewer && update == null) return failed(AppUpdateCheck.Failed)
+        val saved = store.saveCheck(clock.now(), update?.let { release.toStoredJson(build) })
+        if (saved is Outcome.Success) keepOnly(update)
         return if (saved is Outcome.Success) AppUpdateCheck.Done else AppUpdateCheck.Failed
     }
 

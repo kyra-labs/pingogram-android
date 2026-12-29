@@ -54,6 +54,9 @@ class GitHubAppUpdateRepositoryTest {
     private var proxies = FakeProxyRepository()
     private var now = Instant.parse("2027-01-05T09:41:00Z")
 
+    /** The versions whose downloads were told to stay. */
+    private val kept = mutableListOf<String?>()
+
     private fun TestScope.repository(
         installed: Long = 2_090_100,
         installer: String? = null,
@@ -67,6 +70,7 @@ class GitHubAppUpdateRepositoryTest {
             store(),
             clock,
             io,
+            keepOnly = { kept += it?.versionName },
         )
     }
 
@@ -131,6 +135,20 @@ class GitHubAppUpdateRepositoryTest {
                     .update
                     ?.versionName,
             )
+        }
+
+    @Test
+    fun `a check deletes what was downloaded of other versions, a failed one nothing`() =
+        runTest {
+            val updates = repository()
+            updates.check()
+            github.answer = { failure = IOException("offline") }
+            updates.check()
+            assertEquals(listOf<String?>("2.10.0"), kept)
+
+            github.answer = { body = updateJson("2.9.1", 2_090_100).toByteArray() }
+            updates.check()
+            assertEquals(listOf("2.10.0", null), kept)
         }
 
     @Test

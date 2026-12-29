@@ -5,6 +5,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.kyralabs.pingogram.core.domain.repository.AppUpdateDownloader
+import dev.kyralabs.pingogram.core.domain.repository.AppUpdateDownloads
 import dev.kyralabs.pingogram.core.domain.repository.AppUpdateRepository
 import dev.kyralabs.pingogram.update.NoAppUpdates
 
@@ -17,4 +18,7 @@ object AppUpdateModule {
 
     @Provides
     fun appUpdateDownloader(): AppUpdateDownloader = NoAppUpdates
+
+    @Provides
+    fun appUpdateDownloads(): AppUpdateDownloads = NoAppUpdates
 }
