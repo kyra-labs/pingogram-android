@@ -26,3 +26,9 @@ data class ChatMediaPage(
     /** About how many messages of the chat match [filter], as TDLib counts them; null while it does not know. */
     val totalCount: Int?,
 )
+
+/** A message has the id [newId] now, no longer [oldId], the temporary one it had while it was being sent. */
+data class MessageIdChange(
+    val oldId: Long,
+    val newId: Long,
+)
