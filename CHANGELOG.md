@@ -85,6 +85,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A chat stays where you are when you jump to a message far back and then to another one before the first has loaded.
   Before, the messages of the first jump could still come and take the place of those you were reading.
 - Text can no longer be selected and copied in chats, groups and channels that don't allow saving content.
+- A picture you open while it is still being sent stays sharp on screen once it is sent, instead of being downloaded
+  again, and deleting or forwarding it from there then works.
 - With large text, the search in a chat shows all of "Searching…", "No results" and "Try again", and more of the name of
   the person whose messages you search, on a line of their own above the buttons.
 - The menu of a folder tab you hold opens right below the tab's place, instead of a little to the side.
@@ -105,6 +107,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - With large text or in languages with long words, two buttons side by side no longer squeeze each other in more places:
   below a story that is being posted, on the cards above the chat list that offer to restore a backup or ask for
   notifications, and above the requests to join a group or channel.
+- The two buttons below a call's or a voice chat's question for the microphone also stand one above the other where they
+  don't fit side by side.
 - With large text or in languages with long words, the fingerprint button below the passcode is no longer squeezed, and
   "Unlock" stands above "Forgot passcode?" where they don't fit side by side.
 

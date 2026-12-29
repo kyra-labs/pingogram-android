@@ -46,7 +46,6 @@ import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
@@ -64,7 +63,6 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -1326,21 +1324,12 @@ private fun MicrophoneStep(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(MaterialTheme.spacing.extraLarge))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { onEvent(CallEvent.DismissMicrophone) }, shapes = ButtonDefaults.shapes()) {
-                        Text(stringResource(if (state.isAnswering) R.string.call_decline else R.string.call_not_now))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Button(
-                        onClick = if (state.canAsk) onRequestMicrophone else onOpenSettings,
-                        shapes = ButtonDefaults.shapes(),
-                    ) {
-                        Text(
-                            stringResource(if (state.canAsk) R.string.call_continue else R.string.call_open_settings),
-                            style = MaterialTheme.typography.labelLargeEmphasized,
-                        )
-                    }
-                }
+                MicrophoneButtons(
+                    dismissLabel = if (state.isAnswering) R.string.call_decline else R.string.call_not_now,
+                    canAsk = state.canAsk,
+                    onDismiss = { onEvent(CallEvent.DismissMicrophone) },
+                    onContinue = if (state.canAsk) onRequestMicrophone else onOpenSettings,
+                )
             }
         },
     )

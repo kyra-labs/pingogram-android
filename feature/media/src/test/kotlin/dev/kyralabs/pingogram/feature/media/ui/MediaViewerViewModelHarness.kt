@@ -35,6 +35,7 @@ import kotlin.reflect.cast
 @OptIn(ExperimentalCoroutinesApi::class)
 abstract class MediaViewerViewModelHarness {
     protected val media = FakeChatMediaRepository()
+    protected val outgoing = FakeOutgoingMediaRepository()
     protected val files = FakeFileRepository()
     protected val users = FakeUserRepository()
     protected val chats = FakeChatRepository()
@@ -76,6 +77,7 @@ abstract class MediaViewerViewModelHarness {
                 route = MediaViewerRoute(CHAT, messageId, startSeconds),
                 savedStateHandle = handle,
                 mediaRepository = media,
+                outgoingMedia = outgoing,
                 fileRepository = files,
                 userRepository = users,
                 chatRepository = chats,

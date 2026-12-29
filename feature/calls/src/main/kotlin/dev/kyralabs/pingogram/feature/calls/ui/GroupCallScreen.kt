@@ -839,23 +839,13 @@ private fun MicrophoneStep(
             modifier = Modifier.widthIn(max = MaterialTheme.sizes.contentMaxWidth),
         )
         Spacer(Modifier.height(spacing.extraLarge))
-        Row(
-            modifier = Modifier.widthIn(max = MaterialTheme.sizes.contentMaxWidth).fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            TextButton(onClick = { onEvent(GroupCallEvent.DismissMicrophone) }, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(R.string.call_not_now))
-            }
-            Button(
-                onClick = if (state.canAsk) onRequestMicrophone else onOpenSettings,
-                shapes = ButtonDefaults.shapes(),
-            ) {
-                Text(
-                    stringResource(if (state.canAsk) R.string.call_continue else R.string.call_open_settings),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
-                )
-            }
-        }
+        MicrophoneButtons(
+            dismissLabel = R.string.call_not_now,
+            canAsk = state.canAsk,
+            onDismiss = { onEvent(GroupCallEvent.DismissMicrophone) },
+            onContinue = if (state.canAsk) onRequestMicrophone else onOpenSettings,
+            modifier = Modifier.widthIn(max = MaterialTheme.sizes.contentMaxWidth),
+        )
     }
 }
 

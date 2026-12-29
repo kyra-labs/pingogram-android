@@ -19,6 +19,8 @@ import kotlinx.collections.immutable.toPersistentList
  *   ([withPosition]) leaves, less the newer pages loaded since. The total is TDLib's estimate until both ends are
  *   reached, then the loaded messages themselves.
  * - **Deletions** ([without]) drop messages and lower the total.
+ * - **A message sent meanwhile** keeps its place under its temporary id; the copy of it that a page brings under its
+ *   new id goes ([withoutCopies]).
  */
 internal data class MediaWindow(
     val filter: ChatMediaFilter,
@@ -77,6 +79,17 @@ internal data class MediaWindow(
         val removed = messages.size - kept.size
         if (removed == 0) return this
         return copy(messages = kept, totalCount = totalCount?.let { (it - removed).coerceAtLeast(kept.size) })
+    }
+
+    /**
+     * With each message once: where one that was sent meanwhile is loaded both under its temporary id and under its new
+     * one ([newIds], by the temporary ones), the item under the new id goes. The total stays, as TDLib counts the
+     * message once.
+     */
+    fun withoutCopies(newIds: Map<Long, Long>): MediaWindow {
+        val copies = messages.mapNotNullTo(HashSet()) { newIds[it.id] }
+        val kept = messages.removingAll { it.id in copies }
+        return if (kept.size == messages.size) this else copy(messages = kept)
     }
 
     /** Where [messages] are among the chat's media of [filter]; null while that is not known. */
