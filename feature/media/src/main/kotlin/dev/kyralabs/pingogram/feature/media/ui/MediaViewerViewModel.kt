@@ -435,6 +435,10 @@ class MediaViewerViewModel internal constructor(
                 makeSticker(event.fileId)
             }
 
+            is MediaViewerEvent.OpenElsewhere -> {
+                openElsewhere(event.messageId)
+            }
+
             MediaViewerEvent.Forward -> {
                 val current = viewer.value.loadedCurrentId?.takeIf(deletion::allowsForward)
                 current?.let { effectChannel.trySend(MediaViewerEffect.Forward(chatId, messageIdOf(it))) }
@@ -475,6 +479,14 @@ class MediaViewerViewModel internal constructor(
     private fun makeSticker(fileId: Int) {
         val content = uiState.value as? MediaViewerUiState.Content
         if (content?.actions?.canSave == true) effectChannel.trySend(MediaViewerEffect.MakeSticker(fileId))
+    }
+
+    /** Opens the file of message [messageId]'s picture, which can't be shown here, in another app. */
+    private fun openElsewhere(messageId: Long) {
+        val content = uiState.value as? MediaViewerUiState.Content
+        val media = content?.items?.firstOrNull { it.messageId == messageId }?.media as? ViewerMedia.Image ?: return
+        val file = files.value[media.fileId] as? FileState.Downloaded ?: return
+        effectChannel.trySend(MediaViewerEffect.OpenFile(file.path, media.fileType))
     }
 
     /**
