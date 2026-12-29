@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Goldens of the attach menu open inside the composer's bar (`docs/DESIGN_SYSTEM.md` §6 "Attach menu") on a phone
- * 360 dp wide, with all seven options: alone, and where the bar is fullest, under the strip of a reply in a group with
+ * 360 dp wide, with all eight options: alone, and where the bar is fullest, under the strip of a reply in a group with
  * a bot, sending as a channel. Each in light, dark, AMOLED, high contrast, right to left, at 200% font, where the
  * options scroll, and over a wallpaper that colors the chat, light and dark; alone also in landscape and in half a
  * split screen, under the top bar, and in landscape at 200% font scrolled to the end, where the fade at the top edge

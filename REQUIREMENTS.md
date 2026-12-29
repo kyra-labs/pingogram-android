@@ -151,7 +151,7 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   animated TGS via rlottie or Lottie-compatible renderer), voice (waveform + player),
   documents, locations, contacts, polls, dice, service messages.
 - FR-C5 Must: Composer: multi-line text, formatting menu, attach menu (gallery via Photo
-  Picker, camera, file, location, contact, poll, checklist), voice record (hold), emoji & sticker panel,
+  Picker, camera, video, file, location, contact, poll, checklist), voice record (hold), emoji & sticker panel,
   send-as (channels), silent send, schedule send, reply/edit strip, draft sync. One floating bar over the messages holds
   the strip, the attach menu, the field and all its buttons, with nothing behind it (owner decision 2026-12-24,
   `docs/DESIGN_SYSTEM.md` §6 "Composer" and "Attach menu"). While a finger holds the button to record, the button grows
@@ -615,10 +615,11 @@ Binding budgets and techniques are in `docs/PERFORMANCE.md`; headline targets:
     the user first switches the microphone button to video, after it says why: the camera and the microphone run only
     while the user records, the video goes only into the message the user sends (end-to-end encrypted in secret
     chats), and is not kept.
-  - Opening the camera app to take a photo for a chat (the composer's camera button, the attach menu's "Camera") or a
-    new story ("Camera"), which Android allows only once the permission is granted, as the app declares it for the
-    uses above (#497; owner decision 2026-11-14). Asked when the user first taps the camera, the tap saying why;
-    Pingogram itself sees nothing until the camera app hands back the photo, which goes only into what the user sends.
+  - Opening the camera app to take a photo for a chat (the composer's camera button, the attach menu's "Camera"), to
+    record a video for it (the attach menu's "Video") or to take a photo for a new story ("Camera"), which Android
+    allows only once the permission is granted, as the app declares it for the uses above (#497; owner decision
+    2026-11-14). Asked when the user first taps the camera, the tap saying why; Pingogram itself sees nothing until the
+    camera app hands back the photo or video, which goes only into what the user sends.
 
 ### 6.3 Accessibility (Android standards)
 

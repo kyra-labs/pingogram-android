@@ -30,8 +30,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * Taking a photo with the camera app (`ACTION_IMAGE_CAPTURE`) into a camera file (`REQUIREMENTS.md` §6.2): the
- * composer's camera button, the attach menu's "Camera" and New story's "Camera".
+ * Taking a photo (`ACTION_IMAGE_CAPTURE`) or recording a video (`ACTION_VIDEO_CAPTURE`) with the camera app into a
+ * camera file (`REQUIREMENTS.md` §6.2): the composer's camera button, the attach menu's "Camera" and "Video" and
+ * New story's "Camera".
  *
  * Pingogram declares `CAMERA` for its scanner, calls and round video messages, and Android refuses the camera app's
  * intent to an app that declares the permission without holding it. So [take] launches at once where it is granted,
@@ -42,18 +43,29 @@ import kotlinx.coroutines.launch
 @Stable
 class PhotoCapture internal constructor(
     private val pending: MutableState<String?>,
+    private val pendingVideo: MutableState<Boolean>,
 ) {
     internal lateinit var host: PhotoCaptureHost
     internal lateinit var camera: ActivityResultLauncher<Uri>
+    internal lateinit var video: ActivityResultLauncher<Uri>
     internal lateinit var permission: ActivityResultLauncher<String>
 
     /** Opens the camera app to take a photo into the camera file at [path]; what came of it goes to `onTaken`. */
-    fun take(path: String) {
+    fun take(path: String) = start(path, isVideo = false)
+
+    /** Opens the camera app to record a video into the camera file at [path]; what came of it goes to `onTaken`. */
+    fun record(path: String) = start(path, isVideo = true)
+
+    private fun start(
+        path: String,
+        isVideo: Boolean,
+    ) {
         if (host.hasPermission()) {
-            launch(path)
+            launch(path, isVideo)
             return
         }
         pending.value = path
+        pendingVideo.value = isVideo
         try {
             permission.launch(Manifest.permission.CAMERA)
         } catch (_: ActivityNotFoundException) {
@@ -65,15 +77,18 @@ class PhotoCapture internal constructor(
     internal fun onPermissionResult(granted: Boolean) {
         val path = pending.value ?: return
         pending.value = null
-        if (granted) launch(path) else unavailable(PhotoCaptureProblem.PermissionNeeded)
+        if (granted) launch(path, pendingVideo.value) else unavailable(PhotoCaptureProblem.PermissionNeeded)
     }
 
     internal fun onPhotoResult(taken: Boolean) = host.onTaken(taken)
 
-    private fun launch(path: String) {
+    private fun launch(
+        path: String,
+        isVideo: Boolean,
+    ) {
         val uri = host.cameraUri(path) ?: return unavailable(PhotoCaptureProblem.NoCameraApp)
         try {
-            camera.launch(uri)
+            if (isVideo) video.launch(uri) else camera.launch(uri)
         } catch (_: ActivityNotFoundException) {
             unavailable(PhotoCaptureProblem.NoCameraApp)
         } catch (_: SecurityException) {
@@ -159,7 +174,8 @@ fun rememberPhotoCapture(
     val context = LocalContext.current
     val resources = LocalResources.current
     val pending = rememberSaveable { mutableStateOf<String?>(null) }
-    val capture = remember(pending) { PhotoCapture(pending) }
+    val pendingVideo = rememberSaveable { mutableStateOf(false) }
+    val capture = remember(pending, pendingVideo) { PhotoCapture(pending, pendingVideo) }
     capture.host =
         PhotoCaptureHost(
             context = context,
@@ -176,6 +192,7 @@ fun rememberPhotoCapture(
             onTaken = onTaken,
         )
     capture.camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture(), capture::onPhotoResult)
+    capture.video = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo(), capture::onPhotoResult)
     capture.permission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), capture::onPermissionResult)
     return capture

@@ -6,7 +6,6 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +33,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -43,6 +43,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.composerBarColor
@@ -130,9 +132,10 @@ private fun Modifier.menuHeight(
     }
 
 /**
- * The [options] as tiles of one width, the widest label's, wrapping into centred rows (owner decision 2026-12-04):
- * none behind a "More", and their labels whole, on two lines where one is wider than the bar (large font scales).
- * [firstOption] goes on the first one's button.
+ * The [options] as tiles of one width, the widest label's, in centred rows of the same length (owner decisions
+ * 2026-12-04 and 2026-12-29): as few rows as the width allows, the options spread evenly over them
+ * ([attachTilesPerRow]), so that only the last row may be shorter. None is behind a "More", and their labels are whole,
+ * on two lines where one is wider than the bar (large font scales). [firstOption] goes on the first one's button.
  */
 @Composable
 internal fun AttachOptions(
@@ -143,23 +146,70 @@ internal fun AttachOptions(
 ) {
     val labels = options.map { stringResource(it.label) }
     val tileWidth = rememberTileWidth(labels)
-    FlowRow(
+    val spacing = MaterialTheme.spacing
+    Layout(
+        content = {
+            options.forEachIndexed { index, option ->
+                key(option) {
+                    AttachTile(
+                        option = option,
+                        label = labels[index],
+                        onClick = { onPick(option) },
+                        modifier = Modifier.width(tileWidth),
+                        button = if (index == 0) firstOption else Modifier,
+                    )
+                }
+            }
+        },
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.large),
-    ) {
-        options.forEachIndexed { index, option ->
-            key(option) {
-                AttachTile(
-                    option = option,
-                    label = labels[index],
-                    onClick = { onPick(option) },
-                    modifier = Modifier.width(tileWidth),
-                    button = if (index == 0) firstOption else Modifier,
-                )
+    ) { measurables, constraints ->
+        // Never wider than the bar: a tile wider than it (very large font scales) wraps its label.
+        val tiles = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val tile = tiles.maxOfOrNull { it.width } ?: 0
+        val gap = spacing.small.roundToPx()
+        val rowGap = spacing.large.roundToPx()
+        val capacity =
+            if (constraints.hasBoundedWidth) attachTileCapacity(constraints.maxWidth, tile, gap) else tiles.size
+        val rows = tiles.chunked(attachTilesPerRow(tiles.size, capacity).coerceAtLeast(1))
+        val widths = rows.map { it.size * tile + (it.size - 1) * gap }
+        val heights = rows.map { row -> row.maxOf { it.height } }
+        val width = constraints.constrainWidth(widths.maxOrNull() ?: 0)
+        val height = constraints.constrainHeight(heights.sum() + (rows.size - 1).coerceAtLeast(0) * rowGap)
+        layout(width, height) {
+            var y = 0
+            rows.forEachIndexed { index, row ->
+                // Centred to the nearest pixel.
+                var x = ((width - widths[index]) / 2f).roundToInt()
+                row.forEach {
+                    it.placeRelative(x, y)
+                    x += tile + gap
+                }
+                y += heights[index] + rowGap
             }
         }
     }
+}
+
+/** How many tiles [tile] px wide, [gap] px apart, fit a row [width] px wide: at least one. */
+internal fun attachTileCapacity(
+    width: Int,
+    tile: Int,
+    gap: Int,
+): Int = if (tile + gap <= 0) 1 else ((width + gap) / (tile + gap)).coerceAtLeast(1)
+
+/**
+ * How many of [count] options go into each row where [capacity] fit one: as few rows as that takes, and the options
+ * spread evenly over them, so only the last row may be shorter (8 where 5 or 7 fit are 4 + 4, 7 where 5 fit 4 + 3).
+ * Zero for no options.
+ */
+internal fun attachTilesPerRow(
+    count: Int,
+    capacity: Int,
+): Int {
+    if (count <= 0) return 0
+    val fit = capacity.coerceAtLeast(1)
+    val rows = (count + fit - 1) / fit
+    return (count + rows - 1) / rows
 }
 
 /** The widest of [labels] on one line in `labelLarge`, and at least a medium icon button's width. */
@@ -221,6 +271,7 @@ internal val AttachOption.label: Int
         when (this) {
             AttachOption.Gallery -> R.string.attach_gallery
             AttachOption.Camera -> R.string.attach_camera
+            AttachOption.Video -> R.string.attach_video
             AttachOption.File -> R.string.attach_file
             AttachOption.Location -> R.string.attach_location
             AttachOption.Contact -> R.string.attach_contact
@@ -233,6 +284,7 @@ private val AttachOption.icon: Int
         when (this) {
             AttachOption.Gallery -> UiR.drawable.ic_photo_library_filled
             AttachOption.Camera -> UiR.drawable.ic_photo_camera_filled
+            AttachOption.Video -> UiR.drawable.ic_videocam_filled
             AttachOption.File -> UiR.drawable.ic_description_filled
             AttachOption.Location -> UiR.drawable.ic_location_on_filled
             AttachOption.Contact -> UiR.drawable.ic_person_filled

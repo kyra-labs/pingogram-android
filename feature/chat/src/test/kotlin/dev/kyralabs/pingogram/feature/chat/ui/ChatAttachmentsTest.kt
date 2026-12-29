@@ -113,6 +113,7 @@ class ChatAttachmentsTest : ChatViewModelHarness() {
                     listOf(
                         AttachOption.Gallery,
                         AttachOption.Camera,
+                        AttachOption.Video,
                         AttachOption.File,
                         AttachOption.Location,
                         AttachOption.Contact,
@@ -455,6 +456,34 @@ class ChatAttachmentsTest : ChatViewModelHarness() {
                 assertEquals(listOf(FakeAttachmentRepository.CAMERA_FILE), attachments.preparedCameraPhotos)
                 assertEquals(listOf("camera.jpg"), viewModel.itemKinds)
                 assertEquals(AttachmentKind.Media, viewModel.preview?.kind)
+            }
+
+        @Test
+        fun `the camera opens for a video, which joins the preview`() =
+            runViewModelTest {
+                val viewModel = privateChat()
+
+                viewModel.effects.test {
+                    send(viewModel, ChatEvent.RecordVideo)
+
+                    val launch = ChatEffect.LaunchCamera(FakeAttachmentRepository.CAMERA_FILE, video = true)
+                    assertEquals(launch, awaitItem())
+                }
+                send(viewModel, ChatEvent.PhotoTaken(taken = true))
+
+                assertEquals(listOf(FakeAttachmentRepository.CAMERA_FILE), attachments.preparedCameraVideos)
+                assertEquals(emptyList<String>(), attachments.preparedCameraPhotos)
+                assertEquals(listOf("camera.mp4"), viewModel.itemKinds)
+            }
+
+        @Test
+        fun `a video that is not recorded deletes the camera's file`() =
+            runViewModelTest {
+                val viewModel = privateChat()
+                send(viewModel, ChatEvent.RecordVideo, ChatEvent.PhotoTaken(taken = false))
+
+                assertEquals(listOf(FakeAttachmentRepository.CAMERA_FILE), attachments.discardedCameraFiles)
+                assertNull(viewModel.preview)
             }
 
         @Test

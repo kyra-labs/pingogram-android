@@ -41,10 +41,10 @@ class UploadFiles internal constructor(
             if (!directory.mkdirs()) throw IOException("Cannot create an upload directory")
         }
 
-    /** A new, empty file in `camera/` for the camera app to write a photo into. */
-    fun newCameraFile(): File {
+    /** A new, empty file in `camera/` for the camera app to write a photo, or a [video], into. */
+    fun newCameraFile(video: Boolean = false): File {
         camera.mkdirs()
-        return File(camera, "${UUID.randomUUID()}.jpg").also { file ->
+        return File(camera, "${UUID.randomUUID()}.${if (video) "mp4" else "jpg"}").also { file ->
             if (!file.createNewFile()) throw IOException("Cannot create a camera file")
         }
     }

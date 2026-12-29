@@ -11,6 +11,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Added
 
+- The attach menu has a Video option next to Camera: it opens the camera app to record a video, which joins the
+  preview before it is sent like any other. With eight options the menu's rows now have the same length, four and
+  four, instead of a full row and a short one.
 - The Folder tabs page in Settings starts with a small picture of the chat list that shows what each setting does as
   you change it, with the names and icons of your own folders.
 - When a chat with unread messages takes more than two seconds to load, it shows the newest messages on your phone

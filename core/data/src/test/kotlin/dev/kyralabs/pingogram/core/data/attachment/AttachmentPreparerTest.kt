@@ -12,12 +12,14 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.io.InputStream
+import java.io.RandomAccessFile
 
 /** How [AttachmentPreparer] copies and prepares picked files, and that it leaves nothing behind when it fails. */
 class AttachmentPreparerTest {
@@ -340,6 +342,41 @@ class AttachmentPreparerTest {
         val shot = File(cacheDir, "shot.jpg").apply { createNewFile() }
 
         assertEquals(Outcome.Failure(DomainError.FileUnavailable), preparer().prepareCameraPhoto(shot))
+        assertFalse(uploads.exists() && uploads.listFiles().orEmpty().isNotEmpty())
+    }
+
+    @Test
+    fun `a video from the camera moves into the uploads with its length and a thumbnail`() {
+        val camera = File(cacheDir, "camera").apply { mkdirs() }
+        val recording = File(camera, "recording.mp4").apply { writeBytes(byteArrayOf(VIDEO, 1, 2, 3, 4)) }
+        media.videos[VIDEO] = VideoInfo(1920, 1080, rotation = 90, durationMillis = 12_400)
+
+        val video = preparer().prepareCameraVideo(recording).value() as Attachment.Video
+
+        assertEquals(listOf<Any>(1080, 1920, 12, 5L), listOf(video.width, video.height, video.duration, video.size))
+        assertTrue(File(video.path).isFile && File(video.path).startsWith(uploads))
+        assertNotNull(video.thumbnail)
+        assertFalse(recording.exists())
+    }
+
+    @Test
+    fun `an empty camera file is no video, and leaves nothing`() {
+        val recording = File(cacheDir, "recording.mp4").apply { createNewFile() }
+
+        assertEquals(Outcome.Failure(DomainError.FileUnavailable), preparer().prepareCameraVideo(recording))
+        assertFalse(uploads.exists() && uploads.listFiles().orEmpty().isNotEmpty())
+    }
+
+    @Test
+    fun `a camera video over the size limit is refused, and stays where it is`() {
+        val recording =
+            File(
+                cacheDir,
+                "recording.mp4",
+            ).apply { RandomAccessFile(this, "rw").use { it.setLength(MAX_FILE_SIZE + 1) } }
+
+        assertEquals(Outcome.Failure(DomainError.FileTooLarge), preparer().prepareCameraVideo(recording))
+        assertTrue(recording.exists())
         assertFalse(uploads.exists() && uploads.listFiles().orEmpty().isNotEmpty())
     }
 

@@ -101,7 +101,16 @@ interface AttachmentRepository {
      */
     suspend fun prepareCameraPhoto(path: String): Outcome<Attachment>
 
-    /** Deletes [path], a file from [newCameraFile] that holds no photo to send. Returns at once. */
+    /** Like [newCameraFile], for the camera app to record a video into ([prepareCameraVideo] once it did). */
+    suspend fun newCameraVideoFile(): Outcome<String>
+
+    /**
+     * The video the camera app recorded into [path] (from [newCameraVideoFile]) as a video to send, the camera's file
+     * moved into a copy of its own. Fails with `DomainError.FileUnavailable` when it holds no video.
+     */
+    suspend fun prepareCameraVideo(path: String): Outcome<Attachment>
+
+    /** Deletes [path], a file from [newCameraFile] or [newCameraVideoFile] with nothing to send. Returns at once. */
     fun discardCameraFile(path: String)
 
     /** Those of [attachments] whose copy is gone, as of a screen that comes back long after. Off the main thread. */

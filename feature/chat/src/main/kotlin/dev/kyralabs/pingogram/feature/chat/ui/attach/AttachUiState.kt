@@ -22,6 +22,9 @@ enum class AttachOption {
     /** A photo from the camera app. */
     Camera,
 
+    /** A video recorded with the camera app. */
+    Video,
+
     /** Any files from the system's document picker, sent as documents. */
     File,
 
