@@ -22,7 +22,8 @@ import kotlinx.coroutines.launch
  * - **Allowed** where TDLib says the message can be deleted (`getMessageProperties`' `can_be_deleted_only_for_self`
  *   and `can_be_deleted_for_all_users`, [properties]), asked once per item for the viewer's life; until it answers,
  *   and if it fails, Delete does not show. Forward shows where TDLib says the message can be forwarded
- *   (`can_be_forwarded`, never for protected content), on the same terms.
+ *   (`can_be_forwarded`, never for protected content), on the same terms. A message that was being sent is asked about
+ *   again once it is sent ([ask]): until then it cannot be forwarded, nor deleted for its sender alone.
  * - **Confirmation**: Delete ([request]) shows it with what TDLib allows ([DeleteScope]); it goes when answered
  *   ([confirm], [dismiss]) or when the page turns.
  * - **Deleting** ([delete]) is one request; TDLib then reports the deletion, which drops the item from the viewer. A
@@ -101,8 +102,17 @@ internal class MediaDeletion(
         confirmation.value = null
     }
 
-    private fun ask(messageId: Long) {
-        if (messageId in answers.value || !asking.add(messageId)) return
+    /**
+     * Asks TDLib about item [messageId], once; [again] as it was sent since, the answer so far standing until the new
+     * one.
+     */
+    fun ask(
+        messageId: Long,
+        again: Boolean = false,
+    ) {
+        val isKnown = messageId in answers.value || messageId in asking
+        if (isKnown && !again) return
+        asking += messageId
         scope.launch {
             properties(messageId).onSuccess { properties ->
                 answers.update { it.putting(messageId, properties) }
