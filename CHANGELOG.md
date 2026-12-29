@@ -59,6 +59,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - "Chat header" and "Group bubbles" now show a small picture of each choice, so you see how it looks before you pick it.
 - Where a message's actions open from the bottom of the screen, the messages now move up with them, so that message
   stays in view, also among pinned and scheduled messages.
+- Searching the settings finds every switch and choice by its name, such as "Edit folders button", "Show stories" or
+  "Message text size".
 
 ### Fixed
 
