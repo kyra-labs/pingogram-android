@@ -7,6 +7,7 @@ import dev.kyralabs.pingogram.core.data.attachment.FakeMediaProcessor
 import dev.kyralabs.pingogram.core.data.attachment.ImageInfo
 import dev.kyralabs.pingogram.core.data.attachment.Orientation
 import dev.kyralabs.pingogram.core.data.attachment.UploadFiles
+import dev.kyralabs.pingogram.core.data.attachment.VideoInfo
 import dev.kyralabs.pingogram.core.domain.model.Attachment
 import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
@@ -66,6 +67,12 @@ class LostFilesTest {
     /** An empty file for the camera app, in which it wrote a photo. */
     private fun cameraPhoto(): File = files.newCameraFile().apply { writeBytes(byteArrayOf(IMAGE)) }
 
+    /** An empty file for the camera app, in which it recorded a video. */
+    private fun cameraVideo(): File {
+        media.videos[VIDEO] = VideoInfo(1920, 1080, rotation = 0, durationMillis = 5_000)
+        return files.newCameraFile(video = true).apply { writeBytes(byteArrayOf(VIDEO)) }
+    }
+
     /** What [call] returns to its caller. */
     private fun <T : Any> resultOf(call: suspend () -> T): T {
         var result: T? = null
@@ -108,6 +115,7 @@ class LostFilesTest {
                 "a picked photo with its edit" to { attachments.prepare(PICKED, AttachmentKind.Media, TURNED) },
                 "a keyboard's sticker" to { attachments.sendStickerImage(CHAT, PICKED) },
                 "the camera's file" to { attachments.newCameraFile() },
+                "the camera's file for a video" to { attachments.newCameraVideoFile() },
                 "a new set's sticker" to { setStickers.prepareSticker(PICKED) },
                 "a sticker made from a picture" to { drawnStickers.prepareSticker(byteArrayOf(IMAGE)) },
             )
@@ -211,6 +219,37 @@ class LostFilesTest {
         assertEquals(emptySet<File>(), entries())
     }
 
+    @Test
+    fun `a lost camera video is deleted with the camera's file`() {
+        val recording = cameraVideo()
+
+        loseResultOf { attachments.prepareCameraVideo(recording.path) }
+
+        assertEquals(emptySet<File>(), entries())
+    }
+
+    @Test
+    fun `a camera video the user leaves before it is prepared takes the camera's file with it`() {
+        val recording = cameraVideo()
+        val caller = CoroutineScope(main).launch { attachments.prepareCameraVideo(recording.path) }
+        main.run()
+
+        caller.cancel()
+        settle()
+
+        assertEquals(emptySet<File>(), entries())
+    }
+
+    @Test
+    fun `a camera video that arrived stays in the uploads, and the camera's file is gone`() {
+        val recording = cameraVideo()
+
+        val video = checkNotNull(resultOf { attachments.prepareCameraVideo(recording.path) }.getOrNull())
+
+        assertTrue(File(video.path).isFile && !recording.exists())
+        assertTrue(File(video.path).startsWith(File(cacheDir, "uploads")))
+    }
+
     /** A thread that stands still until the test lets it [run] what waits. */
     private class SteppedDispatcher : CoroutineDispatcher() {
         private val waiting = ArrayDeque<Runnable>()
@@ -234,6 +273,7 @@ class LostFilesTest {
         const val CHAT = 100L
         const val PICKED = "content://gallery/1"
         const val IMAGE: Byte = 1
+        const val VIDEO: Byte = 7
         val TURNED = PhotoEdit(quarterTurns = 1)
     }
 }
