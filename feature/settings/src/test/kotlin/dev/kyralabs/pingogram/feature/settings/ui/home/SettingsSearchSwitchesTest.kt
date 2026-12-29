@@ -94,7 +94,12 @@ class SettingsSearchSwitchesTest {
 
     /** The string each call of the function around [call] begins with, where the title is that function's parameter. */
     private fun String.namesGivenAround(call: MatchResult): List<String> {
-        val around = FUNCTION.findAll(this).lastOrNull { it.range.first < call.range.first }?.groupValues?.get(1)
+        val around =
+            FUNCTION
+                .findAll(this)
+                .lastOrNull { it.range.first < call.range.first }
+                ?.groupValues
+                ?.get(1)
         return Regex("""(?<!\.)\b$around\(""")
             .findAll(this)
             .mapNotNull { STRING.find(argumentsAt(it.range.last))?.groupValues?.get(1) }
