@@ -17,11 +17,13 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -164,9 +166,36 @@ class MenuMoreTest(
     @Test
     fun `where nothing would be left above it, there is no More either`() {
         val actions = listOf(MessageAction.Copy, MessageAction.Forward, MessageAction.Report)
-        openMenu(ALL, actions)
+        openMenu((ALL - MessageMenuItem.Reactions).toImmutableSet(), actions)
 
         assertEquals(actions.names(), rows())
+    }
+
+    @Test
+    fun `with the reactions off none show, and React, first under More, opens the reactions picker`() {
+        openMenu(persistentSetOf(MessageMenuItem.Reactions, MessageMenuItem.Copy))
+        composeRule.onNode(hasContentDescription(string(R.string.message_reactions_more))).assertDoesNotExist()
+        composeRule.onNode(hasContentDescription(reactWith("👍"))).assertDoesNotExist()
+
+        openMore()
+        assertEquals(listOf("More", "React", string(R.string.message_action_copy)), rows().takeLast(3))
+        row(R.string.message_action_react).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(ChatEvent.ExpandReactions, events.last())
+        showPicker(true)
+        composeRule.onAllNodes(hasContentDescription(reactWith("👍"))).onFirst().assertExists()
+        showPicker(false)
+        assertTrue("The menu stays", "React" in rows())
+    }
+
+    private fun reactWith(emoji: String) = composeRule.activity.getString(R.string.message_reaction_add, emoji)
+
+    @Test
+    fun `with the reactions off and nothing left above More, React comes first`() {
+        openMenu(ALL, listOf(MessageAction.Copy, MessageAction.Forward))
+
+        assertEquals(listOf(MessageAction.React, MessageAction.Copy, MessageAction.Forward).names(), rows())
     }
 
     @Test

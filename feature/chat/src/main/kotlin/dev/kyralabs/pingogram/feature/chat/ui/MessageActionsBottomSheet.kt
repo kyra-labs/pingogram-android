@@ -146,10 +146,13 @@ private fun ActionsContent(
     choose: (ChatEvent) -> Unit,
     onExpand: () -> Unit,
 ) {
-    val menu = rememberMenuActions(sheet.actions, more)
+    val menu = rememberMenuActions(sheet, more)
     val late = rememberLateActions(menu.shown)
     val hasMore = menu.underMore.isNotEmpty()
     val lateMore = rememberLateActions(listOfNotNull(more.takeIf { hasMore }))
+    val act = { action: MessageAction ->
+        if (action == MessageAction.React) onExpand() else choose(action.eventFor(sheet))
+    }
     val scroll = rememberScrollState()
     FollowMore(more, scroll)
     // Scrolls where the window is too short for it: landscape, large font scales.
@@ -161,13 +164,13 @@ private fun ActionsContent(
                 .testTag(MESSAGE_ACTIONS_TAG)
                 .padding(bottom = MaterialTheme.spacing.large),
     ) {
-        if (sheet.reactions.isNotEmpty() || sheet.picker != null) QuickReactions(sheet, choose, onExpand)
+        if (sheet.showsReactions()) QuickReactions(sheet, choose, onExpand)
         sheet.sentAt?.let { SentAt(it) }
-        ActionItems(menu.shown, late) { choose(it.eventFor(sheet)) }
+        ActionItems(menu.shown, late, act)
         if (hasMore) {
             MoreItem(more, Modifier.marksMore(more).then(lateMore(more)))
             UnderMore(more) {
-                ActionItems(menu.underMore, rememberLateActions(menu.underMore)) { choose(it.eventFor(sheet)) }
+                ActionItems(menu.underMore, rememberLateActions(menu.underMore), act)
             }
         }
     }
@@ -219,7 +222,7 @@ private fun QuickReactions(
                 )
             }
         }
-        if (sheet.picker != null) MoreReactionsButton(onExpand)
+        if (sheet.picker?.offersMore == true) MoreReactionsButton(onExpand)
     }
 }
 
@@ -252,6 +255,7 @@ internal val MessageAction.isDestructive: Boolean
 internal val MessageAction.label: Int
     @StringRes get() =
         when (this) {
+            MessageAction.React -> R.string.message_action_react
             MessageAction.SeenBy -> R.string.message_action_seen_by
             MessageAction.Reactions -> R.string.message_action_reactions
             MessageAction.Resend -> R.string.message_action_resend
@@ -288,6 +292,7 @@ internal val MessageAction.label: Int
 internal val MessageAction.icon: Int
     @DrawableRes get() =
         when (this) {
+            MessageAction.React -> UiR.drawable.ic_mood
             MessageAction.SeenBy -> UiR.drawable.ic_done_all
             MessageAction.Reactions -> UiR.drawable.ic_favorite
             MessageAction.Resend -> UiR.drawable.ic_refresh
@@ -323,6 +328,7 @@ private val UNKNOWN_TIME = FoundEvent(startMillis = null, isAllDay = false)
 /** The event of choosing [this] in [sheet], for its message or the link pressed. */
 internal fun MessageAction.eventFor(sheet: MessageActionsSheet): ChatEvent =
     when (this) {
+        MessageAction.React -> ChatEvent.ExpandReactions
         MessageAction.SeenBy -> ChatEvent.ShowInteractions(sheet.messageId, reactions = false)
         MessageAction.Reactions -> ChatEvent.ShowInteractions(sheet.messageId, reactions = true)
         MessageAction.Resend -> ChatEvent.Resend(sheet.messageId)

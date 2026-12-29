@@ -21,6 +21,7 @@ import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
+import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import org.junit.Rule
@@ -90,13 +91,20 @@ class MenuMoreScreenshotTest {
     @Config(qualifiers = EXPANDED)
     fun menuOpenWide() = captureMenu("menu.open.wide")
 
+    @Test
+    fun sheetWithoutReactionsLight() = capture("sheet.noReactions.light", ThemeMode.Light, off = NO_REACTIONS)
+
+    @Test
+    fun menuWithoutReactionsLight() = captureMenu("menu.noReactions.light", off = NO_REACTIONS)
+
     private fun captureMenu(
         name: String,
         themeMode: ThemeMode = ThemeMode.Light,
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
         opens: Boolean = true,
+        off: ImmutableSet<MessageMenuItem> = OFF,
         held: String = GRACE,
-    ) = capture(name, themeMode, layoutDirection, opens, MessageMenuStyle.NextToMessage, held)
+    ) = capture(name, themeMode, layoutDirection, opens, MessageMenuStyle.NextToMessage, off, held)
 
     /** Of the message that is [held], or the menu alone where that message has no room on the screen. */
     @OptIn(ExperimentalRoborazziApi::class)
@@ -106,6 +114,7 @@ class MenuMoreScreenshotTest {
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
         opens: Boolean = true,
         style: MessageMenuStyle = MessageMenuStyle.FromBottom,
+        off: ImmutableSet<MessageMenuItem> = OFF,
         held: String? = GRACE,
     ) {
         val sheet = ChatPreviewData.incomingMessageActions.copy(actions = ACTIONS)
@@ -120,7 +129,7 @@ class MenuMoreScreenshotTest {
             PingogramTheme(themeMode = themeMode, dynamicColor = false) {
                 CompositionLocalProvider(
                     LocalLayoutDirection provides layoutDirection,
-                    LocalSwitchedOffActions provides OFF,
+                    LocalSwitchedOffActions provides off,
                     LocalMessageMenuStyle provides style,
                 ) {
                     ChatScreen(state, onEvent, onBack = {})
@@ -165,5 +174,6 @@ class MenuMoreScreenshotTest {
                 MessageMenuItem.Bookmark,
                 MessageMenuItem.Report,
             )
+        val NO_REACTIONS = persistentSetOf(MessageMenuItem.Reactions, MessageMenuItem.Forward)
     }
 }
