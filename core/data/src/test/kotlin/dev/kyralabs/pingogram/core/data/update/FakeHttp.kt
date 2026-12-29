@@ -46,6 +46,9 @@ internal class FakeConnection(
     var breaksAfter: Int? = null
     var disconnected = false
 
+    /** Sets the answer up once the request's headers are there. */
+    var onAnswer: () -> Unit = {}
+
     override fun setRequestProperty(
         key: String,
         value: String,
@@ -53,7 +56,12 @@ internal class FakeConnection(
         sentHeaders[key] = value
     }
 
-    override fun getResponseCode(): Int = failure?.let { throw it } ?: code
+    override fun getResponseCode(): Int {
+        failure?.let { throw it }
+        onAnswer()
+        onAnswer = {}
+        return code
+    }
 
     override fun getHeaderField(name: String): String? = answerHeaders[name]
 
