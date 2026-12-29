@@ -92,7 +92,8 @@ import javax.inject.Inject
  * - **Media being sent** from this device keeps its item, under the temporary id its message had, once it is sent
  *   ([OutgoingMediaRepository.changedIds]): the picture and its zoom stay as they are, and the toolbar's actions ask
  *   for the message by its id of the moment ([messageIdOf]). Its file is this device's copy, held until the viewer
- *   closes ([OutgoingMediaRepository.hold]), so nothing is downloaded again.
+ *   closes ([OutgoingMediaRepository.hold]), so nothing is downloaded again. A newer page may bring the message under
+ *   its new id, before that is known or after: the item it had stays, the other goes ([MediaWindow.withoutCopies]).
  * - **Deletions** ([ChatMediaRepository.deletedMessages]) drop items; a deleted current item gives way to the one
  *   that takes its place, and the viewer shows [MediaViewerUiState.Unavailable] once nothing is left.
  * - **Files** ([MediaDownloads]): the shown item's full file downloads at visible priority, its neighbours' at
@@ -707,7 +708,10 @@ class MediaViewerViewModel internal constructor(
             loadingEdges -= edge
             when (page) {
                 is Outcome.Success -> {
-                    updateWindow { if (edge == Edge.Older) it.withOlder(page.value) else it.withNewer(page.value) }
+                    updateWindow {
+                        val merged = if (edge == Edge.Older) it.withOlder(page.value) else it.withNewer(page.value)
+                        merged.withoutCopies(newIds)
+                    }
                     loadMoreIfNear()
                 }
 
@@ -734,6 +738,7 @@ class MediaViewerViewModel internal constructor(
     private fun onIdChanged(change: MessageIdChange) {
         val ids = viewer.value.itemIds().filter { messageIdOf(it) == change.oldId }
         newIds[change.oldId] = change.newId
+        viewer.update { it.withoutCopies(newIds) }
         for (id in ids) {
             sharing.ask(id, again = true)
             deletion.ask(id, again = true)
@@ -888,6 +893,14 @@ private data class Viewer(
     /** The chats that sent loaded media. */
     fun senderChatIds(): Set<Long> =
         window?.messages?.mapNotNullTo(LinkedHashSet()) { (it.sender as? MessageSender.Chat)?.chatId }.orEmpty()
+
+    /** With each message once ([MediaWindow.withoutCopies]): a current item that goes gives way to the one kept. */
+    fun withoutCopies(newIds: Map<Long, Long>): Viewer {
+        val single = window?.withoutCopies(newIds)
+        if (single == null || single === window) return this
+        val current = single.messages.firstOrNull { newIds[it.id] == currentId }?.id ?: currentId
+        return Viewer(MediaLoad.Loaded(single), current)
+    }
 
     /**
      * Without the deleted messages [ids]. A deleted current item gives way to the item that takes its index (the next

@@ -4,14 +4,20 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.domain.model.ChatMediaFilter
+import dev.kyralabs.pingogram.core.domain.model.ChatMediaPage
 import dev.kyralabs.pingogram.core.domain.model.FileState
+import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageIdChange
 import dev.kyralabs.pingogram.feature.media.ui.FakeMessageActionRepository.Companion.properties
 import dev.kyralabs.pingogram.feature.media.ui.MediaFixtures.CHAT
 import dev.kyralabs.pingogram.feature.media.ui.MediaFixtures.chat
 import dev.kyralabs.pingogram.feature.media.ui.MediaFixtures.fullFileId
 import dev.kyralabs.pingogram.feature.media.ui.MediaFixtures.message
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -148,9 +154,73 @@ class MediaViewerSentMeanwhileTest : MediaViewerViewModelHarness() {
             assertEquals(SENT, handle.get<Long>(MediaViewerViewModel.KEY_CURRENT))
         }
 
+    @Test
+    fun `a newer page that brings the sent message before its new id is known leaves one item once it is`() =
+        runViewModelTest {
+            val newer = servePagesAround()
+            val viewModel = viewModel(SENDING)
+            newer.complete(page(message(SENT), total = OTHERS + 1))
+            runCurrent()
+            send(viewModel, MediaViewerEvent.PageSettled(SENT))
+
+            sent()
+
+            viewModel.assertShownOnceAsNewest()
+        }
+
+    @Test
+    fun `a newer page that brings the sent message after its new id is known adds no second item`() =
+        runViewModelTest {
+            val newer = servePagesAround()
+            val viewModel = viewModel(SENDING)
+
+            sent()
+            newer.complete(page(message(SENT), total = OTHERS + 1))
+            runCurrent()
+
+            viewModel.assertShownOnceAsNewest()
+        }
+
+    /**
+     * Two of [OTHERS] older photos beside the one being sent, as TDLib answers: it neither counts a message being sent
+     * nor knows its position. The page after it comes once the returned one is completed, and none after the sent one.
+     */
+    private fun servePagesAround(): CompletableDeferred<Outcome<ChatMediaPage>> {
+        val newer = CompletableDeferred<Outcome<ChatMediaPage>>()
+        media.onOlder = { id ->
+            if (id == SENDING) page(message(49), message(48), total = OTHERS) else awaitCancellation()
+        }
+        media.onNewer = { id -> if (id == SENDING) newer.await() else page(total = OTHERS + 1) }
+        media.onPosition = { Outcome.Failure(DomainError.Unknown(400, "Message can't be found in the filter")) }
+        return newer
+    }
+
+    private fun page(
+        vararg messages: Message,
+        total: Int,
+    ) = Outcome.Success(
+        ChatMediaPage(
+            messages.toList().toImmutableList(),
+            ChatMediaFilter.PhotosAndVideos,
+            reachedOldest = false,
+            reachedNewest = messages.isEmpty(),
+            totalCount = total,
+        ),
+    )
+
+    /** One item for the photo, under its temporary id, which keeps its page, and counted as the newest of all. */
+    private fun MediaViewerViewModel.assertShownOnceAsNewest() {
+        assertEquals(listOf(48L, 49L, SENDING), content.items.map { it.messageId })
+        assertEquals(SENDING, content.current.messageId)
+        assertEquals(MediaPosition(OTHERS + 1, OTHERS + 1), content.count?.positionOf(content.currentIndex))
+    }
+
     private companion object {
-        /** The temporary id of the message being sent, and its id once it is sent. */
+        /** The temporary id of the message being sent, and its id once it is sent, which is above it. */
         const val SENDING = 51L
-        const val SENT = 50L
+        const val SENT = 52L
+
+        /** How many photos and videos the chat has besides it. */
+        const val OTHERS = 100
     }
 }
