@@ -1,0 +1,124 @@
+package dev.kyralabs.pingogram.feature.chat.ui
+
+import android.content.pm.ApplicationInfo
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.LayoutDirection
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuItem
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
+import dev.kyralabs.pingogram.core.domain.model.ThemeMode
+import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.persistentSetOf
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Goldens of "More" at the end of a message's menu (`docs/DESIGN_SYSTEM.md` §6 "Message actions"), with five actions
+ * switched off: closed, and open on a phone and in a wide window.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = COMPACT)
+class MenuMoreScreenshotTest {
+    @get:Rule(order = 0)
+    val componentActivity = ComponentActivityRegistration()
+
+    @get:Rule(order = 1)
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun sheetClosedLight() = capture("sheet.closed.light", opens = false)
+
+    @Test
+    fun sheetOpenLight() = capture("sheet.open.light")
+
+    @Test
+    fun sheetOpenDark() = capture("sheet.open.dark", ThemeMode.Dark)
+
+    @Test
+    fun sheetOpenRtl() {
+        // As the app's manifest says; without it a window of its own, which the sheet has, stays left to right.
+        with(composeRule.activity.applicationInfo) { flags = flags or ApplicationInfo.FLAG_SUPPORTS_RTL }
+        capture("sheet.open.rtl", layoutDirection = LayoutDirection.Rtl)
+    }
+
+    @Test
+    @Config(qualifiers = EXPANDED)
+    fun sheetOpenWide() = capture("sheet.open.wide")
+
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun capture(
+        name: String,
+        themeMode: ThemeMode = ThemeMode.Light,
+        layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+        opens: Boolean = true,
+    ) {
+        val sheet = ChatPreviewData.incomingMessageActions.copy(actions = ACTIONS)
+        var state by mutableStateOf(ChatPreviewData.groupChat)
+        val onEvent = { event: ChatEvent ->
+            if (event is ChatEvent.ShowMessageActions) state = state.copy(messageActions = sheet)
+        }
+        composeRule.setContent {
+            PingogramTheme(themeMode = themeMode, dynamicColor = false) {
+                CompositionLocalProvider(
+                    LocalLayoutDirection provides layoutDirection,
+                    LocalSwitchedOffActions provides OFF,
+                    LocalMessageMenuStyle provides MessageMenuStyle.FromBottom,
+                ) {
+                    ChatScreen(state, onEvent, onBack = {})
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.holdBubble(GRACE)
+        composeRule.waitForIdle()
+        if (opens) {
+            val more = composeRule.activity.getString(R.string.message_actions_more)
+            composeRule.onNode(hasText(more) and hasClickAction()).performScrollTo().performClick()
+            composeRule.waitForIdle()
+        }
+        captureScreenRoboImage(goldenPath(javaClass, name))
+    }
+
+    private companion object {
+        const val GRACE = "Has anyone tried the expressive motion scheme yet?"
+        val ACTIONS =
+            persistentListOf(
+                MessageAction.Reply,
+                MessageAction.ReplyElsewhere,
+                MessageAction.RemindMe,
+                MessageAction.Copy,
+                MessageAction.CopyLink,
+                MessageAction.Forward,
+                MessageAction.Pin,
+                MessageAction.Bookmark,
+                MessageAction.Select,
+                MessageAction.Report,
+                MessageAction.Delete,
+            )
+        val OFF =
+            persistentSetOf(
+                MessageMenuItem.ReplyElsewhere,
+                MessageMenuItem.RemindMe,
+                MessageMenuItem.CopyLink,
+                MessageMenuItem.Bookmark,
+                MessageMenuItem.Report,
+            )
+    }
+}

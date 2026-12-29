@@ -1,0 +1,75 @@
+package dev.kyralabs.pingogram.feature.chat.ui
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
+import kotlinx.collections.immutable.ImmutableList
+import dev.kyralabs.pingogram.core.ui.R as UiR
+
+/**
+ * [actions] as the menu shows them, by what is switched off ([LocalSwitchedOffActions]). A menu that opens with nothing
+ * left above "More" has none and shows them all.
+ */
+@Composable
+internal fun rememberMenuActions(actions: ImmutableList<MessageAction>): MenuActions {
+    val switchedOff = LocalSwitchedOffActions.current
+    val showsAll = remember { menuActions(actions, switchedOff).shown.isEmpty() }
+    return remember(actions, switchedOff) {
+        if (showsAll) MenuActions(actions) else menuActions(actions, switchedOff)
+    }
+}
+
+/** Tells screen readers whether [more] is open; they open and close it as a tap does. */
+internal fun Modifier.expandsMore(more: MoreState): Modifier =
+    semantics {
+        val toggle = {
+            more.toggle()
+            true
+        }
+        if (more.isOpen) collapse(action = toggle) else expand(action = toggle)
+    }
+
+/** The arrow at the end of "More": down, and up while it is open, turning on the fast spatial spring. */
+@Composable
+internal fun MoreArrow(more: MoreState) {
+    val spring = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val turn by animateFloatAsState(if (more.isOpen) HALF_TURN else 0f, spring, label = "moreArrow")
+    Icon(
+        painter = painterResource(UiR.drawable.ic_keyboard_arrow_down),
+        contentDescription = null,
+        modifier = Modifier.graphicsLayer { rotationZ = turn },
+    )
+}
+
+/** The [actions] under "More", unfolding from below it as it opens and folding back as it closes. */
+@Composable
+internal fun UnderMore(
+    more: MoreState,
+    actions: @Composable () -> Unit,
+) {
+    val motion = MaterialTheme.motionScheme
+    AnimatedVisibility(
+        visible = more.isOpen,
+        enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
+        exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
+    ) {
+        Column { actions() }
+    }
+}
+
+private const val HALF_TURN = 180f
