@@ -149,7 +149,7 @@ private fun ActionsContent(
     val menu = rememberMenuActions(sheet.actions, more)
     val late = rememberLateActions(menu.shown)
     val hasMore = menu.underMore.isNotEmpty()
-    val lateMore = rememberLateMore(hasMore)
+    val lateMore = rememberLateActions(listOfNotNull(more.takeIf { hasMore }))
     val scroll = rememberScrollState()
     FollowMore(more, scroll)
     // Scrolls where the window is too short for it: landscape, large font scales.
@@ -165,7 +165,7 @@ private fun ActionsContent(
         sheet.sentAt?.let { SentAt(it) }
         ActionItems(menu.shown, late) { choose(it.eventFor(sheet)) }
         if (hasMore) {
-            MoreItem(more, Modifier.marksMore(more).then(lateMore))
+            MoreItem(more, Modifier.marksMore(more).then(lateMore(more)))
             UnderMore(more) {
                 ActionItems(menu.underMore, rememberLateActions(menu.underMore)) { choose(it.eventFor(sheet)) }
             }
