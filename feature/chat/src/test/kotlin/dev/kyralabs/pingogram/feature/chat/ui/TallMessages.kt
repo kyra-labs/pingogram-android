@@ -11,6 +11,7 @@ internal object TallMessages {
     const val START = "word1 word2"
 
     private const val WORDS = 450
+    private const val MIDDLE_WORDS = 90
     private const val CHANNEL = -200L
 
     /** Its text: numbered words, so a line tells where in the message it is. */
@@ -24,6 +25,12 @@ internal object TallMessages {
 
     /** The same channel, its newest post only as long as [START]. */
     val shortPost = ChatPreviewData.channel.withNewest(post(UiText.Plain("Material Design"), CHANNEL, START))
+
+    /** The same channel, its newest post as tall as about two thirds of a compact phone. */
+    val middlePost =
+        ChatPreviewData.channel.withNewest(
+            post(UiText.Plain("Material Design"), CHANNEL, (1..MIDDLE_WORDS).joinToString(" ") { "word$it" }),
+        )
 
     fun ChatUiState.withNewest(message: ChatItem.Bubble): ChatUiState {
         val older = (content as ChatContent.Content).items

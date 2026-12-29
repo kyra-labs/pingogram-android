@@ -44,17 +44,23 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
+import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.math.abs
 
-/** "More" at the end of a message's menu, with what the user switched off (`REQUIREMENTS.md` FR-C6). */
-@RunWith(RobolectricTestRunner::class)
+/**
+ * "More" at the end of a message's menu, with what the user switched off (`REQUIREMENTS.md` FR-C6), the menu next to
+ * the message and the one from the bottom alike.
+ */
+@RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
-class MenuMoreTest {
+class MenuMoreTest(
+    private val style: MessageMenuStyle,
+) {
     @get:Rule(order = 0)
     val componentActivity = ComponentActivityRegistration()
 
@@ -68,7 +74,7 @@ class MenuMoreTest {
 
     /**
      * The menu of the user's own message, which offers [actions], with [off] switched off; not [isLifted], it is that
-     * of a message not on screen.
+     * of a message not on screen, which opens from the bottom.
      */
     private fun openMenu(
         off: ImmutableSet<MessageMenuItem> = OFF,
@@ -82,7 +88,7 @@ class MenuMoreTest {
             PingogramTheme(dynamicColor = false) {
                 CompositionLocalProvider(
                     LocalSwitchedOffActions provides off,
-                    LocalMessageMenuStyle provides MessageMenuStyle.FromBottom,
+                    LocalMessageMenuStyle provides style,
                 ) {
                     ChatScreen(state = state, onEvent = ::onEvent, onBack = {})
                 }
@@ -247,6 +253,7 @@ class MenuMoreTest {
 
     @Test
     fun `the sheet grows up with what unfolds, never in a single frame`() {
+        assumeTrue(style == MessageMenuStyle.FromBottom)
         openMenu()
         val height = row(R.string.message_action_reply).fetchSemanticsNode().size.height
         composeRule.mainClock.autoAdvance = false
@@ -302,7 +309,7 @@ class MenuMoreTest {
 
         val step = tops.zipWithNext { before, after -> abs(after - before) }.max()
         assertTrue("Moved $step in a frame", step < height)
-        assertEquals(tops.first() - height, tops.last(), 1f)
+        if (style == MessageMenuStyle.FromBottom) assertEquals(tops.first() - height, tops.last(), 1f)
         assertEquals(ACTIONS.names() + "More", rows())
     }
 
@@ -329,10 +336,10 @@ class MenuMoreTest {
         row(R.string.message_action_report).performScrollTo().assertIsDisplayed()
     }
 
-    private companion object {
-        const val MESSAGE = 6L
-        const val TEXT = "Morning! I finished the draft of the talk."
-        val ACTIONS =
+    companion object {
+        private const val MESSAGE = 6L
+        private const val TEXT = "Morning! I finished the draft of the talk."
+        private val ACTIONS =
             listOf(
                 MessageAction.Reply,
                 MessageAction.Copy,
@@ -341,10 +348,10 @@ class MenuMoreTest {
                 MessageAction.Pin,
                 MessageAction.Delete,
             )
-        val OFF = persistentSetOf(MessageMenuItem.Edit, MessageMenuItem.Copy)
-        val ON = ACTIONS - setOf(MessageAction.Copy, MessageAction.Edit)
-        val ALL = MessageMenuItem.entries.toImmutableSet()
-        val LONG =
+        private val OFF = persistentSetOf(MessageMenuItem.Edit, MessageMenuItem.Copy)
+        private val ON = ACTIONS - setOf(MessageAction.Copy, MessageAction.Edit)
+        private val ALL = MessageMenuItem.entries.toImmutableSet()
+        private val LONG =
             persistentListOf(
                 MessageAction.Reply,
                 MessageAction.ReplyElsewhere,
@@ -361,7 +368,11 @@ class MenuMoreTest {
                 MessageAction.Report,
                 MessageAction.Delete,
             )
-        const val AT_REST = 10
-        const val MOST_FRAMES = 200
+        private const val AT_REST = 10
+        private const val MOST_FRAMES = 200
+
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+        fun styles(): List<Array<Any>> = MessageMenuStyle.entries.map { arrayOf(it) }
     }
 }

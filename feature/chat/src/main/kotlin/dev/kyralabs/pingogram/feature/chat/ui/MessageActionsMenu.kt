@@ -1,6 +1,5 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,8 +73,9 @@ import kotlinx.collections.immutable.ImmutableList
  *   ([MoreReactionsButton]) in a bottom sheet over the menu ([MessageActionsBottomSheet]).
  * - **Menu**: Material 3 Expressive menu groups ([DropdownMenuGroup], [MenuDefaults.groupShape] and
  *   [MenuDefaults.itemShape]): the everyday actions, then reporting and deleting in `error` in a group of their own.
- *   The groups sit in this overlay rather than in a `DropdownMenuPopup` window, so that the message, its reactions and
- *   its menu move as one and the predictive back gesture reaches them.
+ *   Last, "More" with what the user switched off ([MoreGroup]). The groups sit in this overlay rather than in a
+ *   `DropdownMenuPopup` window, so that the message, its reactions and its menu move as one and the predictive back
+ *   gesture reaches them.
  * - **Fitting**: the reactions, the message and the menu stay together, aligned with the bubble's side. Where they do
  *   not fit around the message's place in the safe area, they move into view on the motion scheme's default spatial
  *   spring; a menu too tall scrolls. A message too tall to leave room for them stays in place, only the edges of its
@@ -294,7 +294,8 @@ private fun ReactionsBar(
 
 /**
  * The actions as expressive menu groups: the everyday ones under when the message was sent ([sentAt]), then reporting
- * and deleting in `error`; scrolls where the window has no room for all of them, with a soft edge where it goes on.
+ * and deleting in `error`, then "More" where the user switched some off ([rememberMenuActions]); scrolls where the
+ * window has no room for all of them, with a soft edge where it goes on.
  */
 @Composable
 private fun MenuGroups(
@@ -303,45 +304,55 @@ private fun MenuGroups(
     onAction: (MessageAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val groups = remember(actions) { actionGroups(actions) }
-    val late = rememberLateActions(actions)
+    val more = remember { MoreState() }
+    val menu = rememberMenuActions(actions, more)
+    val groups = remember(menu.shown) { actionGroups(menu.shown) }
+    val late = rememberLateActions(menu.shown)
+    val hasMore = menu.underMore.isNotEmpty()
+    val lateMore = rememberLateActions(listOfNotNull(more.takeIf { hasMore }))
+    val count = if (hasMore) groups.size + 1 else groups.size
     val scroll = rememberScrollState()
+    FollowMore(more, scroll)
     Column(
         // Room below the last group for its shadow, which the scroll would clip.
         modifier =
             modifier
                 .width(IntrinsicSize.Max)
                 .softEdges(scroll, menuSoftEdge())
+                .tracksTouch(more)
                 .verticalScroll(scroll)
                 .testTag(MESSAGE_ACTIONS_TAG)
                 .padding(bottom = MaterialTheme.spacing.small),
         verticalArrangement = Arrangement.spacedBy(MenuDefaults.GroupSpacing),
     ) {
         groups.forEachIndexed { groupIndex, group ->
-            DropdownMenuGroup(shapes = MenuDefaults.groupShape(groupIndex, groups.size)) {
+            DropdownMenuGroup(shapes = MenuDefaults.groupShape(groupIndex, count)) {
                 if (groupIndex == 0 && sentAt != null) {
                     MenuDefaults.DropdownMenuGroupLabel(padding = menuLabelPadding()) { Text(sentAt.resolve()) }
                 }
                 group.forEachIndexed { index, action ->
                     key(action) {
-                        MenuAction(
-                            action,
-                            action.label,
-                            MenuDefaults.itemShape(index, group.size).shape,
-                            late(action),
-                        ) { onAction(action) }
+                        MenuAction(action, MenuDefaults.itemShape(index, group.size).shape, late(action)) {
+                            onAction(action)
+                        }
                     }
                 }
+            }
+        }
+        if (hasMore) {
+            val shapes = MenuDefaults.groupShape(groups.size, count)
+            // Marked by a box of ours: a group's modifier sits inside one of its own, at its top.
+            Box(Modifier.marksMore(more), propagateMinConstraints = true) {
+                MoreGroup(menu.underMore, more, shapes, lateMore(more), onAction)
             }
         }
     }
 }
 
-/** One action of the menu: its icon and [label], in `error` for reporting and deleting. */
+/** One action of the menu: its icon and label, in `error` for reporting and deleting. */
 @Composable
-private fun MenuAction(
+internal fun MenuAction(
     action: MessageAction,
-    @StringRes label: Int,
     shape: Shape,
     modifier: Modifier,
     onClick: () -> Unit,
@@ -349,7 +360,7 @@ private fun MenuAction(
     val error = MaterialTheme.colorScheme.error
     DropdownMenuItem(
         onClick = onClick,
-        text = { Text(stringResource(label)) },
+        text = { Text(stringResource(action.label)) },
         shape = shape,
         // "message_action_Delete": `benchmark/`'s journeys find the actions by it.
         modifier = modifier.fillMaxWidth().testTag("message_action_${action.name}"),

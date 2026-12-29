@@ -1,6 +1,8 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -69,10 +71,14 @@ internal fun MoreArrow(more: MoreState) {
     )
 }
 
-/** The [actions] under "More", unfolding from below it as it opens and folding back as it closes. */
+/**
+ * The [actions] under "More", unfolding from below it as it opens and folding back as it closes; so does the width
+ * they need where the menu is only as wide as its actions ([widensMenu]).
+ */
 @Composable
 internal fun UnderMore(
     more: MoreState,
+    widensMenu: Boolean = false,
     actions: @Composable () -> Unit,
 ) {
     val motion = MaterialTheme.motionScheme
@@ -81,7 +87,13 @@ internal fun UnderMore(
         enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
         exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
     ) {
-        Column { actions() }
+        val grown =
+            transition.animateFloat({ motion.defaultSpatialSpec() }, label = "underMore") {
+                if (it == EnterExitState.Visible) WHOLE else 0f
+            }
+        // Composed as "More" opens, while the menu is still as wide as without them.
+        val closedWidth = remember { more.width }
+        Column(if (widensMenu) Modifier.widensMenu(closedWidth) { grown.value } else Modifier) { actions() }
     }
 }
 

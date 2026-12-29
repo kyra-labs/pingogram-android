@@ -30,8 +30,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Goldens of "More" at the end of a message's menu (`docs/DESIGN_SYSTEM.md` §6 "Message actions"), with five actions
- * switched off: closed, and open on a phone, in a short window and in a wide one.
+ * Goldens of "More" at the end of a message's menu, from the bottom and next to the message (`docs/DESIGN_SYSTEM.md` §6
+ * "Message actions"), with five actions switched off: closed, and open on a phone, in a short window and in a wide one.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -70,6 +70,34 @@ class MenuMoreScreenshotTest {
     @Config(qualifiers = EXPANDED)
     fun sheetOpenWide() = capture("sheet.open.wide")
 
+    @Test
+    fun menuClosedLight() = captureMenu("menu.closed.light", opens = false)
+
+    @Test
+    fun menuOpenLight() = captureMenu("menu.open.light")
+
+    @Test
+    fun menuOpenDark() = captureMenu("menu.open.dark", ThemeMode.Dark)
+
+    @Test
+    fun menuOpenRtl() = captureMenu("menu.open.rtl", layoutDirection = LayoutDirection.Rtl)
+
+    @Test
+    @Config(fontScale = FONT_SCALE_200)
+    fun menuOpenFontScale200() = captureMenu("menu.open.fontScale200", held = NEWEST)
+
+    @Test
+    @Config(qualifiers = EXPANDED)
+    fun menuOpenWide() = captureMenu("menu.open.wide")
+
+    private fun captureMenu(
+        name: String,
+        themeMode: ThemeMode = ThemeMode.Light,
+        layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+        opens: Boolean = true,
+        held: String = GRACE,
+    ) = capture(name, themeMode, layoutDirection, opens, MessageMenuStyle.NextToMessage, held)
+
     /** Of the message that is [held], or the menu alone where that message has no room on the screen. */
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(
@@ -77,6 +105,7 @@ class MenuMoreScreenshotTest {
         themeMode: ThemeMode = ThemeMode.Light,
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
         opens: Boolean = true,
+        style: MessageMenuStyle = MessageMenuStyle.FromBottom,
         held: String? = GRACE,
     ) {
         val sheet = ChatPreviewData.incomingMessageActions.copy(actions = ACTIONS)
@@ -92,7 +121,7 @@ class MenuMoreScreenshotTest {
                 CompositionLocalProvider(
                     LocalLayoutDirection provides layoutDirection,
                     LocalSwitchedOffActions provides OFF,
-                    LocalMessageMenuStyle provides MessageMenuStyle.FromBottom,
+                    LocalMessageMenuStyle provides style,
                 ) {
                     ChatScreen(state, onEvent, onBack = {})
                 }
@@ -112,6 +141,7 @@ class MenuMoreScreenshotTest {
     private companion object {
         const val FONT_SCALE_200 = 2f
         const val GRACE = "Has anyone tried the expressive motion scheme yet?"
+        const val NEWEST = "Reading it now."
         const val LANDSCAPE = "w891dp-h411dp-xxhdpi"
         val ACTIONS =
             persistentListOf(
