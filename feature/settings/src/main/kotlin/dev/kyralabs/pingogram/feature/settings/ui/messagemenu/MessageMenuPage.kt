@@ -80,7 +80,11 @@ internal fun MessageMenuPage(
             SettingsGroup {
                 item { shapes ->
                     SettingsSegment(shapes) {
-                        MessageMenuChoices(state.style, { onEvent(MessageMenuPageEvent.SetStyle(it)) })
+                        MessageMenuChoices(
+                            chosen = state.style,
+                            switchedOff = state.switchedOff,
+                            onChoose = { onEvent(MessageMenuPageEvent.SetStyle(it)) },
+                        )
                     }
                 }
             }

@@ -75,6 +75,19 @@ class MessageMenuPageScreenshotTest {
     fun switchesRtl() =
         composeRule.captureScreen(javaClass, "switchesRtl", ScreenshotVariant.Rtl) { MessageMenuPage(someOff, {}, {}) }
 
+    @Test
+    fun reactionsOffLight() = captureOff("reactionsOffLight", MessageMenuItem.Reactions)
+
+    @Test
+    fun actionOffLight() = captureOff("actionOffLight", MessageMenuItem.Copy)
+
+    private fun captureOff(
+        name: String,
+        item: MessageMenuItem,
+    ) = composeRule.captureScreen(javaClass, name, ThemeMode.Light) {
+        MessageMenuPage(MessageMenuPageUiState(MessageMenuStyle.FromBottom, persistentSetOf(item)), {}, {})
+    }
+
     /** The whole page with [someOff]. */
     private fun captureSwitches(
         name: String,
