@@ -1,9 +1,15 @@
 package dev.kyralabs.pingogram.feature.media.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -25,13 +31,17 @@ import dev.kyralabs.pingogram.feature.media.R
 
 /**
  * Where a picture can't be shown ([failure]), says so on a pill of the media overlay, over what its page has of it (its
- * blurred minithumbnail, or nothing). In the middle of the page, but clear of the bottom bar's caption where that, of
+ * blurred minithumbnail, or nothing). A picture sent as a file has "Open in another app" ([onOpenElsewhere]) below it,
+ * or beside it in a [short] window. In the middle of the page, but clear of the bottom bar's caption where that, of
  * [barHeight] pixels, reaches higher. Screen readers hear it as it comes; the page says it too ([saysUnreadable]).
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun UnreadablePicture(
     failure: PictureFailure,
+    onOpenElsewhere: (() -> Unit)?,
     barHeight: () -> Int,
+    short: Boolean,
     modifier: Modifier = Modifier,
 ) {
     if (!failure.failed) return
@@ -42,11 +52,23 @@ internal fun UnreadablePicture(
         modifier.fillMaxSize().padding(horizontal = spacing.large),
         contentAlignment = AboveBar { barHeight() - gradient },
     ) {
-        StatusText(
-            stringResource(R.string.media_photo_unreadable),
-            detail = null,
-            Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(spacing.medium, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(spacing.medium),
+            itemVerticalAlignment = Alignment.CenterVertically,
+            maxItemsInEachRow = if (short) 2 else 1,
+        ) {
+            StatusText(
+                stringResource(R.string.media_photo_unreadable),
+                detail = null,
+                Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            )
+            if (onOpenElsewhere != null) {
+                FilledTonalButton(onClick = onOpenElsewhere, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(R.string.media_open_elsewhere), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
     }
 }
 
@@ -83,6 +105,6 @@ private fun UnreadablePicturePreview() {
             }
         }
     PingogramPreview {
-        PingogramDarkTheme { UnreadablePicture(failure, barHeight = { 0 }) }
+        PingogramDarkTheme { UnreadablePicture(failure, onOpenElsewhere = {}, barHeight = { 0 }, short = false) }
     }
 }
