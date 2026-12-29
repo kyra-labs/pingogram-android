@@ -103,6 +103,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - With large text or in languages with long words, two buttons side by side no longer squeeze each other in more places:
   below a story that is being posted, on the cards above the chat list that offer to restore a backup or ask for
   notifications, and above the requests to join a group or channel.
+- The two buttons below a call's or a voice chat's question for the microphone also stand one above the other where they
+  don't fit side by side.
 
 ## [2.9.1] - 2026-12-26
 
