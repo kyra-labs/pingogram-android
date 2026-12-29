@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.ui.component.ButtonPair
+import dev.kyralabs.pingogram.core.ui.component.ButtonPairLabel
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
@@ -317,10 +318,10 @@ private fun SheetButtons(
                     enabled = !state.isSaving,
                     shapes = ButtonDefaults.shapes(),
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(R.string.bookmark_remove)) }
+                ) { ButtonPairLabel(stringResource(R.string.bookmark_remove)) }
             } else {
                 TextButton(onClick = { onEvent(BookmarkEvent.Dismiss) }, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(R.string.bookmark_cancel))
+                    ButtonPairLabel(stringResource(R.string.bookmark_cancel))
                 }
             }
         },
@@ -336,7 +337,10 @@ private fun SheetButtons(
                     modifier = Modifier.size(ButtonDefaults.IconSize),
                 )
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text(stringResource(R.string.bookmark_save), style = MaterialTheme.typography.labelLargeEmphasized)
+                ButtonPairLabel(
+                    text = stringResource(R.string.bookmark_save),
+                    style = MaterialTheme.typography.labelLargeEmphasized,
+                )
             }
         },
     )

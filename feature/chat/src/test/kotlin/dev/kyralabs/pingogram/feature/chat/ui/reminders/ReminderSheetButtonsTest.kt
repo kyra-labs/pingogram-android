@@ -7,13 +7,13 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import dev.kyralabs.pingogram.core.testing.assertStacked
 import dev.kyralabs.pingogram.core.testing.withTexts
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,7 +22,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Where the reminder sheet's two buttons stand: at the sheet's two sides while their texts fit there, whatever the font
- * size, else "Set reminder" above, both as wide as the sheet.
+ * size, else "Set reminder" above, both as wide as the sheet with their labels centred.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -35,14 +35,9 @@ class ReminderSheetButtonsTest {
 
     @Test
     fun `long texts stack at the normal font size`() {
-        setSheet(delete = "Delete this reminder for good", set = "Remind me about this message")
+        setSheet(delete = LONG_DELETE, set = LONG_SET)
 
-        val set = bounds("Remind me about this message")
-        val delete = bounds("Delete this reminder for good")
-        assertTrue("Set $set is above Delete $delete", set.bottom < delete.top)
-        listOf(set, delete).forEach {
-            assertEquals("as wide as the sheet's content", note().left to note().right, it.left to it.right)
-        }
+        composeRule.assertStacked(primary = LONG_SET, secondary = LONG_DELETE)
     }
 
     @Test
@@ -71,4 +66,9 @@ class ReminderSheetButtonsTest {
     private fun note(): Rect = bounds("Pack ID and charger")
 
     private fun bounds(text: String): Rect = composeRule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
+
+    private companion object {
+        const val LONG_DELETE = "Delete this reminder for good, with the note that belongs to it"
+        const val LONG_SET = "Remind me about this message at the time that I have chosen above"
+    }
 }

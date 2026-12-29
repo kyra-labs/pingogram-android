@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.ui.component.ButtonPair
+import dev.kyralabs.pingogram.core.ui.component.ButtonPairLabel
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.resolve
@@ -310,16 +311,19 @@ private fun SheetButtons(
                     enabled = !state.isSaving,
                     shapes = ButtonDefaults.shapes(),
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(R.string.reminder_delete)) }
+                ) { ButtonPairLabel(stringResource(R.string.reminder_delete)) }
             } else {
                 TextButton(onClick = { onEvent(ReminderEvent.Dismiss) }, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(R.string.reminder_cancel))
+                    ButtonPairLabel(stringResource(R.string.reminder_cancel))
                 }
             }
         },
         primary = {
             Button(onClick = onSet, enabled = !state.isSaving && ready, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(R.string.reminder_set), style = MaterialTheme.typography.labelLargeEmphasized)
+                ButtonPairLabel(
+                    text = stringResource(R.string.reminder_set),
+                    style = MaterialTheme.typography.labelLargeEmphasized,
+                )
             }
         },
     )
