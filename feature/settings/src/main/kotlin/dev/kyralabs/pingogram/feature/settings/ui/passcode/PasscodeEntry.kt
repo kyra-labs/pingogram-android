@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -59,6 +61,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.window.core.layout.WindowSizeClass
 import dev.kyralabs.pingogram.core.domain.model.PasscodeType
+import dev.kyralabs.pingogram.core.ui.component.ButtonPair
+import dev.kyralabs.pingogram.core.ui.component.ButtonPairLabel
 import dev.kyralabs.pingogram.core.ui.text.durationText
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.theme.rememberMorphShape
@@ -78,7 +82,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * actions sit at the start and the keypad alone at the end, so it never needs scrolling (a password's field and actions
  * take the end). Both scroll when they do not fit
  * (large font scales). [secondaryAction] (e.g. "Forgot passcode?") sits at the bottom start, [extraAction] (e.g. the
- * fingerprint button) at the bottom end; for a password the submit button follows it.
+ * fingerprint button) at the bottom end; for a password the submit button follows it, and both stand above
+ * [secondaryAction] where the three don't fit side by side. The labels of the actions are [ButtonPairLabel]s.
  */
 @Composable
 internal fun PasscodeEntry(
@@ -124,7 +129,15 @@ internal fun PasscodeEntry(
                 if (pin) {
                     null
                 } else {
-                    { SubmitButton(texts.submit, onSubmit, enabled = state.canSubmit, isChecking = state.isChecking) }
+                    {
+                        SubmitButton(
+                            label = texts.submit,
+                            onClick = onSubmit,
+                            enabled = state.canSubmit,
+                            isChecking = state.isChecking,
+                            modifier = it,
+                        )
+                    }
                 },
         )
     }
@@ -215,26 +228,65 @@ private fun RejectionHaptics(rejections: Int) {
     }
 }
 
-/** The entry's actions below it: [secondary] at the start; [extra] and [submit] at the end. */
+/**
+ * The entry's actions below it: [secondary] at the start; [extra] and a password's [submit] together at the end, or
+ * above [secondary] where they don't fit beside it ([ButtonPair]).
+ */
 @Composable
 private fun EntryActions(
     secondary: (@Composable () -> Unit)?,
     extra: (@Composable () -> Unit)?,
-    submit: (@Composable () -> Unit)?,
+    submit: (@Composable (Modifier) -> Unit)?,
 ) {
-    if (secondary == null && extra == null && submit == null) return
+    val modifier = Modifier.widthIn(max = MaterialTheme.sizes.pinPadMaxWidth)
+    when {
+        submit == null -> {
+            PinActions(secondary, extra, modifier)
+        }
+
+        secondary == null -> {
+            Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                SubmitActions(extra, submit, Modifier.width(IntrinsicSize.Max))
+            }
+        }
+
+        else -> {
+            ButtonPair(secondary = secondary, primary = { SubmitActions(extra, submit) }, modifier = modifier)
+        }
+    }
+}
+
+/** [extra] at its own size, then [submit] with the rest of the width. */
+@Composable
+private fun SubmitActions(
+    extra: (@Composable () -> Unit)?,
+    submit: @Composable (Modifier) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
-        modifier = Modifier.widthIn(max = MaterialTheme.sizes.pinPadMaxWidth).fillMaxWidth(),
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        secondary?.invoke()
-        Spacer(Modifier.weight(1f))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            extra?.invoke()
-            submit?.invoke()
-        }
+        extra?.invoke()
+        submit(Modifier.weight(1f))
+    }
+}
+
+/** Below a PIN, whose keypad has the submit key: [extra] keeps its size, a long [secondary] wraps beside it. */
+@Composable
+private fun PinActions(
+    secondary: (@Composable () -> Unit)?,
+    extra: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    if (secondary == null && extra == null) return
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.weight(1f, fill = false)) { secondary?.invoke() }
+        extra?.invoke()
     }
 }

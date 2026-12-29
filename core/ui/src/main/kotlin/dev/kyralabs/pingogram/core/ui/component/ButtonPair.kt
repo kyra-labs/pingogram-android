@@ -15,17 +15,22 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 
 /**
- * A [secondary] and a [primary] button, one button each, as wide as there is room (`docs/DESIGN_SYSTEM.md` §6 "Two
- * buttons"). They stand side by side, placed by [sideBySide], while both fit there on one line with `spacing.small`
- * between them. Where they don't fit, in a long language or at a large font size, they stack instead of squeezing each
- * other: the primary above, the secondary below, each as wide as the pair. Screen readers and the Tab key go through
- * them in the order they are seen.
+ * A [secondary] and a [primary] button, as wide as there is room (`docs/DESIGN_SYSTEM.md` §6 "Two buttons"). They
+ * stand side by side, placed by [sideBySide], while both fit there on one line with `spacing.small` between them. Where
+ * they don't fit, in a long language or at a large font size, they stack instead of squeezing each other: the primary
+ * above, the secondary below, each as wide as the pair. Screen readers and the Tab key go through them in the order
+ * they are seen.
+ *
+ * A part is one button, or one `Row` of buttons that belong together, e.g. an icon button beside the primary one. Side
+ * by side the row is as wide as its buttons need; give the one that takes the rest of the width when stacked a
+ * `weight(1f)`.
  *
  * Their labels are [ButtonPairLabel]s, so one too long for one line even when stacked is centred in its button.
  */
@@ -41,11 +46,19 @@ fun ButtonPair(
         val first = secondaries.single()
         val last = primaries.single()
         val space = gap.roundToPx()
-        val natural =
-            first.maxIntrinsicWidth(Constraints.Infinity) + space + last.maxIntrinsicWidth(Constraints.Infinity)
+        val firstWidth = first.maxIntrinsicWidth(Constraints.Infinity)
+        val lastWidth = last.maxIntrinsicWidth(Constraints.Infinity)
+        val natural = firstWidth + space + lastWidth
         val width = if (limits.hasBoundedWidth) limits.maxWidth else natural
         if (natural <= width) {
-            sideBySide(first, last, width, space, sideBySide)
+            // Each no wider than it needs: a row with a weight in it would take all there is.
+            sideBySide(
+                first.measure(Constraints(maxWidth = firstWidth)),
+                last.measure(Constraints(maxWidth = lastWidth)),
+                width,
+                space,
+                sideBySide,
+            )
         } else {
             stacked(first, last, width, space)
         }
@@ -53,15 +66,12 @@ fun ButtonPair(
 }
 
 private fun MeasureScope.sideBySide(
-    secondary: Measurable,
-    primary: Measurable,
+    first: Placeable,
+    last: Placeable,
     width: Int,
     space: Int,
     placement: ButtonPairPlacement,
 ): MeasureResult {
-    val each = Constraints(maxWidth = width)
-    val first = secondary.measure(each)
-    val last = primary.measure(each)
     val height = maxOf(first.height, last.height)
     return layout(width, height) {
         val lastStart = width - last.width

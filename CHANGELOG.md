@@ -109,6 +109,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   notifications, and above the requests to join a group or channel.
 - The two buttons below a call's or a voice chat's question for the microphone also stand one above the other where they
   don't fit side by side.
+- With large text or in languages with long words, the fingerprint button below the passcode is no longer squeezed, and
+  "Unlock" stands above "Forgot passcode?" where they don't fit side by side.
 
 ## [2.9.1] - 2026-12-26
 
