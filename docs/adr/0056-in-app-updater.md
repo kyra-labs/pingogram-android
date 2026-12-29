@@ -15,9 +15,11 @@ stay on an old one, with its bugs.
 1. **Who gets it.** Only builds with `BuildConfig.SELF_UPDATE`, the APKs on GitHub. There, nobody whom another app
    updates: an app store, the update owner Android 14 names, or an updater such as Obtainium or F-Droid. For them
    "Check for updates" goes on opening GitHub. Never in the demo.
-2. **Not in the Play build.** Google Play forbids apps that update themselves by another way than Play's. The flag is
-   a constant, and the real classes are created only behind it, so R8 removes them from the bundle; the permission and
-   the receiver are in an overlay manifest that the bundle does not have.
+2. **Not in a store's build.** Google Play forbids apps that update themselves by another way than Play's, and so do
+   Huawei AppGallery (review guideline 3.9) and Samsung's Galaxy Store (distribution guide 1.1.8). Each gets a build
+   without the updater. The check of who installed the app stays for people who already have an older version from
+   there. The flag is a constant, and the real classes are created only behind it, so R8 removes them; the permission
+   and the receiver are in an overlay manifest that those builds do not have.
 3. **A small file, not GitHub's API.** Each release carries `update.json`: version, notes, and the name, size and
    SHA-256 of its eight APKs. The API allows 60 requests an hour per IP address, which many phones behind one address
    share; a release's file has no such limit. `releases/latest` never leads to a pre-release.
