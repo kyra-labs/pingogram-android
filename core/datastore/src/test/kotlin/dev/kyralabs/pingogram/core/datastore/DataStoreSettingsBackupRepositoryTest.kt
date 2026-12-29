@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuItem
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -86,5 +87,23 @@ class DataStoreSettingsBackupRepositoryTest {
                     .asMap()
                     .mapKeys { it.key.name },
             )
+        }
+
+    @Test
+    fun `what is switched off in the message menu is backed up, and a backup without it shows everything again`() =
+        runTest {
+            val store = dataStore()
+            val menu = DataStoreMessageMenuSettingsRepository(store)
+            val backup = DataStoreSettingsBackupRepository(store)
+            menu.setShown(MessageMenuItem.Pin, shown = false)
+
+            val saved = backup.backedUpSettings()
+            assertEquals(mapOf("chat.message_menu_off" to setOf("Pin")), saved)
+
+            assertEquals(Outcome.Success(Unit), backup.restoreSettings(mapOf("appearance.theme_mode" to "Dark")))
+            assertEquals(emptySet<MessageMenuItem>(), menu.switchedOff.first())
+
+            backup.restoreSettings(saved)
+            assertEquals(setOf(MessageMenuItem.Pin), menu.switchedOff.first())
         }
 }
