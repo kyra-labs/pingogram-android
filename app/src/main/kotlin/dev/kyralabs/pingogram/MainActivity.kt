@@ -83,6 +83,7 @@ import dev.kyralabs.pingogram.startup.FirstFrameSettings
 import dev.kyralabs.pingogram.startup.StartupTrace
 import dev.kyralabs.pingogram.startup.doOnFirstDraw
 import dev.kyralabs.pingogram.tile.FocusTile
+import dev.kyralabs.pingogram.tile.PrivacyScreenTile
 import dev.kyralabs.pingogram.ui.DemoFrame
 import dev.kyralabs.pingogram.ui.LockableApp
 import dev.kyralabs.pingogram.ui.PingogramApp
@@ -409,8 +410,9 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Opens the chat [intent] names, if it is a notification's or a conversation shortcut's, the Telegram link it
-     * views, what it shares, the Focus page or switcher the Focus tile asks for, Catch-up from the Daily digest, the
-     * Downloads page from the transfers notification, or a Conversation widget's chat picker or reply sheet.
+     * views, what it shares, the Focus page or switcher the Focus tile asks for, the Privacy screen page its tile asks
+     * for, Catch-up from the Daily digest, the Downloads page from the transfers notification, or a Conversation
+     * widget's chat picker or reply sheet.
      */
     private fun handle(intent: Intent?) {
         NotificationIntents.chatIdOf(intent)?.let { viewModel.openChat(it, NotificationIntents.messageIdOf(intent)) }
@@ -421,6 +423,7 @@ class MainActivity : ComponentActivity() {
             if (page == PageToOpen.FocusSwitcher) focusSwitcherRequests.request()
             viewModel.setPageToOpen(page)
         }
+        PrivacyScreenTile.pageOf(intent)?.let(viewModel::setPageToOpen)
         ConversationWidgetSetup.appWidgetIdOf(intent)?.let { viewModel.setPageToOpen(PageToOpen.WidgetChat(it)) }
         WidgetReply.chatOf(intent)?.let { viewModel.setPageToOpen(PageToOpen.WidgetReply(it.chatId)) }
         linkOf(intent)?.let(viewModel::openLink)

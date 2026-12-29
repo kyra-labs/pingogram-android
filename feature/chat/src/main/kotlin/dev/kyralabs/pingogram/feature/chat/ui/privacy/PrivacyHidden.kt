@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.text.TextStyle
@@ -113,6 +114,12 @@ internal class PrivacyHiding(
     val onParts: Boolean = false,
     val show: () -> Unit,
 ) {
+    /**
+     * Whether a tap anywhere on the bubble only shows it now ([privacyReveal]), so that nothing in it acts for screen
+     * readers either until it is shown; not where its parts take that tap ([onParts]) and the rest answers at once.
+     */
+    val holdsTaps: Boolean get() = hidden && !onParts
+
     /** What screen readers hear of a hidden [bubble]: its sender, never its text; null where it is not hidden. */
     fun spoken(
         resources: Resources,
@@ -205,12 +212,14 @@ internal fun Modifier.privacyCover(cover: HiddenCover?): Modifier {
 
 /**
  * Calls [onReveal] on a tap, before anything inside sees it: a link, a mention or a photo under the tap is not opened
- * by it. A long press or a drag passes through untouched, to open the message's actions or scroll the list.
+ * by it, nor is one with the keyboard's focus by the keys that click it ([revealOnKeys]). A long press, a mouse's
+ * secondary button or a drag passes through untouched, to open the message's actions or scroll the list.
  */
 internal fun Modifier.revealOnTap(onReveal: () -> Unit): Modifier =
-    pointerInput(onReveal) {
+    revealOnKeys(onReveal).pointerInput(onReveal) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (currentEvent.buttons.isSecondaryPressed) return@awaitEachGesture
             val tap = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { awaitTapUp(down) }
             if (tap != null) {
                 tap.consume()
