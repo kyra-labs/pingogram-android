@@ -236,7 +236,7 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
 - FR-P2 Must: User profile: photo carousel, bio, username, phone (if visible), shared media
   tabs, notifications toggle, block/report, start secret chat. A tap on the profile picture or on a photo of the
   carousel opens it in full screen, in the media viewer: all of the user's photos in the carousel's order, with Save and
-  Share.
+  Share. Pulling the page down at its top shows the profile picture as wide as the page, scrolling up takes it back.
 - FR-P3 Must: Group/channel info: description, members (paged), admins, links, settings
   (title, photo, permissions, admin rights, invite links, slow mode) where TDLib allows.
 - FR-P4 Must: Create group / channel / supergroup, add members, leave/delete.
