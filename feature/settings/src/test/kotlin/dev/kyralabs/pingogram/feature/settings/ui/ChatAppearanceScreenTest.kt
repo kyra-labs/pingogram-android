@@ -22,6 +22,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -30,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.height
 import dev.kyralabs.pingogram.core.domain.model.AccountWallpapers
 import dev.kyralabs.pingogram.core.domain.model.BubbleCorners
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
@@ -205,6 +207,25 @@ class ChatAppearanceScreenTest {
             val bounds = names.map { choice(it).getBoundsInRoot() }
             bounds.zipWithNext { above, below -> assertTrue(below.top >= above.bottom) }
         }
+    }
+
+    @Test
+    @Config(fontScale = 2f)
+    fun `at 200 percent font scale the text stands with the chosen picture, and goes with the choice`() {
+        setScreen()
+        val names = PictureNames.last()
+        assertEquals(R.string.settings_group_bubbles_default, names.first())
+
+        names.forEach { chosen ->
+            choice(chosen).performScrollTo().performClick()
+            val heights = names.associateWith { choice(it).getUnclippedBoundsInRoot().height }
+            val others = (heights - chosen).values
+            assertEquals("the others keep room for a text", 1, others.distinct().size)
+            assertTrue("no text under the chosen one", heights.getValue(chosen) > others.first())
+        }
+        // Its button already says it.
+        composeRule.onNodeWithText(string(R.string.settings_group_bubbles_vivid_summary)).assertDoesNotExist()
+        composeRule.assertAccessible()
     }
 
     @Test

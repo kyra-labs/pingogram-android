@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.settings.ui.demo
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,16 +39,19 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import dev.kyralabs.pingogram.core.ui.sticker.LocalAnimatedStickers
 import dev.kyralabs.pingogram.core.ui.sticker.playEffects
+import dev.kyralabs.pingogram.core.ui.theme.growInVertically
+import dev.kyralabs.pingogram.core.ui.theme.shrinkOutVertically
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import kotlinx.collections.immutable.ImmutableList
 
 /**
  * A setting chosen by [picture] (`docs/DESIGN_SYSTEM.md` §13.10 "Picture choices"): one for each of [choices] with its
- * name and a radio button below, beside each other, or below each other at 200% font and where a name takes more than
- * two lines; then the text of the [chosen] one. One radio group for screen readers, each button read with its name and
- * its text, so all can be compared before choosing. A [picture] is given its choice, how often it was picked while
- * things may move, so it can play once for each, and how far it is the chosen one, to be read as it draws.
+ * name and a radio button below, beside each other over the text of the [chosen] one; or, at 200% font and where a name
+ * takes over two lines, below each other, the chosen one's text right under it. One radio group for screen readers,
+ * each button read with its name and its text, so all can be compared before choosing. A [picture] is given its choice,
+ * how often it was picked while things may move, so it can play once for each, and how far it is the chosen one, to be
+ * read as it draws.
  */
 @Composable
 internal fun <T> PictureChoices(
@@ -58,24 +62,24 @@ internal fun <T> PictureChoices(
     picture: @Composable (choice: T, plays: Int, chosen: () -> Float) -> Unit,
 ) {
     val spacing = MaterialTheme.spacing
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing.large)) {
-        BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
-            val room = maxWidth - spacing.medium * (choices.size - 1)
-            val lines = nameLines(choices, room / choices.size - spacing.small * 2)
-            val option: @Composable (PictureChoice<T>, Modifier) -> Unit = { choice, place ->
-                PictureOption(choice, choice.value == chosen, lines ?: 1, { onChoose(choice.value) }, place, picture)
-            }
-            if (lines != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(spacing.medium)) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val room = maxWidth - spacing.medium * (choices.size - 1)
+        val lines = nameLines(choices, room / choices.size - spacing.small * 2)
+        val option: @Composable (PictureChoice<T>, Modifier) -> Unit = { choice, place ->
+            PictureOption(choice, choice.value == chosen, lines, { onChoose(choice.value) }, place, picture)
+        }
+        if (lines != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.large)) {
+                Row(Modifier.selectableGroup(), Arrangement.spacedBy(spacing.medium)) {
                     choices.forEach { option(it, Modifier.weight(1f)) }
                 }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(spacing.large)) {
-                    choices.forEach { option(it, Modifier.fillMaxWidth()) }
-                }
+                ChosenText(choices, chosen)
+            }
+        } else {
+            Column(Modifier.selectableGroup(), Arrangement.spacedBy(spacing.large)) {
+                choices.forEach { option(it, Modifier.fillMaxWidth()) }
             }
         }
-        ChosenText(choices, chosen)
     }
 }
 
@@ -106,12 +110,15 @@ private fun nameLines(
     }
 }
 
-/** One choice; picking it, also the chosen one, plays its picture, but not with animations off or saved for power. */
+/**
+ * One choice; picking it, also the chosen one, plays its picture, but not with animations off or saved for power. Its
+ * name has room for [nameLines]; null where the choices stand below each other, each with its own text ([OwnText]).
+ */
 @Composable
 private fun <T> PictureOption(
     choice: PictureChoice<T>,
     isChosen: Boolean,
-    nameLines: Int,
+    nameLines: Int?,
     onChoose: () -> Unit,
     modifier: Modifier = Modifier,
     picture: @Composable (choice: T, plays: Int, chosen: () -> Float) -> Unit,
@@ -144,16 +151,40 @@ private fun <T> PictureOption(
             text = name,
             modifier = Modifier.semantics { contentDescription = name },
             textAlign = TextAlign.Center,
-            minLines = nameLines,
+            minLines = nameLines ?: 1,
             style = if (isChosen) typography.labelLargeEmphasized else typography.labelLarge,
         )
-        RadioButton(isChosen, onClick = null, Modifier.semantics { contentDescription = text })
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            RadioButton(isChosen, onClick = null, Modifier.semantics { contentDescription = text })
+            if (nameLines == null) OwnText(text, isChosen)
+        }
     }
 }
 
 /**
- * The text of the [chosen] one of [choices], in the room of the longest, so that nothing below moves as it changes. Not
- * for screen readers, which hear it with its button.
+ * The [text] of a choice under its radio button, while it is [shown]: it takes room only then, so that choices below
+ * each other leave no gaps. Not for screen readers, which hear it with the button.
+ */
+@Composable
+private fun OwnText(
+    text: String,
+    shown: Boolean,
+) {
+    val motion = MaterialTheme.motionScheme
+    AnimatedVisibility(shown, enter = growInVertically(motion), exit = shrinkOutVertically(motion)) {
+        Text(
+            text = text,
+            modifier = Modifier.clearAndSetSemantics {}.padding(top = MaterialTheme.spacing.small),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+/**
+ * The text of the [chosen] one of [choices] beside each other, in the room of the longest, so that nothing below moves
+ * as it changes. Not for screen readers, which hear it with its button.
  */
 @Composable
 private fun <T> ChosenText(
