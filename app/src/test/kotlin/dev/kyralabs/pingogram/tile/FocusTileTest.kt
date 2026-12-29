@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.tile
 
 import android.app.Application
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.service.quicksettings.TileService
 import androidx.test.core.app.ApplicationProvider
@@ -39,6 +40,13 @@ class FocusTileTest {
         )
     private val weekend = work.copy(id = 2, name = "Weekend", icon = FocusIcon.Weekend, schedule = null)
 
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    /** What Android sends when the tile of [service] is held. */
+    private fun preferences(service: Class<*>) =
+        Intent(TileService.ACTION_QS_TILE_PREFERENCES)
+            .putExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName(context, service))
+
     /** Monday 2026-11-16 at [hour] UTC. */
     private fun monday(hour: Int) = LocalDateTime.of(2026, 11, 16, hour, 0).toInstant(ZoneOffset.UTC)
 
@@ -61,15 +69,22 @@ class FocusTileTest {
 
     @Test
     fun `the tile's long press opens the switcher, and its tap without profiles the Focus page`() {
-        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-
-        fun preferences(service: Class<*>) =
-            Intent(TileService.ACTION_QS_TILE_PREFERENCES)
-                .putExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName(context, service))
-
         assertEquals(PageToOpen.FocusSwitcher, FocusTile.pageOf(preferences(FocusTileService::class.java)))
         assertNull(FocusTile.pageOf(preferences(NewMessageTileService::class.java)))
         assertEquals(PageToOpen.Focus, FocusTile.pageOf(FocusTile.openFocus(context)))
         assertNull(FocusTile.pageOf(Intent(Intent.ACTION_MAIN)))
+    }
+
+    @Test
+    fun `the Privacy screen tile's long press opens its page, and no other tile's does`() {
+        assertEquals(
+            PageToOpen.PrivacyScreen,
+            PrivacyScreenTile.pageOf(preferences(PrivacyScreenTileService::class.java)),
+        )
+        assertNull(FocusTile.pageOf(preferences(PrivacyScreenTileService::class.java)))
+        assertNull(PrivacyScreenTile.pageOf(preferences(FocusTileService::class.java)))
+        assertNull(PrivacyScreenTile.pageOf(preferences(NewMessageTileService::class.java)))
+        assertNull(PrivacyScreenTile.pageOf(Intent(Intent.ACTION_MAIN)))
+        assertNull(PrivacyScreenTile.pageOf(null))
     }
 }

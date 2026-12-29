@@ -43,6 +43,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 ### Changed
 
 - The folder tabs' settings moved to a page of their own: Settings → Chat folders → Folder tabs.
+- Holding the Privacy screen tile in Quick Settings now opens its page in Settings.
 - A tap on a message now opens its reactions and menu, and the message shows that you pressed it. Holding it still opens
   them too, and a double tap still does what you chose in Settings.
 - A tap or double tap just beside a message now counts as one on it, so small messages are easier to hit.
