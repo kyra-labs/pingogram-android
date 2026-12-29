@@ -20,10 +20,12 @@ import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
+import java.nio.file.Files
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
@@ -37,13 +39,29 @@ class UploadCleanerTest {
     private val client = FakeTdlibClient()
     private val files by lazy { UploadFiles { cacheDir } }
 
-    private fun TestScope.cleaner(maxAge: Duration? = null): UploadCleaner =
+    /**
+     * The upload directories reached through a symbolic link, as `cacheDir` is on Android up to 10 (`/data/user/0`
+     * links to `/data/data`), while TDLib reports the real paths of the files it sends (`canonicalFile` here).
+     */
+    private val linkedFiles by lazy {
+        val real = File(cacheDir, "data").apply { mkdirs() }
+        val link = Files.createSymbolicLink(File(cacheDir, "user").toPath(), real.toPath()).toFile()
+        UploadFiles { link }
+    }
+
+    private fun TestScope.cleaner(
+        maxAge: Duration? = null,
+        files: UploadFiles = this@UploadCleanerTest.files,
+    ): UploadCleaner =
         UploadCleaner(client, files, StandardTestDispatcher(testScheduler), backgroundScope, maxAge).also {
             runCurrent()
         }
 
     /** A copy in a directory of its own, as the preparer leaves it. */
-    private fun copy(name: String = "photo.jpg") = File(files.newUploadDirectory(), name).apply { writeText("data") }
+    private fun copy(
+        name: String = "photo.jpg",
+        files: UploadFiles = this.files,
+    ) = File(files.newUploadDirectory(), name).apply { writeText("data") }
 
     /** An outgoing photo message uploading [copy], in [state]. */
     private fun photoMessage(
@@ -89,6 +107,11 @@ class UploadCleanerTest {
 
     private suspend fun TestScope.emit(update: TdApi.Update) {
         client.emit(update)
+        runCurrent()
+    }
+
+    private fun TestScope.passGrace() {
+        advanceTimeBy(UploadCleaner.DELETE_GRACE + 1.milliseconds)
         runCurrent()
     }
 
@@ -388,6 +411,82 @@ class UploadCleanerTest {
             advanceTimeBy(UploadCleaner.DELETE_GRACE + 1.milliseconds)
             runCurrent()
             assertFalse(copy.exists())
+        }
+
+    @Test
+    fun `a shared copy released by a linked path stays while a message uploads it by its real one`() =
+        runTest {
+            val cleaner = cleaner(files = linkedFiles)
+            val named = NamedFiles(client)
+            val copy = copy(files = linkedFiles)
+            val real = copy.canonicalFile
+            assertNotEquals(copy.path, real.path)
+
+            cleaner.hold(listOf(copy.path))
+            emit(updateNewMessage(photoMessage(-1, real)))
+            cleaner.release(listOf(copy.path))
+            passGrace()
+            assertTrue(copy.exists())
+
+            named.uploaded(10, real)
+            emit(updateMessageSendSucceeded(photoMessage(10, real, state = null), oldMessageId = -1))
+            assertFalse(copy.exists())
+            assertEquals(emptySet<Long>(), named.missing())
+        }
+
+    @Test
+    fun `TDLib looks for a sent file whose copy goes when it is released by a linked path`() =
+        runTest {
+            val cleaner = cleaner(files = linkedFiles)
+            val named = NamedFiles(client)
+            val copy = copy(files = linkedFiles)
+            val real = copy.canonicalFile
+
+            cleaner.hold(listOf(copy.path))
+            emit(updateNewMessage(photoMessage(-1, real)))
+            named.uploaded(10, real)
+            emit(updateMessageSendSucceeded(photoMessage(10, real, state = null), oldMessageId = -1))
+            assertTrue(copy.exists())
+            cleaner.release(listOf(copy.path))
+            passGrace()
+
+            assertFalse(copy.exists())
+            assertEquals(emptySet<Long>(), named.missing())
+        }
+
+    @Test
+    fun `a file released while another of its directory still uploads takes neither, until that one is sent`() =
+        runTest {
+            val cleaner = cleaner()
+            val (picture, small) = pictureCopies()
+
+            cleaner.hold(listOf(small.path))
+            emit(updateNewMessage(photoMessage(-1, picture)))
+            cleaner.release(listOf(small.path))
+            passGrace()
+            assertTrue(picture.exists() && small.exists())
+
+            emit(updateMessageSendSucceeded(photoMessage(10, picture, state = null), oldMessageId = -1))
+            assertFalse(small.parentFile!!.exists())
+        }
+
+    @Test
+    fun `two files of a directory held one by one are let go together, and each keeps it until then`() =
+        runTest {
+            val cleaner = cleaner()
+            val (picture, small) = pictureCopies()
+            val (other, otherSmall) = pictureCopies()
+
+            for (file in listOf(picture, small, other, otherSmall)) cleaner.hold(listOf(file.path))
+            cleaner.release(listOf(picture.path, small.path))
+            cleaner.release(listOf(other.path))
+            passGrace()
+            assertFalse(small.parentFile!!.exists())
+            assertTrue(other.exists() && otherSmall.exists())
+
+            cleaner.release(listOf(otherSmall.path))
+            passGrace()
+            assertFalse(otherSmall.parentFile!!.exists())
         }
 
     @Test
