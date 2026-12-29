@@ -18,6 +18,14 @@ internal data class MenuActions(
     val underMore: ImmutableList<MessageAction> = persistentListOf(),
 )
 
+/** The menu's actions while [switchedOff] is: "React" first where the user can but has the quick reactions off. */
+internal fun MessageActionsSheet.offeredActions(switchedOff: Set<MessageMenuItem>): ImmutableList<MessageAction> =
+    if (canReact && MessageMenuItem.Reactions in switchedOff) {
+        (listOf(MessageAction.React) + actions).toImmutableList()
+    } else {
+        actions
+    }
+
 /** [actions], each in its order, with what is [switchedOff] under "More". */
 internal fun menuActions(
     actions: ImmutableList<MessageAction>,
@@ -36,6 +44,8 @@ internal fun ImmutableSet<MessageMenuItem>.amongPins(): ImmutableSet<MessageMenu
 private val MessageAction.menuItem: MessageMenuItem?
     get() =
         when (this) {
+            MessageAction.React -> MessageMenuItem.Reactions
+
             MessageAction.SeenBy, MessageAction.Reactions -> MessageMenuItem.SeenBy
 
             MessageAction.ReplyElsewhere -> MessageMenuItem.ReplyElsewhere

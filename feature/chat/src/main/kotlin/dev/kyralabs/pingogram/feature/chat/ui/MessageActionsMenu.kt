@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.ui.component.rememberSelectionBack
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
-import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackScale
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -60,7 +59,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
 import dev.kyralabs.pingogram.feature.chat.ui.content.downloadableFileId
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
-import kotlinx.collections.immutable.ImmutableList
 
 /**
  * The floating actions of a long-pressed message (`REQUIREMENTS.md` FR-C6, FR-C7; `docs/DESIGN_SYSTEM.md` §6 "Message
@@ -136,7 +134,7 @@ internal fun MessageActionsMenu(
                     .predictiveBackScale { back.value },
         ) {
             Box(Modifier.popIn(motion, lift, TransformOrigin(originX, 1f))) {
-                if (sheet.reactions.isNotEmpty() || sheet.picker != null) {
+                if (sheet.showsReactions()) {
                     ReactionsBar(
                         sheet = sheet,
                         onReaction = { close(ChatEvent.ToggleReaction(sheet.reactionsMessageId, it.label)) },
@@ -151,9 +149,12 @@ internal fun MessageActionsMenu(
                 content = message,
             )
             MenuGroups(
-                actions = sheet.actions,
-                sentAt = sheet.sentAt,
-                onAction = { close(it.eventFor(sheet)) },
+                sheet = sheet,
+                onAction = {
+                    val event = it.eventFor(sheet)
+                    // The reactions picker opens over the menu.
+                    if (it == MessageAction.React) currentOnEvent(event) else close(event)
+                },
                 modifier = Modifier.popIn(motion, lift, TransformOrigin(originX, 0f)),
             )
         }
@@ -287,25 +288,24 @@ private fun ReactionsBar(
                     )
                 }
             }
-            if (sheet.picker != null) MoreReactionsButton(onMore)
+            if (sheet.picker?.offersMore == true) MoreReactionsButton(onMore)
         }
     }
 }
 
 /**
- * The actions as expressive menu groups: the everyday ones under when the message was sent ([sentAt]), then reporting
+ * [sheet]'s actions as expressive menu groups: the everyday ones under when the message was sent, then reporting
  * and deleting in `error`, then "More" where the user switched some off ([rememberMenuActions]); scrolls where the
  * window has no room for all of them, with a soft edge where it goes on.
  */
 @Composable
 private fun MenuGroups(
-    actions: ImmutableList<MessageAction>,
-    sentAt: UiText?,
+    sheet: MessageActionsSheet,
     onAction: (MessageAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val more = remember { MoreState() }
-    val menu = rememberMenuActions(actions, more)
+    val menu = rememberMenuActions(sheet, more)
     val groups = remember(menu.shown) { actionGroups(menu.shown) }
     val late = rememberLateActions(menu.shown)
     val hasMore = menu.underMore.isNotEmpty()
@@ -327,8 +327,8 @@ private fun MenuGroups(
     ) {
         groups.forEachIndexed { groupIndex, group ->
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(groupIndex, count)) {
-                if (groupIndex == 0 && sentAt != null) {
-                    MenuDefaults.DropdownMenuGroupLabel(padding = menuLabelPadding()) { Text(sentAt.resolve()) }
+                if (groupIndex == 0 && sheet.sentAt != null) {
+                    MenuDefaults.DropdownMenuGroupLabel(padding = menuLabelPadding()) { Text(sheet.sentAt.resolve()) }
                 }
                 group.forEachIndexed { index, action ->
                     key(action) {

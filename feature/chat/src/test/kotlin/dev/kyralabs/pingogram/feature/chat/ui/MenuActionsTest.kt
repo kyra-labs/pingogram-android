@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import dev.kyralabs.pingogram.core.domain.model.MessageMenuItem
+import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
@@ -57,6 +58,19 @@ class MenuActionsTest {
             ),
             menu.shown.toSet(),
         )
+    }
+
+    @Test
+    fun `with the reactions switched off, React comes first where the user can`() {
+        val off = setOf(MessageMenuItem.Reactions)
+        val sheet = ChatPreviewData.incomingMessageActions
+        val onlyShown = sheet.copy(picker = sheet.picker?.copy(sections = persistentListOf()))
+
+        assertEquals(listOf(MessageAction.React) + sheet.actions, sheet.offeredActions(off))
+        assertEquals(sheet.actions, sheet.offeredActions(emptySet()))
+        assertEquals(sheet.actions, sheet.copy(picker = null).offeredActions(off))
+        assertEquals(sheet.actions, onlyShown.offeredActions(off))
+        assertEquals(listOf(MessageAction.React), menuActions(sheet.offeredActions(off), off).underMore)
     }
 
     @Test
