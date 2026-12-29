@@ -54,7 +54,8 @@ internal fun MessageMenuPageRoute(
 
 /**
  * Settings → Chats → Message menu (`docs/DESIGN_SYSTEM.md` §13.10 "Message menu", owner decision 2026-12-28): where a
- * message's menu opens, with drawn examples ([MessageMenuChoices]), and when it always opens from the bottom.
+ * message's menu opens, with drawn examples ([MessageMenuChoices]), and when it always opens from the bottom; then
+ * which actions it shows ([MenuActionSwitches], owner decision 2026-12-29).
  */
 @Composable
 internal fun MessageMenuPage(
@@ -84,6 +85,7 @@ internal fun MessageMenuPage(
                 }
             }
             SettingsInfoFooter(stringResource(R.string.settings_message_menu_info))
+            MenuActionSwitches(state, onEvent)
         }
     }
 }

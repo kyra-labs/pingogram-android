@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performSemanticsAction
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuItem
 import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -16,6 +17,7 @@ import dev.kyralabs.pingogram.feature.settings.ui.EXPANDED
 import dev.kyralabs.pingogram.feature.settings.ui.FONT_SCALE_200
 import dev.kyralabs.pingogram.feature.settings.ui.ScreenshotVariant
 import dev.kyralabs.pingogram.feature.settings.ui.captureScreen
+import kotlinx.collections.immutable.persistentSetOf
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,6 +61,25 @@ class MessageMenuPageScreenshotTest {
     @Test
     @Config(qualifiers = LANDSCAPE)
     fun landscape() = capture("landscape", ThemeMode.Light)
+
+    @Test
+    @Config(qualifiers = WHOLE_PAGE)
+    fun switchesLight() = captureSwitches("switchesLight", ThemeMode.Light)
+
+    @Test
+    @Config(qualifiers = WHOLE_PAGE)
+    fun switchesDark() = captureSwitches("switchesDark", ThemeMode.Dark)
+
+    @Test
+    @Config(qualifiers = WHOLE_PAGE)
+    fun switchesRtl() =
+        composeRule.captureScreen(javaClass, "switchesRtl", ScreenshotVariant.Rtl) { MessageMenuPage(someOff, {}, {}) }
+
+    /** The whole page with [someOff]. */
+    private fun captureSwitches(
+        name: String,
+        themeMode: ThemeMode,
+    ) = composeRule.captureScreen(javaClass, name, themeMode) { MessageMenuPage(someOff, {}, {}) }
 
     @Test
     fun amoled() = captureAudit(ScreenshotVariant.Amoled)
@@ -112,7 +133,19 @@ class MessageMenuPageScreenshotTest {
     private companion object {
         /** Higher than a phone, so the whole page shows at 200% font scale. */
         const val TALL = "w411dp-h1500dp-xxhdpi"
+        const val WHOLE_PAGE = "w411dp-h2000dp-xhdpi"
         const val LANDSCAPE = "w891dp-h411dp-land-xxhdpi"
         const val HALFWAY = 480L
+        val someOff =
+            MessageMenuPageUiState(
+                style = MessageMenuStyle.NextToMessage,
+                switchedOff =
+                    persistentSetOf(
+                        MessageMenuItem.Reactions,
+                        MessageMenuItem.Summarize,
+                        MessageMenuItem.CopyLink,
+                        MessageMenuItem.Report,
+                    ),
+            )
     }
 }

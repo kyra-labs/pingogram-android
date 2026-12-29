@@ -1306,6 +1306,32 @@
     <string name="settings_message_menu_from_bottom">From the bottom</string>
     <string name="settings_message_menu_from_bottom_text">Reactions and actions slide up from the bottom of the screen. The message stays in view above them.</string>
     <string name="settings_message_menu_info">With a screen reader, on a phone turned sideways and for scheduled messages, the menu always opens from the bottom.</string>
+    <!-- Above a switch for each action of a message's menu; the names are those the menu has -->
+    <string name="settings_message_menu_actions">Actions in the menu</string>
+    <!-- "More" is the last row of a message's menu -->
+    <string name="settings_message_menu_actions_info">What you switch off moves to “More” at the end of the menu. Reply and Delete always show.</string>
+    <string name="settings_message_menu_reactions">Reactions</string>
+    <string name="settings_message_menu_reactions_summary">The emojis above the message</string>
+    <!-- Who has seen a message, in small groups -->
+    <string name="settings_message_menu_seen_by">Seen by</string>
+    <!-- Below "Seen by": the switch is also for the list of who reacted to the message -->
+    <string name="settings_message_menu_seen_by_summary">And who reacted</string>
+    <string name="settings_message_menu_reply_elsewhere">Reply in another chat</string>
+    <string name="settings_message_menu_remind_me">Remind me</string>
+    <string name="settings_message_menu_copy">Copy text</string>
+    <string name="settings_message_menu_translate">Translate</string>
+    <string name="settings_message_menu_summarize">Summarize</string>
+    <string name="settings_message_menu_add_to_calendar">Add to calendar</string>
+    <string name="settings_message_menu_open_in_maps">Open in maps</string>
+    <string name="settings_message_menu_listen">Listen</string>
+    <string name="settings_message_menu_copy_link">Copy link</string>
+    <string name="settings_message_menu_forward">Forward</string>
+    <string name="settings_message_menu_edit">Edit</string>
+    <string name="settings_message_menu_pin">Pin</string>
+    <string name="settings_message_menu_bookmark">Bookmark</string>
+    <string name="settings_message_menu_save_to_downloads">Save to Downloads</string>
+    <string name="settings_message_menu_select">Select</string>
+    <string name="settings_message_menu_report">Report</string>
     <string name="settings_listen">Listen to messages</string>
     <string name="settings_listen_summary">Reads a message, or a channel’s unread posts, aloud with a voice on this phone</string>
 

@@ -297,12 +297,12 @@ internal val MessageAction.icon: Int
             MessageAction.Reactions -> UiR.drawable.ic_favorite
             MessageAction.Resend -> UiR.drawable.ic_refresh
             MessageAction.Reply -> UiR.drawable.ic_reply
-            MessageAction.ReplyElsewhere -> R.drawable.ic_chat_paste_go
+            MessageAction.ReplyElsewhere -> UiR.drawable.ic_chat_paste_go
             MessageAction.RemindMe -> UiR.drawable.ic_alarm
             MessageAction.Copy -> UiR.drawable.ic_content_copy
             MessageAction.Listen -> UiR.drawable.ic_graphic_eq
             MessageAction.CopyLink, MessageAction.CopyThreadLink -> UiR.drawable.ic_link
-            MessageAction.Translate, MessageAction.ShowOriginal -> R.drawable.ic_translate
+            MessageAction.Translate, MessageAction.ShowOriginal -> UiR.drawable.ic_translate
             MessageAction.AddToCalendar -> UiR.drawable.ic_edit_calendar
             MessageAction.OpenInMaps -> UiR.drawable.ic_location_on
             MessageAction.Summarize, MessageAction.ShowFullText -> UiR.drawable.ic_summarize
