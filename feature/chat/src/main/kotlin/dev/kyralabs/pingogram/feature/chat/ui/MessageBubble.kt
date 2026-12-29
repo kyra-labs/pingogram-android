@@ -173,7 +173,8 @@ internal fun MessageBubbleRow(
     val isSelected = selection?.isSelected == true
     val toggle = rememberSelectionToggle(bubble.id, isSelected, onEvent)
     val swipe = rowSwipe(bubble, selecting = selection != null, resources, onEvent)
-    val dragOut = rememberBubbleDragOut(bubble, resources.dragOut)
+    // Not while hidden: the drag would hand its files out and show a file's name.
+    val dragOut = rememberBubbleDragOut(bubble, resources.dragOut.takeUnless { privacy.hidden })
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val reminder = LocalReminderChips.current?.labelFor(bubble.id)
     val wait = rememberResendSeconds(bubble.resendWait, spoken = true)
