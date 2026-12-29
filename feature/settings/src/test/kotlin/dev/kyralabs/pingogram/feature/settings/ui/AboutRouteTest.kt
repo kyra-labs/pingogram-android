@@ -50,6 +50,7 @@ class AboutRouteTest {
     }
 
     private fun checkForUpdates(updatesItself: Boolean) {
+        val viewModel = AboutViewModel(AppInfo(versionName = "2.9.1"))
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 CompositionLocalProvider(LocalUpdateLauncher provides {}.takeIf { updatesItself }) {
@@ -57,7 +58,7 @@ class AboutRouteTest {
                         onOpenLicenses = {},
                         onOpenUpdate = { updatePages++ },
                         onBack = {},
-                        viewModel = AboutViewModel(AppInfo(versionName = "2.9.1")),
+                        viewModel = viewModel,
                     )
                 }
             }
