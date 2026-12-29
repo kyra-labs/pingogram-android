@@ -4,30 +4,31 @@ import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.drinkless.tdlib.TdApi
+import java.io.File
 
 /**
- * Which sent messages TDLib still names each copy in, for [UploadCleaner]: TDLib goes on calling an uploaded file
- * downloaded at the path of its copy, so it has to look again once the copy is deleted ([lookForFilesOf]). Used from
- * the cleaner's queue only.
+ * Which sent messages TDLib still names each upload's copies in ([UploadFiles.uploadOf]), for [UploadCleaner]: TDLib
+ * goes on calling an uploaded file downloaded at the path of its copy, so it has to look again once the copy is deleted
+ * ([lookForFilesOf]). Used from the cleaner's queue only.
  */
 internal class SentCopies(
     private val client: TdlibClient,
     private val scope: CoroutineScope,
 ) {
-    private val messages = HashMap<String, Set<SentMessage>>()
+    private val messages = HashMap<File, Set<SentMessage>>()
 
-    /** Message [messageId] of chat [chatId] was sent from the copies at [paths]. */
+    /** Message [messageId] of chat [chatId] was sent from the copies of [uploads]. */
     fun add(
         chatId: Long,
         messageId: Long,
-        paths: Collection<String>,
+        uploads: Set<File>,
     ) {
-        paths.forEach { path -> messages[path] = messages[path].orEmpty() + SentMessage(chatId, messageId) }
+        uploads.forEach { upload -> messages[upload] = messages[upload].orEmpty() + SentMessage(chatId, messageId) }
     }
 
-    /** The copies at [paths] were deleted: TDLib looks for the files of every message sent from them, unwaited for. */
-    fun deleted(paths: Collection<String>) {
-        paths
+    /** [uploads] were deleted: TDLib looks for the files of every message sent from their copies, unwaited for. */
+    fun deleted(uploads: Set<File>) {
+        uploads
             .flatMapTo(LinkedHashSet()) { messages.remove(it).orEmpty() }
             .groupBy({ it.chatId }, { it.messageId })
             .forEach { (chatId, messageIds) -> scope.launch { client.lookForFilesOf(chatId, messageIds) } }
