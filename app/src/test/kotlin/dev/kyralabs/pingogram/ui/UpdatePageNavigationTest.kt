@@ -13,7 +13,9 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import dev.kyralabs.pingogram.MainActivityUiState
+import dev.kyralabs.pingogram.PageToOpen
 import dev.kyralabs.pingogram.core.navigation.AboutRoute
+import dev.kyralabs.pingogram.core.navigation.ChatsRoute
 import dev.kyralabs.pingogram.core.navigation.UpdateRoute
 import dev.kyralabs.pingogram.core.tdlib.AuthState
 import dev.kyralabs.pingogram.core.tdlib.ConnectionState
@@ -30,7 +32,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import dev.kyralabs.pingogram.feature.settings.R as SettingsR
 
-/** Where "Check for updates" leads where Pingogram updates itself (`REQUIREMENTS.md` FR-X34), and Back from there. */
+/** Where "Check for updates" and an update's notification lead (`REQUIREMENTS.md` FR-X34), and Back from there. */
 @HiltAndroidTest
 @UninstallModules(TdlibModule::class)
 @RunWith(RobolectricTestRunner::class)
@@ -54,15 +56,7 @@ class UpdatePageNavigationTest {
 
     @Test
     fun `Check for updates opens the Update page above About, and Back returns there`() {
-        composeRule.setContent {
-            PingogramTheme(dynamicColor = false) {
-                PingogramApp(
-                    uiState = MainActivityUiState.SignedIn,
-                    navController = rememberNavController().also { navController = it },
-                    updatesItself = true,
-                )
-            }
-        }
+        setApp()
         composeRule.runOnUiThread { navController.navigate(AboutRoute) }
         composeRule.waitForIdle()
 
@@ -75,4 +69,25 @@ class UpdatePageNavigationTest {
         composeRule.waitForIdle()
         assertTrue(navController.currentDestination?.hasRoute<AboutRoute>() == true)
     }
+
+    @Test
+    fun `the notification of a download opens the Update page above the chats`() {
+        setApp(PageToOpen.Update)
+        composeRule.waitForIdle()
+
+        assertTrue(navController.currentDestination?.hasRoute<UpdateRoute>() == true)
+        assertTrue(navController.previousBackStackEntry?.destination?.hasRoute<ChatsRoute>() == true)
+    }
+
+    private fun setApp(pageToOpen: PageToOpen? = null) =
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                PingogramApp(
+                    uiState = MainActivityUiState.SignedIn,
+                    navController = rememberNavController().also { navController = it },
+                    pageToOpen = pageToOpen,
+                    updatesItself = true,
+                )
+            }
+        }
 }

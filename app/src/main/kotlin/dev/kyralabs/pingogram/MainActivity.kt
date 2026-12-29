@@ -43,6 +43,7 @@ import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.LockState
 import dev.kyralabs.pingogram.core.domain.repository.PowerSavingPolicy
 import dev.kyralabs.pingogram.core.domain.repository.PushDistributors
+import dev.kyralabs.pingogram.core.notifications.AppUpdateIntents
 import dev.kyralabs.pingogram.core.notifications.CatchUpIntents
 import dev.kyralabs.pingogram.core.notifications.DownloadsIntents
 import dev.kyralabs.pingogram.core.notifications.NotificationIntents
@@ -417,14 +418,18 @@ class MainActivity : ComponentActivity() {
     /**
      * Opens the chat [intent] names, if it is a notification's or a conversation shortcut's, the Telegram link it
      * views, what it shares, the Focus page or switcher the Focus tile asks for, the Privacy screen page its tile asks
-     * for, Catch-up from the Daily digest, the Downloads page from the transfers notification, or a Conversation
-     * widget's chat picker or reply sheet.
+     * for, Catch-up from the Daily digest, the Downloads page from the transfers notification, the Update page from an
+     * update's, or a Conversation widget's chat picker or reply sheet.
      */
     private fun handle(intent: Intent?) {
         NotificationIntents.chatIdOf(intent)?.let { viewModel.openChat(it, NotificationIntents.messageIdOf(intent)) }
         if (NotificationIntents.opensLockedChats(intent)) viewModel.setPageToOpen(PageToOpen.LockedChats)
         if (CatchUpIntents.opensCatchUp(intent)) viewModel.setPageToOpen(PageToOpen.CatchUp)
         if (DownloadsIntents.opensDownloads(intent)) viewModel.setPageToOpen(PageToOpen.Downloads)
+        // Any app can ask for the Update page, so it opens only where Pingogram updates itself.
+        if (AppUpdateIntents.opensUpdate(intent)) {
+            lifecycleScope.launch { if (updates.isActive.first()) viewModel.setPageToOpen(PageToOpen.Update) }
+        }
         FocusTile.pageOf(intent)?.let { page ->
             if (page == PageToOpen.FocusSwitcher) focusSwitcherRequests.request()
             viewModel.setPageToOpen(page)

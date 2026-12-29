@@ -2426,8 +2426,10 @@ these classes, by hand in `:app`'s `AppUpdateModule` with `core:data`'s `AppUpda
   turns Android's answers into what the page shows. After a failure, `core:ui`'s `viewUpdateFile` opens the same file in
   Android's own installer. It waits while `feature:calls`' `Calls.isInCall`.
 - **The notifications** (`core:notifications`): the download's, in "Transfers", open the Update page
-  (`AppUpdateIntents`). `AppUpdatedNotification` says that Pingogram is updated, in a channel "App updates" that is made
-  only then.
+  (`AppUpdateIntents`), which `MainActivity` allows only where the updater is active. After every update, whoever
+  installed it, `finishUpdate` takes back "ready to install" and deletes the file. Only after an installation of its own,
+  which Android records as the installer, does `AppUpdatedNotification` say that Pingogram is updated, in a channel "App
+  updates" that is made only then.
 - **The page**: `UpdateViewModel` (`feature:settings`) puts the three together. Other features open it through
   `LocalUpdateLauncher` (`core:ui`), which is null where Pingogram doesn't update itself.
 - **The daily check and the card** (`feature:chats` `update/`): `UpdatePromptHost` calls `checkIfDue()` whenever the chat
