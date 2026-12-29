@@ -266,6 +266,9 @@ sealed interface PageToOpen {
     /** Settings → Focus, from the Focus tile while there is no profile to turn on. */
     data object Focus : PageToOpen
 
+    /** Settings → Privacy and security → Privacy screen, from its tile's long press. */
+    data object PrivacyScreen : PageToOpen
+
     /** The chat picker of the Conversation widget [appWidgetId], from its "Choose a chat" (board 33). */
     data class WidgetChat(
         val appWidgetId: Int,

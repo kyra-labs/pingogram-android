@@ -104,7 +104,7 @@ internal object PrivacyOtherKindsFixtures {
             avatar.copy(photo = ProfilePhoto(file, file, minithumbnail = null))
         }.toImmutableList()
 
-    private fun bubble(
+    fun bubble(
         content: MessageContent,
         caption: String = "",
     ): ChatItem.Bubble =
