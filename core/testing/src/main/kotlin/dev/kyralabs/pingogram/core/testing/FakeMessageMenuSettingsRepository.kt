@@ -26,7 +26,7 @@ class FakeMessageMenuSettingsRepository(
         item: MessageMenuItem,
         shown: Boolean,
     ): Outcome<Unit> {
-        switchedOff.update { if (shown) it.remove(item) else it.add(item) }
+        switchedOff.update { if (shown) it.removing(item) else it.adding(item) }
         return Outcome.Success(Unit)
     }
 }
