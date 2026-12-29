@@ -60,22 +60,42 @@ class SettingsSearchSwitchesTest {
 
     /** The names [call], a switch in this source, shows; none if they could not be read. */
     private fun String.namesOf(call: MatchResult): List<String> {
+        val title = titleOf(call).orEmpty()
+        val name = STRING.find(title)?.groupValues?.get(1)
+        val function = PROVIDER.find(title)?.groupValues?.get(1)
+        return when {
+            title.isEmpty() -> emptyList()
+            name != null -> listOf(name)
+            function != null -> namesIn(function)
+            else -> namesGivenAround(call)
+        }
+    }
+
+    /** What [call] has as its title. */
+    private fun String.titleOf(call: MatchResult): String? {
         val title =
             if (call.groupValues[1] == CHECK_SWITCH) {
                 // Within the row it belongs to, whose title comes before it.
                 TITLE.findAll(this).lastOrNull { call.range.first in it.range.first..endOfCall(it.range.first) }
             } else {
                 TITLE.find(argumentsAt(call.range.last))
-            } ?: return emptyList()
-        val value = title.groupValues[1]
-        STRING.find(value)?.let { return listOf(it.groupValues[1]) }
-        val function = PROVIDER.find(value)?.groupValues?.get(1)
-        if (function != null) {
-            val body = substringAfter(Regex("""fun [\w.]*\b$function\(""").find(this)?.value ?: return emptyList())
-            return STRING.findAll(body.substringBefore("\n\n")).map { it.groupValues[1] }.toList()
-        }
-        val around = FUNCTION.findAll(this).lastOrNull { it.range.first < call.range.first } ?: return emptyList()
-        return Regex("""(?<!\.)\b${around.groupValues[1]}\(""")
+            }
+        return title?.groupValues?.get(1)
+    }
+
+    /** The strings of [function], which gives a switch its title. */
+    private fun String.namesIn(function: String): List<String> =
+        Regex("""fun [\w.]*\b$function\(""")
+            .find(this)
+            ?.let { STRING.findAll(substring(it.range.last).substringBefore("\n\n")) }
+            .orEmpty()
+            .map { it.groupValues[1] }
+            .toList()
+
+    /** The string each call of the function around [call] begins with, where the title is that function's parameter. */
+    private fun String.namesGivenAround(call: MatchResult): List<String> {
+        val around = FUNCTION.findAll(this).lastOrNull { it.range.first < call.range.first }?.groupValues?.get(1)
+        return Regex("""(?<!\.)\b$around\(""")
             .findAll(this)
             .mapNotNull { STRING.find(argumentsAt(it.range.last))?.groupValues?.get(1) }
             .toList()
