@@ -3,9 +3,7 @@ package dev.kyralabs.pingogram.core.data.update
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import dev.kyralabs.pingogram.core.common.WallClock
+import dev.kyralabs.pingogram.core.common.time.WallClock
 import dev.kyralabs.pingogram.core.datastore.DataStoreAppUpdateStore
 import dev.kyralabs.pingogram.core.domain.model.AppInfo
 import dev.kyralabs.pingogram.core.domain.model.AppUpdate
@@ -39,7 +37,7 @@ class AppUpdater(
 
     /** @param keepOnly deletes what was downloaded of every version but this one. */
     fun repository(
-        settings: DataStore<Preferences>,
+        store: DataStoreAppUpdateStore,
         clock: WallClock,
         demo: DemoRepository,
         proxies: () -> ProxyRepository,
@@ -55,7 +53,7 @@ class AppUpdater(
                 ),
             conditions = UpdateConditions(appInfo, demo, network, proxies),
             feed = UpdateFeed(addresses, http, io),
-            store = DataStoreAppUpdateStore(settings),
+            store = store,
             clock = clock,
             io = io,
             keepOnly = keepOnly,

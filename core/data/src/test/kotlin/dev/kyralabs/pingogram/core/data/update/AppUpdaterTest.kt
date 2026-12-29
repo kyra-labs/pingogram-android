@@ -3,7 +3,8 @@ package dev.kyralabs.pingogram.core.data.update
 import android.app.Application
 import android.content.Intent
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import dev.kyralabs.pingogram.core.common.WallClock
+import dev.kyralabs.pingogram.core.common.time.WallClock
+import dev.kyralabs.pingogram.core.datastore.DataStoreAppUpdateStore
 import dev.kyralabs.pingogram.core.domain.model.AppInfo
 import dev.kyralabs.pingogram.core.domain.repository.AppUpdateRepository
 import dev.kyralabs.pingogram.core.testing.FakeDemoRepository
@@ -59,7 +60,7 @@ class AppUpdaterTest {
 
     private fun TestScope.repository(installer: String?): AppUpdateRepository =
         updater(installer).repository(
-            settings = PreferenceDataStoreFactory.create(scope = backgroundScope) { file },
+            store = DataStoreAppUpdateStore(PreferenceDataStoreFactory.create(scope = backgroundScope) { file }),
             clock = clock,
             demo = FakeDemoRepository(),
             proxies = { FakeProxyRepository() },
