@@ -17,11 +17,14 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -30,6 +33,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.FileUpload
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuItem
 import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.testing.assertAccessible
@@ -41,6 +45,7 @@ import dev.kyralabs.pingogram.feature.settings.ui.COMPACT
 import dev.kyralabs.pingogram.feature.settings.ui.ComponentActivityRegistration
 import dev.kyralabs.pingogram.feature.settings.ui.FONT_SCALE_200
 import dev.kyralabs.pingogram.feature.settings.ui.setAnimatorDurationScale
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.After
@@ -63,7 +68,7 @@ class MessageMenuPageTest {
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private var style by mutableStateOf(MessageMenuStyle.NextToMessage)
+    private var state by mutableStateOf(MessageMenuPageUiState(MessageMenuStyle.NextToMessage))
     private val events = mutableListOf<MessageMenuPageEvent>()
     private val ticks = mutableListOf<HapticFeedbackType>()
     private val haptics =
@@ -84,14 +89,26 @@ class MessageMenuPageTest {
                     LocalAnimatedStickers provides stickers,
                 ) {
                     MessageMenuPage(
-                        state = MessageMenuPageUiState(style),
+                        state = state,
                         onEvent = {
                             events += it
-                            style = (it as MessageMenuPageEvent.SetStyle).style
+                            state = state.after(it)
                         },
                         onBack = {},
                     )
                 }
+            }
+        }
+
+    private fun MessageMenuPageUiState.after(event: MessageMenuPageEvent) =
+        when (event) {
+            is MessageMenuPageEvent.SetStyle -> {
+                copy(style = event.style)
+            }
+
+            is MessageMenuPageEvent.SetShown -> {
+                val off = if (event.shown) switchedOff - event.item else switchedOff + event.item
+                copy(switchedOff = off.toImmutableSet())
             }
         }
 
@@ -164,9 +181,70 @@ class MessageMenuPageTest {
         composeRule.onNodeWithText(string(R.string.settings_message_menu_info)).performScrollTo().assertExists()
     }
 
+    private val isSwitch = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch)
+
+    private fun switchOf(item: MessageMenuItem) = composeRule.onNode(isSwitch and hasText(string(item.nameRes)))
+
+    /** The switches' names, from the top down. */
+    private fun switches() =
+        composeRule.onAllNodes(isSwitch).fetchSemanticsNodes().sortedBy { it.positionInRoot.y }.map { node ->
+            node.config[SemanticsProperties.Text].first().text
+        }
+
+    @Test
+    fun `each action has a switch in the menu's order, on until it is switched off`() {
+        setPage()
+
+        assertEquals(MessageMenuItem.entries.map { string(it.nameRes) }, switches())
+        MessageMenuItem.entries.forEach { switchOf(it).assertIsOn() }
+        composeRule.assertAccessible()
+    }
+
+    @Test
+    fun `a tap on an action's row switches it off, and on again`() {
+        setPage()
+
+        switchOf(MessageMenuItem.Copy).performScrollTo().performClick()
+        switchOf(MessageMenuItem.Copy).assertIsOff()
+        switchOf(MessageMenuItem.Forward).assertIsOn()
+        switchOf(MessageMenuItem.Copy).performClick()
+        switchOf(MessageMenuItem.Copy).assertIsOn()
+
+        val expected = listOf(false, true).map { MessageMenuPageEvent.SetShown(MessageMenuItem.Copy, it) }
+        assertEquals(expected, events)
+    }
+
+    @Test
+    fun `Reactions and Seen by say what else they are for`() {
+        setPage()
+
+        switchOf(MessageMenuItem.Reactions).assert(hasText(string(R.string.settings_message_menu_reactions_summary)))
+        switchOf(MessageMenuItem.SeenBy).assert(hasText(string(R.string.settings_message_menu_seen_by_summary)))
+    }
+
+    @Test
+    fun `while messages cannot be listened to there is no switch for Listen`() {
+        state = state.copy(listens = false)
+        setPage()
+
+        assertEquals((MessageMenuItem.entries - MessageMenuItem.Listen).map { string(it.nameRes) }, switches())
+    }
+
+    @Test
+    fun `when the menu opens from the bottom stays with the choice, what More is comes below the switches`() {
+        setPage()
+
+        val aboutChoice = composeRule.onNodeWithText(string(R.string.settings_message_menu_info)).getBoundsInRoot()
+        val aboutMore =
+            composeRule.onNodeWithText(string(R.string.settings_message_menu_actions_info)).getBoundsInRoot()
+        assertTrue(aboutChoice.top >= beside.getBoundsInRoot().bottom)
+        assertTrue(aboutChoice.bottom <= switchOf(MessageMenuItem.Reactions).getBoundsInRoot().top)
+        assertTrue(aboutMore.top >= switchOf(MessageMenuItem.Report).getBoundsInRoot().bottom)
+    }
+
     @Test
     fun `the phone stays still until it is picked, plays once each time and rests open again`() {
-        style = MessageMenuStyle.FromBottom
+        state = state.copy(style = MessageMenuStyle.FromBottom)
         setPage()
         composeRule.mainClock.autoAdvance = false
         val open = pixels()
@@ -194,7 +272,7 @@ class MessageMenuPageTest {
         assertStaysStill(AnimatedStickers(NoFiles, decoder = { null }, still = MutableStateFlow(true)))
 
     private fun assertStaysStill(stickers: AnimatedStickers?) {
-        style = MessageMenuStyle.FromBottom
+        state = state.copy(style = MessageMenuStyle.FromBottom)
         setPage(stickers)
         composeRule.mainClock.autoAdvance = false
         val open = pixels()

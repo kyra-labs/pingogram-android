@@ -260,12 +260,12 @@ internal fun RadioItem(
  * show the row as selected while on. Not [enabled] (a setting that matters only while another is on), it stays in
  * place at Material's disabled alpha, not tappable, and screen readers hear it as disabled. With an [icon], in a
  * group whose other rows have theirs, it leads the row as theirs do ([SettingsItemIcon]). A [preview] of what it
- * changes goes under the summary.
+ * changes goes under the [summary], if it has one.
  */
 @Composable
 internal fun SwitchItem(
     title: String,
-    summary: String,
+    summary: String?,
     checked: Boolean,
     shapes: ListItemShapes,
     modifier: Modifier = Modifier,
@@ -289,19 +289,25 @@ internal fun SwitchItem(
             },
         leadingContent = icon?.let { { SettingsItemIcon(it, enabled = enabled) } },
         trailingContent = { CheckSwitch(checked = checked, enabled = enabled) },
-        supportingContent = {
-            if (preview == null) {
-                Text(summary)
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
-                    Text(summary)
-                    preview()
-                }
-            }
-        },
+        supportingContent = summary?.let { { SwitchSummary(it, preview) } },
         colors = settingsRowColors(),
     ) {
         Text(title)
+    }
+}
+
+@Composable
+private fun SwitchSummary(
+    summary: String,
+    preview: (@Composable () -> Unit)?,
+) {
+    if (preview == null) {
+        Text(summary)
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
+            Text(summary)
+            preview()
+        }
     }
 }
 

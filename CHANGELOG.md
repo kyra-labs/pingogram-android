@@ -39,6 +39,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   back from the edge of the screen and start a reply by accident.
 - Settings → Chats → "Message menu" lets a message's menu open from the bottom of the screen instead of next to the
   message. The page shows an example of both.
+- The "Message menu" page also lets you choose which actions a message's menu shows, and whether it has the emojis above
+  the message. What you switch off moves to "More" at the end of the menu.
 
 ### Changed
 
