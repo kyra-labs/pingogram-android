@@ -190,7 +190,7 @@ you add the repository variable `PLAY_PUBLISH` = `true` and the secret `PLAY_SER
 
 `docs/STORES.md` is the checklist: the Samsung Seller Portal and AppGallery Connect accounts step by step (commercial
 seller status, identity verification), each store's form answers, the listing texts, the images
-(`tools/stores/images.sh`), and which release asset each store gets. AppGallery gets the `foss` build: Huawei push
+(`tools/stores/images.sh`), and which file of a release each store gets. AppGallery gets the `foss` build: Huawei push
 for a third-party app is not possible yet (`docs/adr/0033-hms-push-for-huawei-phones.md`).
 
 ## 9. Decisions only you can make (tell Claude Code when ready)
