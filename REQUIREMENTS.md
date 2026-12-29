@@ -466,7 +466,8 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
 - FR-X25 Should: **Privacy screen** (owner decisions 2026-11-25). Privacy and security → "Privacy screen", off by
   default, and a Quick Settings tile that turns the same switch. The row's switch turns it on and off, and the row
   opens its page (owner decision 2026-12-28): the switch again, two sample messages, never the user's, that are
-  covered while it is on and that a tap shows and covers again, and what it is for. While it is on, a conversation's
+  covered while it is on and that a tap shows and covers again, and what it is for. Holding the tile opens this page,
+  with Privacy and security below it. While it is on, a conversation's
   bubbles blur (a tonal cover below Android 12) what somebody wrote and what names a person, a place or a file:
   message text, photos and videos, polls, checklists, a contact's name and number, a place's name, address and
   coordinates, a file's name and picture, a song's title and performer, a voice or round video message's transcript, a
@@ -477,8 +478,9 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   wherever they show before the user has shown that message: the pinned messages bar (its preview and its picture),
   the strip above the message field while replying or editing, the bookmark, reminder and "Reply in another chat"
   sheets, the bookmarks page's cards (the message's words and the bookmark's note) and Saved Messages by tag. Nothing
-  shows them there; labels, names and buttons stay, and their taps work. Screen readers do not hear hidden words. The
-  widgets show chat names without message text. It stays on until turned off. The setting goes into backups.
+  shows them there; labels, names and buttons stay, and their taps work. Screen readers do not hear hidden words, and
+  until a message is shown, their actions, a keyboard and a mouse open no more of it than a tap does. The widgets show
+  chat names without message text. It stays on until turned off. The setting goes into backups.
 - FR-X26 Should: **Listen to posts** (owner decisions 2026-11-25). Settings → Chats → "Listen to messages", on by
   default, adds "Listen" to the message menu and, in a channel with unread posts, "Listen to unread posts". Android's
   text-to-speech reads them aloud in the device's language, with a voice that needs no network connection (each

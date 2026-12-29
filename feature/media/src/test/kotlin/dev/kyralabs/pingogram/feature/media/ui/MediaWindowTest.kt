@@ -201,6 +201,27 @@ class MediaWindowTest {
     }
 
     @Test
+    fun `a sent message that a page brings under its new id stays once, under its temporary id, and counts once`() {
+        val window =
+            MediaWindow
+                .of(page(51L..51L, total = 100))
+                .withOlder(page(48L..50L, total = 100))
+                .withNewer(page(52L..53L, reachedNewest = true, total = 102))
+                .withoutCopies(mapOf(51L to 52L))
+
+        assertEquals(listOf(48L, 49L, 50L, 51L, 53L), window.ids)
+        assertEquals(53, window.newerFrom)
+        assertEquals(MediaPosition(101, 102), window.count()!!.positionOf(window.indexOf(51)))
+    }
+
+    @Test
+    fun `a message sent meanwhile that no page brings again changes nothing`() {
+        val window = MediaWindow.of(page(48L..51L))
+
+        assertSame(window, window.withoutCopies(mapOf(51L to 52L)))
+    }
+
+    @Test
     fun `deleting nothing it holds changes nothing`() {
         val window = MediaWindow.of(page(1L..5L))
 

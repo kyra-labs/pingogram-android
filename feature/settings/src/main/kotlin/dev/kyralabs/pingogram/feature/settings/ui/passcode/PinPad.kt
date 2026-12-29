@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.domain.model.PasscodeType
+import dev.kyralabs.pingogram.core.ui.component.ButtonPairLabel
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
@@ -230,16 +231,17 @@ internal fun SubmitButton(
     onClick: () -> Unit,
     enabled: Boolean,
     isChecking: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     Button(
         onClick = { if (!isChecking) onClick() },
         shapes = ButtonDefaults.shapes(),
-        modifier = Modifier.semantics { if (isChecking) contentDescription = label },
+        modifier = modifier.semantics { if (isChecking) contentDescription = label },
         enabled = enabled || isChecking,
     ) {
         Box(contentAlignment = Alignment.Center) {
             // Hidden rather than removed while checking, so the button keeps its width.
-            Text(
+            ButtonPairLabel(
                 text = label,
                 modifier = if (isChecking) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier,
                 style = MaterialTheme.typography.labelLargeEmphasized,

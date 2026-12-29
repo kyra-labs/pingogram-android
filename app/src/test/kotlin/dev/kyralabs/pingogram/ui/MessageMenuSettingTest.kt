@@ -17,6 +17,7 @@ import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import dev.kyralabs.pingogram.MainActivityUiState
 import dev.kyralabs.pingogram.core.domain.model.LinkTarget
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuItem
 import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
 import dev.kyralabs.pingogram.core.domain.repository.MessageMenuSettingsRepository
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
@@ -32,6 +33,7 @@ import dev.kyralabs.pingogram.ui.ChatsScript.ADA
 import kotlinx.coroutines.runBlocking
 import org.drinkless.tdlib.TdApi
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,7 +61,18 @@ class MessageMenuSettingTest {
     @get:Rule(order = 2)
     val composeRule = createAndroidComposeRule<HiltTestActivity>()
 
-    private val pinned = ChatsScript.olderMessageOf(ADA)
+    private val pinned =
+        ChatsScript.olderMessageOf(ADA).let { older ->
+            TdApi.Message().apply {
+                id = older.id
+                chatId = older.chatId
+                senderId = older.senderId
+                date = older.date
+                content = older.content
+                authorSignature = older.authorSignature
+                isPinned = true
+            }
+        }
 
     private val tdlib =
         FakeTdlibClient(authState = AuthState.Ready, connectionState = ConnectionState.Ready).also { tdlib ->
@@ -82,6 +95,8 @@ class MessageMenuSettingTest {
 
     private val message = hasText(ChatsScript.olderMessage.getValue(ADA))
     private val floatingMenu = hasContentDescription(string(ChatR.string.message_actions_close))
+    private val more = hasText(string(ChatR.string.message_actions_more))
+    private val copy = hasText(string(ChatR.string.message_action_copy))
 
     @Test
     fun `an open conversation opens a message's actions from the bottom as soon as the setting says so`() {
@@ -99,6 +114,52 @@ class MessageMenuSettingTest {
         composeRule.runOnUiThread { navController.navigate(PinnedMessagesRoute(ADA)) }
 
         opensWhereTheSettingSays()
+    }
+
+    @Test
+    fun `an open conversation has what is switched off under More as soon as the setting says so`() {
+        letCopyAndPin()
+        setApp()
+        composeRule.runOnUiThread {
+            navController.openLinkTarget(LinkTarget.Chat(ADA), fromOutside = false, onOpenSearch = {})
+        }
+
+        switchOffCopyingAndPinning()
+        tapMessage()
+
+        await("the sheet") { exists(more) }
+        assertFalse(exists(copy))
+    }
+
+    @Test
+    fun `among the pinned messages, unpinning shows also while pinning is switched off`() {
+        letCopyAndPin()
+        setApp()
+        composeRule.runOnUiThread { navController.navigate(PinnedMessagesRoute(ADA)) }
+
+        switchOffCopyingAndPinning()
+        tapMessage()
+
+        await("the sheet") { exists(more) }
+        assertFalse(exists(copy))
+        assertTrue(exists(hasText(string(ChatR.string.message_action_unpin))))
+    }
+
+    private fun letCopyAndPin() {
+        val properties = TdApi.MessageProperties()
+        properties.canBeSaved = true
+        properties.canBePinned = true
+        tdlib.on(TdApi.GetMessageProperties::class, TdResult.Success(properties))
+    }
+
+    private fun switchOffCopyingAndPinning() {
+        await("the message") { exists(message) }
+        runBlocking {
+            settings.setStyle(MessageMenuStyle.FromBottom)
+            settings.setShown(MessageMenuItem.Copy, shown = false)
+            settings.setShown(MessageMenuItem.Pin, shown = false)
+        }
+        composeRule.waitForIdle()
     }
 
     private fun opensWhereTheSettingSays() {

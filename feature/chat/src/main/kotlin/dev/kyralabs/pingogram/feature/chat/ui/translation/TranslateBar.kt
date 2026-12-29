@@ -100,7 +100,7 @@ internal fun TranslateBarStrip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_translate),
+            painter = painterResource(UiR.drawable.ic_translate),
             contentDescription = null,
             tint = colors.primary,
         )

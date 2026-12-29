@@ -32,6 +32,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.ui.component.Avatar
+import dev.kyralabs.pingogram.core.ui.component.ButtonPair
+import dev.kyralabs.pingogram.core.ui.component.ButtonPairLabel
 import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.component.GrowingVisibility
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
@@ -170,28 +172,29 @@ private fun RequestsContent(
     )
 }
 
+/** "Dismiss all" and "Add all", at the two ends of the page. */
 @Composable
 private fun AllButtons(
     state: JoinRequestsUiState.Content,
     onEvent: (JoinRequestsEvent) -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        TextButton(
-            onClick = { onEvent(JoinRequestsEvent.DismissAll) },
-            enabled = !state.isProcessingAll,
-            shapes = ButtonDefaults.shapes(),
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-        ) {
-            Text(stringResource(R.string.join_requests_dismiss_all))
-        }
-        TextButton(
-            onClick = { onEvent(JoinRequestsEvent.ApproveAll) },
-            enabled = !state.isProcessingAll,
-            shapes = ButtonDefaults.shapes(),
-        ) {
-            Text(stringResource(R.string.join_requests_add_all))
-        }
-    }
+    ButtonPair(
+        secondary = {
+            TextButton(
+                onClick = { onEvent(JoinRequestsEvent.DismissAll) },
+                enabled = !state.isProcessingAll,
+                shapes = ButtonDefaults.shapes(),
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            ) { ButtonPairLabel(stringResource(R.string.join_requests_dismiss_all)) }
+        },
+        primary = {
+            TextButton(
+                onClick = { onEvent(JoinRequestsEvent.ApproveAll) },
+                enabled = !state.isProcessingAll,
+                shapes = ButtonDefaults.shapes(),
+            ) { ButtonPairLabel(stringResource(R.string.join_requests_add_all)) }
+        },
+    )
 }
 
 /** A request: who, their bio or the date, then "Add" and dismiss; a tap on the row opens their profile. */

@@ -296,6 +296,7 @@ internal fun ConversationRoute(
     val showsUndoRedo by sendKeysViewModel.showsUndoRedo.collectAsStateWithLifecycle()
     val doubleTap by doubleTapViewModel.doubleTap.collectAsStateWithLifecycle()
     val messageMenu by messageMenuViewModel.style.collectAsStateWithLifecycle()
+    val switchedOffActions by messageMenuViewModel.switchedOff.collectAsStateWithLifecycle()
     val swipeToReply by swipeToReplyViewModel.direction.collectAsStateWithLifecycle()
     ChatStartedEffect(viewModel)
     MarkWhen(OpenChatTrace.CONTENT_FIRST, state.content !is ChatContent.Loading)
@@ -395,6 +396,7 @@ internal fun ConversationRoute(
         LocalShowsUndoRedo provides showsUndoRedo,
         LocalDoubleTapReaction provides doubleTap,
         LocalMessageMenuStyle provides messageMenu,
+        LocalSwitchedOffActions provides switchedOffActions,
         LocalSwipeToReplyDirection provides swipeToReply,
         LocalBirthdaySuggestions provides birthdays,
         LocalReminderChips provides reminderChips,

@@ -3,6 +3,9 @@ package dev.kyralabs.pingogram.feature.settings.ui.home
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -28,6 +31,7 @@ import dev.kyralabs.pingogram.feature.settings.ui.SettingsScreen
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsSubPage
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsUiState
 import dev.kyralabs.pingogram.feature.settings.ui.preview.SettingsPreviewData
+import dev.kyralabs.pingogram.feature.settings.ui.unifiedpush.LocalOffersUnifiedPush
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -57,6 +61,9 @@ class SettingsHomeTest {
     private val openedSubPages = mutableListOf<SettingsSubPage>()
     private val events = mutableListOf<SettingsEvent>()
 
+    private var shown by mutableStateOf(SettingsPreviewData.content)
+    private var offersUnifiedPush by mutableStateOf(false)
+
     private fun string(id: Int): String = RuntimeEnvironment.getApplication().getString(id)
 
     private fun show(
@@ -65,11 +72,15 @@ class SettingsHomeTest {
         themeMode: ThemeMode = ThemeMode.Light,
         summaries: SettingsHomeSummaries = SettingsPreviewData.homeSummaries,
     ) {
+        shown = state
         composeRule.setContent {
             PingogramTheme(themeMode = themeMode, dynamicColor = false) {
-                CompositionLocalProvider(LocalPhoneNumbersHidden provides phoneNumbersHidden) {
+                CompositionLocalProvider(
+                    LocalPhoneNumbersHidden provides phoneNumbersHidden,
+                    LocalOffersUnifiedPush provides offersUnifiedPush,
+                ) {
                     SettingsScreen(
-                        state = state,
+                        state = shown,
                         onEvent = { events += it },
                         onOpenPage = { opened += it },
                         onOpenSubPage = { openedSubPages += it },
@@ -181,6 +192,48 @@ class SettingsHomeTest {
 
         assertEquals(listOf(SettingsSubPage.FolderTabs), openedSubPages)
         assertEquals(emptyList<SettingsPage>(), opened)
+    }
+
+    @Test
+    fun `a setting's row names its page, without what the page counts`() {
+        show()
+        search("inactive sessions")
+
+        val title = hasText(string(R.string.settings_sessions_ttl_section))
+        composeRule.onNode(title and hasText(string(R.string.settings_home_devices))).assertExists()
+    }
+
+    @Test
+    fun `no name is found twice`() {
+        val twice = SearchEntries.groupBy { string(it.title) }.filterValues { it.size > 1 }
+
+        assertEquals(emptySet<String>(), twice.keys)
+    }
+
+    @Test
+    fun `search finds the switch for all accounts only with several of them`() {
+        show()
+        search("all accounts")
+        val row = composeRule.onNode(hasText(string(R.string.settings_notifications_all_accounts)) and hasClickAction())
+        row.assertDoesNotExist()
+
+        shown = SettingsPreviewData.withOtherAccounts
+        row.performClick()
+
+        assertEquals(listOf(SettingsPage.Notifications), opened)
+    }
+
+    @Test
+    fun `search finds Keep connected only where the app offers it`() {
+        show()
+        search("keep connected")
+        val row = composeRule.onNode(hasText(string(R.string.settings_keep_connected)) and hasClickAction())
+        row.assertDoesNotExist()
+
+        offersUnifiedPush = true
+        row.performClick()
+
+        assertEquals(listOf(SettingsPage.Notifications), opened)
     }
 
     @Test
@@ -625,8 +678,8 @@ class SettingsHomeTest {
             assertEquals(parent, resources.getString(entry.summary))
         }
         val found = searchEntries(SearchEntries, "swipe", resources, Locale.US).map { it.destination }
-        // The Chats row, whose summary names swipes, then the pages above it.
-        val pages = listOf(SettingsSubPage.SwipeToReply, SettingsSubPage.SwipeActions)
+        // The Chats row, whose summary names swipes, then the pages above it, and the switch on the last one.
+        val pages = listOf(SettingsSubPage.SwipeToReply, SettingsSubPage.SwipeActions, SettingsSubPage.SwipeActions)
         assertEquals(
             listOf(HomeDestination.Page(SettingsPage.Chats)) + pages.map { HomeDestination.SubPage(it) },
             found,

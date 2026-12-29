@@ -11,11 +11,14 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuItem
 import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
 import dev.kyralabs.pingogram.core.testing.FakeMessageMenuSettingsRepository
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -32,6 +35,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /** Where a tapped message's actions open: as Settings → Chats → "Message menu" says (`REQUIREMENTS.md` FR-C6). */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-mdpi")
 class MessageMenuStyleTest {
@@ -83,25 +87,45 @@ class MessageMenuStyleTest {
         lifts.forEach { assertSame("What is selected stays", lifts.first(), it) }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `the chat follows the setting, next to the message until it is read`() =
-        runTest {
-            Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
-            try {
-                val settings = FakeMessageMenuSettingsRepository(MessageMenuStyle.FromBottom)
-                val viewModel = MessageMenuViewModel(settings)
-                assertEquals(MessageMenuStyle.NextToMessage, viewModel.style.value)
+        withSettings(FakeMessageMenuSettingsRepository(MessageMenuStyle.FromBottom)) { settings, viewModel ->
+            assertEquals(MessageMenuStyle.NextToMessage, viewModel.style.value)
 
-                backgroundScope.launch { viewModel.style.collect {} }
-                runCurrent()
-                assertEquals(MessageMenuStyle.FromBottom, viewModel.style.value)
+            backgroundScope.launch { viewModel.style.collect {} }
+            runCurrent()
+            assertEquals(MessageMenuStyle.FromBottom, viewModel.style.value)
 
-                settings.setStyle(MessageMenuStyle.NextToMessage)
-                runCurrent()
-                assertEquals(MessageMenuStyle.NextToMessage, viewModel.style.value)
-            } finally {
-                Dispatchers.resetMain()
-            }
+            settings.setStyle(MessageMenuStyle.NextToMessage)
+            runCurrent()
+            assertEquals(MessageMenuStyle.NextToMessage, viewModel.style.value)
         }
+
+    @Test
+    fun `the chat follows what is switched off, nothing until it is read`() =
+        withSettings(
+            FakeMessageMenuSettingsRepository(switchedOff = persistentSetOf(MessageMenuItem.Copy)),
+        ) { settings, viewModel ->
+            assertEquals(emptySet<MessageMenuItem>(), viewModel.switchedOff.value)
+
+            backgroundScope.launch { viewModel.switchedOff.collect {} }
+            runCurrent()
+            assertEquals(setOf(MessageMenuItem.Copy), viewModel.switchedOff.value)
+
+            settings.setShown(MessageMenuItem.Copy, shown = true)
+            runCurrent()
+            assertEquals(emptySet<MessageMenuItem>(), viewModel.switchedOff.value)
+        }
+
+    private fun withSettings(
+        settings: FakeMessageMenuSettingsRepository,
+        test: suspend TestScope.(FakeMessageMenuSettingsRepository, MessageMenuViewModel) -> Unit,
+    ) = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        try {
+            test(settings, MessageMenuViewModel(settings))
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 }
