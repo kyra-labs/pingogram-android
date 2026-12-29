@@ -29,12 +29,12 @@ class UpdateTransferTest {
         transfer = UpdateTransfer(addresses, UpdateHttp(addresses, github::open), files)
     }
 
-    /** Answers as GitHub's file servers do: the asked range while the tag still fits, else the whole file. */
-    private fun FakeConnection.sendFile(tag: String = "\"one\"") {
+    /** Answers as GitHub's file servers do: the asked range, whatever `If-Range` says, with today's file's tag. */
+    private fun FakeConnection.sendFile(tag: String? = "\"one\"") {
         onAnswer = {
             val start = sentHeaders["Range"]?.removeSurrounding("bytes=", "-")?.toInt()
-            answerHeaders["ETag"] = tag
-            if (start != null && sentHeaders["If-Range"] == tag) {
+            if (tag != null) answerHeaders["ETag"] = tag
+            if (start != null) {
                 code = 206
                 body = apk.copyOfRange(start, apk.size)
                 answerHeaders["Content-Range"] = "bytes $start-${apk.size - 1}/${apk.size}"
@@ -88,10 +88,34 @@ class UpdateTransferTest {
         }
 
     @Test
+    fun `the rest of another file of the same size is not taken, and the next one starts over`() =
+        runTest {
+            for (tag in listOf("\"another file\"", null)) {
+                files.part(update).writeBytes(ByteArray(150_000))
+                files.tag(update).writeText("\"one\"")
+                github.answer = { sendFile(tag) }
+
+                assertTrue(fails())
+
+                assertEquals("bytes=150000-", github.requests.last().sentHeaders["Range"])
+                assertEquals(150_000, files.part(update).length())
+                github.answer = { sendFile("\"another file\"") }
+                transfer.resume(update) {}
+                assertFalse("Range" in github.requests.last().sentHeaders)
+                assertArrayEquals(apk, files.part(update).readBytes())
+                assertEquals("\"another file\"", files.tag(update).readText())
+            }
+        }
+
+    @Test
     fun `starts over when GitHub sends the whole file again`() =
         runTest {
             files.part(update).writeBytes(ByteArray(150_000))
             files.tag(update).writeText("\"another file\"")
+            github.answer = {
+                body = apk
+                answerHeaders["ETag"] = "\"one\""
+            }
 
             transfer.resume(update) {}
 
@@ -119,10 +143,12 @@ class UpdateTransferTest {
                     { code = 416 },
                     {
                         code = 206
+                        answerHeaders["ETag"] = "\"one\""
                         answerHeaders["Content-Range"] = "bytes 0-199999/200000"
                     },
                     {
                         code = 206
+                        answerHeaders["ETag"] = "\"one\""
                         answerHeaders["Content-Range"] = "bytes 150000-299999/300000"
                     },
                 )
