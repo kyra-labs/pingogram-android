@@ -224,12 +224,19 @@ enum class ContactAction {
  * The user's profile photos for the carousel, newest first, as far as loaded.
  *
  * @property totalCount how many the user has; the carousel shows only with more than one, as the first is the avatar.
+ * @property unlisted the photo the profile shows where the user's list leaves it out (`UserFullInfo.unlistedPhoto`):
+ *   one the current user set for this contact, or a public one. Never in the carousel.
  */
 @Immutable
 data class ProfilePhotos(
     val items: ImmutableList<ProfilePhotoItem> = persistentListOf(),
     val totalCount: Int = 0,
-)
+    val unlisted: ProfilePhotoItem? = null,
+) {
+    /** Photo [photoId] in all its sizes, as far as they are known: from the list, or else the [unlisted] one. */
+    fun sizesOf(photoId: Long?): Photo? =
+        (items.find { it.id == photoId } ?: unlisted?.takeIf { it.id == photoId })?.photo
+}
 
 /** One photo of the carousel: its sizes, from which the carousel loads the smallest that fills an item. */
 @Immutable
