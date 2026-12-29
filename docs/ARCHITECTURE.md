@@ -2410,8 +2410,9 @@ its folder or its password.
 ## Updates from GitHub
 
 `REQUIREMENTS.md` FR-X34, `docs/adr/0056-in-app-updater.md`. Only a build with `BuildConfig.SELF_UPDATE` creates any of
-these classes, by hand in `:app`'s `AppUpdateModule`; every other one gets `NoAppUpdates`, so R8 leaves the rest out.
-That is why none of them has an `@Inject` constructor, and why the worker is no `@HiltWorker`.
+these classes, by hand in `:app`'s `AppUpdateModule` with `core:data`'s `AppUpdater`; every other one gets
+`NoAppUpdates`, so R8 leaves the rest out. That is why none of them has an `@Inject` constructor, and why the worker is no
+`@HiltWorker`.
 
 - **The check** (`core:data` `update/`): `UpdateFeed` reads the newest release's `update.json` through `UpdateHttp`, which
   follows redirects to GitHub's hosts only; `UpdateManifest` refuses the whole file when anything in it is not as
@@ -2424,6 +2425,9 @@ That is why none of them has an `@Inject` constructor, and why the worker is no 
 - **The installation**: `SessionUpdateInstaller` (`AppUpdateInstaller`) hands the file to a `PackageInstaller` session and
   turns Android's answers into what the page shows. After a failure, `core:ui`'s `viewUpdateFile` opens the same file in
   Android's own installer. It waits while `feature:calls`' `Calls.isInCall`.
+- **The notifications** (`core:notifications`): the download's, in "Transfers", open the Update page
+  (`AppUpdateIntents`). `AppUpdatedNotification` says that Pingogram is updated, in a channel "App updates" that is made
+  only then.
 - **The page**: `UpdateViewModel` (`feature:settings`) puts the three together. Other features open it through
   `LocalUpdateLauncher` (`core:ui`), which is null where Pingogram doesn't update itself.
 - **The daily check and the card** (`feature:chats` `update/`): `UpdatePromptHost` calls `checkIfDue()` whenever the chat

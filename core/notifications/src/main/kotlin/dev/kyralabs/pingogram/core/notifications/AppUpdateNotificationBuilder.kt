@@ -15,7 +15,7 @@ import androidx.core.content.ContextCompat
 /**
  * The notifications of an update's download ([AppUpdateWorker]), in the "Transfers" channel like the files the user
  * downloads: while it runs, how much is there, with "Cancel" ([running]); once it ended, that the update can be
- * installed or could not be downloaded ([finished]). Silent, low importance; tapping opens the app.
+ * installed or could not be downloaded ([finished]). Silent, low importance; tapping opens the Update page.
  */
 internal class AppUpdateNotificationBuilder(
     private val context: Context,
@@ -78,7 +78,7 @@ internal class AppUpdateNotificationBuilder(
             .Builder(context, PingogramChannel.Transfers.id)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(ContextCompat.getColor(context, R.color.notification_accent))
-            .setContentIntent(NotificationIntents.openAppPendingIntent(context))
+            .setContentIntent(AppUpdateIntents.openUpdatePendingIntent(context))
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
@@ -95,7 +95,7 @@ internal class AppUpdateNotificationBuilder(
             Formatter.formatShortFileSize(context, size),
         )
 
-    private fun canPost(): Boolean =
+    fun canPost(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED

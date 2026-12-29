@@ -38,7 +38,8 @@ internal class SessionUpdateInstaller(
     private val scope: CoroutineScope,
     override val isInCall: Flow<Boolean>,
     private val openFile: (File) -> Boolean,
-) : AppUpdateInstaller {
+) : AppUpdateInstaller,
+    UpdateInstallAnswers {
     private val sessions: PackageInstaller get() = context.packageManager.packageInstaller
     private val mutableState = MutableStateFlow(AppUpdateInstall.Idle)
 
@@ -71,8 +72,7 @@ internal class SessionUpdateInstaller(
 
     override fun openInstaller(update: AppUpdate): Boolean = openFile(files.checked(update))
 
-    /** Android's answer, on [statusIntent]'s broadcast. */
-    fun onStatus(answer: Intent) {
+    override fun onStatus(answer: Intent) {
         if (answer.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, NO_SESSION) != current) return
         when (val status = answer.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
