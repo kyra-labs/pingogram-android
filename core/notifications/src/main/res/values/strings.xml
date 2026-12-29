@@ -126,6 +126,11 @@
     <string name="chat_export_notification_done">%1$s exported</string>
     <string name="chat_export_notification_failed">Couldn\'t export %1$s</string>
 
+    <!-- The notifications of an update's download: while it runs, then once it ended. %1$s is the version. -->
+    <string name="app_update_notification_downloading">Downloading Pingogram %1$s</string>
+    <string name="app_update_notification_ready">Pingogram %1$s is ready to install</string>
+    <string name="app_update_notification_failed">Couldn\'t download Pingogram %1$s</string>
+
     <!-- The words of an exported chat's HTML page (messages.html), in the app's language. -->
     <!-- %1$s is the date and time. -->
     <string name="chat_export_file_exported_on">Exported from Pingogram on %1$s</string>
