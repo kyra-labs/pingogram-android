@@ -49,6 +49,7 @@
 | `pingogram-X.Y.Z-x86_64.apk` | emulators / Chromebooks |
 | `pingogram-X.Y.Z-<abi>-gms.apk` | the same four for the `gms` flavor (push notifications through Firebase) |
 | `SHA256SUMS.txt` | checksums for all of the above |
+| `update.json` | the update file, which the in-app updater reads ("In-app updates") |
 | `pingogram-X.Y.Z-fossRelease.aab`, `-gmsRelease.aab` | Play bundles (workflow artifact only, not attached to the release); the `gms` one also alone as `pingogram-X.Y.Z-play`, the one to upload to Play (`docs/PLAY_STORE.md` §7) |
 | `mapping.txt` | R8 mapping (workflow artifact, 90 days) |
 
@@ -65,6 +66,41 @@ Without the secret the release fails before anything is published. `foss` stays 
 names); `gms` APKs carry a `-gms` suffix. Both share the application id and the signing key, so one replaces the other
 on a phone with its data kept. Distributing `gms` is allowed by `LICENSE-EXCEPTION.md`
 (`docs/adr/0010-gpl-additional-permission-for-play-services.md`).
+
+## In-app updates
+
+Pingogram installed from GitHub updates itself from there (`docs/adr/0056-in-app-updater.md`). What the releases and the
+build give its updater:
+
+- **The update file.** `release.yml` attaches `update.json` to every release, pre-releases too.
+  `tools/ci/update_file.py` writes it from the finished APKs:
+  - `format` (1), `versionName`, and the universal APK's `versionCode` and `minSdk`;
+  - `date` and `notes` from the version's CHANGELOG section, as plain text of the kinds `added`, `changed` and `fixed`
+    (what was removed is under `changed`, security fixes under `fixed`);
+  - `files`: `flavor`, `abi`, `name`, `size` and `sha256` of each of the 8 APKs.
+
+  A missing or unexpected APK, or a version code that is not the version's, fails the release before anything is
+  published. A version without a CHANGELOG section has no notes. The file stays under 256 KB.
+- **Withdrawing a release.** The updater reads the file of GitHub's latest release, which is never a pre-release. So
+  marking a release as a pre-release (its page → Edit → Set as a pre-release) withdraws it from the updater; phones that
+  already have it keep it.
+- **The flag.** `BuildConfig.SELF_UPDATE` is true only in the APKs of `release`. It is false in every bundle (Google
+  Play forbids it, `docs/PLAY_STORE.md` §3), in unsigned releases (`-Ppingogram.unsignedRelease=true`, which stores
+  sign) and in debug and benchmark builds. The build decides it from the task it is asked for (`build-logic`,
+  `SelfUpdate`): `bundle<Variant>` by its full name leaves the updater out, and a bundle asked for in any other way,
+  such as an abbreviated name, fails before anything runs.
+- **The manifest.** Everything the updater declares is in `app/src/selfUpdate/AndroidManifest.xml`, merged only where the
+  flag is true. `check<Variant>BundleHasNoUpdater` runs before every bundle is packaged and fails when the merged
+  manifest requests `UPDATE_PACKAGES_WITHOUT_USER_ACTION`.
+- **Trying it on a phone.** `-Ppingogram.updateFeed=<address>` turns the updater on in `benchmarkRelease`, and only
+  there: every other build type and every bundle fails with it. The address is `BuildConfig.UPDATE_FEED`, empty in all
+  other builds, and is `https://` or `http://localhost`: only this build allows cleartext, and to localhost alone
+  (`app/src/updateFeed`). It is signed with the debug key, so it only installs updates signed with that key too.
+
+  ```bash
+  adb reverse tcp:8000 tcp:8000
+  ./gradlew :app:installFossBenchmarkRelease -Ppingogram.updateFeed=http://localhost:8000/update.json
+  ```
 
 ## Channel uploads
 
@@ -156,11 +192,11 @@ third-party action sees them. Telethon and cryptg are pinned with their hashes i
 4. Merge, then tag the merge commit: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
 5. `release.yml` builds, signs, checksums, checks the APK sizes against `docs/PERFORMANCE.md` §1 (arm64-v8a ≤ 53 MB,
    universal ≤ 128 MB; over budget fails the release before anything is published), extracts the changelog section
-   (followed by a link to `docs/API_TERMS.md`) and publishes the GitHub Release. Pre-release if version < 1.0.0 or has
-   a suffix.
+   (followed by a link to `docs/API_TERMS.md`), writes the update file and publishes the GitHub Release. Pre-release if
+   version < 1.0.0 or has a suffix.
 6. Install the universal APK on at least two devices (one Android 8–10, one 14+), run the
-   smoke list in `docs/TESTING.md`, and if anything is wrong delete the release (keep the tag
-   history clean by releasing a patch instead of re-tagging).
+   smoke list in `docs/TESTING.md`, and if anything is wrong mark the release as a pre-release, which withdraws it from
+   the in-app updater, or delete it (keep the tag history clean by releasing a patch instead of re-tagging).
 7. Announce (README "Download" badge updates automatically via shields.io "latest release").
 8. Before each store upload (Google Play, Galaxy Store, AppGallery): on a phone signed out of Pingogram, press and hold
    the picture at the top of the Welcome screen for a second, tap Open, and check that the demo starts with its sample chats and the
@@ -198,8 +234,8 @@ Store listings read the fastlane metadata in `fastlane/metadata/android/en-US/` 
   they use.
 - **F-Droid's main repository** builds from source with its own key. `docs/fdroid/dev.kyralabs.pingogram.yml` drafts
   its recipe for review, in fdroiddata's format; it is not submitted. The build side is ready:
-  - `-Ppingogram.unsignedRelease=true` packages release APKs without a signing config (`*-release-unsigned.apk`);
-    every other build still fails without one;
+  - `-Ppingogram.unsignedRelease=true` packages release APKs without a signing config (`*-release-unsigned.apk`) and
+    without the in-app updater ("In-app updates"); every other build still fails without one;
   - `-Ppingogram.tdlib.aar=…` takes a TDLib built from source instead of the release asset (`docs/TDLIB.md`).
 
   Still open, in the recipe as TODOs:
@@ -240,8 +276,9 @@ store (F-Droid's "reproducible builds") verify that a signed release came from t
   universal APKs gave the same 1,276 and 1,288 entries, byte for byte, in the same order. Paths do not reach the APK.
 - **Not checked yet**:
   - a build on another machine or JDK build;
-  - an unsigned `release` (`-Ppingogram.unsignedRelease=true`) compared with a signed GitHub release
-    (`apksigcopier compare`). That one needs the release's Telegram API values.
+  - a `release` signed with another key compared with a signed GitHub release (`apksigcopier compare`). That one needs
+    the release's Telegram API values. An unsigned one (`-Ppingogram.unsignedRelease=true`) can't match, as it has no
+    in-app updater.
 
 ## Google Play
 

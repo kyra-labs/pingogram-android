@@ -104,7 +104,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The picture at the top of a profile, group or channel page is sharp. Before, it was a small one scaled up.
 - A picture sent as a file stays sharp when you zoom in, and a long screenshot can be zoomed until its text is easy
   to read: a double tap fills the width. Before, it was blurred at any zoom.
-- A photo whose file is damaged says so in full screen, instead of staying blurred or black.
+- A photo whose file is damaged says so in full screen, instead of staying blurred or black. One sent as a file can be
+  opened in another app from there.
 - A very long screenshot sent as a file opens in Pingogram's own viewer. Before, a tap on it asked for another app
   when Telegram had made no preview for it.
 - Files you share to Pingogram from another app are no longer lost while they are still being sent, on Android 10 and

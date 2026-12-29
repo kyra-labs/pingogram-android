@@ -65,7 +65,7 @@ internal fun MessageContent.toViewerMedia(): ViewerMedia? =
         is MessageContent.Document -> {
             document.takeIf { it.isViewableImage }?.let { image ->
                 val full = documentImageSize(image)
-                ViewerMedia.Image(Photo(persistentListOf(full), image.minithumbnail), full)
+                ViewerMedia.Image(Photo(persistentListOf(full), image.minithumbnail), full, fileType = image.mimeType)
             }
         }
 
@@ -130,7 +130,8 @@ private const val DOCUMENT_IMAGE_SIDE = 8192
 private const val DOCUMENT_SIZE_TYPE = "d"
 
 /** Whether this is a picture sent as a file, whose [ViewerMedia.Image.full] size is only its thumbnail's shape. */
-internal val ViewerMedia.Image.isFilePicture: Boolean get() = full.type == DOCUMENT_SIZE_TYPE
+internal val ViewerMedia.isFilePicture: Boolean
+    get() = this is ViewerMedia.Image && full.type == DOCUMENT_SIZE_TYPE
 
 /**
  * The files the viewer follows for this media: its full file, and a photo's other sizes, the largest of which on the
