@@ -7,7 +7,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,6 +26,8 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
  * between them. Where they don't fit, in a long language or at a large font size, they stack instead of squeezing each
  * other: the primary above, the secondary below, each as wide as the pair. Screen readers and the Tab key go through
  * them in the order they are seen.
+ *
+ * Their labels are [ButtonPairLabel]s, so one too long for one line even when stacked is centred in its button.
  */
 @Composable
 fun ButtonPair(
@@ -116,10 +117,17 @@ private fun SamplePair(
     sideBySide: ButtonPairPlacement = ButtonPairPlacement.Ends,
 ) {
     ButtonPair(
-        secondary = { TextButton(onClick = {}, shapes = ButtonDefaults.shapes()) { Text(secondary) } },
+        secondary = {
+            TextButton(onClick = {}, shapes = ButtonDefaults.shapes()) {
+                ButtonPairLabel(secondary)
+            }
+        },
         primary = {
             Button(onClick = {}, shapes = ButtonDefaults.shapes()) {
-                Text(primary, style = MaterialTheme.typography.labelLargeEmphasized)
+                ButtonPairLabel(
+                    text = primary,
+                    style = MaterialTheme.typography.labelLargeEmphasized,
+                )
             }
         },
         sideBySide = sideBySide,

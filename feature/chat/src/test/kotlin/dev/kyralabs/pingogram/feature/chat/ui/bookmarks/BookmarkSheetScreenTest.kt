@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import dev.kyralabs.pingogram.core.testing.assertAccessible
+import dev.kyralabs.pingogram.core.testing.assertStacked
 import dev.kyralabs.pingogram.core.testing.withTexts
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
@@ -18,7 +19,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.BookmarkEvent
 import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -109,13 +109,7 @@ class BookmarkSheetScreenTest {
             texts = mapOf(R.string.bookmark_remove to LONG_REMOVE, R.string.bookmark_save to LONG_SAVE),
         )
 
-        val save = composeRule.onNodeWithText(LONG_SAVE).fetchSemanticsNode().boundsInRoot
-        val remove = composeRule.onNodeWithText(LONG_REMOVE).fetchSemanticsNode().boundsInRoot
-        val note = composeRule.onNodeWithText("Ask about breakfast").fetchSemanticsNode().boundsInRoot
-        assertTrue("Save $save is above Remove $remove", save.bottom < remove.top)
-        listOf(save, remove).forEach {
-            assertEquals("as wide as the sheet's content", note.left to note.right, it.left to it.right)
-        }
+        composeRule.assertStacked(primary = LONG_SAVE, secondary = LONG_REMOVE)
     }
 
     @Test
@@ -126,7 +120,7 @@ class BookmarkSheetScreenTest {
     }
 
     private companion object {
-        const val LONG_REMOVE = "Remove it from my bookmarks"
-        const val LONG_SAVE = "Save it to my bookmarks"
+        const val LONG_REMOVE = "Remove it from my bookmarks, with the note and all the tags it has"
+        const val LONG_SAVE = "Save it to my bookmarks, with the note and the tags chosen above"
     }
 }

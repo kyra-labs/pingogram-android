@@ -100,6 +100,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   against the edge, and with large text "Not now" stands below "Review" where both don't fit.
 - When you bookmark a message or set a reminder, the two buttons at the bottom are no longer squeezed with large text or
   in languages with long words: they stand one above the other where they don't fit side by side.
+- With large text or in languages with long words, two buttons side by side no longer squeeze each other in more places:
+  below a story that is being posted, on the cards above the chat list that offer to restore a backup or ask for
+  notifications, and above the requests to join a group or channel.
 
 ## [2.9.1] - 2026-12-26
 
