@@ -478,8 +478,9 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   wherever they show before the user has shown that message: the pinned messages bar (its preview and its picture),
   the strip above the message field while replying or editing, the bookmark, reminder and "Reply in another chat"
   sheets, the bookmarks page's cards (the message's words and the bookmark's note) and Saved Messages by tag. Nothing
-  shows them there; labels, names and buttons stay, and their taps work. Screen readers do not hear hidden words. The
-  widgets show chat names without message text. It stays on until turned off. The setting goes into backups.
+  shows them there; labels, names and buttons stay, and their taps work. Screen readers do not hear hidden words, and
+  until a message is shown, their actions open no more of it than a tap does. The widgets show chat names without
+  message text. It stays on until turned off. The setting goes into backups.
 - FR-X26 Should: **Listen to posts** (owner decisions 2026-11-25). Settings → Chats → "Listen to messages", on by
   default, adds "Listen" to the message menu and, in a channel with unread posts, "Listen to unread posts". Android's
   text-to-speech reads them aloud in the device's language, with a voice that needs no network connection (each

@@ -113,6 +113,12 @@ internal class PrivacyHiding(
     val onParts: Boolean = false,
     val show: () -> Unit,
 ) {
+    /**
+     * Whether a tap anywhere on the bubble only shows it now ([privacyReveal]), so that nothing in it acts for screen
+     * readers either until it is shown; not where its parts take that tap ([onParts]) and the rest answers at once.
+     */
+    val holdsTaps: Boolean get() = hidden && !onParts
+
     /** What screen readers hear of a hidden [bubble]: its sender, never its text; null where it is not hidden. */
     fun spoken(
         resources: Resources,
