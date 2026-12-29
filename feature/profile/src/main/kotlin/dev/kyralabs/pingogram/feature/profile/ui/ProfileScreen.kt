@@ -225,12 +225,7 @@ internal fun ProfilePage(
                 onBack = onBack,
                 onOpenPhoto = page.onOpenPhoto?.let { open -> { open(it, MediaFlightPlace.ProfileHeader) } },
                 pull = pull,
-                sharpPhoto =
-                    content?.let { shown ->
-                        shown.photos.items
-                            .find { it.id == shown.header.photo?.id }
-                            ?.photo
-                    },
+                sharpPhoto = content?.let { it.photos.sizesOf(it.header.photo?.id) },
             ) { collapsed ->
                 content?.let { ProfileTopBarActions(it.actions, collapsed, page.onEvent) }
             }
