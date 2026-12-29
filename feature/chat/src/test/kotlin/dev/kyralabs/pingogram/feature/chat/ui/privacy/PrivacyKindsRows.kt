@@ -17,8 +17,11 @@ import dev.kyralabs.pingogram.feature.chat.ui.MessageBubbleRow
 import dev.kyralabs.pingogram.feature.chat.ui.MessageJumpState
 import dev.kyralabs.pingogram.feature.chat.ui.MessageLiftState
 import dev.kyralabs.pingogram.feature.chat.ui.MessageShortcuts
+import dev.kyralabs.pingogram.feature.chat.ui.attach.MessageUpload
 import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
 import dev.kyralabs.pingogram.feature.chat.ui.rememberBubbleResources
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
 
 internal const val PRIVACY_ROW_TAG = "privacyRow"
 
@@ -30,6 +33,7 @@ internal fun PrivacyKindsRows(
     playback: Playback = Playback.Stopped,
     fileState: FileState? = null,
     lift: MessageLiftState = remember { MessageLiftState() },
+    uploads: ImmutableMap<Long, MessageUpload> = persistentMapOf(),
 ) {
     val jump = remember { MessageJumpState() }
     val resources = rememberBubbleResources(jump, MessageShortcuts(), lift = lift)
@@ -43,6 +47,7 @@ internal fun PrivacyKindsRows(
                     resources,
                     onEvent,
                     modifier = Modifier.testTag(PRIVACY_ROW_TAG),
+                    uploads = uploads,
                 )
             }
         }
