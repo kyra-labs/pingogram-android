@@ -25,6 +25,7 @@ import dev.kyralabs.pingogram.core.domain.model.Photo
 import dev.kyralabs.pingogram.core.ui.theme.isDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
+import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.ShownPicture
 import dev.kyralabs.pingogram.core.ui.transition.mediaOriginOverlay
 import dev.kyralabs.pingogram.core.ui.transition.mediaOriginPicture
@@ -80,15 +81,19 @@ internal fun BoxScope.WidePicture(
 
 /**
  * Light icons in the status bar while [pull] is past half its way and the page is in front, else the theme's. They are
- * back before a screen that opens over the page sets its own, and light again once a viewer over it has gone. Changed
- * only where they differ, as each change is a window relayout.
+ * back before a screen that opens over the page sets its own, and light again once a viewer over it has gone: not as
+ * its flight's scrim goes, which uncovers the page while the viewer is still there, but when its photo has landed, as
+ * the viewer then puts back the icons it found. Changed only where they differ, as each change is a window relayout.
  */
 @Composable
 private fun LightStatusIcons(pull: HeaderPicturePull) {
     val window = LocalActivity.current?.window ?: return
     val view = LocalView.current
     val isCovered = LocalAnimationsPaused.current
-    val isWide by remember(pull, isCovered) { derivedStateOf { pull.progress > HALF && !isCovered() } }
+    val flight = LocalMediaFlight.current
+    val isWide by remember(pull, isCovered, flight) {
+        derivedStateOf { pull.progress > HALF && !isCovered() && flight?.away == null }
+    }
     val isDark by rememberUpdatedState(isDarkTheme())
     if (!isWide) return
     LifecycleResumeEffect(window, isDark) {
