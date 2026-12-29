@@ -24,10 +24,11 @@ import kotlin.math.roundToInt
  * How the actions that join a message's open menu late come in (`docs/DESIGN_SYSTEM.md` §6 "Message actions"): one that
  * was not among those it opened with grows from nothing to its height on the motion scheme's default spatial spring,
  * fading in on its default effects spring, and what is below it moves along; so does the menu's width where the
- * action's label is its widest. Give each action a `key`, so that a press on one stays its own as others come.
+ * action's label is its widest. Give each action a `key`, so that a press on one stays its own as others come. "More"
+ * ([MoreState]) comes in like them, late where the first action to go under it is.
  */
 @Composable
-internal fun rememberLateActions(actions: List<MessageAction>): (MessageAction) -> Modifier {
+internal fun <T> rememberLateActions(actions: List<T>): (T) -> Modifier {
     val motionScheme = MaterialTheme.motionScheme
     val first = remember { actions.toSet() }
     val growIn =

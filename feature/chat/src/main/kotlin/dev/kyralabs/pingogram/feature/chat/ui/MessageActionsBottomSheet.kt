@@ -66,7 +66,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   quick reactions and the actions, the sheet's content crossfading on the motion scheme's default effects springs
  *   while the sheet grows or shrinks to it on its default spatial spring. Its back button returns to the actions.
  * - **More** ([MoreState]): the last action, where the user switched off others ([rememberMenuActions]), which unfold
- *   below it. The sheet grows up with them.
+ *   below it. The sheet grows up with them; where it has no more room, it scrolls along ([FollowMore]).
  * - Choosing a reaction or an action hides the sheet on its spring, then sends its event; a chosen reaction's button
  *   morphs from round to square (unchosen: back) with a toggle haptic meanwhile, on the motion scheme's spring.
  * - It scrolls where the window is too short for it.
@@ -146,14 +146,18 @@ private fun ActionsContent(
     choose: (ChatEvent) -> Unit,
     onExpand: () -> Unit,
 ) {
-    val menu = rememberMenuActions(sheet.actions)
+    val menu = rememberMenuActions(sheet.actions, more)
     val late = rememberLateActions(menu.shown)
     val hasMore = menu.underMore.isNotEmpty()
+    val lateMore = rememberLateActions(listOfNotNull(more.takeIf { hasMore }))
+    val scroll = rememberScrollState()
+    FollowMore(more, scroll)
     // Scrolls where the window is too short for it: landscape, large font scales.
     Column(
         modifier =
             Modifier
-                .verticalScroll(rememberScrollState())
+                .tracksTouch(more)
+                .verticalScroll(scroll)
                 .testTag(MESSAGE_ACTIONS_TAG)
                 .padding(bottom = MaterialTheme.spacing.large),
     ) {
@@ -161,7 +165,7 @@ private fun ActionsContent(
         sheet.sentAt?.let { SentAt(it) }
         ActionItems(menu.shown, late) { choose(it.eventFor(sheet)) }
         if (hasMore) {
-            MoreItem(more, Modifier)
+            MoreItem(more, Modifier.marksMore(more).then(lateMore(more)))
             UnderMore(more) {
                 ActionItems(menu.underMore, rememberLateActions(menu.underMore)) { choose(it.eventFor(sheet)) }
             }
