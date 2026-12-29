@@ -193,7 +193,7 @@ class TdlibAttachmentRepository internal constructor(
         }
 
     override suspend fun newCameraVideoFile(): Outcome<String> =
-        withContext(io) {
+        withNewFile(io, { files.cameraFile(it)?.delete() }) {
             try {
                 Outcome.Success(files.newCameraFile(video = true).path)
             } catch (_: IOException) {
@@ -202,13 +202,19 @@ class TdlibAttachmentRepository internal constructor(
         }
 
     override suspend fun prepareCameraVideo(path: String): Outcome<Attachment> =
-        withContext(io) {
-            val file = files.cameraFile(path) ?: return@withContext Outcome.Failure(DomainError.FileUnavailable)
-            try {
-                preparer.prepareCameraVideo(file)
-            } finally {
-                file.delete()
+        try {
+            withNewFile(io, ::delete) {
+                val file = files.cameraFile(path) ?: return@withNewFile Outcome.Failure(DomainError.FileUnavailable)
+                try {
+                    preparer.prepareCameraVideo(file)
+                } finally {
+                    file.delete()
+                }
             }
+        } catch (cancelled: CancellationException) {
+            // Cancelled before it started, nothing above has deleted the camera's file.
+            discardCameraFile(path)
+            throw cancelled
         }
 
     override fun discardCameraFile(path: String) {
