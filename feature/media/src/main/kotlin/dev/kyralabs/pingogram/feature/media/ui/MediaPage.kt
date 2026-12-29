@@ -37,7 +37,6 @@ import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -150,9 +149,8 @@ internal fun MediaPage(
         ) {
             // Where the file gives regions, a low-RAM phone decodes no larger copy of the whole picture as well.
             MediaLayers(shown, surface, videoSurface) { photo ->
-                PhotoLayers(photo, files, regions.sharpensWhole(zoomed), failure)
+                PhotoLayers(photo, files, PageZoom(zoomState, zoomed, bounds, regions), failure)
             }
-            RegionLayer(regions, bounds)
             if (item.isLivePhoto) LiveBadge(Modifier.align(Alignment.TopStart).padding(MaterialTheme.spacing.medium))
         }
         val short = maxHeight < MaterialTheme.sizes.messageMenuMinWindowHeight
@@ -310,7 +308,7 @@ private fun BoxScope.MediaLayers(
 private fun BoxScope.PhotoLayers(
     media: ViewerMedia.Image,
     files: ImmutableMap<Int, FileState>,
-    zoomed: Boolean,
+    zoom: PageZoom,
     failure: PictureFailure,
 ) {
     // The bubble's copy of the full size, in memory: it shows at full opacity from the first frame, and the full size
@@ -348,22 +346,7 @@ private fun BoxScope.PhotoLayers(
     val fullBegun by remember(full) { derivedStateOf { full.value > 0f } }
     if (awaitsPictureSize(media, files) && !fullCached && !fullBegun) return
     // Without a shape (no thumbnail, and the file not read yet or unreadable) there is no size to decode at.
-    if (!media.hasShape) return
-    val window = LocalWindowInfo.current.containerSize
-    if (LocalLowRamDevice.current) {
-        LowRamFullSize(media, window, full, zoomed, failure)
-    } else {
-        val decode = remember(media.full, window) { viewerDecodeSize(media.full.width, media.full.height, window) }
-        ViewerImage(
-            media.full.file.id,
-            decode.width,
-            decode.height,
-            Modifier.matchParentSize(),
-            alpha = full,
-            onShown = failure::onShown,
-            onError = failure::onError,
-        )
-    }
+    if (media.hasShape) FullPicture(media, zoom, full, failure)
 }
 
 /**
