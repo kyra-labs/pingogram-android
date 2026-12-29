@@ -47,6 +47,7 @@ internal fun MenuLayout(
         val message = messageMeasurable.measure(Constraints(anchorWidth, anchorWidth, 0, messageMax))
         layout(width, height) {
             val isTall = window.messageHeight > messageMax
+            window.noteFit(!isTall)
             val origin = coordinates?.run { if (isTall) unscaledOrigin() else positionInWindow() } ?: Offset.Zero
             val left = (anchor.bounds.left - origin.x).roundToInt()
             val top = (anchor.bounds.top - origin.y).roundToInt()
@@ -115,7 +116,7 @@ private fun LiftAnchor.tallMessage(
     val moved = window.rowMoved
     val shown = Span(maxOf(whole.top + moved, shownTop), minOf(whole.bottom + moved, shownBottom))
     val pressed = (pressedAt ?: row?.middle)?.let { (it - origin.y).roundToInt() }
-    return TallMessage(whole, shown, room).keeping(pressed, line, kept)
+    return TallMessage(whole, shown, room).keeping(pressed, line, kept, window.fitted == true)
 }
 
 /** Where the menu is in the window, whatever the back gesture scales it to, which it does around its centre. */

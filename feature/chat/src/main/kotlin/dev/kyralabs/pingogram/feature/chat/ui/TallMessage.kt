@@ -20,15 +20,18 @@ internal data class TallMessage(
 ) {
     /**
      * The message moved by as little as leaves the line pressed at [pressed] (the middle of what is [shown] for a key)
-     * in its room, a [line]'s height from the edges, and [kept] pixels of the message.
+     * in its room, a [line]'s height from the edges, and [kept] pixels of the message. One that [fitted] above the menu
+     * as it opened, which grew since, goes on from there: from the room's top, up only as far as that line needs.
      */
     fun keeping(
         pressed: Int?,
         line: Int,
         kept: Int,
+        fitted: Boolean = false,
     ): TallMessage {
         val at = pressed ?: ((shown.top + shown.bottom) / 2)
         val lowest = min(room.bottom - line - at, room.bottom - kept - whole.top)
+        if (fitted) return copy(shift = min(room.top - whole.top, max(lowest, room.bottom - whole.bottom)))
         val highest = max(room.top + line - at, room.top + kept - whole.bottom)
         return copy(shift = min(0, lowest).coerceAtLeast(highest))
     }

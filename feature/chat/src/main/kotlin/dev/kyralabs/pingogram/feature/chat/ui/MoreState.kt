@@ -27,6 +27,9 @@ internal class MoreState {
     /** Where "More" begins in what the menu scrolls ([marksMore]), in pixels. */
     var top by mutableIntStateOf(0)
 
+    /** How wide "More" is, in pixels; not observed. */
+    var width = 0
+
     fun toggle() {
         isOpen = !isOpen
     }
@@ -40,6 +43,9 @@ internal fun Modifier.tracksTouch(more: MoreState): Modifier =
         }
     }
 
-/** Marks where "More" begins among what the menu scrolls, for [FollowMore]. */
+/** Marks where "More" is among what the menu scrolls, for [FollowMore], and how wide, for [UnderMore]. */
 internal fun Modifier.marksMore(more: MoreState): Modifier =
-    onPlaced { more.top = it.positionInParent().y.roundToInt() }
+    onPlaced {
+        more.top = it.positionInParent().y.roundToInt()
+        more.width = it.size.width
+    }

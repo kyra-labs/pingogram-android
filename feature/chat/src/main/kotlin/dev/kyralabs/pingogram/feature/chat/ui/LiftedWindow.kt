@@ -75,6 +75,10 @@ internal class LiftedWindow(
     /** Whether the message is taller than its room, for the composition, which [tall] would run in every frame. */
     val isTall: Boolean by derivedStateOf { tall != null }
 
+    /** Whether the message fit its room as the menu opened; null before it is placed. Not observed. */
+    var fitted: Boolean? = null
+        private set
+
     /** Whether the menu's opening moves the message or its edges ([MenuLayout]); set as it is placed, not observed. */
     var moved = false
 
@@ -103,6 +107,11 @@ internal class LiftedWindow(
     }
 
     override fun dispatchRawDelta(delta: Float): Float = scrolling.dispatchRawDelta(delta)
+
+    /** Remembers whether the message [fits] its room when it is first placed ([fitted]). */
+    fun noteFit(fits: Boolean) {
+        if (fitted == null) fitted = fits
+    }
 
     /** The message's top in its room. */
     fun top(): Int = tall?.run { topNow() - room.top } ?: 0
