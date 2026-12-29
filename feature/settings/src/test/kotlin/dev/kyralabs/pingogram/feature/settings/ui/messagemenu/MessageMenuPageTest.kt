@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -280,6 +281,54 @@ class MessageMenuPageTest {
         pick()
 
         assertTrue(frames().all { it == open })
+    }
+
+    private fun switchOff(vararg items: MessageMenuItem) {
+        state = state.copy(switchedOff = items.toList().toImmutableSet())
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun `the phones lose their reactions with the switch, and get them back`() {
+        setPage()
+        val open = pixels()
+        composeRule.mainClock.autoAdvance = false
+
+        switchOff(MessageMenuItem.Reactions)
+        assertTrue("it changes at once", frames().toSet().size > FRAMES / 10)
+        assertNotEquals(open, pixels())
+
+        switchOff()
+        composeRule.mainClock.advanceTimeBy(REST)
+        composeRule.waitForIdle()
+        assertEquals(open, pixels())
+    }
+
+    @Test
+    fun `the phones show More the same way however many actions are off`() {
+        setPage()
+        val open = pixels()
+
+        switchOff(MessageMenuItem.Copy)
+        val more = pixels()
+        assertNotEquals(open, more)
+
+        switchOff(MessageMenuItem.Copy, MessageMenuItem.Edit, MessageMenuItem.Report)
+        assertEquals(more, pixels())
+    }
+
+    @Test
+    fun `with animations off the phones change at once`() {
+        setAnimatorDurationScale(0f)
+        setPage()
+        val open = pixels()
+        composeRule.mainClock.autoAdvance = false
+
+        switchOff(MessageMenuItem.Reactions, MessageMenuItem.Copy)
+
+        val frames = frames().drop(1)
+        assertEquals(1, frames.toSet().size)
+        assertNotEquals(open, frames.first())
     }
 
     @Test
