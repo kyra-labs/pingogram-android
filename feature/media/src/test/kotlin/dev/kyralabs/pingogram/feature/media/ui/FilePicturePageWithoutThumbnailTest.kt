@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import coil3.annotation.ExperimentalCoilApi
@@ -153,6 +154,7 @@ class FilePicturePageWithoutThumbnailTest {
         show()
 
         assertNothingUntilDownloadedThenTheRealShape()
+        composeRule.onNodeWithText("This photo can't be shown").assertDoesNotExist()
     }
 
     @Test
@@ -163,12 +165,13 @@ class FilePicturePageWithoutThumbnailTest {
     }
 
     @Test
-    fun `a broken file leaves the page without a shape and asks for no picture`() {
+    fun `a broken file leaves the page without a shape, asks for no picture, and says so`() {
         show()
         download(noise())
         finishReading()
 
         assertNoShape()
+        composeRule.onNodeWithText("This photo can't be shown").assertExists()
         composeRule.runOnIdle { zoom.transform(Offset.Zero, 3f, Offset.Zero) }
         finishReading()
         assertNoShape()

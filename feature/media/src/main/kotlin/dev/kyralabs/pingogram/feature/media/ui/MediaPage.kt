@@ -116,9 +116,11 @@ internal fun MediaPage(
     onCancelStream: (() -> Unit)? = null,
     onDragOut: (() -> Boolean)? = null,
     leaving: State<Boolean>? = null,
+    barHeight: () -> Int = { 0 },
 ) {
+    val failure = rememberPictureFailure(item, files)
     // A picture sent as a file without a thumbnail has its shape only once its file was read.
-    val shown = rememberShapedItem(item, files)
+    val shown = rememberShapedItem(item, files, failure)
     val media = shown.media
     val surface = rememberPageSurface(playback, leaving)
     val zoomState = zoom?.takeIf { media is ViewerMedia.Image && !item.isHidden }
@@ -127,6 +129,7 @@ internal fun MediaPage(
         modifier
             .fillMaxSize()
             .then(if (playing) Modifier.keepScreenOn() else Modifier)
+            .saysUnreadable(failure)
             .pageGestures(zoomState, onTap, onSideTap, onHold, onDragOut),
     ) {
         val container = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
@@ -146,7 +149,9 @@ internal fun MediaPage(
                 .zoomedBy(zoomState, LocalMediaFlight.current, item.messageId),
         ) {
             // Where the file gives regions, a low-RAM phone decodes no larger copy of the whole picture as well.
-            MediaLayers(shown, files, surface, videoSurface, regions.sharpensWhole(zoomed))
+            MediaLayers(shown, surface, videoSurface) { photo ->
+                PhotoLayers(photo, files, regions.sharpensWhole(zoomed), failure)
+            }
             RegionLayer(regions, bounds)
             if (item.isLivePhoto) LiveBadge(Modifier.align(Alignment.TopStart).padding(MaterialTheme.spacing.medium))
         }
@@ -168,6 +173,7 @@ internal fun MediaPage(
 
                 playback?.showsFrame != true -> {
                     DownloadProgress(media.fileId, files[media.fileId], Modifier.align(Alignment.Center))
+                    UnreadablePicture(failure, barHeight)
                 }
             }
         }
@@ -265,14 +271,13 @@ private fun Modifier.zoomedBy(
         }
     }
 
-/** What [item] shows in its fitted box: the hidden spoiler's minithumbnail, or its media's layers. */
+/** What [item] shows in its fitted box: the hidden spoiler's minithumbnail, or its media's layers ([photo]'s). */
 @Composable
 private fun BoxScope.MediaLayers(
     item: MediaItem,
-    files: ImmutableMap<Int, FileState>,
     surface: PageSurface?,
     videoSurface: @Composable (Modifier) -> Unit,
-    zoomed: Boolean,
+    photo: @Composable BoxScope.(ViewerMedia.Image) -> Unit,
 ) {
     val media = item.media
     if (item.isHidden) {
@@ -282,7 +287,7 @@ private fun BoxScope.MediaLayers(
             is ViewerMedia.Image -> {
                 // A live photo's motion plays over the still once its first frame shows (a GIF's playback).
                 if (surface != null) key(surface.key) { videoSurface(Modifier.matchParentSize()) }
-                if (surface?.covered != false) PhotoLayers(media, files, zoomed)
+                if (surface?.covered != false) photo(media)
             }
 
             is ViewerMedia.Clip -> {
@@ -296,12 +301,16 @@ private fun BoxScope.MediaLayers(
     }
 }
 
-/** The blurred minithumbnail, the largest smaller size already on the device, and the full size over them. */
+/**
+ * The blurred minithumbnail, the largest smaller size already on the device, and the full size over them; [failure] is
+ * told whether that one could be decoded.
+ */
 @Composable
 private fun BoxScope.PhotoLayers(
     media: ViewerMedia.Image,
     files: ImmutableMap<Int, FileState>,
     zoomed: Boolean,
+    failure: PictureFailure,
 ) {
     // The bubble's copy of the full size, in memory: it shows at full opacity from the first frame, and the full size
     // decoded for the page takes its place without a fade, rather than both hidden behind the minithumbnail meanwhile.
@@ -339,10 +348,18 @@ private fun BoxScope.PhotoLayers(
     if (!media.hasShape) return
     val window = LocalWindowInfo.current.containerSize
     if (LocalLowRamDevice.current) {
-        LowRamFullSize(media, window, full, zoomed)
+        LowRamFullSize(media, window, full, zoomed, failure)
     } else {
         val decode = remember(media.full, window) { viewerDecodeSize(media.full.width, media.full.height, window) }
-        ViewerImage(media.full.file.id, decode.width, decode.height, Modifier.matchParentSize(), alpha = full)
+        ViewerImage(
+            media.full.file.id,
+            decode.width,
+            decode.height,
+            Modifier.matchParentSize(),
+            alpha = full,
+            onShown = failure::onShown,
+            onError = failure::onError,
+        )
     }
 }
 

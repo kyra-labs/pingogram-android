@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.media.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -44,16 +45,19 @@ private fun rememberFileSize(
 /**
  * [item] as its page shows it: a picture sent as a file that came without a thumbnail, and so without a shape, in the
  * shape read from its file once that is on the device; any other item as it is. Until then, and for a file that
- * can't be read, it has no shape and its page shows no picture.
+ * can't be read, it has no shape and its page shows no picture; [failure] is told of a file that can't be read.
  */
 @Composable
 internal fun rememberShapedItem(
     item: MediaItem,
     files: ImmutableMap<Int, FileState>,
+    failure: PictureFailure,
 ): MediaItem {
     val media = item.media
     if (media !is ViewerMedia.Image || media.hasShape) return item
     val read = rememberPictureSize(media, files)
+    // Its picture is never asked for without a shape, so nothing else would find out.
+    if (read == IntSize.Zero) SideEffect(failure::onUnreadable)
     return remember(item, read) {
         if (read == null || read == IntSize.Zero) item else item.copy(media = media.shaped(read.width, read.height))
     }

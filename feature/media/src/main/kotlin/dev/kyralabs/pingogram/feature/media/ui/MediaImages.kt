@@ -18,6 +18,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.decode.DataSource
 import coil3.memory.MemoryCache
+import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import dev.kyralabs.pingogram.core.domain.model.Minithumbnail
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
@@ -43,7 +44,7 @@ import dev.kyralabs.pingogram.core.ui.image.BlurredMinithumbnail as CoreBlurredM
  * there at once and only sharpens. With [fadeIn], it fades in on the motion scheme's default effects
  * spring once loaded from disk (Coil's own crossfade is a tween); it shows at once from Coil's memory cache, and
  * without [fadeIn]. With [fromMemory], a copy already in memory is shown as it is, at its size, without decoding the
- * file again. Decorative: the page describes it.
+ * file again. [onShown] is told once it loaded, [onError] if it can't be. Decorative: the page describes it.
  */
 @Composable
 internal fun ViewerImage(
@@ -55,6 +56,7 @@ internal fun ViewerImage(
     alpha: Animatable<Float, AnimationVector1D> = rememberViewerImageAlpha(fileId, fadeIn),
     fromMemory: Boolean = false,
     onShown: () -> Unit = {},
+    onError: (ErrorResult) -> Unit = {},
 ) {
     val context = LocalPlatformContext.current
     val cached = cachedImageKey(fileId)
@@ -102,6 +104,7 @@ internal fun ViewerImage(
             }
             onShown()
         },
+        onError = { state -> onError(state.result) },
     )
 }
 

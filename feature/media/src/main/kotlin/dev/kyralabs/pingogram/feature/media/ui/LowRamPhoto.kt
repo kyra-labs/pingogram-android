@@ -35,6 +35,7 @@ internal fun rememberLowRamDevice(): Boolean {
  * A low-RAM phone's full size of [media] in a window of [window], fading in through [alpha]: decoded once a flown
  * media rests open (until then the bubble's copy shows as it is, where memory has it), to fit the window, and at the
  * size zooming shows sharp only once the page is [zoomed]; that one fades in over the fitted one, which then goes.
+ * [failure] is told whether the fitted one could be decoded.
  */
 @Composable
 internal fun BoxScope.LowRamFullSize(
@@ -42,6 +43,7 @@ internal fun BoxScope.LowRamFullSize(
     window: IntSize,
     alpha: Animatable<Float, AnimationVector1D>,
     zoomed: Boolean,
+    failure: PictureFailure,
 ) {
     val full = media.full
     val fileId = full.file.id
@@ -55,7 +57,16 @@ internal fun BoxScope.LowRamFullSize(
     val sharpAlpha = rememberViewerImageAlpha(fileId)
     val sharpShown by remember(sharpAlpha) { derivedStateOf { sharpAlpha.value >= 1f } }
     if (!sharpShown) {
-        ViewerImage(fileId, fitted.width, fitted.height, Modifier.matchParentSize(), alpha = alpha, fromMemory = !due)
+        ViewerImage(
+            fileId,
+            fitted.width,
+            fitted.height,
+            Modifier.matchParentSize(),
+            alpha = alpha,
+            fromMemory = !due,
+            onShown = failure::onShown,
+            onError = failure::onError,
+        )
     }
     if (due && everZoomed && sharp != fitted) {
         ViewerImage(fileId, sharp.width, sharp.height, Modifier.matchParentSize(), alpha = sharpAlpha)
