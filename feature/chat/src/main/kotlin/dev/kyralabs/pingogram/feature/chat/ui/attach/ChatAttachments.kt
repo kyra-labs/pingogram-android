@@ -65,8 +65,8 @@ import kotlinx.coroutines.launch
  * - **Replacing media** ([pickReplacement], `REQUIREMENTS.md` FR-C6): content picked to replace the media of a message
  *   being edited opens in a preview of its own, one item without a caption (the edit's text is the caption), which
  *   [takeReplacement] hands over once ready, its copy then the taker's.
- * - **Camera** ([takePhoto]): a new file for the camera app ([ChatEffect.LaunchCamera]), whose photo joins the preview
- *   ([photoTaken]); not taken, the file is deleted.
+ * - **Camera** and **Video** ([takePhoto], [recordVideo]): a new file for the camera app ([ChatEffect.LaunchCamera]),
+ *   whose photo or video joins the preview ([photoTaken]); not taken, the file is deleted.
  * - **Process death**: the preview's ready attachments with their edits, the poll form and the camera's file are kept
  *   in [savedState]; items still being prepared are dropped, as their picker's grant does not survive, and an edit that
  *   was being applied is kept as one that could not be. One whose copy is gone by then is dropped with a snackbar, as

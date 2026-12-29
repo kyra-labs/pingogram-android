@@ -613,11 +613,11 @@ Binding budgets and techniques are in `docs/PERFORMANCE.md`; headline targets:
     the user first switches the microphone button to video, after it says why: the camera and the microphone run only
     while the user records, the video goes only into the message the user sends (end-to-end encrypted in secret
     chats), and is not kept.
-  - Opening the camera app to take a photo for a chat (the composer's camera button, the attach menu's "Camera"), to record a
-    video for it (the attach menu's "Video") or to take a photo for a
-    new story ("Camera"), which Android allows only once the permission is granted, as the app declares it for the
-    uses above (#497; owner decision 2026-11-14). Asked when the user first taps the camera, the tap saying why;
-    Pingogram itself sees nothing until the camera app hands back the photo or video, which goes only into what the user sends.
+  - Opening the camera app to take a photo for a chat (the composer's camera button, the attach menu's "Camera"), to
+    record a video for it (the attach menu's "Video") or to take a photo for a new story ("Camera"), which Android
+    allows only once the permission is granted, as the app declares it for the uses above (#497; owner decision
+    2026-11-14). Asked when the user first taps the camera, the tap saying why; Pingogram itself sees nothing until the
+    camera app hands back the photo or video, which goes only into what the user sends.
 
 ### 6.3 Accessibility (Android standards)
 

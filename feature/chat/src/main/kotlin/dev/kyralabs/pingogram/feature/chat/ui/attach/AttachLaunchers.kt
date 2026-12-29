@@ -36,14 +36,15 @@ import kotlinx.coroutines.launch
 /**
  * The system's pickers and the camera app, which the attach menu opens (`REQUIREMENTS.md` FR-C5, §7). What they
  * return goes to the view model as events: picked content URIs, readable while their grant lasts, and whether a photo
- * was taken. Their results survive the activity being recreated, also after process death, as
+ * or video was taken. Their results survive the activity being recreated, also after process death, as
  * `rememberLauncherForActivityResult` keeps them.
  *
  * - **Gallery**: the Photo Picker, photos and videos, at most [MAX_PICKED_MEDIA] (an album).
  * - **File**: the document picker, any type, as many as wanted.
- * - **Camera** ([photo]): the camera app, `ACTION_IMAGE_CAPTURE` into the content URI of the view model's camera file
- *   ([cameraFileUri]). Pingogram declares the camera permission (scanner, calls, round video messages), so Android
- *   opens the camera app only once it is granted: [PhotoCapture] asks for it first (`REQUIREMENTS.md` §6.2).
+ * - **Camera** and **Video** ([photo]): the camera app, `ACTION_IMAGE_CAPTURE` for a photo and `ACTION_VIDEO_CAPTURE`
+ *   for a video, into the content URI of the view model's camera file ([cameraFileUri]). Pingogram declares the camera
+ *   permission (scanner, calls, round video messages), so Android opens the camera app only once it is granted:
+ *   [PhotoCapture] asks for it first (`REQUIREMENTS.md` §6.2).
  * - The pickers need no permission.
  * - **Contact**: the contact picker, for a phone number ([PickContactPhone]).
  * - **Replacing media** ([replace], `REQUIREMENTS.md` FR-C6): one photo or video from the Photo Picker, or one file
