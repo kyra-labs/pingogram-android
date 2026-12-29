@@ -2,7 +2,9 @@ package dev.kyralabs.pingogram.feature.settings.ui.swipereply
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,11 +27,13 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
+import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.RadioItem
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsInfoFooter
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsPageScaffold
+import dev.kyralabs.pingogram.feature.settings.ui.SettingsSegment
 import kotlinx.coroutines.launch
 
 /** The Swipe to reply page: hoists [SwipeToReplyPageViewModel] and shows in snackbars what could not be saved. */
@@ -86,7 +90,10 @@ internal fun SwipeToReplyPage(
     }
 }
 
-/** The ways a message can be swiped, the one toward the end first, and off, which says how to reply then. */
+/**
+ * The ways a message can be swiped, the one toward the end first, and off, which says how to reply then; above them
+ * what the [chosen] one does ([SwipeToReplyDemo]).
+ */
 @Composable
 private fun DirectionGroup(
     chosen: SwipeToReplyDirection,
@@ -95,6 +102,9 @@ private fun DirectionGroup(
     val haptics = LocalHapticFeedback.current
     val layoutDirection = LocalLayoutDirection.current
     SettingsGroup(rowsModifier = Modifier.selectableGroup()) {
+        item { shapes ->
+            SettingsSegment(shapes) { SwipeToReplyDemo(chosen, Modifier.padding(MaterialTheme.spacing.large)) }
+        }
         SwipeToReplyDirection.entries.forEach { direction ->
             item(key = direction) { shapes ->
                 val replyInstead = stringResource(R.string.settings_swipe_to_reply_off_text)

@@ -2,12 +2,8 @@ package dev.kyralabs.pingogram.feature.settings.ui.reactions
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -20,20 +16,18 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.util.lerp
 import dev.kyralabs.pingogram.core.domain.model.DoubleTapAction
-import dev.kyralabs.pingogram.core.ui.theme.VividAvatarPalette
-import dev.kyralabs.pingogram.core.ui.theme.chatStyle
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.ui.demo.ChoiceDemo
 import dev.kyralabs.pingogram.feature.settings.ui.demo.DemoFrame
-import dev.kyralabs.pingogram.feature.settings.ui.demo.DemoLine
+import dev.kyralabs.pingogram.feature.settings.ui.demo.DemoMessage
+import dev.kyralabs.pingogram.feature.settings.ui.demo.DemoReplyStrip
 import dev.kyralabs.pingogram.feature.settings.ui.demo.PlayOnPick
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -58,7 +52,7 @@ internal fun DoubleTapDemo(
     DemoFrame(modifier) {
         Layout(
             content = {
-                DemoMessage(outgoing, demo)
+                TappedMessage(outgoing, demo)
                 DemoReaction(reaction)
                 DemoReplyStrip()
             },
@@ -91,40 +85,15 @@ internal fun DoubleTapDemo(
     }
 }
 
-/** The bubble that is tapped, others' beside its sender's avatar. */
+/** The bubble that is tapped, the finger's dot over it. */
 @Composable
-private fun DemoMessage(
+private fun TappedMessage(
     outgoing: Boolean,
     demo: DoubleTapMotion,
 ) {
-    val spacing = MaterialTheme.spacing
-    val sizes = MaterialTheme.sizes
-    val colors = with(MaterialTheme.pingogramColors) { if (outgoing) outgoingBubble else incomingBubble }
-    val shape = MaterialTheme.chatStyle.bubbleShapes.of(outgoing, joinsPrevious = false, joinsNext = false)
-    Row(
-        modifier = Modifier.fillMaxWidth(MESSAGE_WIDTH),
-        horizontalArrangement = Arrangement.spacedBy(spacing.small),
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        if (!outgoing) {
-            val avatar = VividAvatarPalette.of(AVATAR_ID).container
-            Box(Modifier.size(sizes.avatarExtraSmall).background(avatar, CircleShape))
-        }
-        Column(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .background(colors.container, shape)
-                    .drawWithContent {
-                        drawContent()
-                        drawCircle(colors.accent, sizes.contentIcon.toPx() / 2, alpha = demo.tap * TAP_OPACITY)
-                    }.padding(horizontal = spacing.large, vertical = spacing.medium),
-            verticalArrangement = Arrangement.spacedBy(spacing.small),
-        ) {
-            DemoLine(1f, colors.content)
-            DemoLine(SHORT_LINE, colors.content)
-        }
-    }
+    val accent = with(MaterialTheme.pingogramColors) { if (outgoing) outgoingBubble else incomingBubble }.accent
+    val finger = MaterialTheme.sizes.contentIcon
+    DemoMessage(outgoing) { drawCircle(accent, finger.toPx() / 2, alpha = demo.tap * TAP_OPACITY) }
 }
 
 /** The user's own [reaction] as a conversation's badge, ringed in `primary`; a heart for a custom emoji. */
@@ -152,28 +121,6 @@ private fun DemoReaction(reaction: String?) {
                 tint = colors.onSecondaryContainer,
             )
         }
-    }
-}
-
-/** The strip above the message field that says what is being answered. */
-@Composable
-private fun DemoReplyStrip() {
-    val colors = MaterialTheme.colorScheme
-    val spacing = MaterialTheme.spacing
-    Row(
-        modifier =
-            Modifier
-                .background(colors.secondaryContainer, MaterialTheme.shapes.largeIncreased)
-                .padding(horizontal = spacing.medium, vertical = spacing.small),
-        horizontalArrangement = Arrangement.spacedBy(spacing.medium),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(painterResource(UiR.drawable.ic_reply), contentDescription = null, tint = colors.onSecondaryContainer)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.small)) {
-            DemoLine(SHORT_LINE, colors.onSecondaryContainer)
-            DemoLine(1f, colors.onSecondaryContainer)
-        }
-        Icon(painterResource(UiR.drawable.ic_close), contentDescription = null, tint = colors.onSecondaryContainer)
     }
 }
 
@@ -215,11 +162,6 @@ internal class DoubleTapMotion(
             }
         }
 }
-
-/** Whose avatar color the sender has: any id does. */
-private const val AVATAR_ID = 4L
-private const val MESSAGE_WIDTH = 0.6f
-private const val SHORT_LINE = 0.6f
 
 /** What is under the finger shows through it. */
 private const val TAP_OPACITY = 0.5f
