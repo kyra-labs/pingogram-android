@@ -22,18 +22,19 @@ import java.io.File
  * Makes the in-app updater's parts (`docs/adr/0056-in-app-updater.md`) by hand. `:app` creates it only in a build that
  * updates itself: R8 then leaves it and all it makes out of the others, which a binding of Hilt's would keep.
  *
+ * @param network asked for only when it is needed, as watching it costs time while the app starts.
  * @param feed where `update.json` and the APKs are, for a test build; empty for GitHub.
  */
 class AppUpdater(
     private val context: Context,
     private val appInfo: AppInfo,
-    private val network: NetworkRepository,
+    private val network: () -> NetworkRepository,
     private val io: CoroutineDispatcher,
     feed: String,
 ) {
     private val addresses = UpdateAddresses(feed)
     private val http = UpdateHttp(addresses)
-    private val files = UpdateFiles(File(context.noBackupFilesDir, UpdateFiles.FOLDER))
+    private val files by lazy { UpdateFiles(File(context.noBackupFilesDir, UpdateFiles.FOLDER)) }
 
     /** @param keepOnly deletes what was downloaded of every version but this one. */
     fun repository(
@@ -64,7 +65,7 @@ class AppUpdater(
             transfer = UpdateTransfer(addresses, http, files),
             files = files,
             isGenuine = UpdateVerifier(ApkReader(context))::isGenuine,
-            network = network,
+            network = network(),
             io = io,
         )
 

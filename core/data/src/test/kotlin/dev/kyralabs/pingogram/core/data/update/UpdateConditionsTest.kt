@@ -24,7 +24,7 @@ class UpdateConditionsTest {
     private val network = FakeNetworkRepository()
     private var proxies: ProxyRepository = FakeProxyRepository()
 
-    private fun conditions(app: AppInfo = AppInfo("2.9.1")) = UpdateConditions(app, demo, network) { proxies }
+    private fun conditions(app: AppInfo = AppInfo("2.9.1")) = UpdateConditions(app, demo, { network }) { proxies }
 
     @Test
     fun `it works where nothing else updates Pingogram, and not in the demo`() =
