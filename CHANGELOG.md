@@ -106,6 +106,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   opened in another app from there.
 - A very long screenshot sent as a file opens in Pingogram's own viewer. Before, a tap on it asked for another app
   when Telegram had made no preview for it.
+- Pingogram no longer closes when you send a photo with damaged details, or when the phone runs out of memory while you
+  zoom into a large picture.
 - Files you share to Pingogram from another app are no longer lost while they are still being sent, on Android 10 and
   older.
 - In a call, tapping the key's emojis now highlights the whole pill as it grows.

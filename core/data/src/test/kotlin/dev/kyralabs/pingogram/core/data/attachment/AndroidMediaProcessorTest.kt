@@ -18,6 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.io.IOException
 
 /**
  * [AndroidMediaProcessor] on real decoders (Robolectric's native graphics): EXIF orientation applied, metadata
@@ -47,7 +48,7 @@ class AndroidMediaProcessorTest {
         }
     }
 
-    // The platform's ExifInterface, as the processor reads it (see AndroidMediaProcessor.exifOrientation).
+    // The platform's ExifInterface, as the processor reads it (see readExifOrientation).
     @Suppress("ExifInterface")
     private fun File.setExif(vararg tags: Pair<String, String>) {
         val exif = ExifInterface(path)
@@ -78,6 +79,20 @@ class AndroidMediaProcessorTest {
         // Turned clockwise, the left (red) half is now on top.
         assertTrue(isMostlyRed(photo.getPixel(25, 10)))
         assertTrue(isMostlyBlue(photo.getPixel(25, 90)))
+    }
+
+    @Test
+    fun `a photo whose EXIF is damaged counts as upright`() {
+        val source = halves(400, 200)
+        val target = File(folder.root, "copy.jpg")
+
+        listOf(IOException("cut off"), NumberFormatException("not a number")).forEach { thrown ->
+            val processor = AndroidMediaProcessor(readOrientation = { throw thrown })
+
+            assertEquals(ImageInfo(400, 200, Orientation(0, mirrored = false)), processor.imageInfo(source))
+            assertTrue(processor.copyJpegWithoutMetadata(source, target))
+        }
+        assertEquals(400, target.decoded().width)
     }
 
     @Test
