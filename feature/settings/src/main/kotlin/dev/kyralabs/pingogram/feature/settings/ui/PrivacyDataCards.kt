@@ -37,6 +37,7 @@ import dev.kyralabs.pingogram.core.domain.model.PrivacyChoice
 import dev.kyralabs.pingogram.core.domain.model.PrivacySetting
 import dev.kyralabs.pingogram.core.domain.model.StorageUsage
 import dev.kyralabs.pingogram.core.ui.component.GrowingVisibility
+import dev.kyralabs.pingogram.core.ui.text.CountSentence
 import dev.kyralabs.pingogram.core.ui.text.numericContent
 import dev.kyralabs.pingogram.core.ui.text.splitAtCount
 import dev.kyralabs.pingogram.core.ui.theme.experimentalTypography
@@ -82,6 +83,7 @@ private fun CheckupCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val spacing = MaterialTheme.spacing
+    val resources = LocalResources.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
@@ -89,7 +91,12 @@ private fun CheckupCard(
         contentColor = colors.onPrimaryContainer,
     ) {
         Column(Modifier.padding(spacing.large), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
-            CheckupHeading(open.size)
+            CheckupHeading(
+                splitAtCount(
+                    resources.getQuantityString(R.plurals.settings_privacy_checkup_what, open.size, open.size),
+                    String.format(resources.configuration.locales[0], "%d", open.size),
+                ),
+            )
             CheckupTags(open)
             // "Not now" wraps below "Review" where both don't fit beside each other.
             FlowRow(
@@ -181,19 +188,14 @@ internal fun StorageCard(
 }
 
 /**
- * The checkup card's one heading: its name over how many settings are open to everybody, with the [count] drawn large
- * between the words a language puts before and after it. The words before it stand on its line only where everything
- * fits there, and on a line of their own above it otherwise, so they never squeeze the count and the words after it.
+ * The checkup card's one heading: its name over the [sentence] saying how many settings are open to everybody, with
+ * the count drawn large between the words a language puts before and after it. The words before it stand on its line
+ * only where everything fits there, and on a line of their own above it otherwise, so they never squeeze the count and
+ * the words after it.
  */
 @Composable
-private fun CheckupHeading(count: Int) {
+internal fun CheckupHeading(sentence: CountSentence) {
     val spacing = MaterialTheme.spacing
-    val resources = LocalResources.current
-    val sentence =
-        splitAtCount(
-            resources.getQuantityString(R.plurals.settings_privacy_checkup_what, count, count),
-            String.format(resources.configuration.locales[0], "%d", count),
-        )
     Column(
         Modifier.semantics(mergeDescendants = true) { heading() },
         verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
