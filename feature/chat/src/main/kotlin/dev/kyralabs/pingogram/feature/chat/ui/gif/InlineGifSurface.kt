@@ -12,7 +12,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onVisibilityChanged
+import androidx.compose.ui.unit.IntSize
 import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import dev.kyralabs.pingogram.core.ui.transition.LocalSurfacePlayback
@@ -22,13 +24,16 @@ import dev.kyralabs.pingogram.core.ui.transition.SurfacePlayback
  * The GIF of file [fileId] in its bubble ([ChatGifs], once its GIFs are set up: [inline]): the bubble's turn to play
  * while at least a fifth of it is in the window ([InlineGifs.MIN_VISIBLE_FRACTION]) and its file is on the device, and
  * while it has its turn, a surface over its still that the GIF plays on: see-through until the first frame, so the
- * still shows until then. Whether it has its turn, so the bubble can leave its badge out.
+ * still shows until then. The GIF covers the bubble's box at its own shape, cropped like the still where the box is
+ * not its shape ([gifCropTransform]): the file's display size once it plays, the message's [size] until then. Whether
+ * it has its turn, so the bubble can leave its badge out.
  */
 @Composable
 internal fun BoxScope.inlineGifSurface(
     gifs: ChatGifs,
     inline: InlineGifs,
     fileId: Int,
+    size: IntSize,
 ): Boolean {
     // Taken where the bubble is shown, not while composing it: a composition left unused leaves no slot behind.
     var slot by remember { mutableStateOf<GifSlot?>(null) }
@@ -55,7 +60,13 @@ internal fun BoxScope.inlineGifSurface(
     val surfaceShown = shown.hasTurn && !released
     if (surfaceShown) {
         tracedDisposal("chat.gifSurface.dispose") {
-            AndroidEmbeddedExternalSurface(modifier = Modifier.matchParentSize(), isOpaque = false) {
+            var box by remember { mutableStateOf(IntSize.Zero) }
+            val video = shown.displaySize ?: size
+            AndroidEmbeddedExternalSurface(
+                modifier = Modifier.matchParentSize().onSizeChanged { box = it },
+                isOpaque = false,
+                transform = remember(video, box) { gifCropTransform(video, box) },
+            ) {
                 onSurface { surface, _, _ ->
                     shown.surface = surface
                     surface.onDestroyed { if (shown.surface === surface) shown.surface = null }

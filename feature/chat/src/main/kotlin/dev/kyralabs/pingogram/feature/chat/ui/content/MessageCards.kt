@@ -3,8 +3,10 @@ package dev.kyralabs.pingogram.feature.chat.ui.content
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +30,8 @@ import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.currentPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyCover
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -51,6 +55,7 @@ internal fun MessageLocation(
         subtitle = coordinatesText(content.location),
         colors = colors,
         modifier = modifier,
+        covers = InfoCover.Subtitle,
         onClick = onOpen,
     )
 }
@@ -73,6 +78,8 @@ internal fun MessageVenue(
         subtitle = venue.address.ifBlank { coordinatesText(venue.location) },
         colors = colors,
         modifier = modifier,
+        // Without a name the title is the app's word, and only the address says where.
+        covers = if (venue.title.isBlank()) InfoCover.Subtitle else InfoCover.Both,
         onClick = onOpen,
     )
 }
@@ -101,14 +108,17 @@ internal fun MessageContact(
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(
-            photo = null,
-            name = name,
-            id = contact.userId.takeIf { it != 0L } ?: name.hashCode().toLong(),
-            size = MaterialTheme.sizes.avatarSmall,
-            onlineRingColor = colors.container,
-        )
-        InfoText(title = name, subtitle = phone, colors = colors, modifier = Modifier.weight(1f, fill = false))
+        // Its initials name the person.
+        Box(Modifier.privacyCover(currentPrivacyCover(MaterialTheme.typography.titleSmall, CircleShape))) {
+            Avatar(
+                photo = null,
+                name = name,
+                id = contact.userId.takeIf { it != 0L } ?: name.hashCode().toLong(),
+                size = MaterialTheme.sizes.avatarSmall,
+                onlineRingColor = colors.container,
+            )
+        }
+        InfoText(name, phone, colors, InfoCover.Both, Modifier.weight(1f, fill = false))
     }
 }
 
@@ -126,6 +136,8 @@ internal fun MessageGame(
         subtitle = kind.takeIf { content.title.isNotBlank() },
         colors = colors,
         modifier = modifier,
+        // Not the app's own word for the kind.
+        covers = if (content.title.isBlank()) InfoCover.None else InfoCover.Title,
     )
 }
 
@@ -146,6 +158,8 @@ internal fun MessageInvoice(
         subtitle = kind.takeIf { content.title.isNotBlank() },
         colors = colors,
         modifier = modifier,
+        // Not the app's own word for the kind.
+        covers = if (content.title.isBlank()) InfoCover.None else InfoCover.Title,
     )
 }
 
@@ -193,7 +207,8 @@ internal fun MessageExpired(
 
 /**
  * A row of content that is an icon and two lines: [icon] on an `accent` circle ([ContentIcon]), [title] and
- * [subtitle]. Tapping it calls [onClick] if there is one; screen readers hear both lines at once.
+ * [subtitle]. Tapping it calls [onClick] if there is one; screen readers hear both lines at once. The privacy screen
+ * holds back the lines somebody wrote ([covers]).
  */
 @Composable
 internal fun InfoRow(
@@ -202,6 +217,7 @@ internal fun InfoRow(
     subtitle: String?,
     colors: BubbleColors,
     modifier: Modifier = Modifier,
+    covers: InfoCover = InfoCover.None,
     onClick: (() -> Unit)? = null,
 ) {
     Row(
@@ -215,34 +231,42 @@ internal fun InfoRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ContentIcon(icon, colors)
-        InfoText(title = title, subtitle = subtitle, colors = colors, modifier = Modifier.weight(1f, fill = false))
+        InfoText(title, subtitle, colors, covers, Modifier.weight(1f, fill = false))
     }
 }
 
-/** [title] in `titleSmall` over [subtitle] in `bodySmall`, both in the bubble's content color, two lines at most. */
+/**
+ * [title] in `titleSmall` over [subtitle] in `bodySmall`, both in the bubble's content color, two lines at most; those
+ * of [covers] under the privacy screen's cover.
+ */
 @Composable
 private fun InfoText(
     title: String,
     subtitle: String?,
     colors: BubbleColors,
+    covers: InfoCover,
     modifier: Modifier = Modifier,
 ) {
+    val titleStyle = MaterialTheme.typography.titleSmall.userContent
+    val subtitleStyle = MaterialTheme.typography.bodySmall.numericContent
     Column(modifier, verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall)) {
         Text(
             text = title,
+            modifier = if (covers.title) Modifier.privacyCover(currentPrivacyCover(titleStyle)) else Modifier,
             color = colors.content,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.titleSmall.userContent,
+            style = titleStyle,
         )
         if (!subtitle.isNullOrBlank()) {
             Text(
                 text = subtitle,
+                modifier = if (covers.subtitle) Modifier.privacyCover(currentPrivacyCover(subtitleStyle)) else Modifier,
                 color = colors.content,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 // Phone numbers and coordinates too, which read left to right in every language.
-                style = MaterialTheme.typography.bodySmall.numericContent,
+                style = subtitleStyle,
             )
         }
     }

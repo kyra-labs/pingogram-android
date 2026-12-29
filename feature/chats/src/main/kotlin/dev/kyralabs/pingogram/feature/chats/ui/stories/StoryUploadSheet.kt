@@ -2,7 +2,6 @@ package dev.kyralabs.pingogram.feature.chats.ui.stories
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ButtonDefaults
@@ -22,6 +21,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import dev.kyralabs.pingogram.core.ui.component.ButtonPair
+import dev.kyralabs.pingogram.core.ui.component.ButtonPairLabel
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
 import dev.kyralabs.pingogram.core.ui.text.countStringResource
 import dev.kyralabs.pingogram.core.ui.text.errorText
@@ -89,24 +90,38 @@ internal fun StoryUploadContent(
         )
         if (!allFailed) UploadProgress(upload.progress)
         UploadStatus(upload, cancel)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.small)) {
-            TextButton(
-                onClick = { onEvent(StoryUploadSheetEvent.Stop) },
-                enabled = !cancel.isCancelling,
-                shapes = ButtonDefaults.shapes(),
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) {
-                Text(stringResource(if (allFailed) R.string.stories_upload_remove else R.string.stories_upload_stop))
-            }
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-                if (canView) {
+        if (canView) {
+            ButtonPair(
+                secondary = { StopButton(allFailed, cancel, onEvent) },
+                primary = {
                     FilledTonalButton(
                         onClick = { onEvent(StoryUploadSheetEvent.View) },
                         shapes = ButtonDefaults.shapes(),
-                    ) { Text(stringResource(R.string.stories_upload_view)) }
-                }
-            }
+                    ) { ButtonPairLabel(stringResource(R.string.stories_upload_view)) }
+                },
+            )
+        } else {
+            StopButton(allFailed, cancel, onEvent)
         }
+    }
+}
+
+/** "Stop posting", or "Remove" once TDLib gave up on all of them; alone at the start where there is none to view. */
+@Composable
+private fun StopButton(
+    allFailed: Boolean,
+    cancel: UploadCancel,
+    onEvent: (StoryUploadSheetEvent) -> Unit,
+) {
+    TextButton(
+        onClick = { onEvent(StoryUploadSheetEvent.Stop) },
+        enabled = !cancel.isCancelling,
+        shapes = ButtonDefaults.shapes(),
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+    ) {
+        ButtonPairLabel(
+            text = stringResource(if (allFailed) R.string.stories_upload_remove else R.string.stories_upload_stop),
+        )
     }
 }
 

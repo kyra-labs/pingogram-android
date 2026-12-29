@@ -110,7 +110,7 @@ private fun MenuFocus(menu: AttachMenuState) {
     }
 }
 
-private fun Context.hasScreenReader(): Boolean =
+internal fun Context.hasScreenReader(): Boolean =
     getSystemService(AccessibilityManager::class.java)?.run { isEnabled && isTouchExplorationEnabled } == true
 
 /**

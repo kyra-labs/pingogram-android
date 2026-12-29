@@ -69,7 +69,10 @@ internal fun ForumTopicsRoute(
         ForumTopicsScreen(
             state = state,
             onEvent = viewModel::onEvent,
-            onOpenTopic = onOpenTopic,
+            onOpenTopic = { topicId ->
+                viewModel.onEvent(ForumTopicsEvent.TopicTapped(topicId))
+                onOpenTopic(topicId)
+            },
             onBack = onBack,
             modifier = modifier,
             onTopicEvent = viewModel::onTopicEvent,

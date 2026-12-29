@@ -39,6 +39,7 @@ import dev.kyralabs.pingogram.core.ui.sticker.CustomEmojiRenderer
 import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
 import dev.kyralabs.pingogram.core.ui.sticker.rememberCustomEmojiRenderer
 import dev.kyralabs.pingogram.core.ui.text.IncognitoKeyboard
+import dev.kyralabs.pingogram.core.ui.text.durationText
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.trace.MarkWhen
 import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
@@ -208,6 +209,8 @@ internal fun ConversationRoute(
     val connectionViewModel: ChatConnectionViewModel = hiltViewModel()
     val sendKeysViewModel: SendKeysViewModel = hiltViewModel()
     val doubleTapViewModel: DoubleTapViewModel = hiltViewModel()
+    val messageMenuViewModel: MessageMenuViewModel = hiltViewModel()
+    val swipeToReplyViewModel: SwipeToReplyViewModel = hiltViewModel()
     val welcomeViewModel = welcomeViewModel(chatId, topic)
     val actionBarViewModel: ChatActionBarViewModel =
         hiltViewModel<ChatActionBarViewModel, ChatActionBarViewModel.Factory>(key = "actionbar-$chatId") {
@@ -292,6 +295,9 @@ internal fun ConversationRoute(
     val sendsSilently by sendKeysViewModel.sendsSilently.collectAsStateWithLifecycle()
     val showsUndoRedo by sendKeysViewModel.showsUndoRedo.collectAsStateWithLifecycle()
     val doubleTap by doubleTapViewModel.doubleTap.collectAsStateWithLifecycle()
+    val messageMenu by messageMenuViewModel.style.collectAsStateWithLifecycle()
+    val switchedOffActions by messageMenuViewModel.switchedOff.collectAsStateWithLifecycle()
+    val swipeToReply by swipeToReplyViewModel.direction.collectAsStateWithLifecycle()
     ChatStartedEffect(viewModel)
     MarkWhen(OpenChatTrace.CONTENT_FIRST, state.content !is ChatContent.Loading)
     OpenChatTraceEffect(chatId, shown = state.content !is ChatContent.Loading)
@@ -389,6 +395,9 @@ internal fun ConversationRoute(
         LocalSendsSilently provides sendsSilently,
         LocalShowsUndoRedo provides showsUndoRedo,
         LocalDoubleTapReaction provides doubleTap,
+        LocalMessageMenuStyle provides messageMenu,
+        LocalSwitchedOffActions provides switchedOffActions,
+        LocalSwipeToReplyDirection provides swipeToReply,
         LocalBirthdaySuggestions provides birthdays,
         LocalReminderChips provides reminderChips,
         LocalVideoNoteSurface provides videoNoteSurface,
@@ -433,7 +442,11 @@ internal fun ConversationRoute(
                             welcome = welcomeViewModel?.pack?.collectAsStateWithLifecycle()?.value,
                             onWelcomeEvent = onWelcomeEvent,
                             nextChannel = viewModel.nextChannel.collectAsStateWithLifecycle().value,
-                            recordMode = viewModel.recordMode.collectAsStateWithLifecycle().value,
+                            recordMode =
+                                viewModel.recordMode
+                                    .collectAsStateWithLifecycle()
+                                    .value
+                                    .copy(wait = viewModel.sendWaiting.collectAsStateWithLifecycle().value),
                             videoNotePreview = viewModel.videoNotePreview.collectAsStateWithLifecycle().value,
                         )
                     }
@@ -553,6 +566,19 @@ internal fun ChatEffects(
 
                     is ChatEffect.AddToCalendar -> {
                         context.addToCalendar(effect.unixTime, resources)
+                    }
+
+                    is ChatEffect.SlowModeWait -> {
+                        val every = durationText(resources, effect.delaySeconds.toLong())
+                        effect.leftSeconds
+                            ?.let {
+                                resources.getString(
+                                    R.string.composer_slow_mode_left,
+                                    every,
+                                    durationText(resources, it),
+                                )
+                            }
+                            ?: resources.getString(R.string.composer_slow_mode, every)
                     }
 
                     is ChatEffect.MessageScheduled -> {

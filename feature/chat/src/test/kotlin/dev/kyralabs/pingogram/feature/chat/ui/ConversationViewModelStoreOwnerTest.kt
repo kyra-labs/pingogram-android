@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -17,10 +18,17 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.kyralabs.pingogram.core.testing.FakeChatLockRepository
+import dev.kyralabs.pingogram.feature.chat.ui.kept.ConversationPlace
+import dev.kyralabs.pingogram.feature.chat.ui.kept.KeptConversationViewModel
+import dev.kyralabs.pingogram.feature.chat.ui.kept.LeftConversationCheck
+import dev.kyralabs.pingogram.feature.chat.ui.kept.rememberKeptConversation
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -255,15 +263,24 @@ class ConversationViewModelStoreOwnerTest {
     private fun Content() {
         if (animating) LaunchedEffect(Unit) { while (true) withFrameNanos { } }
         val holder = rememberSaveableStateHolder()
+        val kept = rememberKeptConversation(viewModel(key = "kept") { kept(createSavedStateHandle()) })
+        SideEffect { kept.show(PLACE) }
         if (shown) {
             holder.SaveableStateProvider(generation) {
-                CompositionLocalProvider(LocalViewModelStoreOwner provides rememberConversationViewModelStoreOwner()) {
+                CompositionLocalProvider(
+                    LocalViewModelStoreOwner provides rememberConversationViewModelStoreOwner(kept, PLACE),
+                ) {
                     val probe = viewModel { Probe() }
                     if (probes.lastOrNull() !== probe) probes += probe
                     DisposableEffect(Unit) { onDispose { disposals++ } }
                 }
             }
         }
+    }
+
+    private fun kept(savedState: SavedStateHandle): KeptConversationViewModel {
+        val check = LeftConversationCheck(FakeChatRepository(), FakeChatLockRepository(), FakeUserRepository(), 0)
+        return KeptConversationViewModel(savedState, FakeAttachmentRepository(), check)
     }
 
     /** Hides the content, frame by frame until the frame that disposes of it has run, and no further. */
@@ -351,6 +368,8 @@ class ConversationViewModelStoreOwnerTest {
     }
 
     private companion object {
+        val PLACE = ConversationPlace(chatId = 1, spot = "")
+
         /** Enough for a change of state to reach the composition and dispose of what it hides. */
         const val HIDING_FRAMES = 3
 

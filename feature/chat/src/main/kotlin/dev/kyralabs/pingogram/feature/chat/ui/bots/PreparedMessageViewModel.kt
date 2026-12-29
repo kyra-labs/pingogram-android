@@ -26,8 +26,10 @@ import dev.kyralabs.pingogram.core.navigation.PreparedMessageResult
 import dev.kyralabs.pingogram.core.navigation.PreparedMessageRoute
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.fullName
+import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatTargets
 import dev.kyralabs.pingogram.feature.chat.ui.forward.ForwardTarget
+import dev.kyralabs.pingogram.feature.chat.ui.forward.SendGate
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetPreferences
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineResultEntry
 import dev.kyralabs.pingogram.feature.chat.ui.share.ShareEvent
@@ -98,6 +100,9 @@ class PreparedMessageViewModel internal constructor(
     private val sending = MutableStateFlow(false)
     private val closedState = MutableStateFlow<PreparedMessageClose?>(null)
 
+    /** The slow mode check in front of Send; the sheet has no comment that could change what it found. */
+    private val gate = SendGate(targetPreferences.slowMode, viewModelScope, ComposerText())
+
     /** How the sheet ended; null while it shows. */
     val closed: StateFlow<PreparedMessageClose?> = closedState.asStateFlow()
 
@@ -107,8 +112,9 @@ class PreparedMessageViewModel internal constructor(
             val prepared = message.filterNotNull().first()
             val entry = InlineResultEntry(prepared.queryId, prepared.result)
             val targets = chatTargets.targets(prepared.targets::allows)
+            val picked = combine(selected, sending, gate.state, ::Triple)
             emitAll(
-                combine(targets, selected, sending, users.user(route.botUserId)) { found, selected, sending, bot ->
+                combine(targets, picked, users.user(route.botUserId)) { found, (selected, sending, checked), bot ->
                     PreparedMessageSheet(
                         botName = bot?.fullName(),
                         message = entry,
@@ -118,6 +124,9 @@ class PreparedMessageViewModel internal constructor(
                         isLoading = found.isLoading,
                         searchError = found.error,
                         isSending = sending,
+                        refusal = checked.refusal,
+                        isCleared = checked.isCleared,
+                        sendAnswers = checked.answers,
                     )
                 },
             )
@@ -139,15 +148,33 @@ class PreparedMessageViewModel internal constructor(
         when (event) {
             is ShareEvent.QueryChanged -> chatTargets.setQuery(event.query)
 
-            is ShareEvent.ToggleTarget -> selected.value = event.chatId.takeUnless { it == selected.value }
+            is ShareEvent.ToggleTarget -> pick(event.chatId)
 
             ShareEvent.LoadMore -> chatTargets.loadMore()
 
-            // One message to one chat, sent at once: this sheet asks nothing first.
-            ShareEvent.CheckSend, ShareEvent.Send -> send()
+            // One message to one chat: asked first, since the chat's slow mode may make the user wait.
+            ShareEvent.CheckSend -> checkSend()
+
+            ShareEvent.Send -> send()
 
             ShareEvent.Dismiss -> close(PreparedMessageClose.Cancelled)
         }
+    }
+
+    private fun pick(chatId: Long) {
+        selected.value = chatId.takeUnless { it == selected.value }
+        gate.clear()
+    }
+
+    /** Clears the sheet to close and send once the picked chat's slow mode lets a message through; else says why. */
+    private fun checkSend() {
+        val chatId = selected.value ?: return
+        val titleOf = { id: Long ->
+            sheet.value.targets
+                .firstOrNull { it.chatId == id }
+                ?.title
+        }
+        gate.check(listOf(chatId), messages = 1, titleOf, gate::setCleared)
     }
 
     /** Sends the message to the chat picked; nothing before it is read, or while no chat is picked. */
@@ -188,6 +215,9 @@ class PreparedMessageViewModel internal constructor(
  * @property isLoading the list's first chats, or a query's results, are on their way.
  * @property searchError the search failed; shown in place of the results.
  * @property isSending the message is on its way to the chat picked; the sheet closes once it went or failed.
+ * @property refusal why Send sent nothing: the chat picked is a group whose slow mode makes the user wait.
+ * @property isCleared the chat picked refuses nothing: the sheet closes and sends.
+ * @property sendAnswers how many times Send was answered, so the same answer to a second tap is still felt.
  */
 @Immutable
 data class PreparedMessageSheet(
@@ -199,6 +229,9 @@ data class PreparedMessageSheet(
     val isLoading: Boolean = false,
     val searchError: DomainError? = null,
     val isSending: Boolean = false,
+    val refusal: UiText? = null,
+    val isCleared: Boolean = false,
+    val sendAnswers: Int = 0,
 )
 
 /** How the prepared message's sheet ended, which the Mini App answers its page with. */

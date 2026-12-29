@@ -16,6 +16,7 @@ import androidx.compose.ui.input.key.KeyInputModifierNode
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -27,6 +28,7 @@ import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.focused
 import androidx.compose.ui.semantics.requestFocus
 import androidx.compose.ui.unit.toSize
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.ClickKeys
 import kotlinx.coroutines.launch
 
 /**
@@ -34,9 +36,11 @@ import kotlinx.coroutines.launch
  * focusable where the keyboard moves the focus (Tab, the arrows), as Material's clickables are, and not by touch; its
  * focus goes to [interactionSource], which the bubble draws as a focus ring ([bubbleFocusRing]). Enter, the Menu key
  * and Shift+F10 open the message's actions ([opener]) from the row's place in the window, the floating menu taking the
- * focus and giving it back to the row when it closes; in selection mode ([selecting]) Enter selects or deselects it
- * ([toggle]) instead. Keys act when released, as Material's buttons do, so the release does not reach the menu. A
- * [Modifier.Node] added once per row: nothing composes or allocates per key or per frame.
+ * focus and giving it back to the row when it closes. In selection mode ([selecting]) the keys that click ([ClickKeys])
+ * select or deselect it ([toggle]) instead, wherever in the row the focus is: the row takes them before a photo, a link
+ * or a button inside does, as it takes the tap ([onSelectionTap]). Keys act when released, as Material's buttons do, so
+ * the release does not reach the menu. A [Modifier.Node] added once per row: nothing composes or allocates per key or
+ * per frame.
  */
 internal fun Modifier.bubbleKeys(
     interactionSource: MutableInteractionSource,
@@ -122,24 +126,24 @@ private class BubbleKeysNode(
         interactionSource.tryEmit(FocusInteraction.Unfocus(interaction))
     }
 
+    override fun onPreKeyEvent(event: KeyEvent): Boolean = selecting && event.key in ClickKeys && take(event)
+
     override fun onKeyEvent(event: KeyEvent): Boolean {
         val key = event.key
-        val acts =
-            if (selecting) {
-                key.isEnter()
-            } else {
-                key.isEnter() || key == Key.Menu ||
-                    (key == Key.F10 && event.isShiftPressed)
-            }
-        if (!acts) return false
-        return when (event.type) {
+        val opens = key.isEnter() || key == Key.Menu || (key == Key.F10 && event.isShiftPressed)
+        return !selecting && opens && take(event)
+    }
+
+    /** Takes a key's press, and its release if the row took the press, which acts. */
+    private fun take(event: KeyEvent): Boolean =
+        when (event.type) {
             KeyEventType.KeyDown -> {
-                pressed = key
+                pressed = event.key
                 true
             }
 
             KeyEventType.KeyUp -> {
-                val wasPressed = pressed == key
+                val wasPressed = pressed == event.key
                 pressed = null
                 if (wasPressed) act()
                 wasPressed
@@ -149,28 +153,26 @@ private class BubbleKeysNode(
                 false
             }
         }
-    }
-
-    override fun onPreKeyEvent(event: KeyEvent): Boolean = false
 
     private fun act() {
         if (selecting) {
             toggle()
             return
         }
-        opener.open(windowBounds(), takesFocus = true, returnFocus = ::returnFocus)
+        opener.open(
+            PressedRow(requireLayoutCoordinates().windowBounds()),
+            takesFocus = true,
+            returnFocus = ::returnFocus,
+        )
     }
 
     /** Back to this row once the menu is gone, after the frame that removes it, if the row is still there. */
     private fun returnFocus() {
         if (isAttached) coroutineScope.launch { if (isAttached) focusTarget.requestFocus() }
     }
-
-    private fun windowBounds(): Rect {
-        val coordinates = requireLayoutCoordinates()
-        return Rect(coordinates.positionInWindow(), coordinates.size.toSize())
-    }
 }
+
+private fun LayoutCoordinates.windowBounds(): Rect = Rect(positionInWindow(), size.toSize())
 
 private fun Key.isEnter(): Boolean = this == Key.Enter || this == Key.NumPadEnter
 

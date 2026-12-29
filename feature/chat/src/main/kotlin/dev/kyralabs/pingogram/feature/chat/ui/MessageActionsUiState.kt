@@ -20,13 +20,16 @@ import kotlinx.collections.immutable.persistentMapOf
  * @property reactionsMessageId the message the reactions go to: an album's newest, whose reactions its bubble shows.
  * @property reactions the quick reactions, TDLib's top ones first; empty where reactions are off.
  * @property actions the actions, in the order the sheet lists them.
- * @property picker the reactions picker; null where it would show nothing the quick reactions and the bubble do not.
+ * @property picker the reactions picker; null where there is no reaction to add nor any beyond the bubble's badges.
  * @property showsPicker the sheet shows the [picker] instead of the quick reactions and the actions.
  * @property customEmojiPictures the TDLib file of a picture of each custom emoji the sheet shows, by custom emoji id:
  *   the sticker itself if it is a still, else its thumbnail if that is a picture. Comes after the sheet opens; a custom
  *   emoji without one shows a placeholder.
  * @property findings the date or time and the address the device found in the message's text, which
  *   [MessageAction.AddToCalendar] and [MessageAction.OpenInMaps] act on.
+ * @property canCopyText the message's text may be copied, as TDLib allows it: the lifted message lets it be selected,
+ *   which offers copying and quoting it.
+ * @property sentAt when the message was sent, above the actions: "Today at 9:41 AM".
  */
 @Immutable
 data class MessageActionsSheet(
@@ -38,7 +41,12 @@ data class MessageActionsSheet(
     val showsPicker: Boolean = false,
     val customEmojiPictures: ImmutableMap<Long, Int> = persistentMapOf(),
     val findings: TextFindings = TextFindings.None,
+    val canCopyText: Boolean = false,
+    val sentAt: UiText? = null,
 ) {
+    /** Whether there is a reaction to add, which "React" offers while the quick reactions are switched off. */
+    val canReact: Boolean get() = picker?.sections?.isNotEmpty() == true
+
     /** Leaves the reactions and what was found in the text out, as the logs must. */
     override fun toString() = "MessageActionsSheet(messageId=$messageId, actions=$actions, showsPicker=$showsPicker, …)"
 }
@@ -60,11 +68,14 @@ data class ReactionOption(
  * @property onMessage the message's reactions as its bubble shows them; empty if it has none.
  * @property sections the reactions the user can add, by kind, each section with at least one reaction and each
  *   reaction in one section only.
+ * @property offersMore it shows reactions which the quick ones and the bubble do not: a button after the quick
+ *   reactions opens it.
  */
 @Immutable
 data class ReactionPicker(
     val onMessage: ImmutableList<ReactionChip>,
     val sections: ImmutableList<ReactionSection>,
+    val offersMore: Boolean = true,
 )
 
 /** The reactions of one [kind] in the reactions picker, in TDLib's order. */
@@ -107,6 +118,9 @@ data class MessageShortcuts(
 
 /** What the actions sheet offers for a message, each only where TDLib allows it. */
 enum class MessageAction {
+    /** React to it from the reactions picker; the menu's own, while the quick reactions are switched off. */
+    React,
+
     /** List the group's members who saw it, with when ("Seen by", `MessageInteractionsViewModel`). */
     SeenBy,
 
@@ -214,11 +228,13 @@ internal fun actionGroups(actions: List<MessageAction>): List<List<MessageAction
  * Selection mode (`REQUIREMENTS.md` FR-C6 "select"; `docs/DESIGN_SYSTEM.md` §6 "Selection mode"): the selected
  * [messageIds] among the loaded messages (an album's every item), at least one, and what the selection toolbar offers
  * for all of them ([actions], in its order: copying, forwarding, reporting, deleting), as TDLib allows for each.
+ * [isFull] while a finger has slid over more messages than can be selected.
  */
 @Immutable
 data class MessageSelection(
     val messageIds: ImmutableSet<Long>,
     val actions: ImmutableList<MessageAction>,
+    val isFull: Boolean = false,
 )
 
 /**

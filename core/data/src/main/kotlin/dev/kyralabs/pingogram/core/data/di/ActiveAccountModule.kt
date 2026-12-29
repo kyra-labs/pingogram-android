@@ -84,6 +84,7 @@ import dev.kyralabs.pingogram.core.domain.repository.NotesLocalChatNamesReposito
 import dev.kyralabs.pingogram.core.domain.repository.NotificationRepository
 import dev.kyralabs.pingogram.core.domain.repository.NotificationSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.OauthLoginRepository
+import dev.kyralabs.pingogram.core.domain.repository.OutgoingMediaRepository
 import dev.kyralabs.pingogram.core.domain.repository.PasskeyRepository
 import dev.kyralabs.pingogram.core.domain.repository.PersonalChannelRepository
 import dev.kyralabs.pingogram.core.domain.repository.PhoneNumberChangeRepository
@@ -223,6 +224,9 @@ object ActiveAccountModule {
 
     @Provides
     fun chatMediaRepository(accounts: Accounts): ChatMediaRepository = accounts.active.chatMediaRepository()
+
+    @Provides
+    fun outgoingMediaRepository(accounts: Accounts): OutgoingMediaRepository = accounts.active.outgoingMediaRepository()
 
     @Provides
     fun groupRepository(accounts: Accounts): GroupRepository = accounts.active.groupRepository()

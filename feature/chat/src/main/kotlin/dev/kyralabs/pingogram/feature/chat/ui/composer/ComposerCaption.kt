@@ -41,6 +41,22 @@ internal interface CaptionHandoff : ReplyHandoff {
 
     /** Telegram refused the message with [sent], which returns to the composer: where, or null for alone there. */
     fun restoreCaption(sent: SentCaption): CaptionPlace?
+
+    /**
+     * Telegram refused the message with [sent], a reply to [replyTo], after the conversation that sent it was left
+     * and the chat opened again with this composer: both come here, unless the draft that kept them already did.
+     */
+    fun adoptCaption(
+        sent: SentCaption,
+        replyTo: ReplyTarget?,
+    )
+
+    /**
+     * Telegram took the message with [sent] after the conversation that sent it was left and the chat opened again
+     * with this composer: a field that still holds exactly the caption, as its draft filled it, is empty again, and
+     * the message's reply ends.
+     */
+    fun releaseCaption(sent: SentCaption)
 }
 
 /**
@@ -57,8 +73,9 @@ internal class SentCaption(
 }
 
 /**
- * What comes of a message sent from the attach menu once its conversation was left, its composer gone with it: only
- * the chat's draft in [drafts] is there for its caption. A topic has none. [firstLink] finds a text's first link, and
+ * What comes of a message sent from the attach menu once its conversation was left, its composer gone with it: a
+ * refused caption goes to the composer of the chat where its account has that open again ([openComposer]), or else into
+ * the chat's draft in [drafts]; one sent leaves both. A topic has neither. [firstLink] finds a text's first link, and
  * [onError] says what Telegram refused.
  */
 internal class AfterLeaving(
@@ -66,10 +83,12 @@ internal class AfterLeaving(
     private val drafts: Flow<ChatDraft?>,
     private val messages: MessageRepository,
     private val firstLink: suspend (FormattedText) -> String?,
+    private val openComposer: () -> CaptionHandoff?,
     private val onError: (DomainError) -> Unit,
 ) {
     /** Telegram took the message with [sent]: its draft goes, but for what the field held beside the caption. */
     suspend fun onSent(sent: SentCaption) {
+        openComposer()?.releaseCaption(sent)
         val draft = drafts.firstOrNull().toComposerDraft()
         if (draft.isEmpty || draft.echoKey != sent.draft.echoKey) return
         messages.setDraft(chatId, sent.beside, replyTo = null, draft.linkPreview?.forText(sent.beside.text))
@@ -83,6 +102,8 @@ internal class AfterLeaving(
     ) {
         onError(error)
         if (sent == null || sent.content.text.isBlank()) return
+        // An open composer saves its own text as the draft, over anything written there.
+        openComposer()?.let { return it.adoptCaption(sent, replyTo) }
         // Not where the draft is a recording of another app.
         drafts.take(1).filter { it == null || it.content is DraftContent.Text }.collect {
             val draft = it.toComposerDraft()

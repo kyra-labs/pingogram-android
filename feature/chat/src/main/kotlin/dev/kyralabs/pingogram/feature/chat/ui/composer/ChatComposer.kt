@@ -132,6 +132,9 @@ internal class ChatComposer(
     /** The chat's draft as TDLib last reported it, or as last saved; null until TDLib reported it. */
     private var chatDraft: ComposerDraft? = null
 
+    /** The draft that last filled the empty field: whatever became of its text since, the user had it. */
+    private var filledWith: ComposerDraft? = null
+
     /** The drafts saved and not echoed back yet, oldest first, by [echoKey]. */
     private val echoes = ArrayDeque<EchoKey>()
 
@@ -345,6 +348,31 @@ internal class ChatComposer(
             mode.value is ComposerMode.Editing -> CaptionPlace.BehindEdit
             isAlone -> null
             else -> CaptionPlace.BelowText
+        }
+    }
+
+    override fun adoptCaption(
+        sent: SentCaption,
+        replyTo: ReplyTarget?,
+    ) {
+        scope.launch {
+            draftReported.await()
+            if (sent.isKeptBy(filledWith)) return@launch
+            restoreCaption(sent)
+            replyTo?.let(::restoreReply)
+        }
+    }
+
+    override fun releaseCaption(sent: SentCaption) {
+        scope.launch {
+            draftReported.await()
+            val filled = filledWith?.takeIf { sent.beside.text.isBlank() && sent.isKeptBy(it) } ?: return@launch
+            if (isLent || mode.value is ComposerMode.Editing || text.content != filled.text) return@launch
+            filledWith = null
+            if (mode.value.replyTo == filled.replyTo) setMode(ComposerMode.Writing)
+            previews.adopt(options = null)
+            text.setContent(FormattedText.Empty)
+            scheduleSave()
         }
     }
 
@@ -601,6 +629,7 @@ internal class ChatComposer(
         val fills =
             !isFocused && !isCaption && text.isEmpty && mode.value == ComposerMode.Writing && !reported.isEmpty
         if (fills) {
+            filledWith = reported
             reported.replyTo?.let { setMode(ComposerMode.Replying(it)) }
             previews.adopt(reported.linkPreview)
             text.setContent(reported.text)

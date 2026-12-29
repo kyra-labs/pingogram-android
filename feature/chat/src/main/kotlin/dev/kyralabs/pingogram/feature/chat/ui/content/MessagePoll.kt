@@ -57,6 +57,8 @@ import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.currentPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyCover
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentSetOf
 import java.text.NumberFormat
@@ -100,29 +102,35 @@ internal fun MessagePoll(
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
     ) {
         content.media?.let { PollPhoto(it, ui.messageId, onAction) }
-        PollHeader(poll, content.description, colors)
-        if (poll.showsResults) {
-            val winners = remember(poll) { poll.winners() }
-            poll.options.forEach { option ->
-                PollResult(option, poll, pollMark(option, poll), colors, emphasized = option.index in winners)
+        // All but the photo, which hides behind its own minithumbnail: no blur on media.
+        Column(
+            modifier = Modifier.privacyCover(currentPrivacyCover(MaterialTheme.typography.titleMedium)),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
+        ) {
+            PollHeader(poll, content.description, colors)
+            if (poll.showsResults) {
+                val winners = remember(poll) { poll.winners() }
+                poll.options.forEach { option ->
+                    PollResult(option, poll, pollMark(option, poll), colors, emphasized = option.index in winners)
+                }
+            } else {
+                PollChoices(poll, ui.choices, colors, onAction)
             }
-        } else {
-            PollChoices(poll, ui.choices, colors, onAction)
+            // "Ends in" and "Results hidden until the end" grow in when they come, e.g. once the user voted.
+            GrowingVisibility(visible = poll.hidesResults || (ui.closesIn != null && !poll.isClosed)) {
+                PollStatus(poll, ui.closesIn, colors)
+            }
+            pollRestriction(poll)?.let { text ->
+                Text(
+                    text = stringResource(text),
+                    color = colors.secondaryContent,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            PollExplanation(poll, colors)
+            if (content.canAddOption && !poll.isClosed) PollAddOption(ui.adding, colors, onAction)
+            PollFooter(poll, ui.choices, colors, onAction)
         }
-        // "Ends in" and "Results hidden until the end" grow in when they come, e.g. once the user voted.
-        GrowingVisibility(visible = poll.hidesResults || (ui.closesIn != null && !poll.isClosed)) {
-            PollStatus(poll, ui.closesIn, colors)
-        }
-        pollRestriction(poll)?.let { text ->
-            Text(
-                text = stringResource(text),
-                color = colors.secondaryContent,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-        PollExplanation(poll, colors)
-        if (content.canAddOption && !poll.isClosed) PollAddOption(ui.adding, colors, onAction)
-        PollFooter(poll, ui.choices, colors, onAction)
     }
 }
 

@@ -13,6 +13,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.drinkless.tdlib.TdApi
+import java.io.File
 import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -34,8 +35,9 @@ import kotlin.time.Duration.Companion.seconds
  * - TDLib closing (logout): the copies of every message followed go; their messages are gone with the database.
  * - At start, copies and camera files older than [maxAge] go: what a crash or a closed preview left behind, or a
  *   message TDLib still had to send after a restart and that nothing else reported.
- * - Copies [hold] keeps (a share sending the same copies to several chats, one after the other) stay while held, even
- *   once a message uploaded them; [release] lets them go [DELETE_GRACE] later, unless a message still uploads them.
+ * - Copies [hold] keeps (a share sending the same copies to several chats, one after the other; the media viewer
+ *   showing one) stay while held, even once a message uploaded them, with everything prepared in their directories, as
+ *   those are deleted whole; [release] lets them go [DELETE_GRACE] later, unless a message still uploads them.
  *
  * Updates are queued as they come and handled one at a time, in TDLib's order, on [io], where all file work runs.
  */
@@ -58,8 +60,8 @@ class UploadCleaner internal constructor(
     /** The copies of each message being sent (or failed, to be sent again), by id; touched on the queue only. */
     private val following = HashMap<Long, Set<String>>()
 
-    /** How many holds keep each copy ([hold]); touched on the queue only. */
-    private val held = HashMap<String, Int>()
+    /** How many holds keep each copy's directory ([hold]); touched on the queue only. */
+    private val held = HashMap<File, Int>()
 
     /** The sent messages TDLib still names each copy in; touched on the queue only. */
     private val sentCopies = SentCopies(client, scope)
@@ -79,7 +81,8 @@ class UploadCleaner internal constructor(
 
     /**
      * Keeps the copies at [paths] until [release]: none of them is deleted meanwhile, whatever happens to the messages
-     * that upload them. Takes effect before any update TDLib sends after this call.
+     * that upload them. Files that are no copies are left alone. Takes effect before any update TDLib sends after this
+     * call.
      */
     fun hold(paths: Collection<String>) {
         if (paths.isNotEmpty()) queue.trySend(Event.Hold(paths.toList()))
@@ -109,13 +112,13 @@ class UploadCleaner internal constructor(
             }
 
             is Event.Hold -> {
-                event.paths.forEach { held[it] = (held[it] ?: 0) + 1 }
+                event.paths.mapNotNullTo(HashSet(), files::uploadOf).forEach { held[it] = (held[it] ?: 0) + 1 }
             }
 
             is Event.Release -> {
-                event.paths.forEach { path ->
-                    val count = (held[path] ?: 0) - 1
-                    if (count > 0) held[path] = count else held.remove(path)
+                event.paths.mapNotNullTo(HashSet(), files::uploadOf).forEach { directory ->
+                    val count = (held[directory] ?: 0) - 1
+                    if (count > 0) held[directory] = count else held.remove(directory)
                 }
                 delete(event.paths)
             }
@@ -173,7 +176,7 @@ class UploadCleaner internal constructor(
     private fun delete(paths: Collection<String>) {
         if (paths.isEmpty()) return
         val inUse = following.values.flatten().toSet()
-        val unused = paths.filter { it !in inUse && it !in held && files.isUpload(it) }
+        val unused = paths.filter { it !in inUse && files.isUpload(it) && files.uploadOf(it) !in held }
         files.deleteUploads(unused)
         sentCopies.deleted(unused)
     }

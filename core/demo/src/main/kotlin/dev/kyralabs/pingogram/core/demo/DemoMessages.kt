@@ -143,7 +143,7 @@ internal class DemoMessages : DemoArea {
         function: TdApi.SendMessage,
     ): DemoAnswer {
         val chat = world.chat(function.chatId) ?: return notFound()
-        if (!canSend(world, chat)) return needsAccount()
+        refusal(world, chat, function.options)?.let { return it }
         val content = content(world, function.inputMessageContent) ?: return needsAccount()
         val (message, updates) =
             world.addOwn(
@@ -162,7 +162,7 @@ internal class DemoMessages : DemoArea {
         function: TdApi.SendMessageAlbum,
     ): DemoAnswer {
         val chat = world.chat(function.chatId) ?: return notFound()
-        if (!canSend(world, chat)) return needsAccount()
+        refusal(world, chat, function.options)?.let { return it }
         val contents = function.inputMessageContents.map { content(world, it) ?: return needsAccount() }
         val albumId = world.nextAlbumId()
         val replyTo = replyTo(world, chat.id, function.replyTo)
@@ -185,7 +185,7 @@ internal class DemoMessages : DemoArea {
         function: TdApi.ForwardMessages,
     ): DemoAnswer {
         val chat = world.chat(function.chatId) ?: return notFound()
-        if (!canSend(world, chat)) return needsAccount()
+        refusal(world, chat, function.options)?.let { return it }
         val sent =
             function.messageIds.toList().mapNotNull { world.message(function.fromChatId, it) }.mapNotNull { source ->
                 val content = copyOf(source.content)
@@ -304,6 +304,20 @@ internal class DemoMessages : DemoArea {
         canReportChat = !message.isOutgoing
         canGetViewers = chat.id == DemoData.GROUP_CHAT && message.isOutgoing && message.schedulingState == null
         customEmojiIds = longArrayOf()
+    }
+
+    /** Why nothing can be sent to [chat] now; null when it can. A scheduled message waits for no slow mode. */
+    private fun refusal(
+        world: DemoWorld,
+        chat: TdApi.Chat,
+        options: TdApi.MessageSendOptions?,
+    ): DemoAnswer? {
+        val wait = if (options?.schedulingState == null) world.groups.slowModeWait(chat.id) else 0
+        return when {
+            !canSend(world, chat) -> needsAccount()
+            wait > 0 -> tooManyRequests(wait)
+            else -> null
+        }
     }
 
     /** Whether the user may post: where the chat lets members write, in Saved Messages, and as a channel's owner. */

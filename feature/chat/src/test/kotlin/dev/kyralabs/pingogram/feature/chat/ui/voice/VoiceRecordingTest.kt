@@ -53,6 +53,7 @@ class VoiceRecordingTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val events = mutableListOf<VoiceEvent>()
+    private val meter = RecordingMeter()
 
     private fun setComposer(granted: Boolean = true) {
         val application = RuntimeEnvironment.getApplication() as Application
@@ -74,7 +75,7 @@ class VoiceRecordingTest {
                         events += event
                         recording =
                             when (event) {
-                                is VoiceEvent.Start -> VoiceRecordingUiState(isLocked = event.locked)
+                                is VoiceEvent.Start -> VoiceRecordingUiState(isLocked = event.locked, meter = meter)
                                 VoiceEvent.Lock -> recording?.copy(isLocked = true)
                                 VoiceEvent.Pause -> recording?.copy(isPaused = true)
                                 VoiceEvent.Resume -> recording?.copy(isPaused = false)
@@ -149,6 +150,45 @@ class VoiceRecordingTest {
             ),
             events,
         )
+    }
+
+    @Test
+    fun `a touch the system takes away from a recording long enough to send locks it and sends nothing`() {
+        takeTouchAwayAfter(ChatRecorder.MIN_DURATION_MILLIS)
+
+        assertEquals(listOf(VoiceEvent.Start(locked = false), VoiceEvent.Lock), events)
+    }
+
+    @Test
+    fun `a touch the system takes away from a shorter recording, as a back swipe's, ends it`() {
+        takeTouchAwayAfter(ChatRecorder.MIN_DURATION_MILLIS - 1)
+
+        assertEquals(listOf(VoiceEvent.Start(locked = false), VoiceEvent.Cancel), events)
+    }
+
+    @Test
+    fun `a touch the system takes away at once ends what it started`() {
+        setComposer()
+
+        microphone().performTouchInput {
+            down(center)
+            advanceEventTime(HOLD_TO_RECORD_MILLIS / 2)
+            cancel()
+        }
+
+        assertEquals(listOf(VoiceEvent.Start(locked = false), VoiceEvent.Cancel), events)
+    }
+
+    /** Holds the microphone, and ends its touch as the system does once it has recorded for [recordedMillis]. */
+    private fun takeTouchAwayAfter(recordedMillis: Long) {
+        setComposer()
+        microphone().performTouchInput {
+            down(center)
+            advanceEventTime(recordedMillis)
+            moveBy(Offset(-CANCEL_PX / 2, 0f))
+        }
+        composeRule.runOnIdle { meter.update(recordedMillis, level = null) }
+        microphone().performTouchInput { cancel() }
     }
 
     @Test

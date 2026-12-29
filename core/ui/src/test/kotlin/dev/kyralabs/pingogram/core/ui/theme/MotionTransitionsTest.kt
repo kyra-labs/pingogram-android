@@ -140,7 +140,6 @@ class MotionTransitionsTest {
         val transitions: List<Pair<String, Pair<(MotionScheme) -> EnterTransition, (MotionScheme) -> ExitTransition>>> =
             listOf(
                 "vertical" to transition({ growInVertically(it) }, { shrinkOutVertically(it) }),
-                "horizontal" to transition({ growInHorizontally(it) }, { shrinkOutHorizontally(it) }),
                 "pop" to transition({ popIn(it) }, { popOut(it) }),
                 "effects" to transition(::effectsEnter, ::effectsExit),
             )

@@ -18,7 +18,7 @@ data class ChatHistory(
     val reachedStart: Boolean,
     /**
      * [messages] go up to the chat's newest message: there is nothing newer to load, and new messages join them. False
-     * while a history loaded around an older message has not reached it.
+     * while a history loaded around an older message has not reached it, and once messages after these were missed.
      */
     val reachedEnd: Boolean = true,
     /**

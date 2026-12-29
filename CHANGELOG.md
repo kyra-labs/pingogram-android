@@ -11,30 +11,150 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Added
 
-- A preview of the first link you write now shows above the message field while you type. Its close
-  button sends the message without the preview.
+- The Folder tabs page in Settings starts with a small picture of the chat list that shows what each setting does as
+  you change it, with the names and icons of your own folders.
+- When a chat with unread messages takes more than two seconds to load, it shows the newest messages on your phone
+  meanwhile. It then goes to the first unread message, or stays if you've begun to read or write. Nothing is marked as
+  read before that.
+- A tap on the picture in someone's profile, or on one of their photos below it, opens it in full screen. There you can
+  swipe through all of their photos, zoom, save and share.
+- A profile picture in full screen follows your finger in every direction when you pull it up or down, getting smaller
+  and rounder. Let go far enough out, and it closes; otherwise it springs back.
+- Pull someone's profile down at its top, and their picture grows until it's as wide as the page. Scroll up, and it goes
+  back.
+- The menu of a message now says when the message was sent, with the day and the time.
+- Hold a code block in a message to copy all of it.
+- Hold a message's text to select it right in the chat, then copy or quote the part you need. Hold the message beside
+  its text to open its menu, or just tap it. Move your finger on to select more, or drag over the text with a mouse.
+- Hold the empty space beside a message to select it, and slide on to select more. Up to 100 messages can be selected
+  at once, as many as can be forwarded together.
+- A picture you send as a file now has a small preview in its bubble, also a very long screenshot and a photo sent
+  without compression. GIFs are sent as before.
+- Swipe actions in Settings shows on a drawn chat what a swipe to each side does.
+- Double-tap to react in Settings shows on a drawn message what a double tap does.
+- Compact chat list and Message previews in Settings show what they change on a drawn chat list and notification.
+- Privacy screen has a page of its own in Settings → Privacy and security, with two sample messages that show what
+  it covers. Its switch on the Privacy and security page works as before.
+- Settings → Chats → "Swipe to reply" lets you swipe a message the other way to reply, or not at all, for when you go
+  back from the edge of the screen and start a reply by accident.
+- Settings → Chats → "Message menu" lets a message's menu open from the bottom of the screen instead of next to the
+  message. The page shows an example of both.
+- The "Message menu" page also lets you choose which actions a message's menu shows, and whether it has the emojis above
+  the message. What you switch off moves to "More" at the end of the menu.
 
 ### Changed
 
-- The attach menu opens inside the message bar, above the field, instead of in a sheet over the chat. Tap or scroll the
-  chat, swipe the menu down or go back to close it.
-- Text you've already typed becomes the caption when you add photos, videos or files, and returns to the message field if
-  you don't send them or they can't be sent.
-- A caption that's too long now says by how many characters before you send it.
-- Animated emoji statuses beside names play twice, then rest, instead of playing on and on, which saves battery. They
-  play again when they come back on screen, when you open the list or the chat again and when the status changes.
-- Animated stickers and emoji on screen together show their pictures at the same moments, which saves battery.
+- The folder tabs' settings moved to a page of their own: Settings → Chat folders → Folder tabs.
+- Holding the Privacy screen tile in Quick Settings now opens its page in Settings.
+- A tap on a message now opens its reactions and menu, and the message shows that you pressed it. Holding it still opens
+  them too, and a double tap still does what you chose in Settings.
+- A tap or double tap just beside a message now counts as one on it, so small messages are easier to hit.
+- With a screen reader, activating a message now opens its actions.
+- With a screen reader, a message's actions now open the links in its text.
+- While the menu of a long message is open, you can scroll the chat with it to read on, also beside the message, which
+  fades out where it goes on. Closing the menu leaves you where you scrolled to.
+- A message's menu opens sooner after a tap.
+- Actions that take longer to find, such as "Translate", now slide into a message's open menu instead of making it jump.
+- The chat behind a message's menu is blurred less, so you still see where you are.
+- "Chat header", "Group bubbles" and "Shouts" are now in Settings → Appearance → Chat appearance, beside the other
+  settings of how chats look. Your choices stay as they are, and searching the settings finds all three.
+- "Chat header" and "Group bubbles" now show a small picture of each choice, so you see how it looks before you pick it.
+- Where a message's actions open from the bottom of the screen, the messages now move up with them, so that message
+  stays in view, also among pinned and scheduled messages.
+- Searching the settings finds every switch and choice by its name, such as "Edit folders button", "Show stories" or
+  "Message text size".
+- Animated stickers and emoji on screen together show their pictures at the same moments, so the phone has less to draw
+  while they play.
 
 ### Fixed
 
-- A photo whose edits couldn't be applied no longer goes into your story without them. New story marks the photo and
-  waits until you try again, undo the edits or remove the photo.
-- Pressing a folder tab no longer cuts the names of the tabs beside it or breaks their unread counts onto two lines.
-  The tabs in Saved Messages, in a profile's shared media and in a message's reactions are fixed too.
-- Photos, videos and files you picked, or a photo you take with the camera, are no longer lost when Android closes
-  Pingogram in the background, in a chat you opened from search, a profile or the archive.
-- A photo whose edits couldn't be applied stays marked and unsent after Android closes Pingogram in the background, also
-  when the edits themselves are lost.
+- Swiping back from a conversation now rounds the corners of the shrinking screen.
+- The privacy screen now also hides contacts, places, file names, song titles, voice transcripts, round videos and
+  giveaway names. Voice messages and songs can still be played and paused while their words are hidden.
+- The privacy screen also hides a message's words in the pinned message bar, above the message field while you reply
+  or edit, and in the bookmark, reminder and "Reply in another chat" sheets.
+- The privacy screen also hides the message and your note on bookmark cards, and the messages listed under a tag in
+  Saved Messages. A tap still opens the message.
+- While the privacy screen hides a message, a screen reader or a keyboard shows the message first, as a tap does, before
+  anything in it opens. Until then, a right click only opens its menu, and nothing of it can be dragged into another
+  app.
+- Turning the phone while you read a message taller than the screen keeps you at the same lines, also when you turn it
+  back. Before, the chat jumped to other lines or even other messages.
+- While a message's menu is open, new messages no longer move the chat or count as read.
+- Holding a message taller than the screen keeps the lines you were reading in place, and its menu is no longer cut off.
+- Jumping to a message far back, or down to the newest one, goes straight there. Before, other messages could show for a
+  moment and count as read.
+- A chat stays where you are when you jump to a message far back and then to another one before the first has loaded.
+  Before, the messages of the first jump could still come and take the place of those you were reading.
+- Text can no longer be selected and copied in chats, groups and channels that don't allow saving content.
+- A picture you open while it is still being sent stays sharp on screen once it is sent, instead of being downloaded
+  again, and deleting or forwarding it from there then works.
+- With large text, the search in a chat shows all of "Searching…", "No results" and "Try again", and more of the name of
+  the person whose messages you search, on a line of their own above the buttons.
+- The menu of a folder tab you hold opens right below the tab's place, instead of a little to the side.
+- A folder tab grows and shrinks smoothly as its unread count comes, goes or gets another digit. Before, the tabs after
+  it jumped.
+- A tap on a tab in the bottom bar highlights the whole tab. Before, the highlight was a circle that ended short of the
+  tab's ends.
+- The picture at the top of a profile, group or channel page is sharp. Before, it was a small one scaled up.
+- A picture sent as a file stays sharp when you zoom in, and a long screenshot can be zoomed until its text is easy
+  to read: a double tap fills the width. Before, it was blurred at any zoom.
+- A very long screenshot sent as a file opens in Pingogram's own viewer. Before, a tap on it asked for another app
+  when Telegram had made no preview for it.
+- In a call, tapping the key's emojis now highlights the whole pill as it grows.
+- In Tamil, the privacy checkup in Settings → Privacy and security no longer squeezes its number and the words after it
+  against the edge, and with large text "Not now" stands below "Review" where both don't fit.
+- When you bookmark a message or set a reminder, the two buttons at the bottom are no longer squeezed with large text or
+  in languages with long words: they stand one above the other where they don't fit side by side.
+- With large text or in languages with long words, two buttons side by side no longer squeeze each other in more places:
+  below a story that is being posted, on the cards above the chat list that offer to restore a backup or ask for
+  notifications, and above the requests to join a group or channel.
+- The two buttons below a call's or a voice chat's question for the microphone also stand one above the other where they
+  don't fit side by side.
+
+## [2.9.1] - 2026-12-26
+
+### Added
+
+- While you write, a preview of the first link shows above the message field. Its close button sends the message
+  without it.
+- In groups with slow mode, the send button counts down until you can write again.
+
+### Changed
+
+- The attach menu opens inside the message bar instead of in a sheet over the chat.
+- Text you've already typed becomes the caption when you add photos, videos or files, and comes back if you don't send
+  them. A caption that's too long says by how many characters.
+- While you hold the button to record a voice or video message, it grows and moves with your voice, and the message bar
+  shows the live waveform.
+- The bar you search a chat with floats where the message bar is.
+- The folder bar in the chat list is as wide as the list, with "Edit folders" at its end, by marcosktsz.
+  Thank you!
+- Emoji statuses beside names play twice, then rest, which saves battery.
+- Topics in groups open faster, and messages that are already on your phone show at once.
+- A chat that is still loading after about ten seconds says so and offers "Try again".
+- The privacy screen also hides polls, checklists and long channel posts, and it blurs text much more strongly.
+
+### Fixed
+
+- A chat no longer keeps loading forever when you open it or come back to it after a while.
+- GIFs, photos and videos keep their shape in a chat; on most phones they looked stretched or cut off.
+- Pingogram no longer closes when a message has dozens of buttons, as search bots send, while a screen reader or
+  another accessibility service is on.
+- The comments of a post you haven't read yet open at the start, and closing them takes you back to where you were in
+  the channel. A chat you scrolled up a little opens again where you left it.
+- After you miss many messages in a group or channel, none of them are skipped.
+- Sheets, such as a message's menu, no longer jump when they open while the keyboard is showing.
+- Photos, videos and files you picked are no longer lost when Android closes Pingogram in the background or when you
+  turn the phone.
+- A back swipe that starts on the record button no longer switches between voice and video messages or sends what it
+  recorded.
+- Pressing a folder tab no longer cuts the names and unread counts of the tabs beside it.
+- A photo whose edits couldn't be applied no longer goes into your story without them.
+- Photos in long channel posts are sharp on tablets and in landscape.
+- When the account on screen changes while Pingogram is closed, the app opens at the new account's chat list.
+- With TalkBack, closing the search in a chat takes you back to the message field, and the other ways to send are no
+  longer offered while the send button is off.
 
 ## [2.9.0] - 2026-12-25
 
@@ -2038,7 +2158,8 @@ Pingogram's new look: a bolder Material 3 Expressive design for chats, contacts 
   the emphasized type styles, the increased shape sizes) are internal.
 - Backups and device transfer are disabled for all app data.
 
-[Unreleased]: https://github.com/kyra-labs/pingogram-android/compare/v2.9.0...HEAD
+[Unreleased]: https://github.com/kyra-labs/pingogram-android/compare/v2.9.1...HEAD
+[2.9.1]: https://github.com/kyra-labs/pingogram-android/compare/v2.9.0...v2.9.1
 [2.9.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.8.0...v2.9.0
 [2.8.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.7.0...v2.8.0
 [2.7.0]: https://github.com/kyra-labs/pingogram-android/compare/v2.5.1...v2.7.0

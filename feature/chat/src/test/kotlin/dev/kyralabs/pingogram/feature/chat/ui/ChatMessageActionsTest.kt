@@ -172,6 +172,23 @@ class ChatMessageActionsTest : ChatViewModelHarness() {
             }
 
         @Test
+        fun `the sheet says when the message was sent`() =
+            runViewModelTest {
+                val viewModel = privateChat(mine = outgoing(1).copy(date = clock.now().epochSecond))
+
+                send(viewModel, ChatEvent.ShowMessageActions(1))
+
+                assertEquals(
+                    UiText.resource(
+                        R.string.message_actions_sent_at,
+                        UiText.resource(R.string.chat_date_today),
+                        "9:41 AM",
+                    ),
+                    viewModel.sheet?.sentAt,
+                )
+            }
+
+        @Test
         fun `an action TDLib does not allow is not offered`() =
             runViewModelTest {
                 allowing(edited = false, pinned = false)
@@ -214,6 +231,19 @@ class ChatMessageActionsTest : ChatViewModelHarness() {
                     listOf(MessageAction.RemindMe, MessageAction.Listen, MessageAction.Select),
                     viewModel.sheet?.actions,
                 )
+            }
+
+        @Test
+        fun `the lifted message's text can be selected only where TDLib lets the message be saved`() =
+            runViewModelTest {
+                val viewModel = privateChat()
+                send(viewModel, ChatEvent.ShowMessageActions(2))
+                assertEquals(true, viewModel.sheet?.canCopyText)
+
+                allowing(saved = false)
+                send(viewModel, ChatEvent.ShowMessageActions(2))
+
+                assertEquals(false, viewModel.sheet?.canCopyText)
             }
 
         @Test
@@ -1096,14 +1126,29 @@ class ChatMessageActionsTest : ChatViewModelHarness() {
             }
 
         @Test
-        fun `no picker where the quick row has every reaction and the bubble room for the message's`() =
+        fun `the picker offers no more where the quick row has every reaction and the bubble room for the message's`() =
             runViewModelTest {
                 messageActions.reactions = Outcome.Success(AvailableReactions(top = emoji("👍", "🔥")))
+                val viewModel = privateChat()
+
+                send(viewModel, ChatEvent.ShowMessageActions(1))
+                assertEquals(false, viewModel.sheet?.picker?.offersMore)
+
+                // "React", while the quick reactions are switched off.
+                assertEquals(true, viewModel.sheet?.canReact)
+                send(viewModel, ChatEvent.ExpandReactions)
+                assertEquals(true, viewModel.sheet?.showsPicker)
+            }
+
+        @Test
+        fun `there is no picker where no reaction can be added and the bubble has room for the message's`() =
+            runViewModelTest {
                 val viewModel = privateChat()
 
                 send(viewModel, ChatEvent.ShowMessageActions(1), ChatEvent.ExpandReactions)
 
                 assertNull(viewModel.sheet?.picker)
+                assertEquals(false, viewModel.sheet?.canReact)
                 assertEquals(false, viewModel.sheet?.showsPicker)
             }
 
@@ -1125,6 +1170,8 @@ class ChatMessageActionsTest : ChatViewModelHarness() {
                         ?.size,
                 )
                 assertEquals(emptyList<ReactionSection>(), viewModel.sheet?.picker?.sections)
+                assertEquals(true, viewModel.sheet?.picker?.offersMore)
+                assertEquals(false, viewModel.sheet?.canReact)
             }
 
         @Test

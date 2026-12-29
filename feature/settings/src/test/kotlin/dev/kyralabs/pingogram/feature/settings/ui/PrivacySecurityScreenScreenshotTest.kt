@@ -242,6 +242,17 @@ class PrivacySecurityScreenScreenshotTest {
             variant,
         ) { ShowIds() }
 
+    /** "On screen" starting with "Privacy screen" as a split row, on: its text opens its page, its switch toggles. */
+    @Test
+    @Config(qualifiers = ON_SCREEN)
+    fun privacyScreenRowLight() =
+        composeRule.captureScreen(javaClass, "privacyScreenRowLight", ThemeMode.Light) { PrivacyScreenRow() }
+
+    @Test
+    @Config(qualifiers = ON_SCREEN)
+    fun privacyScreenRowDark() =
+        composeRule.captureScreen(javaClass, "privacyScreenRowDark", ThemeMode.Dark) { PrivacyScreenRow() }
+
     @Test
     fun loadingLight() = capture("loadingLight", ThemeMode.Light, PrivacySecurityUiState.Loading)
 
@@ -320,5 +331,18 @@ private fun ShowIds() {
         phoneNumbersHidden = true,
         idsShown = true,
         directShare = false,
+    )
+}
+
+/** The page with the privacy screen read and on, and the other "On screen" switches read. */
+@Composable
+private fun PrivacyScreenRow() {
+    PrivacySecurityScreen(
+        state = SettingsPreviewData.privacySecurity,
+        onEvent = {},
+        onOpen = {},
+        onBack = {},
+        phoneNumbersHidden = false,
+        privacyScreen = true,
     )
 }

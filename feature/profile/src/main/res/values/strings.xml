@@ -33,6 +33,8 @@
     <string name="profile_section_photos">Photos</string>
     <!-- Spoken by screen readers for one photo of the carousel. %1$d is its position, %2$d how many there are. -->
     <string name="profile_photo_position">Profile photo %1$d of %2$d</string>
+    <!-- Spoken by screen readers for a tap on a profile photo, which opens it in full screen: "Double-tap to open photo". -->
+    <string name="profile_open_photo">Open photo</string>
 
     <!-- Information rows; each label goes under its value. -->
     <string name="profile_section_info">Info</string>

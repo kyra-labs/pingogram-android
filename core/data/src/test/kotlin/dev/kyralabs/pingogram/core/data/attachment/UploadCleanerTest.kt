@@ -60,6 +60,33 @@ class UploadCleanerTest {
             ),
     )
 
+    /** An outgoing message of a picture without its metadata and its thumbnail, as the preparer leaves them. */
+    private fun pictureMessage(
+        id: Long,
+        picture: File,
+        small: File,
+        state: TdApi.MessageSendingState? = pendingState(),
+    ) = message(
+        id = id,
+        isOutgoing = true,
+        sendingState = state,
+        content =
+            TdApiFixtures.messageDocument(
+                TdApiFixtures.document(
+                    thumbnail = TdApiFixtures.thumbnail(file = file(id = 51, localPath = small.path)),
+                    file = file(id = 50, localPath = picture.path),
+                ),
+            ),
+    )
+
+    /** A picture in `original/` of an upload directory of its own, and its thumbnail beside that directory. */
+    private fun pictureCopies(): Pair<File, File> {
+        val directory = files.newUploadDirectory()
+        val original = File(directory, "original").apply { mkdirs() }
+        return File(original, "photo.jpg").apply { writeText("data") } to
+            File(directory, "thumbnail.jpg").apply { writeText("small") }
+    }
+
     private suspend fun TestScope.emit(update: TdApi.Update) {
         client.emit(update)
         runCurrent()
@@ -272,6 +299,27 @@ class UploadCleanerTest {
         }
 
     @Test
+    fun `a held picture file keeps its whole upload directory once sent, and goes with it when released`() =
+        runTest {
+            val cleaner = cleaner()
+            val named = NamedFiles(client)
+            val (picture, small) = pictureCopies()
+
+            // The viewer holds the picture it shows, and knows nothing of the thumbnail beside it.
+            cleaner.hold(listOf(picture.path))
+            emit(updateNewMessage(pictureMessage(-1, picture, small)))
+            named.uploaded(10, picture, small)
+            emit(updateMessageSendSucceeded(pictureMessage(10, picture, small, state = null), oldMessageId = -1))
+            assertTrue(picture.exists() && small.exists())
+
+            cleaner.release(listOf(picture.path))
+            advanceTimeBy(UploadCleaner.DELETE_GRACE + 1.milliseconds)
+            runCurrent()
+            assertFalse(small.parentFile!!.exists())
+            assertEquals(emptySet<Long>(), named.missing())
+        }
+
+    @Test
     fun `TDLib calls no sent file downloaded once its copy is deleted, whatever its kind`() =
         runTest {
             cleaner()
@@ -340,6 +388,36 @@ class UploadCleanerTest {
             advanceTimeBy(UploadCleaner.DELETE_GRACE + 1.milliseconds)
             runCurrent()
             assertFalse(copy.exists())
+        }
+
+    @Test
+    fun `a sent picture file takes its whole upload directory, thumbnail and all`() =
+        runTest {
+            cleaner()
+            val (picture, small) = pictureCopies()
+            val directory = small.parentFile!!
+
+            emit(updateNewMessage(pictureMessage(-1, picture, small)))
+            assertTrue(picture.exists() && small.exists())
+            emit(updateMessageSendSucceeded(pictureMessage(10, picture, small, state = null), oldMessageId = -1))
+
+            assertFalse(directory.exists())
+        }
+
+    @Test
+    fun `a cancelled picture file takes its whole upload directory after the grace`() =
+        runTest {
+            cleaner()
+            val (picture, small) = pictureCopies()
+            val directory = small.parentFile!!
+
+            emit(updateNewMessage(pictureMessage(-1, picture, small)))
+            emit(updateDeleteMessages(CHAT, -1, isPermanent = true, fromCache = false))
+            assertTrue(picture.exists() && small.exists())
+            advanceTimeBy(UploadCleaner.DELETE_GRACE + 1.milliseconds)
+            runCurrent()
+
+            assertFalse(directory.exists())
         }
 
     private companion object {

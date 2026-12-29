@@ -111,9 +111,12 @@ class OverlayNavigator : Navigator<OverlayNavigator.Destination>() {
     /** Sends [entry]'s media off on the host's flight, where there is one; its route is read only then. */
     private fun departs(entry: NavBackStackEntry): Boolean {
         val flight = flight ?: return false
-        val media = (entry.destination as? Destination)?.media?.invoke(entry)
+        val media = entry.media
         return media != null && flight.depart(media)
     }
+
+    private val NavBackStackEntry.media: MediaFlightKey?
+        get() = (destination as? Destination)?.media?.invoke(this)
 
     /** Where the media of [entry] is on its flight; null for an entry whose media never left a bubble. */
     internal fun carriage(entry: NavBackStackEntry): OverlayCarriage? = carried[entry.id]
@@ -127,6 +130,16 @@ class OverlayNavigator : Navigator<OverlayNavigator.Destination>() {
             val lands = flight?.land { carried[entry.id] = OverlayCarriage.Landed } == true
             if (lands) carried[entry.id] = OverlayCarriage.Landing else carried.remove(entry.id)
         }
+    }
+
+    /**
+     * [entry] is leaving and no flight takes its media home, as with reduced motion: focus goes back to the profile
+     * picture that was tapped, where it shows. A landing asks for it itself.
+     */
+    internal fun focusProfilePicture(entry: NavBackStackEntry) {
+        if (carried[entry.id] != null) return
+        val picture = entry.media?.takeIf { it.place.isProfile }?.let { flight?.origins?.get(it) }
+        picture?.landingFocus?.request()
     }
 
     /**
@@ -286,7 +299,10 @@ fun OverlayHost(
                         restored = entry !in transitions || navigator.carriage(entry) != null,
                         saveableStateHolder = saveableStateHolder,
                     )
-                    if (!visible) SideEffect { navigator.release(entry) }
+                    if (!visible) {
+                        SideEffect { navigator.release(entry) }
+                        LaunchedEffect(navigator) { navigator.focusProfilePicture(entry) }
+                    }
                 }
             }
         }

@@ -15,14 +15,16 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Goldens of every conversation state on a compact phone (`docs/TESTING.md`), light and dark: a private chat with
  * grouping, every outgoing state, the unread divider and date pills, also with a failed message that must wait; a group
  * with names, avatars, replies, a forward, reactions and a link preview; a channel, also with a sponsored message below
  * its newest post; service messages; every kind of formatting; groups of bubbles on both sides with a photo among them;
- * emoji-only messages and reaction badges (one, two, more than fit); loading, empty, error and not found. Brand colors,
- * so goldens do not depend on a wallpaper.
+ * emoji-only messages and reaction badges (one, two, more than fit); loading, also for long, empty, error and not
+ * found. Brand colors, so goldens do not depend on a wallpaper.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -75,6 +77,25 @@ class ChatScreenScreenshotTest(
         capture(ScreenshotVariant.Dark, "connectingDark", ConnectionStatus.WaitingForNetwork)
     }
 
+    /** A conversation that takes long to load says so and offers "Try again" ([ChatLoading]). */
+    @Test
+    fun slowLight() = captureSlow(ScreenshotVariant.Light, "slowLight")
+
+    @Test
+    fun slowDark() = captureSlow(ScreenshotVariant.Dark, "slowDark")
+
+    @Test
+    @Config(fontScale = FONT_SCALE_200)
+    fun slowFontScale200() = captureSlow(ScreenshotVariant.Light, "slowFontScale200")
+
+    private fun captureSlow(
+        variant: ScreenshotVariant,
+        name: String,
+    ) {
+        assumeTrue(stateName == "loading")
+        capture(variant, name, loadsFor = SlowAfter + 2.seconds)
+    }
+
     /** The audit's other looks (`docs/DESIGN_SYSTEM.md` §12) for one representative state only. */
     private fun captureAudit(variant: ScreenshotVariant) {
         assumeTrue(stateName == "groupChat")
@@ -86,6 +107,7 @@ class ChatScreenScreenshotTest(
         variant: ScreenshotVariant,
         name: String = variant.goldenName,
         connection: ConnectionStatus = ConnectionStatus.Ready,
+        loadsFor: Duration = LoadingIndicatorDelay,
     ) {
         val state = STATES.getValue(stateName)
         composeRule.setContent {
@@ -96,7 +118,7 @@ class ChatScreenScreenshotTest(
         composeRule.waitForIdle()
         // The loading indicator shows once loading takes a moment; the golden shows it then.
         if (state.content == ChatContent.Loading) {
-            composeRule.mainClock.advanceTimeBy(LoadingIndicatorDelay.inWholeMilliseconds)
+            composeRule.mainClock.advanceTimeBy(loadsFor.inWholeMilliseconds)
             composeRule.waitForIdle()
         }
         captureScreenRoboImage(goldenPath(javaClass, "$stateName.$name"))

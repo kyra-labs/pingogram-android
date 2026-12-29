@@ -23,9 +23,9 @@ import org.robolectric.annotation.Config
 
 /**
  * Goldens of the composer recording a voice message in the conversation on a compact phone, light and dark
- * (`docs/TESTING.md`): held under the finger (the pill with the voice's level, "Slide to cancel" and the lock),
- * locked (Delete, the live waveform, Pause and the send pill) and locked and paused; the locked one also at 200% font
- * scale and right to left. Brand colors.
+ * (`docs/TESTING.md`): held under the finger (the button grown into a cookie, the live waveform, "Slide to cancel" and
+ * the lock above the bar), locked (Delete, the live waveform, Pause and the send pill), locked and paused, and trimmed;
+ * held and locked also at 200% font scale, all but the paused one right to left. Brand colors.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -48,7 +48,7 @@ class VoiceRecordingScreenshotTest(
     @Test
     @Config(fontScale = FONT_SCALE_200)
     fun fontScale200() {
-        assumeTrue(stateName == "locked")
+        assumeTrue(stateName == "held" || stateName == "locked")
         capture("fontScale200", ThemeMode.Light)
     }
 

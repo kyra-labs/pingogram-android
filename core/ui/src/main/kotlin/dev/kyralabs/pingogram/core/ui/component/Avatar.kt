@@ -83,7 +83,7 @@ import kotlinx.coroutines.launch
  *   ([avatarSelection]) on the motion scheme's default spatial spring, e.g. for a chat selected in the chat list.
  *
  * Decorative by default, since list rows merge their own semantics (name, preview, online state): screen readers skip
- * it, initials included. Pass [contentDescription] where the avatar stands alone, e.g. in a profile header.
+ * it, initials included. Pass [contentDescription] where the avatar stands alone, e.g. in the photo editor.
  *
  * The avatar has a fixed [size], so its initials follow that size rather than the font scale. Per avatar it runs no
  * effect besides Coil's own request, and animations are read in the draw phase only (`docs/PERFORMANCE.md` §4).

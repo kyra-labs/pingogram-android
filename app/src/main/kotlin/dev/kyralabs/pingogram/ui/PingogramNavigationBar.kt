@@ -53,7 +53,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.R
@@ -177,7 +176,8 @@ internal fun PingogramNavigationBar(
     val buttonWidth = MaterialTheme.sizes.floatingNavigationBar
     BoxWithConstraints(modifier.padding(horizontal = FloatingToolbarDefaults.ScreenOffset)) {
         // The button's room is kept on every tab, so changing tabs never switches labels and icons.
-        val showLabels = labelsFit(maxWidth - buttonWidth - gap)
+        val labelWidths = rememberNavigationLabelWidths()
+        val showLabels = labelsFit(labelWidths, maxWidth - buttonWidth - gap)
         PillAndButton(gap, buttonWidth) {
             Surface(
                 shape = FloatingToolbarDefaults.ContainerShape,
@@ -185,7 +185,7 @@ internal fun PingogramNavigationBar(
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 shadowElevation = FloatingToolbarDefaults.ContainerExpandedElevationWithFab,
             ) {
-                NavigationTabs(selected, onSelect, showLabels, accountMenu)
+                NavigationTabs(selected, onSelect, showLabels, labelWidths, accountMenu)
             }
             newChat?.invoke()
         }
@@ -228,22 +228,32 @@ private fun NavigationTabs(
     selected: TopLevelDestination?,
     onSelect: (TopLevelDestination) -> Unit,
     showLabels: Boolean,
+    labelWidths: NavigationLabelWidths.Widths,
     accountMenu: AccountMenuActions?,
 ) {
+    val spacing = MaterialTheme.spacing
+    val height = floatingNavigationBarHeight()
     Row(
         Modifier
-            .height(floatingNavigationBarHeight())
-            .padding(horizontal = MaterialTheme.spacing.small)
+            .height(height)
+            .padding(horizontal = spacing.small)
             .selectableGroup(),
     ) {
-        // The selected tab's pill and its content: a tinted pill (§6.1).
-        val colors = MaterialTheme.colorScheme
-        val selectedColors = colors.secondaryContainer to colors.onSecondaryContainer
         // Made again when the first tab is selected, at a start: its icon, indicator and color are there at once, with
         // nothing shown before to come from, and its icon draws no offscreen layer for a fade.
         key(selected != null) {
-            TopLevelDestination.entries.forEach { destination ->
+            TopLevelDestination.entries.forEachIndexed { index, destination ->
                 val isSelected = destination == selected
+                val rippleRadius =
+                    with(LocalDensity.current) {
+                        val restingContent = if (showLabels) labelWidths.resting[index].toDp() else ICON_SIZE
+                        val selectedContent = ICON_SIZE + spacing.small + labelWidths.selected[index].toDp()
+                        navigationTabRippleRadius(
+                            restingWidth = spacing.medium * 2 + restingContent,
+                            selectedWidth = spacing.large * 2 + selectedContent,
+                            pillHeight = height - spacing.small * 2,
+                        )
+                    }
                 AccountMenuAnchor(
                     menu = accountMenu?.state?.takeIf { destination == TopLevelDestination.Settings },
                     onSwitch = { accountMenu?.onSwitch?.invoke(it) },
@@ -254,7 +264,7 @@ private fun NavigationTabs(
                         destination = destination,
                         selected = isSelected,
                         showLabel = showLabels || isSelected,
-                        selectedColors = selectedColors,
+                        rippleRadius = rippleRadius,
                         onClick = { onSelect(destination) },
                         modifier = Modifier.fillMaxHeight().then(trigger),
                     )
@@ -265,25 +275,28 @@ private fun NavigationTabs(
 }
 
 /**
- * One tab: a pill-shaped `Role.Tab` in [selectedColors] (pill, content) whose icon slides in when it is selected,
- * and whose indicator grows along one axis from the tab's center on the motion scheme's fast spatial spring while it
- * fades in on the default effects spring, as Material's navigation indicator does. The indicator's width and alpha and
- * the content's color are read in the draw phase, and the icon's width and the selected tab's extra room in the layout
- * phase ([revealHorizontally]), so none of them recomposes.
+ * One tab: a pill-shaped `Role.Tab` whose icon slides in when it is selected, and whose indicator grows along one axis
+ * from the tab's center on the motion scheme's fast spatial spring while it fades in on the default effects spring, as
+ * Material's navigation indicator does. The indicator's width and alpha and the content's color are read in the draw
+ * phase, and the icon's width and the selected tab's extra room in the layout phase ([revealHorizontally]), so none of
+ * them recomposes. Its ripple reaches [rippleRadius] far, to the ends of the selected pill
+ * ([navigationTabRippleRadius]).
  */
 @Composable
 private fun NavigationTab(
     destination: TopLevelDestination,
     selected: Boolean,
     showLabel: Boolean,
-    selectedColors: Pair<Color, Color>,
+    rippleRadius: Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val motionScheme = MaterialTheme.motionScheme
     val spacing = MaterialTheme.spacing
     val label = stringResource(destination.label)
-    val (indicatorColor, selectedContent) = selectedColors
+    // The selected tab's pill and its content: a tinted pill (§6.1).
+    val indicatorColor = MaterialTheme.colorScheme.secondaryContainer
+    val selectedContent = MaterialTheme.colorScheme.onSecondaryContainer
     val indicatorAlpha = animateFloatAsState(if (selected) 1f else 0f, motionScheme.defaultEffectsSpec())
     val indicatorWidth = animateFloatAsState(if (selected) 1f else 0f, motionScheme.fastSpatialSpec())
     val contentColor =
@@ -307,7 +320,7 @@ private fun NavigationTab(
                     indication = null,
                 ).padding(vertical = spacing.small)
                 .clip(CircleShape)
-                .indication(interactionSource, ripple())
+                .indication(interactionSource, ripple(radius = rippleRadius))
                 .tabIndicator(indicatorColor, width = { indicatorWidth.value }, alpha = { indicatorAlpha.value })
                 .padding(horizontal = spacing.medium),
         verticalAlignment = Alignment.CenterVertically,
@@ -405,22 +418,20 @@ private fun Modifier.tabIndicator(
 /**
  * Whether every tab can show its label in [maxWidth], the bar's room beside the New chat button. Measured for the
  * widest selection (the tab that grows most when emphasized and given its icon and wider padding), so selecting another
- * tab never switches between labels and icons. The labels' width comes from [NavigationLabelWidths], which measured it
- * off the first frame, or once per process.
+ * tab never switches between labels and icons. The [labels]' widths come from [NavigationLabelWidths], which measured
+ * them off the first frame, or once per process.
  */
 @Composable
-private fun labelsFit(maxWidth: Dp): Boolean {
+private fun labelsFit(
+    labels: NavigationLabelWidths.Widths,
+    maxWidth: Dp,
+): Boolean {
     val spacing = MaterialTheme.spacing
-    val density = LocalDensity.current
-    val key = rememberNavigationLabelsKey()
-    // Measured off the first frame by NavigationLabelWidths.warmUp; measured here only where it did not.
-    val textMeasurer = rememberTextMeasurer(cacheSize = 0)
-    val labelsWidth = remember(key) { NavigationLabelWidths.widthPx(key) { textMeasurer } }
-    return with(density) {
-        val tabPadding = spacing.medium * 2 * (key.labels.size - 1) + spacing.large * 2
+    return with(LocalDensity.current) {
+        val tabPadding = spacing.medium * 2 * (labels.resting.size - 1) + spacing.large * 2
         val icon = ICON_SIZE + spacing.small
         val toolbarPadding = spacing.small * 2
-        labelsWidth.toDp() + tabPadding + icon + toolbarPadding <= maxWidth
+        labels.total.toDp() + tabPadding + icon + toolbarPadding <= maxWidth
     }
 }
 

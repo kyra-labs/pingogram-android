@@ -86,11 +86,11 @@ internal class MediaFlightPageNode(
         this.coordinates = coordinates
         flight = currentValueOf(LocalMediaFlight)
         val chatId = currentValueOf(LocalMediaFlightChat)
-        if (chatId != key.chatId) key = MediaFlightKey(chatId, key.messageId)
+        if (chatId != key.chatId) key = MediaFlightKey(chatId, key.mediaId)
     }
 
     fun show(messageId: Long) {
-        if (messageId != key.messageId) key = MediaFlightKey(key.chatId, messageId)
+        if (messageId != key.mediaId) key = MediaFlightKey(key.chatId, messageId)
     }
 
     override fun onDetach() {
@@ -125,20 +125,22 @@ internal class MediaFlightPageNode(
         positionInWindow() - Offset((currentValueOf(LocalMediaPageShift)?.px ?: 0).toFloat(), 0f)
 
     override fun ContentDrawScope.draw() {
-        val flight = flight?.takeIf { it.away == key && it.phase != MediaFlightPhase.Idle }
+        val flight =
+            flight?.takeIf { it.away?.isSameMedia(key) == true && it.phase != MediaFlightPhase.Idle }
         if (flight == null) {
             drawContent()
         } else {
             flight.page = this@MediaFlightPageNode
             // The still goes once this page has a picture in its place; told after the draw, not inside it. Not once
-            // it has landed: from there the bubble's own picture flies, and this page draws nothing.
-            val waits = flight.still != null && !flight.landed
+            // the media has reached its bubble, or its place in a profile: from there the picture shown there flies, to
+            // the end of the bounce, and this page draws nothing.
+            val waits = flight.still != null && !flight.reached
             if (waits && handOver == null && takesOver()) {
                 handOver =
                     coroutineScope.launch {
                         handOver = null
                         // Compose runs this after the draw and before the next frame's callback that lands a flight.
-                        if (flight.page === this@MediaFlightPageNode && !flight.landed) flight.still = null
+                        if (flight.page === this@MediaFlightPageNode && !flight.reached) flight.still = null
                     }
             }
             if (flight.still == null) drawFollowing(flight)

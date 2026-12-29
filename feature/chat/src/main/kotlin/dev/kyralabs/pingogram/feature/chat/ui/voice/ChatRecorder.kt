@@ -226,7 +226,8 @@ internal class ChatRecorder(
                 cancel()
             }
 
-            VoiceEvent.PermissionNeeded, is VoiceEvent.PermissionAnswered -> {}
+            // The view model answers a tap on the waiting button itself.
+            VoiceEvent.PermissionNeeded, is VoiceEvent.PermissionAnswered, VoiceEvent.ExplainWait -> {}
         }
     }
 

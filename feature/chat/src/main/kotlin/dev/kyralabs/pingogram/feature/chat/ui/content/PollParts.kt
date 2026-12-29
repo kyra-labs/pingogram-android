@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -62,14 +60,16 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.sharedMediaBounds
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.PollAdding
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.LocalPrivacyHidden
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 // The parts of polls Telegram added in 2026 (`docs/DESIGN_SYSTEM.md` §6 "Polls", boards 4a and 4b).
 
 /**
  * The poll's photo or video (td_api.tl `messagePoll.media`), as wide as the poll, as tall as its aspect ratio makes it
- * within the media sizes, `medium` corners, dimmed in dark theme as all media in the conversation; a tap opens it in
- * the media viewer ([PollAction.OpenMedia]), which it grows into by [richMediaId] with index 0 of [messageId].
+ * at that width within the media sizes ([mediaBox]), `medium` corners, dimmed in dark theme as all media in the
+ * conversation; a tap opens it in the media viewer ([PollAction.OpenMedia]), which it grows into by [richMediaId]
+ * with index 0 of [messageId]. Behind the privacy screen ([LocalPrivacyHidden]), its blurred minithumbnail only.
  */
 @Composable
 internal fun PollPhoto(
@@ -79,6 +79,12 @@ internal fun PollPhoto(
 ) {
     val sizes = MaterialTheme.sizes
     val shape = MaterialTheme.shapes.medium
+    val private = LocalPrivacyHidden.current
+
+    fun Modifier.box(
+        width: Int,
+        height: Int,
+    ) = mediaBox(width, height, sizes.mediaMaxHeight, sizes.mediaMinSize, sizes.mediaMaxWidth, fillsWidth = true)
     val frame =
         Modifier
             .sharedMediaBounds(richMediaId(messageId, 0), shape)
@@ -98,8 +104,8 @@ internal fun PollPhoto(
             PhotoImage(
                 photo = media.photo,
                 displaySize = size,
-                hidden = false,
-                modifier = frame.fillMaxWidth().height(size.height),
+                hidden = private,
+                modifier = frame.box(largest?.width ?: 0, largest?.height ?: 0),
             )
         }
 
@@ -113,8 +119,8 @@ internal fun PollPhoto(
                     sizes.mediaMaxHeight,
                     sizes.mediaMinSize,
                 )
-            Box(frame.fillMaxWidth().height(size.height)) {
-                VideoThumbnail(still, size, false, Modifier.matchParentSize())
+            Box(frame.box(still.width, still.height)) {
+                VideoThumbnail(still, size, private, Modifier.matchParentSize())
                 PlayBadge(Modifier.align(Alignment.Center))
             }
         }

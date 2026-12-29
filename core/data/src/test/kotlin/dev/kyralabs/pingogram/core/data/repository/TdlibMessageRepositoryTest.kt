@@ -721,7 +721,7 @@ class TdlibMessageRepositoryTest {
         }
 
     @Test
-    fun `a page of a chat forgotten while it loaded is dropped`() =
+    fun `memory given back while a page loads leaves that page to whoever waits for it`() =
         runTest {
             val answer = holdHistoryAnswer()
             val repository = repository()
@@ -732,7 +732,7 @@ class TdlibMessageRepositoryTest {
             answer.answer.complete(TdResult.Success(messages(message(id = 1))))
 
             assertEquals(Outcome.Success(Unit), load.await())
-            assertTrue(repository.ids().isEmpty())
+            assertEquals(listOf(1L), repository.ids())
         }
 
     @Test

@@ -38,7 +38,6 @@ internal data class ItemInputs(
     val forwardOrigin: Any?,
     val isRead: Boolean,
     val spoilersRevealed: Boolean,
-    val timeShown: Boolean,
     val myUserId: Long?,
     val timeFormatter: ChatTimeFormatter,
     /** The sender's role label in a group ([ChatPeople.roles]); null for anyone else. */
@@ -92,7 +91,6 @@ internal fun ItemSources.inputsOf(
         forwardOrigin = message.forwardInfo?.let { refOf(it.origin) },
         isRead = newest.isOutgoing && newest.id <= chat.lastReadOutboxMessageId,
         spoilersRevealed = message.id in messages.revealedSpoilers,
-        timeShown = message.id in messages.shownTimes,
         myUserId = myUserId,
         timeFormatter = timeFormatter,
         senderRole = people.roles[message.sender.id],

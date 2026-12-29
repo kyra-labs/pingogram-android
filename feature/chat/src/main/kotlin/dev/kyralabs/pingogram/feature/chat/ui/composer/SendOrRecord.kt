@@ -23,12 +23,13 @@ import androidx.compose.ui.zIndex
  * leaving one shrinking and fading as the coming one grows in, so no frame of it recomposes; a button is composed
  * only while it shows or leaves. The one leaving lies under the other and is hidden from screen readers. Both are the
  * same round `primary` button, so meanwhile the slot draws that container behind them: the icon changes, the button
- * stays.
+ * stays; without [hasBackdrop] for two buttons of different colors.
  */
 @Composable
 internal fun SendOrRecord(
     showSend: Boolean,
     send: @Composable () -> Unit,
+    hasBackdrop: Boolean = true,
     record: @Composable () -> Unit,
 ) {
     val spec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
@@ -39,7 +40,7 @@ internal fun SendOrRecord(
     val morphing = progress.isRunning
     val container = MaterialTheme.colorScheme.primary
     Box(
-        modifier = Modifier.drawBehind { if (progress.isRunning) drawPill(container) },
+        modifier = Modifier.drawBehind { if (hasBackdrop && progress.isRunning) drawPill(container) },
         contentAlignment = Alignment.Center,
     ) {
         if (morphing || !showSend) {

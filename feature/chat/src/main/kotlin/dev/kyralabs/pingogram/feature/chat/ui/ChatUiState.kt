@@ -230,6 +230,8 @@ sealed interface ChatContent {
      * @property anchor where the list shows these items: it moves there once per anchor ([ListAnchor.id]).
      * @property loadId the last load whose messages these are (`ChatHistory.loadId`), which the list reports with its
      *   ends once it laid them out ([ChatEvent.NearOldestChanged]).
+     * @property isPreview the newest messages on the device, until the server has those the conversation opens at: the
+     *   list goes there by itself unless the user has touched it ([ChatEvent.ListTouched]).
      */
     data class Content(
         val items: ImmutableList<ChatItem>,
@@ -241,14 +243,16 @@ sealed interface ChatContent {
         val newerError: DomainError? = null,
         val anchor: ListAnchor = ListAnchor(),
         val loadId: Long = 0,
+        val isPreview: Boolean = false,
     ) : ChatContent
 }
 
 /**
  * Where the message list goes, once, when the conversation asks for it: when it opens (at the unread divider, a found
- * message, where the user left it or the newest message), at a jump to a message (a tapped quote), and at the jump to
- * the newest message. The list moves to [target] the first time it shows an anchor with a new [id]; it keeps the last
- * id it took across rotations and process death, as the view model keeps its anchor, so neither moves the list again.
+ * message, where the user left it, a thread's start or the newest message), at a jump to a message (a tapped quote),
+ * and at the jump to the newest message. The list moves to [target] the first time it shows an anchor with a new [id];
+ * it keeps the last id it took across rotations and process death, as the view model keeps its anchor, so neither moves
+ * the list again.
  */
 @Immutable
 data class ListAnchor(
@@ -265,15 +269,19 @@ sealed interface AnchorTarget {
     /** The newest message, at the bottom. */
     data object Newest : AnchorTarget
 
+    /** The start of the conversation at the top: a thread's post, with the first comments below it. */
+    data object Start : AnchorTarget
+
     /**
      * Message [messageId] in the middle, highlighted for a while if [highlight]; where it would be (the next older
      * message) when it is not among the items. At the bottom instead if [atBottom]: the newest message the list showed
-     * when the user left, so it opens as they left it.
+     * when the user left, scrolled as far below it as it was ([scroll]), so it opens as they left it.
      */
     data class Message(
         val messageId: Long,
         val highlight: Boolean = true,
         val atBottom: Boolean = false,
+        val scroll: EntryScroll = EntryScroll(),
     ) : AnchorTarget
 }
 
@@ -303,7 +311,7 @@ sealed interface ChatItem {
      * @property hasAvatarColumn the bubble leaves room for an avatar: incoming messages in group chats.
      * @property time when it was sent, formatted for the list; screen readers always hear it.
      * @property showsTime the time and the state show: on the last bubble of a group and on a message alone, so a run
-     *   of messages is not crowded with times, and on a bubble whose time was tapped to show ([ChatEvent.ToggleTime]).
+     *   of messages is not crowded with times; a message's menu says its own.
      * @property status where an outgoing message is; null for incoming ones. In channels and Saved Messages, where
      *   nobody else reads them, only while it is sent or when sending failed.
      * @property canResend sending failed and TDLib can send it again (an album: one of its items): its "Not sent" label
@@ -429,6 +437,8 @@ sealed interface ChatItem {
         /** Where a forwarded message comes from, which tapping "Forwarded from …" opens; null if not forwarded. */
         val forwardSource: ForwardSource? = null,
         val isMuted: Boolean = false,
+        /** The message lets its text be copied (`Message.canBeSaved`); its chat may still not. */
+        val canBeSaved: Boolean = true,
         /** Its unit's key ([ItemUnit.key]), unique in the list; null for the message's id, or its album's. */
         val itemKey: Any? = null,
     ) : ChatItem {

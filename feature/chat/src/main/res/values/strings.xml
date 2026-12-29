@@ -95,6 +95,8 @@
     <string name="chat_message_unavailable">The message is no longer available</string>
     <string name="chat_empty_title">No messages here yet</string>
     <string name="chat_empty_body">Messages in this chat show up here.</string>
+    <!-- Under the loading sign once a conversation has loaded for about ten seconds, with chat_retry below it. -->
+    <string name="chat_loading_slow">This is taking longer than usual</string>
     <string name="chat_error_title">Messages couldn\'t be loaded</string>
     <string name="chat_not_found_title">Chat not found</string>
     <string name="chat_not_found_body">This chat doesn\'t exist, or you no longer have access to it.</string>
@@ -129,6 +131,14 @@
     <string name="chat_not_sent_wait">Not sent · Retry in %1$s</string>
     <!-- Under a bubble whose message could not be sent and cannot be sent again. -->
     <string name="chat_not_sent">Not sent</string>
+    <!-- Snackbar when something was not sent, or the waiting button was tapped, while the user's own message is still being sent: %1$s is the time between two messages ("30 seconds", "1 hour"). -->
+    <string name="composer_slow_mode">Slow mode is on: %1$s between messages.</string>
+    <!-- Snackbar when something was not sent, or the waiting button was tapped: %1$s is the time between two messages ("15 minutes", "1 hour"), %2$s the time left ("12 minutes"). -->
+    <string name="composer_slow_mode_left">Slow mode is on: %1$s between messages. You can send again in %2$s.</string>
+    <!-- Screen readers on the round button while it counts down: %1$s is the time left ("45 seconds"). -->
+    <string name="composer_slow_mode_wait">Slow mode, you can send again in %1$s</string>
+    <!-- Screen readers on the round button while the user's own message is still being sent in a group with slow mode. -->
+    <string name="composer_slow_mode_sending">Slow mode, your message is being sent</string>
     <!-- Under a bubble whose message a group in slow mode refused because it did not come alone. -->
     <string name="chat_not_sent_slow_mode">Not sent · Slow mode allows one message at a time</string>
 
@@ -523,15 +533,26 @@
     <string name="poll_quiz">Quiz mode</string>
     <string name="poll_quiz_note">Some answers are correct, and votes can\'t be changed</string>
 
-    <!-- Message actions (the sheet a long press opens) -->
+    <!-- Message actions (the menu or sheet a tap or a long press opens) -->
     <!-- What a long press on a message does, for screen readers; also their action that opens the sheet. -->
     <string name="message_actions">Message actions</string>
-    <!-- The dimmed background behind a long-pressed message and its menu, for screen readers: tapping it closes them. -->
+    <!-- What tapping a message does, spoken by screen readers ("double-tap to open message actions"). -->
+    <string name="message_actions_open">open message actions</string>
+    <!-- At the top of a message's actions: when it was sent. First its day ("Today", "Yesterday", "Monday, March 17" or
+         "March 17, 2024"), then the time ("9:15 AM"). -->
+    <string name="message_actions_sent_at">%1$s at %2$s</string>
+    <!-- The dimmed background behind a message and its menu, for screen readers: tapping it closes them. -->
     <string name="message_actions_close">Close message actions</string>
+    <!-- The last row of a message's menu: opens and closes the actions the user switched off, below it. -->
+    <string name="message_actions_more">More</string>
+    <!-- Opens every reaction to add one to the message; in its menu while the row of quick reactions is switched off. -->
+    <string name="message_action_react">React</string>
     <!-- Sends a message that failed to send again. -->
     <string name="message_action_resend">Send again</string>
     <string name="message_action_reply">Reply</string>
     <string name="message_action_copy">Copy text</string>
+    <!-- Screen readers' action on a message with a code block: copies the code alone. -->
+    <string name="message_action_copy_code">Copy code</string>
     <string name="message_action_listen">Listen</string>
     <!-- Opens the forward sheet, to send the message on to other chats. -->
     <string name="message_action_forward">Forward</string>
@@ -590,7 +611,7 @@
     <string name="bookmarks_open_in_chat">Open in chat</string>
     <string name="bookmarks_undo">Undo</string>
     <string name="bookmarks_empty_title">Nothing bookmarked yet</string>
-    <string name="bookmarks_empty_body">Long-press a message and choose Bookmark to keep it here with tags and a note. Bookmarks stay on this phone.</string>
+    <string name="bookmarks_empty_body">Tap a message and choose Bookmark to keep it here with tags and a note. Bookmarks stay on this phone.</string>
     <!-- Saved Messages' card to the Bookmarks page: "Bookmarks · 27". -->
     <plurals name="saved_bookmarks_card">
         <item quantity="one">Bookmarks · %d</item>
@@ -659,6 +680,10 @@
     <string name="message_reactions_more">More reactions</string>
     <!-- Screen readers: opens every reaction of a message, as its "+N" badge does. -->
     <string name="message_reactions_all">All reactions</string>
+    <!-- Screen readers: opens a list of every button of a message that has more than their actions menu holds; also the
+         list's title. The buttons are a bot's, a poll's answers, a checklist's tasks, the links of its text and the
+         like. -->
+    <string name="message_all_buttons">All buttons</string>
     <!-- The title of the reactions picker in the message actions sheet. -->
     <string name="reaction_picker_title">Reactions</string>
     <!-- The reactions picker's back button: back to the quick reactions and the message actions. -->

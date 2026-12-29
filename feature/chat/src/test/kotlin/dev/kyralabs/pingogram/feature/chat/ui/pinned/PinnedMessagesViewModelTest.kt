@@ -66,6 +66,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.eventFor
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -588,6 +589,7 @@ class PinnedMessagesViewModelTest {
             send(viewModel, PinnedPageEvent.Menu(ChatEvent.Copy(3)))
 
             assertEquals(3L, sheet.messageId)
+            assertNotNull(sheet.sentAt)
             assertTrue(MessageAction.Unpin in sheet.actions)
             assertTrue(MessageAction.Pin !in sheet.actions)
             assertNull(viewModel.messageActions.value)
@@ -595,7 +597,53 @@ class PinnedMessagesViewModelTest {
         }
 
     @Test
-    fun `every action closes the pin's menu`() =
+    fun `a pin deleted after the tap opens no menu, before or after the wait for a second tap`() =
+        runTest {
+            pinThree()
+            val answer = CompletableDeferred<Unit>()
+            val viewModel = viewModel()
+            val effects = effectsOf(viewModel)
+            val delete = { id: Long ->
+                val left =
+                    pinned.pins.value
+                        .getValue(PRIVATE_CHAT)
+                        .filter { it.id != id }
+                pinned.setPinned(PRIVATE_CHAT, *left.toTypedArray())
+                runCurrent()
+            }
+
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.PrepareMessageActions(3)))
+            delete(3)
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.ShowMessageActions(3)))
+            assertNull(viewModel.messageActions.value)
+
+            actions.beforeReactions = { answer.await() }
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.PrepareMessageActions(2)))
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.ShowMessageActions(2)))
+            delete(2)
+            answer.complete(Unit)
+            runCurrent()
+
+            assertNull(viewModel.messageActions.value)
+            assertEquals(emptyList<PinnedPageEffect>(), effects)
+        }
+
+    @Test
+    fun `a pin whose text may not be copied opens its menu without selecting or copying`() =
+        runTest {
+            pinThree()
+            actions.onProperties = { Outcome.Success(FakeMessageActionRepository.ALL_ALLOWED.copy(canBeSaved = false)) }
+            val viewModel = viewModel()
+
+            send(viewModel, PinnedPageEvent.Menu(ChatEvent.ShowMessageActions(3)))
+
+            val sheet = checkNotNull(viewModel.messageActions.value)
+            assertEquals(false, sheet.canCopyText)
+            assertTrue(MessageAction.Copy !in sheet.actions)
+        }
+
+    @Test
+    fun `every action but React closes the pin's menu`() =
         runTest {
             pinThree()
             val staysOpen =
@@ -610,7 +658,7 @@ class PinnedMessagesViewModelTest {
             // Not offered for a pin, which is sent and pinned; saving to the gallery is the selection toolbar's.
             val notOffered =
                 setOf(MessageAction.Resend, MessageAction.Pin, MessageAction.PinForSelf, MessageAction.SaveToGallery)
-            assertEquals(notOffered, staysOpen.toSet())
+            assertEquals(notOffered + MessageAction.React, staysOpen.toSet())
         }
 
     @Test

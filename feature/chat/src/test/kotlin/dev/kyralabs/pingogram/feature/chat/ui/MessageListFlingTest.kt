@@ -27,9 +27,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * A touch that stops the conversation's fling only stops it, as in Telegram's apps: held, it opens no message's
- * actions, and the list stays where the touch stopped it; in selection mode, tapped, it selects nothing. On the list at
- * rest the same hold or tap, at the same place, does what it always does.
+ * A touch that stops the conversation's fling only stops it, as in Telegram's apps: held or tapped, it opens no
+ * message's actions, and the list stays where the touch stopped it; in selection mode, tapped, it selects nothing. On
+ * the list at rest the same hold or tap, at the same place, does what it always does.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -56,6 +56,25 @@ class MessageListFlingTest {
         assertEquals(stoppedAt, listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset)
         // The same hold on the list at rest, where the first one landed, opens the actions of the message there.
         hold(at)
+
+        assertEquals(1, actions.size)
+    }
+
+    @Test
+    fun `tapping a message while the list flings stops the list and opens nothing`() {
+        setConversation()
+        composeRule.mainClock.autoAdvance = false
+        fling()
+
+        val at = aMessage()
+        tap(at)
+        val stoppedAt = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        composeRule.mainClock.advanceTimeBy(HOLD_MILLIS)
+        assertEquals(stoppedAt, listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset)
+        assertEquals(emptyList<ChatEvent>(), actions)
+        // The same tap on the list at rest opens the actions of the message there.
+        tap(at)
+        composeRule.mainClock.advanceTimeBy(HOLD_MILLIS)
 
         assertEquals(1, actions.size)
     }
@@ -140,6 +159,12 @@ class MessageListFlingTest {
         list().performTouchInput { down(at) }
         composeRule.mainClock.advanceTimeBy(HOLD_MILLIS)
         list().performTouchInput { up() }
+        composeRule.mainClock.advanceTimeByFrame()
+    }
+
+    /** A finger down and up again [at] a place in the list. */
+    private fun tap(at: Offset) {
+        list().performTouchInput { click(at) }
         composeRule.mainClock.advanceTimeByFrame()
     }
 

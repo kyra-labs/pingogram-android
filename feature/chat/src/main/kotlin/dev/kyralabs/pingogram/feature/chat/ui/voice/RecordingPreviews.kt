@@ -58,7 +58,7 @@ private fun ComposerRecordingPausedPreview() {
 @Composable
 private fun RecordingBarHeldPreview() {
     PingogramPreview {
-        RecordingBar(VoiceRecordingUiState(meter = previewMeter()), RecordDrag(), {})
+        RecordingBar(VoiceRecordingUiState(meter = previewMeter()), {})
     }
 }
 
@@ -66,7 +66,7 @@ private fun RecordingBarHeldPreview() {
 @Composable
 private fun RecordingBarLockedPreview() {
     PingogramPreview {
-        RecordingBar(VoiceRecordingUiState(isLocked = true, meter = previewMeter()), RecordDrag(), {})
+        RecordingBar(VoiceRecordingUiState(isLocked = true, meter = previewMeter()), {})
     }
 }
 
@@ -74,7 +74,7 @@ private fun RecordingBarLockedPreview() {
 @Composable
 private fun RecordingBarPausedPreview() {
     PingogramPreview {
-        RecordingBar(VoiceRecordingUiState(isLocked = true, isPaused = true, meter = previewMeter()), RecordDrag(), {})
+        RecordingBar(VoiceRecordingUiState(isLocked = true, isPaused = true, meter = previewMeter()), {})
     }
 }
 
@@ -84,7 +84,6 @@ private fun RecordingBarTrimmedPreview() {
     PingogramPreview {
         RecordingBar(
             VoiceRecordingUiState(isLocked = true, isPaused = true, meter = previewMeter(), trim = previewTrim()),
-            RecordDrag(),
             {},
         )
     }

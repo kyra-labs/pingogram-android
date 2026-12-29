@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -42,9 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -69,6 +66,7 @@ import dev.kyralabs.pingogram.core.ui.theme.stateCrossfade
 import dev.kyralabs.pingogram.core.ui.trace.tracedDisposal
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
+import dev.kyralabs.pingogram.feature.chat.ui.SendWait
 import dev.kyralabs.pingogram.feature.chat.ui.VideoNoteEvent
 import dev.kyralabs.pingogram.feature.chat.ui.VoiceEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ai.LocalAiEditor
@@ -100,6 +98,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.panel.GifCaption
 import dev.kyralabs.pingogram.feature.chat.ui.panel.PanelSuggestionsInput
 import dev.kyralabs.pingogram.feature.chat.ui.panel.rememberGifCaptionChoice
 import dev.kyralabs.pingogram.feature.chat.ui.sendas.SendAsButton
+import dev.kyralabs.pingogram.feature.chat.ui.voice.HeldRecordingHints
 import dev.kyralabs.pingogram.feature.chat.ui.voice.RecordButton
 import dev.kyralabs.pingogram.feature.chat.ui.voice.RecordDrag
 import dev.kyralabs.pingogram.feature.chat.ui.voice.RecordModeUiState
@@ -206,7 +205,7 @@ internal fun ChatBottomBar(
         } else {
             // The composer floats over the messages (docs/DESIGN_SYSTEM.md §6): nothing behind it in any state, what
             // shows above the bar on a card of its own, an open panel on the surface.
-            Surface(color = Color.Transparent) {
+            UnclippedArea {
                 when (shown) {
                     is ComposerUiState.Unavailable -> {
                         UnavailableLabel(shown.reason)
@@ -281,10 +280,10 @@ internal fun ChatBottomBar(
                                     botKeyboard = botKeyboard,
                                     onPasteFiles = onPasteFiles,
                                     onKeyboardFiles = onKeyboardFiles,
-                                    top = {
+                                    top = { barShape ->
                                         BarArea(shown.bar, onShowBarMessage, onCloseBar, onReplaceMedia)
                                         LinkStripArea(shown.linkPreview, onRemoveLinkPreview)
-                                        AttachMenuArea(attachMenu, shown.attachOptions, onAttachPick)
+                                        AttachMenuArea(attachMenu, shown.attachOptions, onAttachPick, barShape)
                                     },
                                 )
                             }
@@ -349,7 +348,8 @@ private fun UnavailableLabel(reason: UiText) {
  * the other; while editing, a check ([SaveEditButton]) in its place, also for an emptied caption, and no attach button.
  * Formatting comes from the selection menu ([formattingItems]) and Ctrl shortcuts, a link from [LinkDialog], a time
  * from [ScheduleDialog]. Sending and saving confirm with a haptic (`HapticFeedbackType.Confirm`). [focus] moves the
- * focus to the text field. While it records, [RecordingBar] takes the place of all but the round button. The bot button
+ * focus to the text field. While it records, [RecordingBar] takes the place of all but the round button, and while a
+ * finger holds that, where it can slide shows above the bar ([HeldRecordingHints]). The bot button
  * opens the bots' commands or menu ([bots]); [onFieldKey] sees the field's keys first, for the command suggestions.
  */
 @Suppress("LongParameterList") // Its state and text, where sends and the focus go, the attach menu and the top.
@@ -371,7 +371,7 @@ private fun Composer(
     botKeyboard: BotKeyboardInput? = null,
     onPasteFiles: (uris: List<String>, isMedia: Boolean) -> Unit = { _, _ -> },
     onKeyboardFiles: (ChatEvent.KeyboardFiles) -> Unit = {},
-    top: @Composable ColumnScope.() -> Unit = {},
+    top: @Composable ColumnScope.(BarShape) -> Unit = {},
 ) {
     val haptics = LocalHapticFeedback.current
     val edit = composer.bar as? ComposerBar.Edit
@@ -386,8 +386,10 @@ private fun Composer(
     var scheduling by rememberSaveable { mutableStateOf(false) }
     // Read by the pill and the button only, so the first letter typed recomposes them and not this row.
     val canSend = remember(text) { derivedStateOf { !text.isBlank } }
-    val focusRequester = rememberFocusRequester(focus)
-    ComposerBarWithTop(top) {
+    ComposerBarWithTop(
+        top,
+        above = { HeldRecordingHints(held = voice.recording?.isLocked == false, voice.drag) },
+    ) {
         // The field with its buttons and the recording crossfade in place as one starts and ends.
         StateCrossfade(
             targetState = voice.recording,
@@ -397,7 +399,7 @@ private fun Composer(
             label = "composerPill",
         ) { recording ->
             if (recording != null) {
-                RecordingBar(recording, voice.drag, voice.onEvent, Modifier.fillMaxWidth(), voice.onVideoEvent)
+                RecordingBar(recording, voice.onEvent, Modifier.fillMaxWidth(), voice.onVideoEvent)
             } else {
                 ComposerPillRow(composer, onSendAs) {
                     ComposerPill(
@@ -408,7 +410,7 @@ private fun Composer(
                         onFocusChanged = onFocusChanged,
                         attachMenu = attachMenu,
                         panel = panel,
-                        focusRequester = focusRequester,
+                        focus = focus,
                         canSend = canSend,
                         bots = bots,
                         onFieldKey = onFieldKey,
@@ -459,31 +461,34 @@ private fun RowScope.ComposerAction(
         }
         Appearing(visible = recording != null) { record() }
     } else {
+        // A slow mode's wait takes the slot; voice or send comes back on the same spring when it ends.
+        val wait = voice.mode.wait.takeIf { recording == null }
+        val shown = remember { arrayOfNulls<SendWait>(1) }.also { if (wait != null) it[0] = wait }
+        val action = DpSize(MaterialTheme.sizes.composerAction, MaterialTheme.sizes.composerAction)
         SendOrRecord(
-            showSend = canSend.value && recording == null,
+            showSend = wait != null,
             send = {
-                SendButton(
-                    canSchedule = composer.canSchedule,
-                    onSend = { send(SendOptions()) },
-                    onSendSound = { send(SendOptions(silent = it)) },
-                    onSchedule = onSchedule,
-                    onSuggestPost =
-                        if (composer.canSuggestPost) {
-                            (
-                                {
-                                    send(
-                                        SendOptions(suggestAsPost = true),
-                                    )
-                                }
-                            )
-                        } else {
-                            null
-                        },
-                    size = DpSize(MaterialTheme.sizes.composerAction, MaterialTheme.sizes.composerAction),
-                )
+                // A written text can still be scheduled, as from the send button's menu.
+                val schedule = onSchedule.takeIf { canSend.value && composer.canSchedule }
+                shown[0]?.let { SendWaitButton(it, { voice.onEvent(VoiceEvent.ExplainWait) }, action, schedule) }
             },
-            record = record,
-        )
+            hasBackdrop = false,
+        ) {
+            SendOrRecord(
+                showSend = canSend.value && recording == null,
+                send = {
+                    SendButton(
+                        canSchedule = composer.canSchedule,
+                        onSend = { send(SendOptions()) },
+                        onSendSound = { send(SendOptions(silent = it)) },
+                        onSchedule = onSchedule,
+                        onSuggestPost = { send(SendOptions(suggestAsPost = true)) }.takeIf { composer.canSuggestPost },
+                        size = action,
+                    )
+                },
+                record = record,
+            )
+        }
     }
 }
 
@@ -503,7 +508,7 @@ private fun RowScope.ComposerPill(
     onFocusChanged: (Boolean) -> Unit,
     attachMenu: AttachMenuState,
     panel: ComposerPanelState,
-    focusRequester: FocusRequester,
+    focus: ComposerFocusState,
     canSend: State<Boolean>,
     bots: BotInput = BotInput(),
     onFieldKey: (KeyEvent) -> Boolean = { false },
@@ -512,6 +517,7 @@ private fun RowScope.ComposerPill(
     onPasteFiles: (uris: List<String>, isMedia: Boolean) -> Unit = { _, _ -> },
     onKeyboardFiles: (ChatEvent.KeyboardFiles) -> Unit = {},
 ) {
+    val focusRequester = rememberFocusRequester(focus)
     val keyboardToggle: (@Composable () -> Unit)? =
         botKeyboard?.keyboard?.let {
             { BotKeyboardToggle(panel, it, botKeyboard.state, focusRequester, onOpen = { attachMenu.close() }) }
@@ -521,11 +527,15 @@ private fun RowScope.ComposerPill(
         text = text,
         onSend = onSend,
         onLink = onLink,
-        onFocusChanged = onFocusChanged,
+        onFocusChanged = { focused ->
+            focus.onFocusChanged(focused)
+            onFocusChanged(focused)
+        },
         modifier =
             Modifier
                 .weight(1f)
                 .focusRequester(focusRequester)
+                .opensKeyboardOnTap(focus)
                 .composerContentReceiver(
                     enabled = composer.attachOptions.isNotEmpty() && composer.bar !is ComposerBar.Edit,
                     onReceiveFiles = onPasteFiles,
@@ -535,6 +545,7 @@ private fun RowScope.ComposerPill(
         inBar = true,
         onKeyEvent = onFieldKey,
         hint = hint,
+        showKeyboardOnFocus = focus.opensKeyboard,
         // The AI editor rewrites the message being written, never a caption or a comment.
         onAiEdit = LocalAiEditor.current?.let { open -> { open(text.content) } },
         onSnippets = bots.onOpenSnippets.takeIf { composer.hasSnippets },

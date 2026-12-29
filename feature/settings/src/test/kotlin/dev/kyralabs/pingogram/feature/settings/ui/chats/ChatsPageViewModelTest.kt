@@ -1,7 +1,9 @@
 package dev.kyralabs.pingogram.feature.settings.ui.chats
 
 import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
 import dev.kyralabs.pingogram.core.domain.model.SendKeys
+import dev.kyralabs.pingogram.core.domain.model.SwipeToReplyDirection
 import dev.kyralabs.pingogram.core.domain.repository.RaiseToListenSettings
 import dev.kyralabs.pingogram.core.domain.repository.SwipeAction
 import dev.kyralabs.pingogram.core.domain.repository.UnansweredSettings
@@ -9,9 +11,11 @@ import dev.kyralabs.pingogram.core.testing.FakeChatListSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeCompactChatListRepository
 import dev.kyralabs.pingogram.core.testing.FakeComposerSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeListenSettingsRepository
+import dev.kyralabs.pingogram.core.testing.FakeMessageMenuSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeMiniAppSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeNotesAndNamesRepository
 import dev.kyralabs.pingogram.core.testing.FakePlaybackSettingsRepository
+import dev.kyralabs.pingogram.core.testing.FakeSwipeToReplySettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeTranscriptionSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeUnansweredSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeVoiceTranscriber
@@ -45,6 +49,8 @@ class ChatsPageViewModelTest {
     private val transcriptionSettings = FakeTranscriptionSettingsRepository()
     private val transcriber = FakeVoiceTranscriber()
     private val miniAppSettings = FakeMiniAppSettingsRepository()
+    private val messageMenu = FakeMessageMenuSettingsRepository()
+    private val swipeToReply = FakeSwipeToReplySettingsRepository()
 
     @BeforeEach
     fun setUp() {
@@ -60,7 +66,7 @@ class ChatsPageViewModelTest {
         ChatsPageViewModel(
             composerSettings,
             playbackSettings,
-            MessageOptions(listenSettings, miniAppSettings),
+            MessageOptions(listenSettings, miniAppSettings, messageMenu, swipeToReply),
             ChatListOptions(chatListSettings, compactChatList, notesAndNames, unanswered),
             transcriptionSettings,
             transcriber,
@@ -283,6 +289,30 @@ class ChatsPageViewModelTest {
 
             assertFalse(viewModel.content.listens)
             assertFalse(listenSettings.enabled.value)
+        }
+
+    @Test
+    fun `which way a message is swiped to reply shows, also after its page changes it`() =
+        runTest {
+            val viewModel = viewModel()
+            assertEquals(SwipeToReplyDirection.TowardEnd, viewModel.content.swipeToReply)
+
+            swipeToReply.setDirection(SwipeToReplyDirection.Off)
+            runCurrent()
+
+            assertEquals(SwipeToReplyDirection.Off, viewModel.content.swipeToReply)
+        }
+
+    @Test
+    fun `where a message's menu opens shows, also after its page changes it`() =
+        runTest {
+            val viewModel = viewModel()
+            assertEquals(MessageMenuStyle.NextToMessage, viewModel.content.messageMenu)
+
+            messageMenu.setStyle(MessageMenuStyle.FromBottom)
+            runCurrent()
+
+            assertEquals(MessageMenuStyle.FromBottom, viewModel.content.messageMenu)
         }
 
     @Test

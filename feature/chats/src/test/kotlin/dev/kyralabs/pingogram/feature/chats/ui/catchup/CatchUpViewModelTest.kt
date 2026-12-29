@@ -308,6 +308,23 @@ class CatchUpViewModelTest {
         }
 
     @Test
+    fun `a card shows the newest message also while the ones before it are not loaded`() =
+        runTest {
+            val newest = message(chatId = 7, id = 400)
+            chats.setChats(
+                ChatListType.Main,
+                chat(id = 7, unreadCount = 300, lastMessage = newest).copy(lastReadInboxMessageId = 16),
+            )
+            val read = (16L downTo 10L).map { message(chatId = 7, id = it) }.toTypedArray()
+            messages.setHistory(7, *read, reachedEnd = false)
+
+            val card = createViewModel().cards.current
+
+            assertEquals(listOf(400L), card.messages?.map { it.id })
+            assertEquals(299, card.earlierCount)
+        }
+
+    @Test
     fun `earlier messages show on request`() =
         runTest {
             chats.setChats(ChatListType.Main, chat(id = 7, unreadCount = 6))

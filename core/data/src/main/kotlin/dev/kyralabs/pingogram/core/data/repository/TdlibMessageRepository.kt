@@ -15,6 +15,7 @@ import dev.kyralabs.pingogram.core.data.mapper.toTdMessageTopic
 import dev.kyralabs.pingogram.core.data.repository.HistoryPage.Kind
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.ForumTopic
 import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
@@ -43,8 +44,8 @@ import kotlin.reflect.KClass
 /**
  * [MessageRepository] on TDLib's chat history. Each history someone observes, or loaded recently (a chat's, or one of
  * its forum topics' or message threads', [HistoryKey]), has a window of loaded messages ([HistoryCache]) that TDLib's
- * updates keep current; [history] counts its collectors, so observed windows are
- * never evicted, and [trimMemory] drops the others.
+ * updates keep current; [history] counts its collectors, so observed windows are never evicted, nor are those that
+ * load, and [trimMemory] drops the others.
  *
  * Loads ask TDLib for a page ([HistoryPages]) as `docs/PERFORMANCE.md` §3 says: first only what TDLib has locally,
  * then, when that is not enough, from the server. [loadOlder] asks for the page before the oldest loaded message,
@@ -75,13 +76,15 @@ class TdlibMessageRepository
         private val outgoingLinks: OutgoingLinkCleaner? = null,
         // Null where options go as given; the app always has one.
         private val sendDefaults: SendDefaults? = null,
+        // Null where TDLib is asked for each topic; the app always has one.
+        private val forumTopics: TdlibForumTopicRepository? = null,
     ) : MessageRepository,
         TdlibUpdateCache {
         private val store = UpdateStore(client, scope, HISTORY_UPDATES, HistoryCache(), HistoryCache::reduce)
 
         private val loads = HistoryLoads(store, scope)
 
-        private val pages = HistoryPages(client)
+        private val pages = HistoryPages(client) { key -> key.knownTopic()?.lastSentMessageId() }
 
         override fun history(
             chatId: Long,
@@ -151,22 +154,60 @@ class TdlibMessageRepository
             topic: MessageTopic?,
         ): Outcome<Unit> = newest(HistoryKey(chatId, topic), prefetch = false)
 
-        /**
-         * The page the conversation opens at from the chat list, as `ChatWindow` chooses it there: around the last read
-         * message while anything is unread, else the newest. `getChat` is answered from TDLib's memory and changes no
-         * read state; the loads are the conversation's own ([around], [newest]), so it joins them.
-         */
-        override suspend fun prefetchOpening(chatId: Long): Outcome<Unit> {
-            val key = HistoryKey(chatId, topic = null)
-            val lastRead =
-                client
-                    .request(TdApi.GetChat(chatId))
-                    .getOrNull()
-                    ?.takeIf { it.unreadCount > 0 }
-                    ?.lastReadInboxMessageId
-                    ?.takeIf { it > 0 }
-            return if (lastRead != null) around(key, lastRead, prefetch = true) else newest(key, prefetch = true)
+        /** Beside the load that waits, which has the history's turn ([HistoryLoads]). */
+        override suspend fun previewNewest(
+            chatId: Long,
+            topic: MessageTopic?,
+        ): Boolean {
+            val key = HistoryKey(chatId, topic)
+            val newest = pages.localTopics.newestOnDevice(key)
+            store.update { cache -> cache.changing(key) { it.previewing(newest) } }
+            return store.state.value.windows[key]
+                ?.isPreview == true
         }
+
+        override fun keepPreview(
+            chatId: Long,
+            topic: MessageTopic?,
+        ): Boolean {
+            val key = HistoryKey(chatId, topic)
+            store.update { cache -> cache.changing(key) { it.keepingPreview() } }
+            return store.state.value.windows[key]
+                ?.keepsMessages == true
+        }
+
+        /**
+         * The page the conversation opens at from the chat list or a forum's topics, as `ChatWindow` chooses it there:
+         * around the last read message while anything is unread, else the newest. `getChat` is answered from TDLib's
+         * memory and changes no read state; the loads are the conversation's own ([around], [newest]), so it joins
+         * them.
+         */
+        override suspend fun prefetchOpening(
+            chatId: Long,
+            topic: MessageTopic.Forum?,
+        ): Outcome<Unit> {
+            val key = HistoryKey(chatId, topic)
+            val (unread, lastRead) =
+                if (topic == null) {
+                    val chat = client.request(TdApi.GetChat(chatId)).getOrNull()
+                    (chat?.unreadCount ?: 0) to (chat?.lastReadInboxMessageId ?: 0)
+                } else {
+                    val known = key.knownTopic() ?: return Outcome.Success(Unit)
+                    known.unreadCount to known.lastReadInboxMessageId
+                }
+            return if (unread > 0 && lastRead > 0) {
+                around(key, lastRead, prefetch = true)
+            } else {
+                newest(key, prefetch = true)
+            }
+        }
+
+        /** The topic's last message; null where that is still being sent, as no page holds it. */
+        private fun ForumTopic.lastSentMessageId(): Long? = lastMessage?.takeIf { it.sendingState == null }?.id
+
+        /** The forum topic this history is of, as the app knows it. */
+        private fun HistoryKey.knownTopic(): ForumTopic? =
+            (topic as? MessageTopic.Forum)?.let { forumTopics?.known(chatId, it.topicId) }
 
         override fun holdsHistory(
             chatId: Long,
@@ -334,6 +375,7 @@ internal fun SendOptions.toTdOptions(): TdApi.MessageSendOptions =
 /** The updates its store's reducer handles. */
 private val HISTORY_UPDATES: Set<KClass<out TdApi.Update>> =
     setOf(
+        TdApi.UpdateChatLastMessage::class,
         TdApi.UpdateDeleteMessages::class,
         TdApi.UpdateMessageContent::class,
         TdApi.UpdateMessageContentOpened::class,

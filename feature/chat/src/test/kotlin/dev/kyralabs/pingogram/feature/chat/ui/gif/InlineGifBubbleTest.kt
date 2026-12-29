@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.unit.IntSize
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -86,6 +87,7 @@ class InlineGifBubbleTest {
             override suspend fun play(
                 path: String,
                 surface: Surface,
+                onDisplaySize: (IntSize) -> Unit,
             ) {
                 played += path
                 awaitCancellation()

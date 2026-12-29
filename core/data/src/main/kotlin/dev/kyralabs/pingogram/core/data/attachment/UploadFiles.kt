@@ -14,8 +14,8 @@ import javax.inject.Singleton
  * `cacheDir`, which is never backed up:
  *
  * - `uploads/`: one directory per picked file, holding its copy (a document under its original name, which TDLib sends
- *   as the file's name), the photo made from it, or a video's thumbnail; or per recorded voice message. An attachment
- *   is deleted with its directory.
+ *   as the file's name), the photo made from it, or the thumbnail of a video or a picture; or per recorded voice
+ *   message. An attachment is deleted with its directory.
  * - `camera/`: the files the camera app writes photos into, which `:app`'s `FileProvider` serves
  *   (`res/xml/file_paths.xml`, `cache-path` "camera").
  *
@@ -53,22 +53,27 @@ class UploadFiles internal constructor(
     fun cameraFile(path: String): File? = File(path).takeIf { it.isDirectlyIn(camera) }
 
     /** Whether [path] is a file in `uploads/`, i.e. one of the copies TDLib uploads from. */
-    fun isUpload(path: String): Boolean = path.isNotEmpty() && File(path).isUnder(uploads)
+    fun isUpload(path: String): Boolean = uploadOf(path) != null
+
+    /**
+     * The entry of `uploads/` that the file at [path] lies in, however deep: the directory it was prepared in, which
+     * [deleteUploads] deletes whole. Null for a file elsewhere.
+     */
+    fun uploadOf(path: String): File? {
+        val root = uploads.canonicalOrNull() ?: return null
+        return File(path).canonicalOrNull()?.entryOf(root)
+    }
 
     /** Deletes the copies of [attachments], with their directories. */
     fun delete(attachments: Collection<Attachment>) = deleteUploads(attachments.map { it.path })
 
     /**
-     * Deletes the files at [paths] that are in `uploads/`, each with the directory it was prepared in, which holds
-     * nothing else of use (the copy a photo was made from, a video's thumbnail).
+     * Deletes the files at [paths] that are in `uploads/`, each with the directory it was prepared in, however deep in
+     * it the file lies (a picture without its metadata lies in a directory of its own there): it holds nothing else of
+     * use (the copy a photo was made from, a video's or a picture's thumbnail).
      */
     fun deleteUploads(paths: Collection<String>) {
-        for (path in paths) {
-            val file = File(path)
-            if (!file.isUnder(uploads)) continue
-            val directory = file.parentFile?.takeIf { it.isDirectlyIn(uploads) }
-            if (directory != null) directory.deleteRecursively() else file.delete()
-        }
+        for (path in paths) uploadOf(path)?.deleteRecursively()
     }
 
     /** Deletes what is older than [maxAgeMillis] in both directories: copies and camera files nothing will send. */
@@ -81,12 +86,6 @@ class UploadFiles internal constructor(
                 if (nowMillis - entry.lastModified() > maxAgeMillis) entry.deleteRecursively()
             }
         }
-    }
-
-    /** Whether this file is somewhere below [directory]. */
-    private fun File.isUnder(directory: File): Boolean {
-        val root = directory.canonicalOrNull() ?: return false
-        return canonicalOrNull()?.startsWith(root.path + File.separator) == true
     }
 
     /** Whether this file is an entry of [directory] itself. */
@@ -106,4 +105,14 @@ class UploadFiles internal constructor(
         const val UPLOADS = "uploads"
         const val CAMERA = "camera"
     }
+}
+
+/**
+ * The entry of [root] that this file is or lies in, however deep; null when it lies nowhere below [root], so that
+ * nothing outside it is ever taken for an upload's directory. Both as canonical files.
+ */
+internal fun File.entryOf(root: File): File? {
+    var entry: File? = this
+    while (entry != null && entry.parentFile != root) entry = entry.parentFile
+    return entry
 }

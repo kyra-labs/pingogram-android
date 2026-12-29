@@ -7,24 +7,19 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconButtonShapes
-import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
@@ -34,8 +29,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusManager
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -47,6 +43,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -63,14 +60,13 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import dev.kyralabs.pingogram.core.ui.theme.sizes
-import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.VideoNoteEvent
 import dev.kyralabs.pingogram.feature.chat.ui.VoiceEvent
@@ -82,10 +78,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * The composer's microphone in the send button's place while the field is empty (`docs/DESIGN_SYSTEM.md` §6
  * Composer): the bar's round button (`sizes.composerAction`, 48 dp) in `primary`, Pingogram's own waveform symbol on
- * it, which morphs into a wide pill while it records, its icon giving way to a [LinearWavyProgressIndicator] whose
- * waves rise and fall with the voice ([RecordingMeter.level]); locked, the pill sends. Switched to round video messages
- * ([RecordModeUiState.video], `docs/adr/0032-round-video-messages.md`), it shows a camera instead of the microphone and
- * records video with the same gestures.
+ * it, which grows into a cookie that swells with the voice while a finger holds it ([HeldCookie]); locked, it is a wide
+ * pill that sends. Switched to round video messages ([RecordModeUiState.video],
+ * `docs/adr/0032-round-video-messages.md`), it shows a camera instead of the microphone and records video with the same
+ * gestures.
  *
  * - **Tap to switch**: where the device has a camera ([RecordModeUiState.canSwitch]), a tap switches the button between
  *   voice and video ([VideoNoteEvent.SwitchMode], a segment tick), as Telegram's apps do, and its tooltip says what it
@@ -94,11 +90,14 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   press records at once.
  * - **Hold to record**: holding it starts recording ([VoiceEvent.Start]) with a long-press haptic, if the permissions
  *   are granted (the microphone, and the camera for video); else it asks for them ([VoiceEvent.PermissionNeeded],
- *   [VideoNoteEvent.PermissionNeeded]). The pill follows the finger toward the start ([drag]); past
+ *   [VideoNoteEvent.PermissionNeeded]). The button follows the finger toward the start ([drag]); past
  *   `recordingCancelDistance` the recording is cancelled ([VoiceEvent.Cancel]), past `recordingLockDistance` up it
  *   locks ([VoiceEvent.Lock]), both with the threshold haptic; releasing sends ([VoiceEvent.Send]) with a confirming
  *   haptic, or a rejecting one when it is too short to send. The gesture takes every touch of the press, so the
  *   button's own click never fires for it.
+ * - **Touch taken away**: the button sits where the back swipe starts, and the phone may turn under the finger. A touch
+ *   that ends without the finger lifting is no tap. A hold locks where the recording is long enough to send
+ *   ([ChatRecorder.MIN_DURATION_MILLIS]); a shorter one is cancelled, with no hint, as nobody may have asked for it.
  * - **Without touch** (a screen reader, a keyboard), activating it records locked at once: holding is a touch gesture.
  *   Screen readers hear "Record voice message" or "Record video message", and switch through a custom action.
  * - **Locked**: the pill is the send button.
@@ -118,9 +117,11 @@ internal fun RecordButton(
     val actions = rememberRecordActions(recording, mode, onEvent, onVideoEvent) { scope.launch { tooltip.show() } }
     val diameter = MaterialTheme.sizes.composerAction
     val wide = IconButtonDefaults.mediumContainerSize(IconButtonDefaults.IconButtonWidthOption.Wide)
+    val locked = recording?.isLocked == true
+    val held = recording != null && !locked
     val width =
         animateDpAsState(
-            targetValue = if (recording != null) wide.width else diameter,
+            targetValue = if (locked) wide.width else diameter,
             animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
             label = "recordButtonWidth",
         )
@@ -128,7 +129,8 @@ internal fun RecordButton(
     val video = recording?.let { it.video != null } ?: mode.video
     val input = recordInputOf(video, canSwitch = mode.canSwitch && recording == null)
     val idle = if (video) ButtonFace.Camera else ButtonFace.Mic
-    val face = recording?.let { if (it.isLocked) ButtonFace.Send else ButtonFace.Level } ?: idle
+    val cookie = rememberHeldCookie(held, recording?.meter)
+    val color = MaterialTheme.colorScheme.primary
     // Shown after a switch only: touch would show it on the long press that records.
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
@@ -143,17 +145,18 @@ internal fun RecordButton(
                 Modifier
                     .minimumInteractiveComponentSize()
                     .animatedWidth(width, diameter)
-                    .recordInput(input, drag, actions, isLocked = face == ButtonFace.Send),
-            // A pill while it records, the press morph only while it is the microphone or camera, or sends.
-            shapes = if (face == ButtonFace.Level) IconButtonShapes(shapes.shape, shapes.shape) else shapes,
+                    .recordInput(input, drag, actions, isLocked = locked)
+                    .drawBehind { cookie.draw(this, color) },
+            // Held, it keeps the round shape its cookie grew from.
+            shapes = if (held) IconButtonShapes(shapes.shape, shapes.shape) else shapes,
             colors = composerActionColors(),
         ) {
             Crossfade(
-                targetState = face,
+                targetState = if (locked) ButtonFace.Send else idle,
                 animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                 label = "recordButtonFace",
             ) {
-                RecordButtonFace(it, recording?.meter, video)
+                RecordButtonFace(it, video)
             }
         }
     }
@@ -178,19 +181,17 @@ private fun recordInputOf(
     )
 }
 
-/** What the record button shows: the microphone or the camera, the voice's level while held, or send while locked. */
+/** What the record button shows: the microphone or the camera, also while held, or send while locked. */
 private enum class ButtonFace {
     Mic,
     Camera,
-    Level,
     Send,
 }
 
-/** The voice symbol or the camera, the wavy level of the voice in [meter], or a [video] message's send. */
+/** The voice symbol or the camera, or a [video] message's send. */
 @Composable
 private fun RecordButtonFace(
     face: ButtonFace,
-    meter: RecordingMeter?,
     video: Boolean,
 ) {
     when (face) {
@@ -198,33 +199,10 @@ private fun RecordButtonFace(
             Icon(
                 painter =
                     painterResource(
-                        if (face ==
-                            ButtonFace.Camera
-                        ) {
-                            UiR.drawable.ic_videocam_filled
-                        } else {
-                            UiR.drawable.ic_waveform
-                        },
+                        if (face == ButtonFace.Camera) UiR.drawable.ic_videocam_filled else UiR.drawable.ic_waveform,
                     ),
                 contentDescription = null,
                 modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
-            )
-        }
-
-        ButtonFace.Level -> {
-            LinearWavyProgressIndicator(
-                progress = { 1f },
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(MaterialTheme.sizes.waveformHeight)
-                        .padding(horizontal = MaterialTheme.spacing.small),
-                color = LocalContentColor.current,
-                trackColor = Color.Transparent,
-                stopSize = 0.dp,
-                amplitude = { meter?.level ?: 0f },
-                wavelength = WavyProgressIndicatorDefaults.LinearIndeterminateWavelength,
-                waveSpeed = WavyProgressIndicatorDefaults.LinearIndeterminateWavelength,
             )
         }
 
@@ -255,6 +233,10 @@ private class RecordActions(
 ) {
     val isRecording: Boolean get() = recording.value != null
     val isLocked: Boolean get() = recording.value?.isLocked == true
+
+    /** Whether the recording is long enough to be sent. */
+    private val isLongEnough: Boolean
+        get() = (recording.value?.meter?.elapsedMillis ?: 0L) >= ChatRecorder.MIN_DURATION_MILLIS
 
     /** Whether a tap switches between voice and video: the device has a camera, and nothing records. */
     val canSwitch: Boolean get() = mode.value.canSwitch && !isRecording
@@ -299,12 +281,17 @@ private class RecordActions(
 
     fun release() {
         // A video message that reached its limit was sent already: nothing to confirm.
-        recording.value?.let { current ->
-            val longEnough = current.meter.elapsedMillis >= ChatRecorder.MIN_DURATION_MILLIS
-            haptics.performHapticFeedback(if (longEnough) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
+        if (isRecording) {
+            haptics.performHapticFeedback(if (isLongEnough) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
         }
         onEvent.value(VoiceEvent.Send)
     }
+
+    /**
+     * The finger is gone without having been lifted: a recording long enough to send goes on without it, for the user
+     * to end. A shorter one ends: it may be a back swipe's, which nobody meant to record.
+     */
+    fun loseHold() = onEvent.value(if (isLongEnough) VoiceEvent.Lock else VoiceEvent.Cancel)
 
     /** The button's click: sends a locked recording; nothing otherwise (holding records). */
     fun sendLocked() {
@@ -396,11 +383,10 @@ private fun Modifier.recordInput(
 }
 
 /**
- * The hold gesture: a press that [RecordActions.press] accepts records until it is released (send), slides
- * `cancelDistance` toward the start (cancel) or `lockDistance` up (lock); after a cancel or a lock the rest of the
- * press does nothing. Where a tap switches between voice and video ([RecordActions.canSwitch]), a press released
- * within [HOLD_TO_RECORD_MILLIS] is that tap, and only a longer one records. It takes every change of the press in
- * the initial pass, before the button's click sees it. While locked, presses go to the button.
+ * The hold gesture: a press that [RecordActions.press] accepts records while it is held ([followHold]). Where a tap
+ * switches between voice and video ([RecordActions.canSwitch]), a press released within [HOLD_TO_RECORD_MILLIS] is
+ * that tap, and only a longer one records. It takes every change of the press in the initial pass, before the
+ * button's click sees it. While locked, presses go to the button.
  */
 private fun Modifier.recordGesture(
     input: RecordInput,
@@ -408,43 +394,72 @@ private fun Modifier.recordGesture(
     actions: RecordActions,
 ): Modifier =
     pointerInput(input.layoutDirection, input.cancelDistance, input.lockDistance) {
-        val cancelPx = input.cancelDistance.toPx()
-        val lockPx = input.lockDistance.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             if (actions.isLocked) return@awaitEachGesture
             down.consume()
-            if (actions.canSwitch && releasedWithin(down.id, HOLD_TO_RECORD_MILLIS)) {
-                actions.switch()
-                return@awaitEachGesture
-            }
-            var active = actions.press()
-            do {
-                val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
-                change?.consume()
-                val pressed = change?.pressed == true
-                if (active && !pressed) {
-                    actions.release()
-                } else if (active && change != null) {
-                    val dx = change.position.x - down.position.x
-                    drag.towardStart = (if (input.layoutDirection == LayoutDirection.Ltr) -dx else dx).coerceAtLeast(0f)
-                    drag.up = (down.position.y - change.position.y).coerceAtLeast(0f)
-                    val threshold =
-                        when {
-                            drag.towardStart > cancelPx -> VoiceEvent.Cancel
-                            drag.up > lockPx -> VoiceEvent.Lock
-                            else -> null
-                        }
-                    if (threshold != null) {
-                        active = false
-                        drag.reset()
-                        actions.threshold(threshold)
-                    }
+            when (if (actions.canSwitch) endWithin(down.id, HOLD_TO_RECORD_MILLIS) else null) {
+                PressEnd.Lifted -> {
+                    actions.switch()
                 }
-            } while (pressed)
-            drag.reset()
+
+                PressEnd.Taken -> {}
+
+                null -> {
+                    followHold(down, input, drag, actions)
+                }
+            }
         }
     }
+
+/**
+ * Records from the press [down] until the finger lifts (send), slides `cancelDistance` toward the start (cancel) or
+ * `lockDistance` up (lock); after a cancel or a lock the rest of the press does nothing. Only a lifted finger sends:
+ * where the system took the touch, or the button left its place under the finger, [RecordActions.loseHold] decides.
+ */
+private suspend fun AwaitPointerEventScope.followHold(
+    down: PointerInputChange,
+    input: RecordInput,
+    drag: RecordDrag,
+    actions: RecordActions,
+) {
+    var active = actions.press()
+    try {
+        do {
+            val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+            val end = PressEnd.of(change)
+            change?.consume()
+            val held = change?.takeIf { end == null }
+            val threshold = held?.takeIf { active }?.let { slide(it.position - down.position, input, drag) }
+            if (active && end == PressEnd.Lifted) {
+                active = false
+                actions.release()
+            } else if (threshold != null) {
+                active = false
+                drag.reset()
+                actions.threshold(threshold)
+            }
+        } while (end == null)
+    } finally {
+        drag.reset()
+        if (active) actions.loseHold()
+    }
+}
+
+/** Has [drag] follow a finger that is [by] from where it went down, and says what it slid far enough for, if so. */
+private fun Density.slide(
+    by: Offset,
+    input: RecordInput,
+    drag: RecordDrag,
+): VoiceEvent? {
+    drag.towardStart = (if (input.layoutDirection == LayoutDirection.Ltr) -by.x else by.x).coerceAtLeast(0f)
+    drag.up = (-by.y).coerceAtLeast(0f)
+    return when {
+        drag.towardStart > input.cancelDistance.toPx() -> VoiceEvent.Cancel
+        drag.up > input.lockDistance.toPx() -> VoiceEvent.Lock
+        else -> null
+    }
+}
 
 /** [width] (animated) by [height], read in the layout phase so the animation only lays the button out again. */
 private fun Modifier.animatedWidth(

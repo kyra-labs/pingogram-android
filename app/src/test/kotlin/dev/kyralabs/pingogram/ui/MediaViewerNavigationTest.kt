@@ -384,7 +384,7 @@ class MediaViewerNavigationTest {
                 .getOrElseNullable(SemanticsProperties.ContentDescription) { null }
                 ?.firstOrNull()
                 ?.startsWith(ADA_TITLE) == true
-        } and hasClickAction()
+        } and isListRow()
 
     private fun setApp() = composeRule.setContent { App() }
 

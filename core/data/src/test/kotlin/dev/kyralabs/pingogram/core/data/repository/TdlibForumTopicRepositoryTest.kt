@@ -30,6 +30,7 @@ import org.drinkless.tdlib.TdApi
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -585,6 +586,23 @@ class TdlibForumTopicRepositoryTest {
 
             repository.topic(FORUM, 6).test {
                 assertEquals("Help", awaitItem()?.name)
+            }
+        }
+
+    @Test
+    fun `a topic that cannot be fetched says why`() =
+        runTest {
+            val repository = repository()
+            val reasons =
+                listOf(
+                    TdError(500, "Request timeout") to DomainError.Network,
+                    TdError(400, "TOPIC_ID_INVALID") to DomainError.NotFound,
+                )
+
+            for ((error, reason) in reasons) {
+                client.on(TdApi.GetForumTopic::class, TdResult.Failure(error))
+                assertEquals(Outcome.Failure(reason), repository.topicOrError(FORUM, 6).first())
+                assertNull(repository.topic(FORUM, 6).first())
             }
         }
 

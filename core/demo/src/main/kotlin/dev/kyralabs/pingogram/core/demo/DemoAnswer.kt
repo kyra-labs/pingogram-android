@@ -57,8 +57,13 @@ internal fun notFound(): DemoAnswer = DemoAnswer(TdResult.Failure(TdError(NOT_FO
 
 internal fun badRequest(message: String): DemoAnswer = DemoAnswer(TdResult.Failure(TdError(BAD_REQUEST, message)))
 
+/** Sent before a slow mode's wait is over: TDLib's text for Telegram's `SLOWMODE_WAIT`. */
+internal fun tooManyRequests(seconds: Int): DemoAnswer =
+    DemoAnswer(TdResult.Failure(TdError(TOO_MANY_REQUESTS, "Too Many Requests: retry after $seconds")))
+
 /** What only Telegram's servers can answer and has no sensible sample: the app says it needs a Telegram account. */
 internal fun needsAccount(): DemoAnswer = badRequest(DemoTdlibClient.NOT_AVAILABLE)
 
 private const val BAD_REQUEST = 400
 private const val NOT_FOUND = 404
+private const val TOO_MANY_REQUESTS = 429

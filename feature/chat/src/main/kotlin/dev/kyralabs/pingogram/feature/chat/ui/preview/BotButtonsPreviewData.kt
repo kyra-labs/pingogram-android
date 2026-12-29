@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui.preview
 
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.R
@@ -19,6 +20,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.bots.SwitchInlineSheet
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData.bubble
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData.content
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData.today
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
@@ -30,6 +32,7 @@ import kotlinx.collections.immutable.toImmutableList
  */
 internal object BotButtonsPreviewData {
     private const val BOT = 500L
+    private const val MANY_BUTTONS = 40
 
     /** The address the poll's "Results" button opens. */
     const val RESULTS_URL = "https://example.org/poll/results"
@@ -62,6 +65,10 @@ internal object BotButtonsPreviewData {
                     persistentListOf(button("‹ Back", isEnabled = false), button("Next ›")),
                 ),
         )
+
+    /** A search bot's buttons, more than screen readers' custom actions hold, as the sheet of all lists them. */
+    val manyButtons: ImmutableList<CustomAccessibilityAction> =
+        List(MANY_BUTTONS) { CustomAccessibilityAction("Result ${it + 1}") { true } }.toImmutableList()
 
     /** A chat with a poll bot: its messages with their buttons, one waiting, below the user's command. */
     val conversation: ChatUiState

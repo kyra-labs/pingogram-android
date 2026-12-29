@@ -48,6 +48,8 @@ import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.composerBarColor
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.composer.BarShape
+import dev.kyralabs.pingogram.feature.chat.ui.composer.clipToBarTop
 import dev.kyralabs.pingogram.feature.chat.ui.composer.edgeFades
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -59,7 +61,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * field: the [options] in centred rows ([AttachOptions]). The bar grows and shrinks with it as one piece
  * ([AttachMenuState.shown], read in the layout phase), the options moving with the bar's top edge and fading in and
  * out with it. It is never taller than the room below the top bar: options that do not fit scroll, fading out at the
- * edges they go past.
+ * edges they go past, within the corners of the [bar].
  *
  * Choosing one closes the menu, and [onPick] gets it at once. A swipe down closes it ([AttachMenuState.swipe]).
  */
@@ -68,6 +70,7 @@ internal fun ColumnScope.AttachMenuArea(
     menu: AttachMenuState,
     options: ImmutableList<AttachOption>,
     onPick: (AttachOption) -> Unit,
+    bar: BarShape,
 ) {
     if (!menu.isShown) return
     val spacing = MaterialTheme.spacing
@@ -87,6 +90,7 @@ internal fun ColumnScope.AttachMenuArea(
             Modifier
                 // Measured last, so what the strip and the field's row leave is the menu's.
                 .weight(1f, fill = false)
+                .clipToBarTop(bar)
                 .clipToBounds()
                 .menuHeight(menu, scroll, WindowInsets.safeDrawing, jumpButtons)
                 .graphicsLayer {

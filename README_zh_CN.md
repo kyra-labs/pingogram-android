@@ -167,7 +167,7 @@ Pingogram 是一款面向 Android 的开源 Telegram 客户端，使用 Kotlin �
     <td align="center" width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/search-dark.png">
-        <img src="docs/screenshots/search-light.png" alt="搜索界面，显示最常联系的人、带数量的筛选标签和搜索结果" width="300">
+        <img src="docs/screenshots/search-light.png" alt="搜索界面，包含聊天、频道、应用和联系人标签页，以及在聊天、联系人和消息中找到的结果" width="300">
       </picture>
       <br><sub>搜索聊天与消息</sub>
     </td>
@@ -199,7 +199,7 @@ Pingogram 是一款面向 Android 的开源 Telegram 客户端，使用 Kotlin �
     <td align="center" width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/wallpaper-dark.png">
-        <img src="docs/screenshots/wallpaper-light.png" alt="壁纸页面：对话的大尺寸预览、浅色和深色主题，以及可选壁纸" width="300">
+        <img src="docs/screenshots/wallpaper-light.png" alt="壁纸页面：对话的大尺寸预览，支持浅色或深色主题" width="300">
       </picture>
       <br><sub>带实时预览的壁纸</sub>
     </td>

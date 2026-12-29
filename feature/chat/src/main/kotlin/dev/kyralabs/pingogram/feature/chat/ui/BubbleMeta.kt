@@ -180,7 +180,7 @@ internal fun RowScope.TranslationMark(
     if (translation.isPending) {
         PausableLoadingIndicator(modifier = iconModifier, color = color)
     } else {
-        val icon = if (translation.isSummary) UiR.drawable.ic_summarize else R.drawable.ic_translate
+        val icon = if (translation.isSummary) UiR.drawable.ic_summarize else UiR.drawable.ic_translate
         Icon(painterResource(icon), contentDescription = null, modifier = iconModifier, tint = color)
     }
     Text(

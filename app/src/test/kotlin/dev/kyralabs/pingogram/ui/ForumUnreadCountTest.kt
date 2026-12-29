@@ -154,15 +154,22 @@ class ForumUnreadCountTest {
 /**
  * One forum with two topics, General, read, and [TOPIC_NAME] with [UNREAD] unread messages. Its counts change as in
  * TDLib's `MessagesManager::view_messages`: from a topic's history the topic's alone, with `force_read` the chat's.
+ * It shows its topics as a list, or as tabs of its conversation where it [showsTabs].
  */
-private class ForumScript(
+internal class ForumScript(
     private val tdlib: FakeTdlibClient,
+    showsTabs: Boolean = false,
 ) {
     @Volatile
     private var readInTopic = FIRST - 1
 
     @Volatile
     private var readInChat = FIRST - 1
+
+    /** Whether the topic's messages have been given down to its first one, after which nothing more loads. */
+    @Volatile
+    var isTopicLoaded = false
+        private set
 
     val unreadInTopic get() = messages.count { it.id > readInTopic }
     val unreadInChat get() = messages.count { it.id > readInChat }
@@ -180,7 +187,8 @@ private class ForumScript(
         tdlib.on(TdApi.LoadChats::class) {
             if (announced.compareAndSet(false, true)) {
                 tdlib.emit(TdApiFixtures.updateUser(TdApiFixtures.user(id = 42)))
-                tdlib.emit(TdApiFixtures.updateSupergroup(TdApiFixtures.supergroup(id = GROUP, isForum = true)))
+                val group = TdApiFixtures.supergroup(id = GROUP, isForum = true).also { it.hasForumTabs = showsTabs }
+                tdlib.emit(TdApiFixtures.updateSupergroup(group))
                 tdlib.emit(TdApiFixtures.updateNewChat(chat()))
                 TdResult.Success(TdApi.Ok())
             } else {
@@ -195,6 +203,8 @@ private class ForumScript(
         tdlib.on(TdApi.GetForumTopicHistory::class) {
             val history = if (it.forumTopicId == TOPIC) messages.reversed() else emptyList()
             val page = with(ChatsScript) { history.page(it.fromMessageId, it.offset, it.limit) }
+            // Asked for what is older than the first message, which comes with the messages before it.
+            if (it.forumTopicId == TOPIC && it.offset == 0 && it.fromMessageId == FIRST) isTopicLoaded = true
             TdResult.Success(TdApiFixtures.messages(*page.toTypedArray()))
         }
         tdlib.on(TdApi.GetMessageLocally::class) { request ->
@@ -271,9 +281,9 @@ private class ForumScript(
         const val TITLE = "Kyra Labs"
         const val TOPIC_NAME = "Releases"
         const val UNREAD = 5
+        const val FORUM = -1_000_000_000_006L
 
         private const val GROUP = 6L
-        private const val FORUM = -1_000_000_000_006L
         private const val GENERAL = 1
         private const val TOPIC = 7
         private const val FIRST = 701L

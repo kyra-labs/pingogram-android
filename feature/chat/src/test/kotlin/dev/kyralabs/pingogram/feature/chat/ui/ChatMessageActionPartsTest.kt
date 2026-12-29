@@ -4,6 +4,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.ReplyTarget
 import dev.kyralabs.pingogram.core.domain.model.TextFindings
+import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.ME
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.PRIVATE_CHAT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
@@ -73,6 +74,7 @@ class ChatMessageActionPartsTest : ChatViewModelHarness() {
                     findInText = { TextFindings.None },
                     onRetractVote = {},
                     onStopPoll = {},
+                    sentAt = { UiText.Plain("Today at 9:41 AM") },
                 ),
             dispatcher = StandardTestDispatcher(testScheduler),
         ).also { runCurrent() }

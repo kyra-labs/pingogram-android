@@ -199,9 +199,23 @@ class AccountsTest {
 
             val accounts = accounts()
 
+            // Asked for before anything read which accounts there are.
+            assertEquals(AccountSlot.Demo, accounts.activeSlot)
             val active = accounts.active
             assertTrue(accounts.isDemo.value)
             assertSame(components.getValue(AccountSlot.Demo.index), active)
+        }
+
+    @Test
+    fun `the slot on screen follows a switch, and is right before the registry was read`() =
+        runTest {
+            registryFile.write(AccountRegistry(slots = listOf(0, 1), active = 1))
+            val accounts = accounts(start = false)
+
+            assertEquals(AccountSlot(1), accounts.activeSlot)
+
+            accounts.switchTo(0)
+            assertEquals(AccountSlot.First, accounts.activeSlot)
         }
 
     @Test

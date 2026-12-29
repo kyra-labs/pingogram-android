@@ -81,7 +81,7 @@
     <string name="demo_rich_photo_caption">This week\'s second colours.</string>
     <string name="demo_rich_section_more">One more thing</string>
     <string name="demo_rich_more">Sections stay open or closed as you leave them while you read.</string>
-    <string name="demo_channel_tip">Tip: press and hold a message to react to it or reply.</string>
+    <string name="demo_channel_tip">Tip: tap a message to react to it or reply.</string>
 
     <!-- Saved Messages, the person's own notes. -->
     <string name="demo_saved_ideas">Ideas for the weekend: bike ride, bake bread.</string>

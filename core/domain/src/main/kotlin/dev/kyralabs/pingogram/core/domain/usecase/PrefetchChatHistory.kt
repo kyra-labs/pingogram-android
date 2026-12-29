@@ -1,13 +1,14 @@
 package dev.kyralabs.pingogram.core.domain.usecase
 
+import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Reads, at a tap on a chat in the chat list, the messages its conversation opens at into the active account's history
- * window (`MessageRepository.prefetchOpening`), so that the conversation slides in with its messages ready rather than
- * composing them in the middle of the slide (`docs/audit/smoothness-audit-2026-12.md`, F1). It only reads history: the
- * chat is not opened and nothing is marked as read. Main thread only.
+ * Reads, at a tap on a chat in the chat list or on a forum topic, the messages its conversation opens at into the
+ * active account's history window (`MessageRepository.prefetchOpening`), so that the conversation slides in with its
+ * messages ready rather than composing them in the middle of the slide (`docs/audit/smoothness-audit-2026-12.md`, F1).
+ * It only reads history: the chat is not opened and nothing is marked as read. Main thread only.
  */
 interface PrefetchChatHistory {
     /**
@@ -19,6 +20,15 @@ interface PrefetchChatHistory {
         chatId: Long,
         timeout: Duration = CHAT_PREFETCH_TIMEOUT,
     ): Boolean
+
+    /**
+     * Starts reading the opening page of forum topic [topic] of chat [chatId], at a tap on the topic, and does not wait
+     * for it: a topic's messages come from the server, so the conversation opens at once and joins the reading.
+     */
+    fun start(
+        chatId: Long,
+        topic: MessageTopic.Forum,
+    )
 
     /** Cancels the reading under way (the chat list left the screen), unless the conversation has joined it. */
     fun cancel()

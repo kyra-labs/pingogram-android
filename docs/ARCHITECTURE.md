@@ -89,7 +89,8 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   slot). Each account also keeps whether TDLib last reported it signed in (`SignInHint`, a file per slot in
   `noBackupFilesDir`, `sign_in`, `sign_in_1`…; in no backup), written when that changes and deleted with the slot, for
   the next start's first frame (`docs/adr/0050-start-from-the-last-known-sign-in-state.md`). Switching saves the shown slot; `MainActivity` then opens the app again in a new task
-  (`AccountRestart`), so no screen keeps the other account's repositories. `core:domain`'s
+  (`AccountRestart`), so no screen keeps the other account's repositories. What Android saved of the screens is kept
+  per account too (`LockableApp`), so an activity restored after a switch starts over. `core:domain`'s
   `DeviceAccountsRepository` (`DefaultDeviceAccountsRepository`) lists the signed-in accounts with their unread chats
   and adds, switches and leaves an account's sign-in, offered on screen as the background parts follow every account
   (`isAvailable`). The passcode lock is the app's (`DefaultAppLockRepository`, `@Singleton`):
@@ -1048,17 +1049,20 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
 - **Forum topics** (FR-C9): a message's `topic` (`MessageTopic`, `core:domain`: a forum topic or a message thread) comes
   from td_api.tl `message.topic_id`; `SendOptions.topic` sends into one (`sendMessage.topic_id`, every kind of message).
   `MessageRepository` keeps a history per `HistoryKey` (a chat, or one of its topics): a topic's pages come from
-  `getForumTopicHistory` (a thread's from `getMessageThreadHistory`), its newest message from `getForumTopic`, and a new
-  message joins the windows of the topics it is in (`HistoryKey.holds`; General also takes messages without a topic).
+  `getForumTopicHistory` (a thread's from `getMessageThreadHistory`), its newest message from the topic as
+  `ForumTopicRepository` holds it, else from `getForumTopic`, and a new message joins the windows of the topics it is in
+  (`HistoryKey.holds`; General also takes messages without a topic).
   `ForumTopicRepository` (`TdlibForumTopicRepository`, `core:data`: an `UpdateStore` of the forums someone observes,
   dropped with their last observer, so no `TdlibUpdateCache`) pages `getForumTopics`, follows `updateForumTopicInfo`,
   `updateForumTopic` and new messages, and fetches a topic again (`getForumTopic`) where no update says all (its unread
-  count). `recentTopics` gives a forum's loaded topics, the newest message first, from which the chat list counts the
-  topics with unread messages for its badge (owner decision 2026-11-15): its first page, then pages of 100 until the
-  loaded topics hold the chat's unread messages (a read topic can come before unread ones), at most five more; the
-  chat list's `ForumRowTopics` (a part of `ChatListViewModel`) asks only for the forums its rows showed
-  (`ChatListEvent.RowsShown`), hands each its chat's unread count, and gives the rows the count and the five newest
-  topics, which a forum's row names above its preview (`ForumRowPreview`, owner decision 2026-11-15). Reading a topic
+  count). `topicOrError` also says why a topic could not be fetched: without an answer its conversation offers "Try
+  again", and only one that is gone is not found. `recentTopics` gives a forum's loaded topics, the newest message
+  first, from which the chat list counts the topics with unread messages for its badge (owner decision 2026-11-15): its
+  first page, then pages of 100 until the loaded topics hold the chat's unread messages (a read topic can come before
+  unread ones), at most five more; the chat list's `ForumRowTopics` (a part of `ChatListViewModel`) asks only for the
+  forums its rows showed (`ChatListEvent.RowsShown`), hands each its chat's unread count, and gives the rows the count
+  and the five newest topics, which a forum's row names above its preview (`ForumRowPreview`, owner decision
+  2026-11-15). Reading a topic
   lowers the topic's count alone in TDLib, never the chat's, which the row, the folder tabs, the widgets and the
   notifications take: once every topic is read, `ForumReads` (`core:data`) sends what "Mark as read" does
   (`viewMessages` with `force_read`), up to the topics' newest message (owner decision 2026-12-22). Only while a screen
@@ -1131,8 +1135,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   from `getMessageThreadHistory`, with the head as their oldest messages once the history reaches the start (without
   its link), everything sent into the thread (`sendMessage.topic_id`), the chat's name over "12 comments" in the top
   bar, the thread's unread count and read state as they were when it opened, and a composer for anyone where the group
-  does not ask to join first (`supergroup.join_to_send_messages`). A thread that cannot be fetched shows its error, and
-  "Try again" asks again.
+  does not ask to join first (`supergroup.join_to_send_messages`). A thread never read (`last_read_inbox_message_id` 0,
+  whatever its unread count) opens at its start (`AnchorTarget.Start`), with the first replies loaded around its id. A
+  thread that cannot be fetched shows its error, and "Try again" asks again.
 - **Bot buttons** (inline keyboards): a message's `replyMarkup` (`core:domain`'s `ReplyMarkup`: an inline keyboard, a
   bot's reply keyboard, removing it, forcing a reply, every kind of button of td_api.tl modelled) is mapped with the
   message (`ReplyMarkupMappers`, `core:data`) and replaced by every `updateMessageEdited`, which carries the bot's new
@@ -1305,6 +1310,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   navigating would take the list off the screen; it survives process death, and every way of opening a chat over the
   list sets it (`ChatOverList.open`). A width change keeps the open chat without a navigation (`HandOverOnResize`):
   narrower, the chat the detail pane showed covers the list; wider, the chat over the list moves to the detail pane.
+  Its conversation is movable content (`rememberPaneConversation`), so its view models, the topics opened in it and the
+  camera or picker it waits for move with it; both places measure with lookahead, as the app shell's
+  `SharedTransitionLayout` wraps them, which the message list needs to follow its scroll after the move.
   A notification, a conversation shortcut, a chat widget, and a share or a link
   from another app open the chat in the pane too, through the Chats entry's request (`navigateToChat` with `inPane`):
   over the list on one pane, beside it on two. When a notification's, a shortcut's, a widget's or a Direct Share's chat,
@@ -1392,6 +1400,11 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   the photo grows into a page that already shows it (a page that comes later, as the overlay stopped waiting, shares nothing until the way in ended, fading in with it instead, `sharedMediaViewerBounds`): the viewer holds it until its first page is there, which
   `ChatMediaRepository.opened` answers with the opened message alone (`getMessage`, from TDLib's memory), the pages
   on either side following from it.
+  A picture opened while this device sends it is shown from this device's copy, which `UploadCleaner` would delete once
+  it is sent, so the viewer holds the files it shows until it closes (`OutgoingMediaRepository.hold`, `release`) and
+  nothing is downloaded again. The item keeps the temporary id it was opened by, so its page and zoom stay; the view
+  model takes the message's new id from `OutgoingMediaRepository.changedIds` for whatever it asks TDLib about it (Save,
+  Delete, Forward, "Show in chat") and for the deletions TDLib reports.
   An overlay going out takes no touches, focus or screen readers from its first frame (`OverlayNavigator`'s
   `GoingOut`: its node reports no size, its content keeps its place and fades), so the screen below takes a tap while
   the photo is still on its way back. Both sides of the transform are clipped to where the conversation shows its
@@ -1416,6 +1429,10 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   pushed profile or info page with a container transform (`core:ui`'s `avatarTransform` / `avatarTransformTarget`, keyed
   by `AvatarTransformKey`), which steps aside with reduced motion like every `containerTransform`; not into the third
   pane, which comes in with the scaffold's own motion.
+- A user's profile photos (`ProfilePhotoViewerRoute(userId, photoId)`, `feature:media`'s `profilephoto/`): an overlay of
+  its own that shows the media viewer's screen with `ProfilePhotoViewerViewModel`'s state. `ProfilePhotoPages` puts the
+  photo the profile shows in front of `UserProfileRepository.profilePhotos`' where the list leaves it out, each photo
+  once, and keeps the current one by its id as the list changes; `ProfilePhotoLoader` loads the pages.
 - "Show in chat" in the media viewer pops it and pushes `ChatRoute(chatId, messageId)` in place of the
   conversation of the same chat below it, if there is one.
 - Forwarding (FR-C6): the forward sheet (`ChatForwarding` and `ForwardBottomSheet`, `feature:chat`) exists once. The
@@ -1463,7 +1480,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   shared media search. Blocking goes through `BlockListRepository`, secret chats through
   `SecretChatRepository.createSecretChat` (`createNewSecretChat`, Secret chats above), profile photos through
   `UserProfileRepository.profilePhotos` (`getUserProfilePhotos`, paged), and a mention's `@username` through
-  `SearchRepository.publicChat` (`searchPublicChat`), which the conversation uses too.
+  `SearchRepository.publicChat` (`searchPublicChat`), which the conversation uses too. `getUserProfilePhotos` returns
+  neither the photo the user set for a contact nor the public one that stands in for a hidden one; when the profile
+  shows one of these, it is `UserFullInfo.unlistedPhoto`.
 - Contact notes (`docs/DESIGN_SYSTEM.md` §6 "Contact note"): the note the user keeps about a contact, which only they
   see and Telegram keeps with their contacts, is `UserFullInfo.note` (td_api.tl `userFullInfo.note`), set with
   `UserProfileRepository.setNote` (`setUserNote`, plain text of at most `ProfileLimits.NOTE_LENGTH_MAX`, 140,
@@ -1878,13 +1897,22 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   That takes a while, so what the preview and the poll form send goes on in the application scope once the chat is left
   (`ChatPartContext.sendScope`), and leaving keeps its files. If Telegram refuses it by then, the app shell's snackbar
   says so (`UnsentAttachments`, `UnsentNotices`), and the caption is in the chat's draft, with the reply,
-  below a text written by then (`AfterLeaving`).
+  below a text written by then (`AfterLeaving`). Where the same account has the chat open again (another account's can
+  have the same id, `ChatPlaces.Key`), its composer takes both instead (`UnsentAttachments.composerOf`,
+  `CaptionHandoff.adoptCaption`), as it saves its own text over the draft, unless its field was filled with that draft
+  while it still was the caption. A field that was, and still holds exactly the caption, is emptied once Telegram took
+  the message (`CaptionHandoff.releaseCaption`).
   A photo more than 20 times as long as wide (td_api.tl `inputPhoto`'s limit) goes as such a file either way.
 - What the attach menu holds unsent (the preview's copies, the poll's photo, the camera's file) is deleted once the user
   leaves the chat, not when Android destroys its screen in the background, which clears the view model too: the saved
   state brings it back (`SavedInBackground`: the state was taken since the screen last started). What comes back without
   its copy (`AttachmentRepository.missing`) is dropped with a snackbar; a preview with nothing left closes and gives its
-  caption back. A `ChatPane`'s view model has no saved state across that, so its copies go.
+  caption back.
+- One place, one saved state: `ChatPane`, and a conversation's topic tabs, keep the saved state of the one conversation
+  they show (`rememberKeptConversation`, `KeptConversationViewModel`; `docs/PERFORMANCE.md` §3), so it is there again
+  after process death and after the app lock or a page covered it. It is dropped, and the attach menu's files it names
+  deleted, once the place shows another conversation, once the user signed out or switched accounts, and where the chat
+  was locked, left or deleted meanwhile (`LeftConversationCheck`).
 - The composer's text as a caption (`REQUIREMENTS.md` FR-C5): `ChatComposer` holds both the field's text and the attach
   preview's caption, and `ChatAttachments` moves the text between them through `CaptionHandoff`: `lendText` as a
   preview opens, `returnText` as it closes without sending, `takeCaption` to send it (`takeText` for a GIF), then

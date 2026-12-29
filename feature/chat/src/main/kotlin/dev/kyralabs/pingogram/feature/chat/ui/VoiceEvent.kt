@@ -47,4 +47,7 @@ sealed interface VoiceEvent : ChatEvent {
 
     /** Slid toward the start while holding, or Delete while locked: the recording is thrown away. */
     data object Cancel : VoiceEvent
+
+    /** The round button was tapped while it counts a slow mode's wait down: the wait is explained. */
+    data object ExplainWait : VoiceEvent
 }

@@ -32,6 +32,9 @@ internal class DemoGroupState(
     val requests = mutableMapOf<Long, MutableList<TdApi.ChatJoinRequest>>()
     val events = mutableMapOf<Long, MutableList<TdApi.ChatEvent>>()
 
+    /** When the user may write again in a group with slow mode (unix seconds), by supergroup. */
+    private val nextSend = mutableMapOf<Long, Int>()
+
     private var nextBasicGroupId = data.group.id + 1
     private var nextSupergroupId = supergroups.keys.max() + 1
     private var nextLink = 1
@@ -178,6 +181,32 @@ internal class DemoGroupState(
         info.bannedCount = list.count { it.status is TdApi.ChatMemberStatusBanned }
         return listOf(TdApi.UpdateSupergroup(group), TdApi.UpdateSupergroupFullInfo(id, info))
     }
+
+    /** The seconds the user still waits in [chatId]'s slow mode; 0 without one, for its admins and once it passed. */
+    fun slowModeWait(chatId: Long): Int {
+        val id = DemoIds.supergroupId(chatId)
+        val isBound = supergroups[id]?.let { it.isSlowModeEnabled && it.status is TdApi.ChatMemberStatusMember } == true
+        return if (isBound) ((nextSend[id] ?: 0) - now()).coerceAtLeast(0) else 0
+    }
+
+    /** Starts [chatId]'s wait after the user sent [content], as Telegram does; not for joining or without slow mode. */
+    fun startSlowMode(
+        chatId: Long,
+        content: TdApi.MessageContent,
+    ): List<TdApi.Update> {
+        if (content is TdApi.MessageChatJoinByLink) return emptyList()
+        val id = DemoIds.supergroupId(chatId) ?: return emptyList()
+        val delay = supergroupFullInfo[id]?.slowModeDelay ?: 0
+        nextSend[id] = now() + delay
+        if (slowModeWait(chatId) == 0) return emptyList()
+        return listOf(TdApi.UpdateSupergroupFullInfo(id, fullInfo(id)))
+    }
+
+    /** A supergroup's full info, with its slow mode's seconds left as of now. */
+    fun fullInfo(supergroupId: Long): TdApi.SupergroupFullInfo? =
+        supergroupFullInfo[supergroupId]?.apply {
+            slowModeDelayExpiresIn = slowModeWait(DemoIds.supergroupChat(supergroupId)).toDouble()
+        }
 
     /** The user's own status in a chat: the creator in the demo's groups and channels. */
     fun statusOf(chatId: Long): TdApi.ChatMemberStatus? =

@@ -93,18 +93,19 @@ internal class MessageJumpState(
 
     /**
      * Takes anchor [anchorId] up, once: the list glides there when its entry is on screen ([onScreen]), otherwise it
-     * measures with the entry at [index] at [position] ([placement]).
+     * measures with the entry at [index] at [position], [scroll] below it ([placement]).
      */
     internal fun take(
         anchorId: Int,
         onScreen: Boolean,
         index: Int,
         position: AnchorPosition,
+        scroll: EntryScroll,
     ) {
         if (takenAnchor == anchorId) return
         takenAnchor = anchorId
         glides = onScreen
-        if (onScreen) laidOutAnchor = anchorId else placement = AnchorPlacement(anchorId, index, position)
+        if (onScreen) laidOutAnchor = anchorId else placement = AnchorPlacement(anchorId, index, position, scroll)
     }
 
     /**
@@ -167,10 +168,12 @@ internal fun ChatItem.showsMessage(messageId: Long): Boolean =
  * - **Newest**, or the unread divider when the items have none: the start of the reverse layout, requested before the
  *   list measures these items, so they are laid out there in their first frame.
  * - **Unread divider**: near the top, so the unread messages follow it downwards ([AnchorPosition.NearTop]).
+ * - **Start**: the oldest entry at the top ([AnchorPosition.Top]).
  * - **Message**: centred ([AnchorPosition.Centre]), and highlighted if the anchor says so; gliding there on the default
- *   spatial spring when it is on screen already. Where the user left the list: at the bottom ([AnchorPosition.Bottom]).
+ *   spatial spring when it is on screen already. Where the user left the list: at the bottom ([AnchorPosition.Bottom]),
+ *   scrolled as far below it as it was ([EntryScroll]); if it is gone, the message before it ends at the bottom.
  *
- * The last two are placed as the list measures ([anchorPlacement]), so it composes and measures the entries around
+ * The last three are placed as the list measures ([anchorPlacement]), so it composes and measures the entries around
  * the anchor only, not the newest ones first and then those; then, the entry measured, it moves by what its height
  * changes. The list hides until then ([hideUntilAnchored]), one frame. Leading entries before the items (the newer
  * pages' indicator) shift every index by [leadingEntries].
@@ -196,9 +199,12 @@ internal fun FollowListAnchor(
     val listIndex = entryIndex + leadingEntries
     val key = items.getOrNull(entryIndex)?.key
     val position = anchor.target.position
+    val scroll = anchor.target.scrollOf(items.getOrNull(entryIndex))
     if (pending && entryIndex >= 0) {
         // Before the list measures: on screen, it glides from there; otherwise it measures at the anchor.
-        SideEffect { state.take(anchor.id, listState.layoutInfo.showsEntry(listIndex, key), listIndex, position) }
+        SideEffect {
+            state.take(anchor.id, listState.layoutInfo.showsEntry(listIndex, key), listIndex, position, scroll)
+        }
     }
     val currentItems by rememberUpdatedState(items)
     val currentLeading by rememberUpdatedState(leadingEntries)
@@ -212,7 +218,7 @@ internal fun FollowListAnchor(
         listState.moveTo(
             key = key,
             fallbackIndex = currentItems.indexOfFirst { it.key == key }.coerceAtLeast(0) + currentLeading,
-            targetOffset = { viewport, size -> position.offset(viewport, size, margin) },
+            targetOffset = { viewport, size -> position.offset(viewport, size, margin) - scroll.at(size) },
             glide = motionScheme.takeIf { state.glides && position == AnchorPosition.Centre },
         ) { state.movedToAnchor = anchor.id }
         val target = anchor.target
@@ -224,22 +230,34 @@ internal fun FollowListAnchor(
 /** The entry index of an anchor already placed, which [FollowListAnchor] no longer looks up. */
 private const val NOT_LOOKED_UP = -1
 
-/** The index of the entry of the content's anchor among its items: -1 for the newest message, or no unread divider. */
+/**
+ * The index of the entry of the content's anchor among its items: -1 for the newest message, no unread divider, or no
+ * items.
+ */
 private fun ChatContent.Content.anchorEntryIndex(): Int =
     when (val target = anchor.target) {
         is AnchorTarget.Message -> items.indexOfMessageOrOlder(target.messageId)
         AnchorTarget.Unread -> items.indexOfFirst { it is ChatItem.UnreadDivider }
+        AnchorTarget.Start -> items.lastIndex
         AnchorTarget.Newest -> -1
     }
 
-/** Where the target's entry goes: a message in the middle or at the bottom, the unread divider near the top. */
+/**
+ * Where the target's entry goes: a message in the middle or at the bottom, the unread divider near the top, the start
+ * at the top.
+ */
 private val AnchorTarget.position: AnchorPosition
     get() =
         when {
             this is AnchorTarget.Message && atBottom -> AnchorPosition.Bottom
             this is AnchorTarget.Message -> AnchorPosition.Centre
+            this == AnchorTarget.Start -> AnchorPosition.Top
             else -> AnchorPosition.NearTop
         }
+
+/** How far the target's [entry] was scrolled when the user left it there; an entry in its place was not. */
+private fun AnchorTarget.scrollOf(entry: ChatItem?): EntryScroll =
+    if (this is AnchorTarget.Message && entry?.showsMessage(messageId) == true) scroll else EntryScroll()
 
 /** Where an anchor's entry goes in the list's viewport. */
 internal enum class AnchorPosition {
@@ -251,6 +269,9 @@ internal enum class AnchorPosition {
 
     /** Its bottom at the bottom: the newest message the list showed when the user left the conversation. */
     Bottom,
+
+    /** Its top at the top: the oldest entry. */
+    Top,
     ;
 
     /**
@@ -266,14 +287,19 @@ internal enum class AnchorPosition {
             NearTop -> (viewport - margin - size).coerceAtLeast(0)
             Centre -> if (size <= viewport) (viewport - size) / 2 else viewport - size
             Bottom -> 0
+            Top -> viewport - size
         }
 }
 
-/** Anchor [anchorId]'s entry, at [index] among the list's entries, goes to [position] when the list next measures. */
+/**
+ * Anchor [anchorId]'s entry, at [index] among the list's entries, goes to [position], [scroll] below it, when the list
+ * next measures.
+ */
 internal data class AnchorPlacement(
     val anchorId: Int,
     val index: Int,
     val position: AnchorPosition,
+    val scroll: EntryScroll,
 )
 
 /**
@@ -328,7 +354,7 @@ private class AnchorPlacementNode(
             val viewport = if (constraints.hasBoundedHeight) constraints.maxHeight - padding.roundToPx() else 0
             // A negative offset puts the entry that far from the start: the list measures the entries before it too.
             val offset = placement.position.offset(viewport, size = 0, margin = margin.roundToPx())
-            listState.requestScrollToItem(placement.index, -offset)
+            listState.requestScrollToItem(placement.index, placement.scroll.below - offset)
         }
         val placeable = measurable.measure(constraints)
         if (placement != null) state.laidOutAnchor = placement.anchorId
@@ -351,6 +377,7 @@ internal fun Modifier.hideUntilAnchored(
     val waits =
         state.hidesFor(anchor.id) {
             target is AnchorTarget.Message ||
+                target == AnchorTarget.Start ||
                 (target == AnchorTarget.Unread && items.any { it is ChatItem.UnreadDivider })
         }
     return if (waits) graphicsLayer { alpha = if (state.movedToAnchor == anchor.id) 1f else 0f } else this

@@ -18,6 +18,7 @@ import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.SharedMediaKind
 import dev.kyralabs.pingogram.core.domain.model.User
 import dev.kyralabs.pingogram.core.domain.model.UserFullInfo
+import dev.kyralabs.pingogram.core.domain.model.UserProfilePhoto
 import dev.kyralabs.pingogram.core.domain.model.UserType
 import dev.kyralabs.pingogram.core.domain.model.UsernameOwner
 import dev.kyralabs.pingogram.core.domain.model.isOnlineAt
@@ -629,6 +630,7 @@ class ProfileViewModel internal constructor(
                     isSharingDisabled = chat?.hasProtectedContent == true && user.id != myUserId,
                 ),
             actions = actions(user, overlay),
+            photos = ProfilePhotos(unlisted = info?.unlistedPhoto?.toItem()),
             dialog = overlay.dialog,
             isDeletedAccount = user.isDeleted,
             stranger = strangerOf(user),
@@ -854,13 +856,15 @@ class ProfileViewModel internal constructor(
         val failed: Boolean = false,
     )
 
+    private fun UserProfilePhoto.toItem() = ProfilePhotoItem(id, photo)
+
     /** The user's ID in the information rows while [shown] ("Show IDs"). */
     private fun ProfileUiState.withId(shown: Boolean): ProfileUiState =
         if (shown && this is ProfileUiState.Content) copy(info = info.copy(id = userId)) else this
 
     private fun ProfileUiState.withPhotos(load: PhotosLoad): ProfileUiState =
         if (this is ProfileUiState.Content) {
-            copy(photos = ProfilePhotos(load.items.toImmutableList(), load.totalCount ?: 0))
+            copy(photos = photos.copy(items = load.items.toImmutableList(), totalCount = load.totalCount ?: 0))
         } else {
             this
         }

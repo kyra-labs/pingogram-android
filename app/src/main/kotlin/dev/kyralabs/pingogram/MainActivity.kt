@@ -83,6 +83,7 @@ import dev.kyralabs.pingogram.startup.FirstFrameSettings
 import dev.kyralabs.pingogram.startup.StartupTrace
 import dev.kyralabs.pingogram.startup.doOnFirstDraw
 import dev.kyralabs.pingogram.tile.FocusTile
+import dev.kyralabs.pingogram.tile.PrivacyScreenTile
 import dev.kyralabs.pingogram.ui.DemoFrame
 import dev.kyralabs.pingogram.ui.LockableApp
 import dev.kyralabs.pingogram.ui.PingogramApp
@@ -123,7 +124,8 @@ import javax.inject.Inject
  *
  * A notification or a conversation shortcut opens a chat through the intent that starts the activity, or, when it runs
  * already, through [onNewIntent] ([NotificationIntents.chatIdOf]). A restored activity (rotation, process death) does
- * not act on its old intent again: its restored back stack shows the chat already.
+ * not act on its old intent again: its restored back stack shows the chat already. Restored for another account than
+ * the one it showed, it starts over: what Android saved of the screens is kept per account ([LockableApp]).
  *
  * A Telegram link another app opens (`tg://`, `https://t.me/…`, the manifest's intent filters,
  * `docs/adr/0013-deep-links.md`) arrives the same way ([linkOf]) and opens through [links] once the account is logged
@@ -271,10 +273,8 @@ class MainActivity : ComponentActivity() {
             splashScreen.setKeepOnScreenCondition(viewModel::keepSplashScreen)
             enableEdgeToEdge()
             // Hands the intent on, or switches to its account first; opens the app again when the shown one changes.
-            accountRestart =
-                AccountRestart(this, accounts, ::handle).apply {
-                    start(intent.takeIf { savedInstanceState == null })
-                }
+            accountRestart = AccountRestart(this, accounts, ::handle)
+            accountRestart.start(intent.takeIf { savedInstanceState == null })
             languageApplied = followAppLanguage()
             // Ends main.awaitSettings once the first frame's settings, the lock and the language are known: now,
             // where the process already read them, as on a warm start; else when the last of them is read. Not at the
@@ -300,8 +300,9 @@ class MainActivity : ComponentActivity() {
                     val locked = lock == LockState.Locked
                     val secureRequests = remember { SecureWindowRequests() }
                     val lockedChatGate = remember { lockedChatGate(chatLock.get().hiddenChatIds) }
-                    // The app opens again when the demo turns on or off (AccountRestart): read once per activity.
-                    val isDemo = remember { accounts.isDemo.value }
+                    // The app opens again when the shown account changes or the demo turns on or off (AccountRestart):
+                    // read once per activity.
+                    val slot = remember { accounts.activeSlot }
                     SecureWindowEffect(locked = locked, hideContent = hideContent, requests = secureRequests)
                     AppTheme(settings) {
                         CompositionLocalProvider(
@@ -317,7 +318,7 @@ class MainActivity : ComponentActivity() {
                             LocalPhoneNumbersHidden provides privacy.phoneNumbersHidden,
                             // Messages' text and photos stay hidden until tapped (REQUIREMENTS.md FR-X25).
                             LocalPrivacyScreen provides privacy.privacyScreen,
-                            LocalIsDemo provides isDemo,
+                            LocalIsDemo provides slot.isDemo,
                             // Settings search finds "Push through UnifiedPush" where the build offers it (foss).
                             LocalOffersUnifiedPush provides pushDistributors.isPresent,
                             // A locked chat asks for the passcode before it shows (docs/adr/0029-locked-chats.md).
@@ -325,14 +326,15 @@ class MainActivity : ComponentActivity() {
                         ) {
                             // Every text field, the lock screen's too (REQUIREMENTS.md FR-X7).
                             IncognitoKeyboard(privacy.incognitoKeyboard) {
-                                DemoFrame(isDemo) {
+                                DemoFrame(slot.isDemo) {
                                     LockableApp(
+                                        account = slot.index,
                                         locked = locked,
                                         lockScreen = { AppLockRoute() },
                                         modifier = Modifier.semantics { testTagsAsResourceId = true },
                                     ) {
                                         // No switcher in the demo: its graph is no account (docs/adr/0034).
-                                        App(uiState, viewModel, links, shares, accountMenu.takeUnless { isDemo })
+                                        App(uiState, viewModel, links, shares, accountMenu.takeUnless { slot.isDemo })
                                     }
                                 }
                             }
@@ -408,8 +410,9 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Opens the chat [intent] names, if it is a notification's or a conversation shortcut's, the Telegram link it
-     * views, what it shares, the Focus page or switcher the Focus tile asks for, Catch-up from the Daily digest, the
-     * Downloads page from the transfers notification, or a Conversation widget's chat picker or reply sheet.
+     * views, what it shares, the Focus page or switcher the Focus tile asks for, the Privacy screen page its tile asks
+     * for, Catch-up from the Daily digest, the Downloads page from the transfers notification, or a Conversation
+     * widget's chat picker or reply sheet.
      */
     private fun handle(intent: Intent?) {
         NotificationIntents.chatIdOf(intent)?.let { viewModel.openChat(it, NotificationIntents.messageIdOf(intent)) }
@@ -420,6 +423,7 @@ class MainActivity : ComponentActivity() {
             if (page == PageToOpen.FocusSwitcher) focusSwitcherRequests.request()
             viewModel.setPageToOpen(page)
         }
+        PrivacyScreenTile.pageOf(intent)?.let(viewModel::setPageToOpen)
         ConversationWidgetSetup.appWidgetIdOf(intent)?.let { viewModel.setPageToOpen(PageToOpen.WidgetChat(it)) }
         WidgetReply.chatOf(intent)?.let { viewModel.setPageToOpen(PageToOpen.WidgetReply(it.chatId)) }
         linkOf(intent)?.let(viewModel::openLink)

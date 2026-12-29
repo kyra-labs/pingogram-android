@@ -5,6 +5,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.IntSize
 import dev.kyralabs.pingogram.core.ui.trace.CloseChatTrace
 import dev.kyralabs.pingogram.core.ui.transition.SurfacePlayback
 import kotlinx.coroutines.CoroutineScope
@@ -92,7 +93,8 @@ internal class InlineGifs(
     internal fun play(
         path: String,
         surface: Surface,
-    ): Job = scope.launch { players.play(path, surface) }
+        onDisplaySize: (IntSize) -> Unit,
+    ): Job = scope.launch { players.play(path, surface, onDisplaySize) }
 
     internal fun update() {
         if (holds) {
@@ -139,6 +141,8 @@ internal class GifSlot internal constructor(
         set(value) {
             if (field == value) return
             field = value
+            // Another file's size says nothing about this one.
+            displaySize = null
             gifs.update()
         }
 
@@ -155,6 +159,10 @@ internal class GifSlot internal constructor(
             field = value
             restart()
         }
+
+    /** The size its file says it is shown at, once it has played; null until then: the message's size counts. */
+    var displaySize: IntSize? by mutableStateOf(null)
+        private set
 
     internal var failed = false
         private set
@@ -192,7 +200,7 @@ internal class GifSlot internal constructor(
         val path = path
         val surface = surface
         if (path == null || surface == null) return
-        val job = gifs.play(path, surface)
+        val job = gifs.play(path, surface) { displaySize = it }
         playing = job
         // Ended by itself: it could not play. Its still stays, and it gives its turn to the next.
         job.invokeOnCompletion { cause ->

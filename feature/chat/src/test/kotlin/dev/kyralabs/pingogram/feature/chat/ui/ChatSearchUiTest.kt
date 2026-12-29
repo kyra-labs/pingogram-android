@@ -10,20 +10,27 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.DpRect
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
+import dev.kyralabs.pingogram.feature.chat.ui.composer.COMPOSER_BAR_TEST_TAG
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatSearchPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.search.ChatSearchUiState
+import dev.kyralabs.pingogram.feature.chat.ui.voice.VoiceRecordingUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -58,6 +65,7 @@ class ChatSearchUiTest {
         initial: ChatSearchUiState? = null,
         opened: ChatSearchUiState = ChatSearchPreviewData.found,
         chat: ChatUiState = ChatSearchPreviewData.groupChat,
+        recording: VoiceRecordingUiState? = null,
     ) {
         search = initial
         composeRule.setContent {
@@ -73,6 +81,7 @@ class ChatSearchUiTest {
                         }
                     },
                     onBack = {},
+                    recording = recording,
                     search = search,
                     searchQuery = query,
                 )
@@ -117,6 +126,42 @@ class ChatSearchUiTest {
         composeRule.onNodeWithContentDescription(string(R.string.search_newer)).performClick()
 
         assertEquals(listOf(ChatSearchEvent.Older, ChatSearchEvent.Newer), events.filterIsInstance<ChatSearchEvent>())
+    }
+
+    @Test
+    fun `the search's bar takes the place of the composer's, and neither moves in any frame`() {
+        setScreen()
+        val composer = bars().single()
+        composeRule.mainClock.autoAdvance = false
+
+        listOf(ChatSearchPreviewData.found, null).forEach { next ->
+            composeRule.runOnUiThread { search = next }
+            repeat(FRAMES) { frame ->
+                composeRule.mainClock.advanceTimeByFrame()
+                composeRule.waitForIdle()
+                bars().forEach { assertEquals("frame $frame of $next", composer, it) }
+            }
+            val shown = if (next == null) 0 else 1
+            composeRule.onAllNodesWithContentDescription(string(R.string.search_older)).assertCountEquals(shown)
+            assertEquals(1, bars().size)
+        }
+    }
+
+    @Test
+    fun `a locked recording is there again after the search, which neither sends nor deletes it`() {
+        setScreen(recording = VoiceRecordingUiState(isLocked = true))
+        val delete = composeRule.onNodeWithContentDescription(string(R.string.voice_delete))
+        delete.assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription(string(R.string.chat_more_options)).performClick()
+        composeRule.onNodeWithText(string(R.string.search_open)).performClick()
+        composeRule.waitForIdle()
+        delete.assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(string(R.string.search_close)).performClick()
+        composeRule.waitForIdle()
+
+        delete.assertIsDisplayed()
+        assertEquals(emptyList<ChatEvent>(), events.filterIsInstance<VoiceEvent>())
     }
 
     @Test
@@ -200,8 +245,19 @@ class ChatSearchUiTest {
         composeRule.onNodeWithContentDescription(string(R.string.chat_more_options)).assertIsDisplayed()
     }
 
+    /** Where the floating bars on screen are: the composer's, the search's, or both while they change. */
+    private fun bars(): List<DpRect> {
+        val bars = composeRule.onAllNodesWithTag(COMPOSER_BAR_TEST_TAG)
+        return List(bars.fetchSemanticsNodes().size) { bars[it].getUnclippedBoundsInRoot() }
+    }
+
     private fun string(
         @StringRes id: Int,
         vararg args: Any,
     ): String = RuntimeEnvironment.getApplication().getString(id, *args)
+
+    private companion object {
+        /** Frames of the change between the composer and the search's bar, well past its slowest spring. */
+        const val FRAMES = 60
+    }
 }

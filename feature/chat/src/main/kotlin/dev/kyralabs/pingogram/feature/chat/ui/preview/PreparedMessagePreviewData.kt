@@ -3,6 +3,8 @@ package dev.kyralabs.pingogram.feature.chat.ui.preview
 import dev.kyralabs.pingogram.core.domain.model.InlineResult
 import dev.kyralabs.pingogram.core.domain.model.Minithumbnail
 import dev.kyralabs.pingogram.core.ui.text.UiText
+import dev.kyralabs.pingogram.core.ui.text.durationUiText
+import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.bots.PreparedMessageSheet
 import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.inline.InlineResultEntry
@@ -15,6 +17,7 @@ import kotlinx.collections.immutable.toImmutableList
  */
 internal object PreparedMessagePreviewData {
     private const val QUERY_ID = 1L
+    private const val WAIT_SECONDS = 24L
     private val botName = UiText.Plain("Pizza Bot")
 
     /** The forward sheet's chats but the secret chat, which never gets a bot's message. */
@@ -45,6 +48,15 @@ internal object PreparedMessagePreviewData {
 
     /** The message is being read. */
     val loading = PreparedMessageSheet(botName = botName, isLoading = true)
+
+    /** Send was refused: the group picked is in slow mode and the user still has to wait. */
+    val refused =
+        targets[2].let { group ->
+            article.copy(
+                selectedId = group.chatId,
+                refusal = UiText.resource(R.string.forward_slow_mode_wait, group.title, durationUiText(WAIT_SECONDS)),
+            )
+        }
 
     /** The user can write in none of the kinds of chats the bot allows. */
     val empty = article.copy(targets = persistentListOf(), selectedId = null)

@@ -46,7 +46,6 @@ import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
@@ -64,7 +63,7 @@ import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -649,15 +648,17 @@ internal fun KeyEmojis(
     overVideo: Boolean = false,
 ) {
     var large by rememberSaveable { mutableStateOf(false) }
-    val description = stringResource(R.string.call_key_description, emojis.joinToString(" "))
+    val key = emojis.joinToString(" ")
+    val description = stringResource(R.string.call_key_description, key)
     val label = stringResource(if (large) R.string.call_key_smaller else R.string.call_key_compare)
+    val ripple = ripple(radius = keyEmojisRippleRadius(key))
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             modifier =
                 Modifier
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceBright)
-                    .clickable(role = Role.Button, onClickLabel = label) { large = !large }
+                    .clickable(null, ripple, role = Role.Button, onClickLabel = label) { large = !large }
                     .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
                     .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small)
                     .semantics { contentDescription = description },
@@ -670,10 +671,7 @@ internal fun KeyEmojis(
                 modifier = Modifier.size(MaterialTheme.sizes.inlineIcon),
             )
             Spacer(Modifier.size(MaterialTheme.spacing.small))
-            Text(
-                emojis.joinToString(" "),
-                style = if (large) MaterialTheme.typography.displaySmall else MaterialTheme.typography.titleLarge,
-            )
+            Text(key, style = keyEmojisStyle(large))
         }
         CallGrowingVisibility(visible = !overVideo || large) {
             Text(
@@ -1326,21 +1324,12 @@ private fun MicrophoneStep(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(MaterialTheme.spacing.extraLarge))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { onEvent(CallEvent.DismissMicrophone) }, shapes = ButtonDefaults.shapes()) {
-                        Text(stringResource(if (state.isAnswering) R.string.call_decline else R.string.call_not_now))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Button(
-                        onClick = if (state.canAsk) onRequestMicrophone else onOpenSettings,
-                        shapes = ButtonDefaults.shapes(),
-                    ) {
-                        Text(
-                            stringResource(if (state.canAsk) R.string.call_continue else R.string.call_open_settings),
-                            style = MaterialTheme.typography.labelLargeEmphasized,
-                        )
-                    }
-                }
+                MicrophoneButtons(
+                    dismissLabel = if (state.isAnswering) R.string.call_decline else R.string.call_not_now,
+                    canAsk = state.canAsk,
+                    onDismiss = { onEvent(CallEvent.DismissMicrophone) },
+                    onContinue = if (state.canAsk) onRequestMicrophone else onOpenSettings,
+                )
             }
         },
     )

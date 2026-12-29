@@ -18,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalResources
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.ui.component.GrowingVisibility
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
@@ -26,15 +25,16 @@ import dev.kyralabs.pingogram.core.ui.trace.OpenChatTrace
 import dev.kyralabs.pingogram.core.ui.transition.rememberSeekableSteps
 import dev.kyralabs.pingogram.core.ui.wallpaper.ChatColorsTheme
 import dev.kyralabs.pingogram.feature.chat.R
-import dev.kyralabs.pingogram.feature.chat.ui.rememberConversationViewModelStoreOwner
+import dev.kyralabs.pingogram.feature.chat.ui.kept.KeptTab
+import dev.kyralabs.pingogram.feature.chat.ui.kept.rememberKeptTab
 
 /**
  * Saved Messages with its tabs (`docs/DESIGN_SYSTEM.md` §6 "Saved Messages tabs") and its tags (§6 "Saved Messages
  * tags"): the [conversation] of the tab selected, "All" (the whole chat, at [messageId] if not null) or one of its
  * topics, and the tabs in its top bar ([LocalConversationTabs]) while there are two topics or more. A tab fades through
  * to the next on the effects springs, as the chat list's folders do. Each tab's conversation has a view model store of
- * its own, cleared once another tab shows, so a tab left keeps no history in memory; the tabs and the selection are
- * [SavedTabsViewModel]'s.
+ * its own, cleared once another tab shows, so a tab left keeps no history in memory; the state of the one selected is
+ * kept ([rememberKeptTab]). The tabs and the selection are [SavedTabsViewModel]'s.
  *
  * On "All", the tags ([SavedTagsViewModel]) follow the tabs as chips; a selected tag shows the messages it filters
  * ([SavedTagScreen]) in the conversation's place, in the colors of Saved Messages ([chatId]), and a message tapped
@@ -49,6 +49,7 @@ internal fun SavedMessagesConversation(
     val (viewModel, tagsViewModel, bookmarksViewModel) = savedViewModels()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val tagsState by tagsViewModel.uiState.collectAsStateWithLifecycle()
+    val kept = rememberKeptTab(chatId, viewModel.selection)
     // The message a tag's list opened, which "All" shows; null for where the conversation was opened at.
     var openedMessageId by rememberSaveable { mutableStateOf<Long?>(null) }
     val onTagEvent = rememberTagEvents(tagsViewModel, viewModel) { openedMessageId = it }
@@ -96,9 +97,7 @@ internal fun SavedMessagesConversation(
                     },
                     label = "savedTabs",
                 ) { selected ->
-                    CompositionLocalProvider(
-                        LocalViewModelStoreOwner provides rememberConversationViewModelStoreOwner(),
-                    ) {
+                    KeptTab(kept, chatId, selected) {
                         val at = (openedMessageId ?: messageId).takeIf { selected == null }
                         conversation(selected?.let(MessageTopic::SavedMessages), at)
                     }

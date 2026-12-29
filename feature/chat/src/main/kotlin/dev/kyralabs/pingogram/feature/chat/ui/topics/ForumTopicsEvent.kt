@@ -10,6 +10,11 @@ sealed interface ForumTopicsEvent {
     /** "Try again" after the first page or the next one failed. */
     data object Retry : ForumTopicsEvent
 
+    /** Topic [topicId] was tapped; its conversation opens. */
+    data class TopicTapped(
+        val topicId: Int,
+    ) : ForumTopicsEvent
+
     /** The pinned topics dragged into the order [topicIds]. */
     data class Reorder(
         val topicIds: List<Int>,

@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
 import dev.kyralabs.pingogram.feature.chat.ui.videonote.VideoNotePermissionSheet
 import dev.kyralabs.pingogram.feature.chat.ui.voice.CameraRationale
@@ -26,7 +27,8 @@ internal fun LiftedMessageMenu(
 /**
  * The conversation's menus: the [LiftedMessageMenu] of [lifted], if a message is, drawn with the list's [resources],
  * files and playback ([state]); that of a long-pressed link ([PressedLinkMenu]); and "Open this link?" for a tapped
- * one ([TappedLinkDialog]).
+ * one ([TappedLinkDialog]). While a message's actions are open, here or in their sheet ([ChatSheets]), the list holds
+ * still under them ([HoldListUnderActions]). Back ends a selection of text ([TextSelectionBack]).
  */
 @Composable
 internal fun ConversationMenus(
@@ -36,6 +38,7 @@ internal fun ConversationMenus(
     resources: BubbleResources,
     onEvent: (ChatEvent) -> Unit,
 ) {
+    if (state.messageActions != null) HoldListUnderActions(lift)
     if (lifted != null) {
         LiftedMessageMenu(state.messageActions, lifted, lift, onEvent) { privacy ->
             LiftedBubble(lifted, state.transfers, state.playback, resources, privacy)
@@ -43,12 +46,16 @@ internal fun ConversationMenus(
     }
     PressedLinkMenu(lift, onEvent)
     TappedLinkDialog(lift, onEvent)
+    TextSelectionBack(lift.textSelection)
+    // Selecting messages takes the place of selecting one's text.
+    if (state.selection != null) SideEffect { lift.textSelection.end() }
 }
 
 /**
- * What shows over the conversation: a message's actions where they are not in the floating menu ([actionsInSheet]),
- * the report of messages with its [reportComment], "About this ad" of a sponsored message, the confirmation before
- * messages are deleted, and why video messages need the camera ([cameraRationale]).
+ * What shows over the conversation: a message's actions where they are not in the floating menu, over the list of
+ * [lift], which keeps the message in view above them ([KeepMessageAbove]; null where the menu has them), the report of
+ * messages with its [reportComment], "About this ad" of a sponsored message, the confirmation before messages are
+ * deleted, and why video messages need the camera ([cameraRationale]).
  */
 @Composable
 internal fun ChatSheets(
@@ -56,9 +63,13 @@ internal fun ChatSheets(
     onEvent: (ChatEvent) -> Unit,
     reportComment: TextFieldState,
     cameraRationale: CameraRationale?,
-    actionsInSheet: Boolean,
+    lift: MessageLiftState?,
 ) {
-    if (actionsInSheet) state.messageActions?.let { MessageActionsBottomSheet(it, onEvent) }
+    if (lift != null) {
+        state.messageActions?.let {
+            MessageActionsBottomSheet(it, onEvent, lift, (state.content as? ChatContent.Content)?.items)
+        }
+    }
     state.report?.let { ReportMessagesSheet(it, reportComment, onEvent) }
     state.sponsoredSheet?.let { SponsoredMessageSheet(it, onEvent) }
     state.deleteDialog?.let { dialog ->

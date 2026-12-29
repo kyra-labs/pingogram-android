@@ -4,7 +4,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.kyralabs.pingogram.core.domain.model.BubbleCorners
 import dev.kyralabs.pingogram.core.domain.model.ChatAppearance
+import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ChatWallpaper
+import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.model.ThemePalette
 import org.junit.Rule
@@ -49,12 +51,35 @@ class ChatAppearanceScreenScreenshotTest {
 
     @Test
     // Tall enough to show the whole page at twice the font size.
-    @Config(qualifiers = "w411dp-h1800dp-xxhdpi", fontScale = 2f)
+    @Config(qualifiers = "w411dp-h3600dp-xxhdpi", fontScale = 2f)
     fun largestTextAtTwiceTheFontSize() =
         capture(
             "largestTextAtTwiceTheFontSize",
             ThemeMode.Light,
             ChatAppearance(textScale = ChatAppearance.MAX_TEXT_SCALE, wallpaper = ChatWallpaper.Neutral),
+        )
+
+    // The whole page on a tall window, down to "Wallpaper".
+
+    @Test
+    @Config(qualifiers = WHOLE)
+    fun wholeLight() = capture("wholeLight", ThemeMode.Light, ChatAppearance())
+
+    @Test
+    @Config(qualifiers = WHOLE)
+    fun wholeDark() = capture("wholeDark", ThemeMode.Dark, ChatAppearance())
+
+    @Test
+    @Config(qualifiers = WHOLE)
+    fun wholeRtl() = captureAudit(ScreenshotVariant.Rtl, "wholeRtl")
+
+    @Test
+    @Config(qualifiers = WHOLE)
+    fun wholeDetailedVibrant() =
+        capture(
+            "wholeDetailedVibrant",
+            ThemeMode.Light,
+            ChatAppearance(headerStyle = ChatHeaderStyle.Detailed, groupBubbles = GroupBubbles.Vibrant),
         )
 
     @Test
@@ -79,8 +104,7 @@ class ChatAppearanceScreenScreenshotTest {
         composeRule.captureScreen(javaClass, "loadingLight", ThemeMode.Light) {
             ChatAppearanceScreen(
                 state = ChatAppearanceUiState.Loading,
-                onTextScale = {},
-                onBubbleCorners = {},
+                onEvent = {},
                 onOpenWallpaper = {},
                 onBack = {},
             )
@@ -94,23 +118,23 @@ class ChatAppearanceScreenScreenshotTest {
     ) = composeRule.captureScreen(javaClass, name, themeMode, palette = palette, chat = appearance) {
         ChatAppearanceScreen(
             state = ChatAppearanceUiState.Content(appearance),
-            onTextScale = {},
-            onBubbleCorners = {},
+            onEvent = {},
             onOpenWallpaper = {},
             onBack = {},
         )
     }
 
-    private fun captureAudit(variant: ScreenshotVariant) =
-        composeRule.captureScreen(javaClass, variant.goldenName, variant, chat = Custom) {
-            ChatAppearanceScreen(
-                state = ChatAppearanceUiState.Content(Custom),
-                onTextScale = {},
-                onBubbleCorners = {},
-                onOpenWallpaper = {},
-                onBack = {},
-            )
-        }
+    private fun captureAudit(
+        variant: ScreenshotVariant,
+        name: String = variant.goldenName,
+    ) = composeRule.captureScreen(javaClass, name, variant, chat = Custom) {
+        ChatAppearanceScreen(
+            state = ChatAppearanceUiState.Content(Custom),
+            onEvent = {},
+            onOpenWallpaper = {},
+            onBack = {},
+        )
+    }
 
     private companion object {
         val Custom =
@@ -121,3 +145,5 @@ class ChatAppearanceScreenScreenshotTest {
             )
     }
 }
+
+private const val WHOLE = "w411dp-h1800dp-xxhdpi"

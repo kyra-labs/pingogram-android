@@ -21,7 +21,7 @@ import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentMap
 import org.drinkless.tdlib.TdApi
 
-/** Windows kept at most, unless more chats are observed (`docs/PERFORMANCE.md` §3: an LRU of 3 chats). */
+/** Windows kept at most, unless more are observed or loading (`docs/PERFORMANCE.md` §3: an LRU of 3 chats). */
 private const val MAX_WINDOWS = 3
 
 /**
@@ -32,12 +32,12 @@ internal const val MAX_WINDOW_MESSAGES = 300
 
 /**
  * The state of [TdlibMessageRepository]: a [HistoryWindow] per history ([HistoryKey]: a chat, or one of its forum
- * topics or message threads), for the histories being observed, which are never evicted, and for the most recently
- * used others, up to [MAX_WINDOWS] windows in all; [clock] counts the uses. Updates of chats without a window are
- * ignored: their history is loaded when someone looks at it again. An update of a chat applies to each of its windows;
- * a new message joins only those of the topic it is in ([HistoryKey.holds]). `updatePoll` names no chat: the poll it
- * carries replaces the poll of every message that shows it, in every window, as a poll can be in several messages
- * (forwarded, in other chats).
+ * topics or message threads), for the histories being observed or loaded, which are never evicted, and for the most
+ * recently used others, up to [MAX_WINDOWS] windows in all; [clock] counts the uses. Updates of chats without a window
+ * are ignored: their history is loaded when someone looks at it again. An update of a chat applies to each of its
+ * windows; a new message joins only those of the topic it is in ([HistoryKey.holds]). `updatePoll` names no chat: the
+ * poll it carries replaces the poll of every message that shows it, in every window, as a poll can be in several
+ * messages (forwarded, in other chats).
  */
 internal data class HistoryCache(
     val windows: PersistentMap<HistoryKey, HistoryWindow> = persistentMapOf(),
@@ -76,17 +76,19 @@ internal data class HistoryCache(
     ) = using(key) { it.copy(loadId = loadId, changesWhileLoading = persistentListOf()) }
 
     /**
-     * Load [loadId] of [key] ends with [page], null if it failed. Ignored if the window is not the one the load
-     * started for: evicted, or TDLib closed, in between.
+     * Load [loadId] of [key] ends with [page], null if it failed, for which someone still waits if [isAwaited]
+     * ([HistoryWindow.finishingLoad]). Ignored if the window is not the one the load started for: TDLib closed in
+     * between.
      */
     fun finishingLoad(
         key: HistoryKey,
         loadId: Long,
         page: HistoryPage?,
-    ) = changing(key) { window -> if (window.loadId == loadId) window.finishingLoad(page) else window }
+        isAwaited: Boolean,
+    ) = changing(key) { window -> if (window.loadId == loadId) window.finishingLoad(page, isAwaited) else window }
 
-    /** Only the windows someone observes. */
-    fun trimmed() = copy(windows = windows.filterValues { it.collectors > 0 }.toPersistentMap())
+    /** Only the windows someone observes, or waits for ([HistoryWindow.isInUse]). */
+    fun trimmed() = copy(windows = windows.filterValues { it.isInUse }.toPersistentMap())
 
     /**
      * Keeps [message], fetched as the message a message of [chatId] replies to, with that chat's windows, if it has
@@ -115,7 +117,7 @@ internal data class HistoryCache(
     }
 
     /** Replaces the window of [key] with [transform] of it; the same instance if there is none, or no change. */
-    private inline fun changing(
+    inline fun changing(
         key: HistoryKey,
         transform: (HistoryWindow) -> HistoryWindow,
     ): HistoryCache {
@@ -124,13 +126,13 @@ internal data class HistoryCache(
         return if (changed === window) this else copy(windows = windows.putting(key, changed))
     }
 
-    /** Drops the least recently used windows nobody observes while there are more than [MAX_WINDOWS]. */
+    /** Drops the least recently used windows that are not in use while there are more than [MAX_WINDOWS]. */
     private fun evicting(): HistoryCache {
         val excess = windows.size - MAX_WINDOWS
         if (excess <= 0) return this
         val evicted =
             windows.entries
-                .filter { it.value.collectors == 0 }
+                .filterNot { it.value.isInUse }
                 .sortedBy { it.value.lastUsed }
                 .take(excess)
         return copy(windows = evicted.fold(windows) { remaining, (key) -> remaining.removing(key) })
@@ -180,9 +182,20 @@ internal data class HistoryKey(
  * the chat's updates keep them current like the [messages]. They go with the window.
  *
  * A window loaded around an older message ([HistoryPage.Kind.Replacing]) does not reach the newest message until newer
- * pages do: new messages stay out of it meanwhile, as messages between could be missing. [windowId] is the load that
- * last replaced loaded messages, 0 before any did ([ChatHistory.windowId]); [lastLoadId] the last load that ended with
- * a page ([ChatHistory.loadId]).
+ * pages do: new messages stay out of it meanwhile, as messages between could be missing. So does one that reached it
+ * once TDLib says that the chat has no last message ([HistoryChange.LastMessage]). [lostEnd] is true from then on,
+ * until the chat has one again: a window emptied meanwhile is that of a cleared chat, not of one whose newer messages
+ * are missing.
+ *
+ * While a load waits for the server, an empty window can show the newest messages on the device ([previewing]). The
+ * page then replaces them like any others, unless [keepsMessages]: the user reads them, so it is dropped.
+ *
+ * So is a page that would replace the messages of a window someone observes, when nobody waits for it any more: an open
+ * conversation whose jump another one replaced shows what the user went on to. One that nobody observes takes it, for
+ * the conversation to open with.
+ *
+ * [windowId] is the load that last replaced loaded messages, 0 before any did ([ChatHistory.windowId]); [lastLoadId]
+ * the last load that ended with a page ([ChatHistory.loadId]).
  */
 internal data class HistoryWindow(
     val messages: PersistentList<Message> = persistentListOf(),
@@ -195,8 +208,13 @@ internal data class HistoryWindow(
     val replied: PersistentMap<Long, Message> = persistentMapOf(),
     val windowId: Long = 0,
     val lastLoadId: Long = 0,
+    val lostEnd: Boolean = false,
+    val keepsMessages: Boolean = false,
 ) {
     val history get() = ChatHistory(messages, reachedStart, reachedEnd, windowId, lastLoadId)
+
+    /** Someone observes the window, or waits for its load, whose page it must still be there for. */
+    val isInUse get() = collectors > 0 || loadId != null
 
     /** Applies [change], from one of the chat's updates, for this window ([HistoryChange.within]). */
     fun applying(change: HistoryChange): HistoryWindow {
@@ -205,24 +223,56 @@ internal data class HistoryWindow(
         return if (loadId == null) changed else changed.copy(changesWhileLoading = changesWhileLoading.adding(change))
     }
 
-    /** Ends the load with [page], null if it failed, which leaves the messages as they are. */
-    fun finishingLoad(page: HistoryPage?): HistoryWindow {
-        val done = copy(loadId = null, changesWhileLoading = persistentListOf())
+    /**
+     * Ends the load with [page], null if it failed, which leaves the messages as they are; [isAwaited] if someone, not
+     * counting a prefetch, waits for it.
+     */
+    fun finishingLoad(
+        page: HistoryPage?,
+        isAwaited: Boolean,
+    ): HistoryWindow {
+        val done = copy(loadId = null, changesWhileLoading = persistentListOf(), keepsMessages = false)
         if (page == null) return done
-        val merged = done.merging(page).copy(lastLoadId = loadId ?: lastLoadId)
+        val isLeftToReader = !isAwaited && collectors > 0 && messages.isNotEmpty()
+        val isDropped = (keepsMessages || isLeftToReader) && page.kind == HistoryPage.Kind.Replacing
+        val merged = (if (isDropped) done else done.merging(page)).copy(lastLoadId = loadId ?: lastLoadId)
         // Filling an empty window replaces no run of messages.
-        val replacing = page.kind == HistoryPage.Kind.Replacing && messages.isNotEmpty()
+        val replacing = page.kind == HistoryPage.Kind.Replacing && !isDropped && messages.isNotEmpty()
         val replaced = if (replacing) merged.copy(windowId = loadId ?: windowId) else merged
         return changesWhileLoading.fold(replaced) { window, change -> window.applyingNow(change) }
     }
 
     private fun applyingNow(change: HistoryChange): HistoryWindow =
         when (change) {
-            is HistoryChange.Put -> putting(change.message, change.replacedId)
-            is HistoryChange.Edit -> editing(change.messageId, change.edit)
-            is HistoryChange.Remove -> removing(change.messageIds)
-            is HistoryChange.Unload -> unloading(change.messageIds)
-            is HistoryChange.ReplacePoll -> replacingPoll(change.poll)
+            is HistoryChange.Put -> {
+                putting(change.message, change.replacedId)
+            }
+
+            is HistoryChange.Edit -> {
+                editing(change.messageId, change.edit)
+            }
+
+            is HistoryChange.Remove -> {
+                removing(change.messageIds)
+            }
+
+            is HistoryChange.Unload -> {
+                unloading(change.messageIds)
+            }
+
+            is HistoryChange.ReplacePoll -> {
+                replacingPoll(change.poll)
+            }
+
+            // Newer messages than the loaded ones can be missing, which newer pages bring; with none loaded, the chat
+            // can no longer be said to have none.
+            is HistoryChange.LastMessage -> {
+                when {
+                    change.exists -> copy(lostEnd = false)
+                    messages.isEmpty() -> copy(reachedStart = false)
+                    else -> copy(reachedEnd = false, lostEnd = lostEnd || reachedEnd)
+                }
+            }
         }.applyingToReplied(change)
 
     /**
@@ -251,6 +301,10 @@ internal data class HistoryWindow(
 
                 is HistoryChange.ReplacePoll -> {
                     replied.replacingPoll(change.poll)
+                }
+
+                is HistoryChange.LastMessage -> {
+                    replied
                 }
             }
         return if (changed == replied) this else copy(replied = changed)
@@ -291,11 +345,17 @@ internal data class HistoryWindow(
         return if (replaced === messages) this else copy(messages = replaced)
     }
 
-    private fun removing(messageIds: Set<Long>): HistoryWindow =
-        when {
-            messages.none { it.id in messageIds } -> this
-            else -> copy(messages = messages.removingAll { it.id in messageIds })
+    private fun removing(messageIds: Set<Long>): HistoryWindow {
+        val left = messages.removingAll { it.id in messageIds }
+        return when {
+            left.size == messages.size -> this
+
+            left.isNotEmpty() -> copy(messages = left)
+
+            // A cleared chat is empty at once. With newer messages missing it is not: nothing is loaded of it any more.
+            else -> copy(messages = left, reachedStart = reachedStart && (reachedEnd || lostEnd), reachedEnd = true)
         }
+    }
 
     /**
      * TDLib unloaded [messageIds] from its memory (`updateDeleteMessages.from_cache`, sent for chats that are not
@@ -408,6 +468,16 @@ internal sealed interface HistoryChange {
         val messageIds: Set<Long>,
     ) : HistoryChange
 
+    /**
+     * The chat has a last message, or none ([exists], `updateChatLastMessage`). None says that newer messages can be
+     * missing: TDLib does not know the one before those it deletes next, or missed more messages of a group or channel
+     * than it catches up on (`updates.channelDifferenceTooLong`) and sends only the newest of them. That concerns the
+     * history of each of its topics and threads too, whose messages can be among them.
+     */
+    class LastMessage(
+        val exists: Boolean,
+    ) : HistoryChange
+
     /** [poll] changed (`updatePoll`): the messages that show it take it, whatever chat they are in. */
     class ReplacePoll(
         val poll: Poll,
@@ -428,6 +498,7 @@ private fun TdApi.Update.historyChatId(): Long? =
         is TdApi.UpdateMessageContentOpened -> chatId
         is TdApi.UpdateMessageMentionRead -> chatId
         is TdApi.UpdateDeleteMessages -> chatId
+        is TdApi.UpdateChatLastMessage -> chatId
         else -> null
     }
 
@@ -497,6 +568,10 @@ private fun TdApi.Update.toHistoryChange(): HistoryChange? =
         is TdApi.UpdateDeleteMessages -> {
             val ids = messageIds.toSet()
             if (fromCache) HistoryChange.Unload(ids) else HistoryChange.Remove(ids)
+        }
+
+        is TdApi.UpdateChatLastMessage -> {
+            HistoryChange.LastMessage(exists = lastMessage != null)
         }
 
         else -> {
