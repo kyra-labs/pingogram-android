@@ -451,7 +451,7 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   (`predictiveBackFade`), mostly after the release, so it is never cut. Navigation seeks the transition with
   the gesture's progress and plays the rest after release at the same pace, so the spring's curve is
   the gesture's curve. The conversation over the chat list (`CoveringPanes`) stays opaque the same
-  way and fades as it leaves. Custom surfaces
+  way and fades as it leaves, and its corners round to the extra-large shape in step with its scale. Custom surfaces
   (media viewer, attach menu, selection toolbar) implement `PredictiveBackHandler` and scale
   to 90% with the Expressive back-progress curve. The login flow, one destination whose steps come from TDLib, seeks
   its shared-axis Y step transition (a `SeekableTransitionState`, `AuthStepTransition`) towards the step back leads
