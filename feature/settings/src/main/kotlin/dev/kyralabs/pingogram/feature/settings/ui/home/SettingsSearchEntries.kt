@@ -17,8 +17,8 @@ internal val SearchEntries: List<HomeEntry> by lazy {
 
 /**
  * Settings that search finds by their own names, not only by their page's: every switch and every choice, in the order
- * of their pages. Each has its page's title as its summary (where it is) and its page's icon. A tap opens the page it
- * is on.
+ * of their pages (`SettingsSearchSwitchesTest` reads the switches from the sources). Each has its page's title as its
+ * summary (where it is) and its page's icon. A tap opens the page it is on.
  */
 internal val SettingEntries: List<HomeEntry> by lazy {
     privacySettings() + folderAndChatSettings() + notificationSettings() + dataSettings() + looks()

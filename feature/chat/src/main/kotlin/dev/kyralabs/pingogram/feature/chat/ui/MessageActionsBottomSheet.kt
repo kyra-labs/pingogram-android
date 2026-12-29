@@ -23,28 +23,26 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.domain.model.FoundEvent
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuItem
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
@@ -53,6 +51,7 @@ import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 import dev.kyralabs.pingogram.core.ui.R as UiR
@@ -66,6 +65,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * - **Reactions picker** ([ReactionPickerContent]), while [MessageActionsSheet.showsPicker]: it takes the place of the
  *   quick reactions and the actions, the sheet's content crossfading on the motion scheme's default effects springs
  *   while the sheet grows or shrinks to it on its default spatial spring. Its back button returns to the actions.
+ * - **More** ([MoreState]): the last action, where the user switched off others ([rememberMenuActions]), which unfold
+ *   below it. The sheet grows up with them.
  * - Choosing a reaction or an action hides the sheet on its spring, then sends its event; a chosen reaction's button
  *   morphs from round to square (unchosen: back) with a toggle haptic meanwhile, on the motion scheme's spring.
  * - It scrolls where the window is too short for it.
@@ -97,6 +98,8 @@ internal fun MessageActionsBottomSheet(
             { then -> { event -> scope.launch { sheetState.hide() }.invokeOnCompletion { then(event) } } }
         }
     KeepMessageAbove(sheetState, sheet.messageId, items, lift)
+    // Here, so that leaving the reactions picker finds it as it was.
+    val more = remember(sheet.messageId) { MoreState() }
     // Over the floating menu, a reaction closes the menu too, and leaving the picker returns to the menu.
     val choose: (ChatEvent) -> Unit =
         remember(hideThen) { hideThen { event -> (currentOnClose ?: currentOnEvent)(event) } }
@@ -126,20 +129,26 @@ internal fun MessageActionsBottomSheet(
                     onBack = if (onClose != null) collapse else ({ currentOnEvent(ChatEvent.CollapseReactions) }),
                 )
             } else {
-                ActionsContent(sheet, choose, onExpand = { currentOnEvent(ChatEvent.ExpandReactions) })
+                ActionsContent(sheet, more, choose, onExpand = { currentOnEvent(ChatEvent.ExpandReactions) })
             }
         }
     }
 }
 
-/** The quick reactions, where there are any or the picker has more, and the actions; scrolls where it is too tall. */
+/**
+ * The quick reactions, where there are any or the picker has more, and the actions, those the user switched off under
+ * [more]; scrolls where it is too tall.
+ */
 @Composable
 private fun ActionsContent(
     sheet: MessageActionsSheet,
+    more: MoreState,
     choose: (ChatEvent) -> Unit,
     onExpand: () -> Unit,
 ) {
-    val late = rememberLateActions(sheet.actions)
+    val menu = rememberMenuActions(sheet.actions)
+    val late = rememberLateActions(menu.shown)
+    val hasMore = menu.underMore.isNotEmpty()
     // Scrolls where the window is too short for it: landscape, large font scales.
     Column(
         modifier =
@@ -150,9 +159,11 @@ private fun ActionsContent(
     ) {
         if (sheet.reactions.isNotEmpty() || sheet.picker != null) QuickReactions(sheet, choose, onExpand)
         sheet.sentAt?.let { SentAt(it) }
-        sheet.actions.forEach { action ->
-            key(action) {
-                ActionItem(action, action.label, late(action), onClick = { choose(action.eventFor(sheet)) })
+        ActionItems(menu.shown, late) { choose(it.eventFor(sheet)) }
+        if (hasMore) {
+            MoreItem(more, Modifier)
+            UnderMore(more) {
+                ActionItems(menu.underMore, rememberLateActions(menu.underMore)) { choose(it.eventFor(sheet)) }
             }
         }
     }
@@ -227,32 +238,6 @@ internal fun MoreReactionsButton(onClick: () -> Unit) {
             contentDescription = stringResource(R.string.message_reactions_more),
             modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
         )
-    }
-}
-
-/** One action: its icon and label in a clickable list item on the sheet's color; reporting and deleting in `error`. */
-@Composable
-private fun ActionItem(
-    action: MessageAction,
-    @StringRes labelRes: Int,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    val label = stringResource(labelRes)
-    val destructive = action.isDestructive
-    val scheme = MaterialTheme.colorScheme
-    ListItem(
-        onClick = onClick,
-        modifier = modifier,
-        leadingContent = { Icon(painterResource(action.icon), contentDescription = null) },
-        colors =
-            ListItemDefaults.colors(
-                containerColor = Color.Transparent,
-                contentColor = if (destructive) scheme.error else scheme.onSurface,
-                leadingContentColor = if (destructive) scheme.error else scheme.onSurfaceVariant,
-            ),
-    ) {
-        Text(label)
     }
 }
 
@@ -379,6 +364,17 @@ private fun MessageActionsOwnPreview() {
 private fun MessageActionsIncomingPreview() {
     PingogramPreview {
         MessageActionsBottomSheet(ChatPreviewData.incomingMessageActions, onEvent = {})
+    }
+}
+
+@PingogramPreviews
+@Composable
+private fun MessageActionsMorePreview() {
+    val off = persistentSetOf(MessageMenuItem.Forward, MessageMenuItem.Report)
+    PingogramPreview {
+        CompositionLocalProvider(LocalSwitchedOffActions provides off) {
+            MessageActionsBottomSheet(ChatPreviewData.incomingMessageActions, onEvent = {})
+        }
     }
 }
 

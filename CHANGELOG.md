@@ -64,6 +64,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- Swiping back from a conversation now rounds the corners of the shrinking screen.
 - The privacy screen now also hides contacts, places, file names, song titles, voice transcripts, round videos and
   giveaway names. Voice messages and songs can still be played and paused while their words are hidden.
 - The privacy screen also hides a message's words in the pinned message bar, above the message field while you reply
@@ -95,6 +96,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A very long screenshot sent as a file opens in Pingogram's own viewer. Before, a tap on it asked for another app
   when Telegram had made no preview for it.
 - In a call, tapping the key's emojis now highlights the whole pill as it grows.
+- In Tamil, the privacy checkup in Settings → Privacy and security no longer squeezes its number and the words after it
+  against the edge, and with large text "Not now" stands below "Review" where both don't fit.
 
 ## [2.9.1] - 2026-12-26
 
