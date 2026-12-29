@@ -2,11 +2,15 @@ package dev.kyralabs.pingogram.core.ui.component
 
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +38,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.core.ui.theme.spacing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -48,6 +53,7 @@ import org.robolectric.annotation.Config
 /**
  * [ButtonPair]: side by side at the ends or both at the end while both fit on one line, whatever the font size, else
  * stacked with the primary above, each as wide as the pair; screen readers and the Tab key follow what is seen.
+ * A part can be a row of buttons.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
@@ -69,6 +75,9 @@ class ButtonPairTest {
     private var width by mutableStateOf(WIDTH)
     private var secondary by mutableStateOf("Cancel")
     private var primary by mutableStateOf("Save")
+
+    /** With a text, the primary part is a row: a button with it, then the [primary] one with a weight. */
+    private var companion by mutableStateOf<String?>(null)
     private var placement by mutableStateOf(ButtonPairPlacement.Ends)
     private var direction by mutableStateOf(LayoutDirection.Ltr)
     private lateinit var inputModes: InputModeManager
@@ -194,6 +203,44 @@ class ButtonPairTest {
         assertTabGoesThrough(BEFORE, primary, secondary, AFTER)
     }
 
+    @Test
+    fun `side by side, a row of buttons as one part keeps its natural width`() {
+        setPair()
+        val natural = button(primary).width
+
+        composeRule.runOnIdle { companion = COMPANION }
+
+        assertEquals(natural, button(primary).width, 0f)
+        assertEquals(pair().left, button(secondary).left, 0f)
+        assertEquals(pair().right, button(primary).right, 0f)
+        assertEquals(SPACE, button(primary).left - button(COMPANION).right, 0f)
+        assertTabGoesThrough(BEFORE, secondary, COMPANION, primary, AFTER)
+    }
+
+    @Test
+    fun `stacked, a row of buttons as one part is as wide as the pair`() {
+        width = NARROW_FOR_ROW
+        companion = COMPANION
+        setPair()
+
+        assertEquals(pair().left, button(COMPANION).left, 0f)
+        assertEquals(SPACE, button(primary).left - button(COMPANION).right, 0f)
+        assertEquals(pair().right, button(primary).right, 0f)
+        assertEquals("the space between", SPACE, button(secondary).top - button(primary).bottom, 0f)
+        assertEquals(pair().left to pair().right, button(secondary).left to button(secondary).right)
+        assertTabGoesThrough(BEFORE, COMPANION, primary, secondary, AFTER)
+    }
+
+    @Test
+    fun `stacked, screen readers go through a row of buttons before the secondary`() {
+        width = NARROW_FOR_ROW
+        companion = COMPANION
+        setPair()
+
+        assertEquals(id(primary), next(COMPANION))
+        assertEquals(id(secondary), next(primary))
+    }
+
     private fun setPair() =
         composeRule.setContent {
             inputModes = LocalInputModeManager.current
@@ -203,7 +250,7 @@ class ButtonPairTest {
                         TextButton(onClick = {}) { Text(BEFORE) }
                         ButtonPair(
                             secondary = { TextButton(onClick = {}) { Text(secondary) } },
-                            primary = { Button(onClick = {}) { Text(primary) } },
+                            primary = { Primary() },
                             modifier = Modifier.testTag(PAIR),
                             sideBySide = placement,
                         )
@@ -212,6 +259,19 @@ class ButtonPairTest {
                 }
             }
         }
+
+    @Composable
+    private fun Primary() {
+        val beside = companion
+        if (beside == null) {
+            Button(onClick = {}) { Text(primary) }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
+                TextButton(onClick = {}) { Text(beside) }
+                Button(onClick = {}, modifier = Modifier.weight(1f)) { Text(primary) }
+            }
+        }
+    }
 
     private fun assertStacked() {
         val above = button(primary)
@@ -257,8 +317,10 @@ class ButtonPairTest {
         const val PAIR = "pair"
         const val BEFORE = "Before"
         const val AFTER = "After"
+        const val COMPANION = "Other"
         val WIDTH = 379.dp
         val NARROW = 120.dp
+        val NARROW_FOR_ROW = 200.dp
 
         /** `spacing.small` at this screen's density. */
         const val SPACE = 24f
