@@ -173,14 +173,22 @@ private fun ownEvents(
                 ChatEvent.ToggleReaction(bubble.reactionsMessageId, chip.label)
         }
     val keyboard = bubble.keyboard?.let { botButtonActions(resources, it) }.orEmpty()
-    if (hiding.hidden) return keyboard + reactions
+    val content = if (hiding.hidden) emptyList() else contentEvents(resources, bubble)
+    return content + keyboard + reactions
+}
+
+/** Those of [ownEvents] that [bubble]'s content brings: its poll, checklist, giveaway or rich message. */
+private fun contentEvents(
+    resources: Resources,
+    bubble: ChatItem.Bubble,
+): List<Pair<String, ChatEvent>> {
     val rich =
         (bubble.content as? MessageContent.RichMessage)
             ?.let { content ->
                 richActions(resources, bubble.id, content.message, bubble.rich) { spokenText(resources, bubble, it) }
             }.orEmpty()
     return pollActions(resources, bubble) + checklistActions(resources, bubble) + giveawayActions(resources, bubble) +
-        rich + keyboard + reactions
+        rich
 }
 
 /**

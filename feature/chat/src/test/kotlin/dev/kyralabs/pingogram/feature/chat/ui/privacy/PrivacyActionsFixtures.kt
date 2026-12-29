@@ -15,7 +15,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyOtherKindsFixtures as Kinds
 
-/** Photos, videos, a GIF and an album a group member sent, and messages with everything a tap can act on around them. */
+/** Photos, videos, a GIF and an album a group member sent, and messages with all a tap can act on around them. */
 internal object PrivacyActionsFixtures {
     const val ID = Kinds.ID
     const val SENDER_USER = 41L
