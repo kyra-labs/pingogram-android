@@ -48,7 +48,7 @@ import kotlinx.collections.immutable.ImmutableList
 /**
  * A setting chosen by [picture] (`docs/DESIGN_SYSTEM.md` §13.10 "Picture choices"): one for each of [choices] with its
  * name and a radio button below, beside each other over the text of the [chosen] one; or, at 200% font and where a name
- * takes more than two lines, below each other, the chosen one's text right under it. One radio group for screen readers,
+ * takes over two lines, below each other, the chosen one's text right under it. One radio group for screen readers,
  * each button read with its name and its text, so all can be compared before choosing. A [picture] is given its choice,
  * how often it was picked while things may move, so it can play once for each, and how far it is the chosen one, to be
  * read as it draws.
