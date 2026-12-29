@@ -53,7 +53,6 @@ import coil3.memory.MemoryCache
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.PhotoSize
 import dev.kyralabs.pingogram.core.domain.model.Thumbnail
-import dev.kyralabs.pingogram.core.domain.model.ThumbnailFormat
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -337,7 +336,9 @@ private fun BoxScope.PhotoLayers(
             preview.height,
             Modifier.matchParentSize(),
             fadeIn = false,
-            fromMemory = true,
+            // The bubble shows a photo's size as large as the page may need it, but a file's thumbnail as a small icon:
+            // that copy only stands in until the thumbnail itself is decoded, which is small and quick.
+            fromMemory = !media.isFilePicture,
             onShown = { previewShown.value = true },
         )
     }
@@ -495,14 +496,6 @@ private fun previewSize(
             it.file.id != media.full.file.id &&
                 (files[it.file.id] is FileState.Downloaded || it.file.id in cached)
         }.maxByOrNull { it.width.toLong() * it.height }
-
-/** JPEG, PNG, WebP and GIF thumbnails are pictures; MPEG4, WebM and TGS ones are animations Coil does not show. */
-private val Thumbnail.isPicture: Boolean
-    get() =
-        when (format) {
-            ThumbnailFormat.Jpeg, ThumbnailFormat.Png, ThumbnailFormat.Webp, ThumbnailFormat.Gif -> true
-            ThumbnailFormat.Mpeg4, ThumbnailFormat.Webm, ThumbnailFormat.Tgs -> false
-        }
 
 /** Nothing covers the minithumbnail: an item without a picture to show over it. */
 private val NotCovered: () -> Boolean = { false }
