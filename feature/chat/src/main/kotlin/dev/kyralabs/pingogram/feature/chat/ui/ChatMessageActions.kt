@@ -569,9 +569,9 @@ internal class ChatMessageActions(
     }
 
     /**
-     * The reactions picker of [message] with the [available] reactions: the message's own, then TDLib's sections. Null
-     * where it would show nothing that the [quickCount] quick reactions and the message's bubble do not: every
-     * available reaction is in the quick row, and the bubble has room for all of the message's reactions.
+     * The reactions picker of [message] with the [available] reactions: the message's own, then TDLib's sections. It
+     * offers more unless every available reaction is among the [quickCount] quick ones and the bubble has room for all
+     * of the message's; null where it does not and there is none to add.
      */
     private fun reactionPicker(
         available: AvailableReactions,
@@ -586,9 +586,9 @@ internal class ChatMessageActions(
             ).filter { (_, types) -> types.isNotEmpty() }
                 .map { (kind, types) -> ReactionSection(kind, reactionOptions(types, message)) }
         val onMessage = message.reactionChips()
-        val offersMore = sections.sumOf { it.reactions.size } > quickCount
-        val showsMore = onMessage.size > MAX_REACTION_BADGES
-        return if (offersMore || showsMore) ReactionPicker(onMessage, sections.toImmutableList()) else null
+        val offersMore = sections.sumOf { it.reactions.size } > quickCount || onMessage.size > MAX_REACTION_BADGES
+        if (sections.isEmpty() && !offersMore) return null
+        return ReactionPicker(onMessage, sections.toImmutableList(), offersMore)
     }
 
     /**

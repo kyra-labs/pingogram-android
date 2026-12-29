@@ -100,6 +100,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - In a call, tapping the key's emojis now highlights the whole pill as it grows.
 - In Tamil, the privacy checkup in Settings → Privacy and security no longer squeezes its number and the words after it
   against the edge, and with large text "Not now" stands below "Review" where both don't fit.
+- When you bookmark a message or set a reminder, the two buttons at the bottom are no longer squeezed with large text or
+  in languages with long words: they stand one above the other where they don't fit side by side.
 
 ## [2.9.1] - 2026-12-26
 

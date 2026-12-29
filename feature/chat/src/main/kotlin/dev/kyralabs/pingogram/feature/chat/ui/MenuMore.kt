@@ -24,21 +24,28 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
-import kotlinx.collections.immutable.ImmutableList
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuItem
 import kotlinx.coroutines.flow.takeWhile
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
+/** Whether the menu has the quick reactions, or the button that opens the picker alone: not while switched off. */
+@Composable
+internal fun MessageActionsSheet.showsReactions(): Boolean =
+    MessageMenuItem.Reactions !in LocalSwitchedOffActions.current &&
+        (reactions.isNotEmpty() || picker?.offersMore == true)
+
 /**
- * [actions] as the menu shows them, by what is switched off ([LocalSwitchedOffActions]). A menu that opens with nothing
- * left above "More" has none and shows them all. An answer that comes late joins under "More" only once no finger is
- * on the menu, so that nothing moves under one.
+ * [sheet]'s actions as the menu shows them, by what is switched off ([LocalSwitchedOffActions]). A menu that opens with
+ * nothing left above "More" has none and shows them all. An answer that comes late joins under "More" only once no
+ * finger is on the menu, so that nothing moves under one.
  */
 @Composable
 internal fun rememberMenuActions(
-    actions: ImmutableList<MessageAction>,
+    sheet: MessageActionsSheet,
     more: MoreState,
 ): MenuActions {
     val switchedOff = LocalSwitchedOffActions.current
+    val actions = remember(sheet.actions, sheet.canReact, switchedOff) { sheet.offeredActions(switchedOff) }
     val showsAll = remember { menuActions(actions, switchedOff).shown.isEmpty() }
     val now =
         remember(actions, switchedOff) {
