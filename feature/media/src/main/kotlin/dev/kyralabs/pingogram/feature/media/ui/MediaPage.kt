@@ -116,6 +116,7 @@ internal fun MediaPage(
     onCancelStream: (() -> Unit)? = null,
     onDragOut: (() -> Boolean)? = null,
     leaving: State<Boolean>? = null,
+    onOpenElsewhere: () -> Unit = {},
     barHeight: () -> Int = { 0 },
 ) {
     val failure = rememberPictureFailure(item, files)
@@ -155,6 +156,7 @@ internal fun MediaPage(
             RegionLayer(regions, bounds)
             if (item.isLivePhoto) LiveBadge(Modifier.align(Alignment.TopStart).padding(MaterialTheme.spacing.medium))
         }
+        val short = maxHeight < MaterialTheme.sizes.messageMenuMinWindowHeight
         // What is shown over the media comes and goes with the flight's scrim, as the bars do.
         FadingWithFlight(Modifier.matchParentSize()) {
             when {
@@ -173,7 +175,7 @@ internal fun MediaPage(
 
                 playback?.showsFrame != true -> {
                     DownloadProgress(media.fileId, files[media.fileId], Modifier.align(Alignment.Center))
-                    UnreadablePicture(failure, barHeight)
+                    UnreadablePicture(failure, onOpenElsewhere.takeIf { media.isFilePicture }, barHeight, short)
                 }
             }
         }

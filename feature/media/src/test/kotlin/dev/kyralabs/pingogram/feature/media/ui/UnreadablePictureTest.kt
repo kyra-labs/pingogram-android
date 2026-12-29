@@ -14,11 +14,13 @@ import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImageException
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.media.R
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -43,13 +45,15 @@ class UnreadablePictureTest {
     @get:Rule(order = 2)
     val folder = TemporaryFolder()
 
+    private val events = mutableListOf<MediaViewerEvent>()
+
     private fun show(
         state: MediaViewerUiState,
         error: Throwable = IOException("damaged"),
     ) {
         composeRule.setContent {
             PingogramTheme(themeMode = ThemeMode.Light, dynamicColor = false) {
-                DamagedPictures(error) { MediaViewerScreen(state = state, onEvent = {}, onBack = {}) }
+                DamagedPictures(error) { MediaViewerScreen(state = state, onEvent = { events += it }, onBack = {}) }
             }
         }
         composeRule.waitForIdle()
@@ -59,14 +63,27 @@ class UnreadablePictureTest {
 
     private fun message() = composeRule.onNodeWithText(string(R.string.media_photo_unreadable))
 
+    private fun openElsewhere() = composeRule.onNodeWithText(string(R.string.media_open_elsewhere))
+
     private fun page() = composeRule.onNode(hasContentDescription("Photo, 3 of 120, Ada Lovelace", substring = true))
 
     @Test
-    fun `a damaged photo says so`() {
-        show(photoAt(folder.newFile()))
+    fun `a damaged picture sent as a file says so, and opens in another app`() {
+        show(filePictureAt(folder.newFile()))
 
         message().assertIsDisplayed()
         composeRule.assertAccessible()
+        openElsewhere().performClick()
+
+        assertEquals(MediaViewerEvent.OpenElsewhere(messageId = 1), events.last())
+    }
+
+    @Test
+    fun `a damaged photo says so, with nothing to open elsewhere`() {
+        show(photoAt(folder.newFile()))
+
+        message().assertIsDisplayed()
+        openElsewhere().assertDoesNotExist()
     }
 
     @Test
@@ -94,13 +111,15 @@ class UnreadablePictureTest {
     @Test
     @Config(qualifiers = "w891dp-h411dp-land-xxhdpi", fontScale = 2f)
     fun `large text on a phone on its side leaves the message clear of the caption`() {
-        show(photoAt(folder.newFile()))
+        show(filePictureAt(folder.newFile()))
 
         val caption = composeRule.onNode(hasTextStartingWith("The Analytical Engine")).bounds()
-        val message = message().bounds()
+        val parts = listOf(message().bounds(), openElsewhere().bounds())
         val screen = composeRule.onNode(isRoot()).bounds()
-        assertTrue("$message under the caption at $caption", message.bottom <= caption.top)
-        assertTrue("$message outside $screen", message.top >= screen.top)
+        parts.forEach { part ->
+            assertTrue("$part under the caption at $caption", part.bottom <= caption.top)
+            assertTrue("$part outside $screen", part.top >= screen.top)
+        }
     }
 
     private fun assertNotCalledDamaged() {
