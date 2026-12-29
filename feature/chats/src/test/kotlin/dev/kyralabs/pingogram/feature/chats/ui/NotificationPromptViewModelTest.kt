@@ -7,6 +7,7 @@ import dev.kyralabs.pingogram.core.domain.model.NotificationPrompt
 import dev.kyralabs.pingogram.core.domain.repository.NotificationPromptRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -39,11 +40,33 @@ class NotificationPromptViewModelTest {
     private val granted = NotificationPromptEvent.PermissionChecked(granted = true, shouldShowRationale = false)
 
     @Test
-    fun `hidden until the screen has read the permission`() =
+    fun `not known until the screen has read the permission`() =
         runTest {
             NotificationPromptViewModel(repository).uiState.test {
-                assertEquals(NotificationPromptUiState.Hidden, awaitItem())
+                assertEquals(NotificationPromptUiState.Unknown, awaitItem())
                 expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `a granted permission counts at once, a missing one waits for what the user answered before`() =
+        runTest {
+            val answers = MutableSharedFlow<NotificationPrompt>(replay = 1)
+            val slow =
+                object : NotificationPromptRepository by repository {
+                    override val prompt = answers
+                }
+            val viewModel = NotificationPromptViewModel(slow)
+
+            viewModel.uiState.test {
+                assertEquals(NotificationPromptUiState.Unknown, awaitItem())
+                viewModel.onEvent(notAsked)
+                expectNoEvents()
+                viewModel.onEvent(granted)
+                assertEquals(NotificationPromptUiState.Hidden, awaitItem())
+                viewModel.onEvent(notAsked)
+                answers.emit(NotificationPrompt())
+                assertEquals(NotificationPromptUiState.Ask, awaitItem())
             }
         }
 
@@ -53,7 +76,7 @@ class NotificationPromptViewModelTest {
             val viewModel = NotificationPromptViewModel(repository)
 
             viewModel.uiState.test {
-                assertEquals(NotificationPromptUiState.Hidden, awaitItem())
+                assertEquals(NotificationPromptUiState.Unknown, awaitItem())
                 viewModel.onEvent(notAsked)
                 assertEquals(NotificationPromptUiState.Ask, awaitItem())
                 viewModel.onEvent(granted)

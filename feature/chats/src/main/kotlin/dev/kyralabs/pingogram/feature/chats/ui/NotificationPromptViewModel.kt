@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -20,7 +22,10 @@ import javax.inject.Inject
 /** What the chat list shows about notifications (Android 13+, `REQUIREMENTS.md` FR-N1). */
 @Immutable
 sealed interface NotificationPromptUiState {
-    /** Nothing: notifications are allowed, the user chose "Not now", or the permission is not known yet. */
+    /** The permission, or what the user answered before, is not known yet: nothing, and the next card waits. */
+    data object Unknown : NotificationPromptUiState
+
+    /** Nothing: notifications are allowed, or the user chose "Not now". */
     data object Hidden : NotificationPromptUiState
 
     /** Why Pingogram asks to post notifications, with "Allow", which shows the system's dialog, and "Not now". */
@@ -78,11 +83,13 @@ class NotificationPromptViewModel
         private val permission = MutableStateFlow<NotificationPromptEvent.PermissionChecked?>(null)
 
         val uiState: StateFlow<NotificationPromptUiState> =
-            combine(repository.prompt, permission) { prompt, permission -> promptState(prompt, permission) }
+            // Null until it is read, so that a permission that is granted already counts without it.
+            combine(repository.prompt.onStart<NotificationPrompt?> { emit(null) }, permission, ::promptState)
+                .filterNotNull()
                 .stateIn(
                     viewModelScope,
                     SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-                    NotificationPromptUiState.Hidden,
+                    NotificationPromptUiState.Unknown,
                 )
 
         private val effectChannel = Channel<NotificationPromptEffect>(Channel.BUFFERED)
@@ -111,12 +118,14 @@ class NotificationPromptViewModel
             }
         }
 
+        /** Null while it cannot be told yet; then the state stays as it was. */
         private fun promptState(
-            prompt: NotificationPrompt,
+            prompt: NotificationPrompt?,
             permission: NotificationPromptEvent.PermissionChecked?,
-        ): NotificationPromptUiState =
+        ): NotificationPromptUiState? =
             when {
-                permission == null || permission.granted || prompt.isDismissed -> NotificationPromptUiState.Hidden
+                permission?.granted == true || prompt?.isDismissed == true -> NotificationPromptUiState.Hidden
+                permission == null || prompt == null -> null
                 prompt.wasRequested && !permission.shouldShowRationale -> NotificationPromptUiState.Blocked
                 else -> NotificationPromptUiState.Ask
             }

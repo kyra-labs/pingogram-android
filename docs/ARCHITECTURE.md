@@ -2432,7 +2432,7 @@ these classes, by hand in `:app`'s `AppUpdateModule` with `core:data`'s `AppUpda
   `LocalUpdateLauncher` (`core:ui`), which is null where Pingogram doesn't update itself.
 - **The daily check and the card** (`feature:chats` `update/`): `UpdatePromptHost` calls `checkIfDue()` whenever the chat
   list shows; there is no worker, alarm or polling. Its card shows after the notification request and the restore card,
-  one at a time (`ChatListPrompts`).
+  one at a time (`ChatListPrompts`): each waits until the states before it are known and have nothing to show.
 
 ## Feedback
 

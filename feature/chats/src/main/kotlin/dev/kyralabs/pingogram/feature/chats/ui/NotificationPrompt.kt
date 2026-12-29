@@ -69,7 +69,8 @@ internal fun NotificationPromptHost(
             }
         }
     }
-    PromptVisibility(visible = state != NotificationPromptUiState.Hidden, modifier = modifier) {
+    val isShown = state == NotificationPromptUiState.Ask || state == NotificationPromptUiState.Blocked
+    PromptVisibility(visible = isShown, modifier = modifier) {
         NotificationPromptCard(state = state, onEvent = viewModel::onEvent)
     }
 }

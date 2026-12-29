@@ -2,12 +2,14 @@ package dev.kyralabs.pingogram.feature.chats.ui.restore
 
 import dev.kyralabs.pingogram.core.domain.model.BackupFileInfo
 import dev.kyralabs.pingogram.core.domain.model.BackupFolder
+import dev.kyralabs.pingogram.core.domain.repository.BackupFolderRepository
 import dev.kyralabs.pingogram.core.testing.FakeBackupFolderRepository
 import dev.kyralabs.pingogram.core.testing.FakeBackupSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeDemoRepository
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -135,6 +137,25 @@ class RestorePromptViewModelTest {
             folders.folder.value = null
             demo.isDemo.value = true
             runCurrent()
+            assertEquals(RestorePromptUiState.Hidden, viewModel.uiState.value)
+        }
+
+    @Test
+    fun `not known while the kept folder is still read`() =
+        runTest {
+            val folder = MutableSharedFlow<BackupFolder?>(replay = 1)
+            val slow =
+                object : BackupFolderRepository by folders {
+                    override val folder = folder
+                }
+            val viewModel = RestorePromptViewModel(slow, settings, demo)
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            runCurrent()
+            assertEquals(RestorePromptUiState.Unknown, viewModel.uiState.value)
+
+            folder.emit(null)
+            runCurrent()
+
             assertEquals(RestorePromptUiState.Hidden, viewModel.uiState.value)
         }
 
