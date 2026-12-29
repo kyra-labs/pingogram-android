@@ -466,7 +466,8 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
 - FR-X25 Should: **Privacy screen** (owner decisions 2026-11-25). Privacy and security → "Privacy screen", off by
   default, and a Quick Settings tile that turns the same switch. The row's switch turns it on and off, and the row
   opens its page (owner decision 2026-12-28): the switch again, two sample messages, never the user's, that are
-  covered while it is on and that a tap shows and covers again, and what it is for. While it is on, a conversation's
+  covered while it is on and that a tap shows and covers again, and what it is for. Holding the tile opens this page,
+  with Privacy and security below it. While it is on, a conversation's
   bubbles blur (a tonal cover below Android 12) what somebody wrote and what names a person, a place or a file:
   message text, photos and videos, polls, checklists, a contact's name and number, a place's name, address and
   coordinates, a file's name and picture, a song's title and performer, a voice or round video message's transcript, a
