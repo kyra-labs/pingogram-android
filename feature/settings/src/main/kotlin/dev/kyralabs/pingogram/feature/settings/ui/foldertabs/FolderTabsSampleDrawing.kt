@@ -3,11 +3,14 @@ package dev.kyralabs.pingogram.feature.settings.ui.foldertabs
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
@@ -36,7 +39,10 @@ internal class SampleLook(
     val navigation: List<Painter>,
     val unread: TextLayoutResult,
     val theme: SampleTheme,
-)
+) {
+    /** The tab bar's outline, which its tabs are clipped to. Kept, so a frame allocates no path. */
+    val barOutline = Path()
+}
 
 /** The theme's tokens the drawing uses: color roles, spacing and sizes. */
 internal class SampleTheme(
@@ -152,7 +158,9 @@ private fun DrawScope.drawChats(
 
 /**
  * The tab bar at [top]: the tabs from its start, clipped to the room "Edit folders" leaves and fading into the bar at
- * its end when they do not fit, as the app's tabs do, so a name is never cut off mid-letter.
+ * its end when they do not fit, as the app's tabs do, so a name is never cut off mid-letter. They are clipped to the
+ * bar's round ends too: without "Edit folders" that room reaches into the curve, where neither a tab nor the fade may
+ * show outside the bar.
  */
 private fun DrawScope.drawTabBar(
     look: SampleLook,
@@ -179,19 +187,20 @@ private fun DrawScope.drawTabBar(
     val start = gap + inset
     val room = width - 2 * inset - (bar - inset) * motion.edit.room
     val roomLeft = left(start, room)
-    clipRect(left = roomLeft, top = top, right = roomLeft + room, bottom = top + bar) {
-        var cursor = start
-        look.tabs.indices.forEach { cursor += drawTab(look, motion, it, Offset(cursor, top)) + inset }
-        if (cursor - inset >
-            start + room
-        ) {
-            fadeIntoBar(
-                barColor,
-                Offset(start + room, top),
-                bar,
-                look.theme.spacing.extraLarge
-                    .toPx(),
-            )
+    val barLeft = left(gap, width)
+    val outline = look.barOutline
+    outline.rewind()
+    outline.addRoundRect(RoundRect(barLeft, top, barLeft + width, top + bar, CornerRadius(bar / 2)))
+    clipPath(outline) {
+        clipRect(left = roomLeft, top = top, right = roomLeft + room, bottom = top + bar) {
+            var cursor = start
+            look.tabs.indices.forEach { cursor += drawTab(look, motion, it, Offset(cursor, top)) + inset }
+            if (cursor - inset > start + room) {
+                val fade =
+                    look.theme.spacing.extraLarge
+                        .toPx()
+                fadeIntoBar(barColor, Offset(start + room, top), bar, fade)
+            }
         }
     }
 }

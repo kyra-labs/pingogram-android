@@ -48,6 +48,17 @@ class FolderTabsSampleScreenshotTest {
     fun overflowIconsAndNamesDark() =
         capture("overflowIconsAndNamesDark", ThemeMode.Dark, state.copy(style = FolderTabStyle.IconAndText))
 
+    // Without "Edit folders" the tabs reach into the bar's round end, and are cut and faded along it.
+    @Test
+    fun overflowNoEditLight() = capture("overflowNoEditLight", ThemeMode.Light, state.copy(editButton = false))
+
+    @Test
+    fun overflowNoEditDark() = capture("overflowNoEditDark", ThemeMode.Dark, state.copy(editButton = false))
+
+    @Test
+    fun overflowNoEditRtl() =
+        capture("overflowNoEditRtl", ThemeMode.Light, state.copy(editButton = false), LayoutDirection.Rtl)
+
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(
         name: String,
