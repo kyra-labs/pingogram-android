@@ -1944,6 +1944,7 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   never its database; `core:ui`'s `TdlibFiles.kt` builds the URIs and the share and view intents.
   An app file (APK) opens in Android's package installer through the same view intent, which `REQUEST_INSTALL_PACKAGES`
   (both flavors, owner approval 2026-11-08) lets it accept; the installer asks the user before anything installs.
+  `core:ui`'s `UpdateFiles.kt` does the same for one more folder, the in-app updater's (below).
   The media viewer saves into the gallery through `MediaStore` (Android 10+) or the public
   directories with `WRITE_EXTERNAL_STORAGE` (Android 8–9 only), and the conversation saves files into Downloads the
   same way, both behind `SharedStorageRepository` (`core:domain`; `AndroidSharedStorageRepository` in `core:data`).
@@ -2404,6 +2405,26 @@ its folder or its password.
   `SignInRestoreOffer`, which `PingogramApplication` starts: an account that asked for a login, then ready; an account
   that starts ready, as after an update, offers nothing); never in the demo. "Restore" and a picked file open
   `BackupRoute(restore)` through `ChatListHeaderActions.openBackup`.
+
+## Updates from GitHub
+
+`REQUIREMENTS.md` FR-X34, `docs/adr/0056-in-app-updater.md`. Only a build with `BuildConfig.SELF_UPDATE` creates any of
+these classes, by hand in `:app`'s `AppUpdateModule`; every other one gets `NoAppUpdates`, so R8 leaves the rest out.
+That is why none of them has an `@Inject` constructor, and why the worker is no `@HiltWorker`.
+
+- **The check** (`core:data` `update/`): `UpdateFeed` reads the newest release's `update.json` through `UpdateHttp`, which
+  follows redirects to GitHub's hosts only; `UpdateManifest` refuses the whole file when anything in it is not as
+  `docs/RELEASE.md` says. `GitHubAppUpdateRepository` decides when to ask and what to offer, and `UpdateConditions` who
+  gets the updater at all. `core:datastore` keeps the switch, the last check, the found release and until when the card
+  is hidden.
+- **The download**: `AppUpdateWorker` (`core:notifications`, foreground `dataSync`) runs `HttpUpdateDownloader`, which
+  resumes a part file and hands it to `UpdateVerifier`. Only a file that passed gets the name that can be installed
+  (`UpdateFiles`, `noBackupFilesDir/update`, one version at a time). `AppUpdateDownloads` starts, stops and follows it.
+- **The installation**: `SessionUpdateInstaller` (`AppUpdateInstaller`) hands the file to a `PackageInstaller` session and
+  turns Android's answers into what the page shows. After a failure, `core:ui`'s `viewUpdateFile` opens the same file in
+  Android's own installer. It waits while `feature:calls`' `Calls.isInCall`.
+- **The page**: `UpdateViewModel` (`feature:settings`) puts the three together. Other features open it through
+  `LocalUpdateLauncher` (`core:ui`), which is null where Pingogram doesn't update itself.
 
 ## Feedback
 
