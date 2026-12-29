@@ -62,6 +62,7 @@ import dev.kyralabs.pingogram.core.navigation.SwipeActionsRoute
 import dev.kyralabs.pingogram.core.navigation.TranscriptionSettingsRoute
 import dev.kyralabs.pingogram.core.navigation.TwoStepVerificationFlowRoute
 import dev.kyralabs.pingogram.core.navigation.TwoStepVerificationRoute
+import dev.kyralabs.pingogram.core.navigation.UpdateRoute
 import dev.kyralabs.pingogram.core.ui.component.NoDialogWindowDim
 import dev.kyralabs.pingogram.core.ui.component.SheetDialogProperties
 import dev.kyralabs.pingogram.feature.settings.ui.LocalSettingsBackButton
@@ -107,6 +108,7 @@ import dev.kyralabs.pingogram.feature.settings.ui.stickers.create.NewStickerSetR
 import dev.kyralabs.pingogram.feature.settings.ui.transcription.TranscriptionSettingsRoute as TranscriptionSettingsScreenRoute
 import dev.kyralabs.pingogram.feature.settings.ui.twostep.TwoStepVerificationFlowRoute as TwoStepVerificationFlowScreenRoute
 import dev.kyralabs.pingogram.feature.settings.ui.twostep.TwoStepVerificationRoute as TwoStepVerificationScreenRoute
+import dev.kyralabs.pingogram.feature.settings.ui.update.UpdateRoute as UpdateScreenRoute
 
 /**
  * Adds the Settings tab, [SettingsRoute], to the graph: Settings home, and on expanded windows the page it opens beside
@@ -197,14 +199,14 @@ private fun NavGraphBuilder.stickerPages(
  * destination), [PrivacySettingRoute],
  * [BlockedUsersRoute], [ActiveSessionsRoute], [TwoStepVerificationRoute], [PasscodeLockRoute] and [DeleteAccountRoute]
  * above Privacy and security, [TwoStepVerificationFlowRoute] above 2-step verification, [SetPasscodeRoute] above
- * Passcode lock, [OpenSourceLicensesRoute] above About and [OpenSourceLibraryRoute] above it. [onBack] leaves each of
- * them; Edit profile leaves with [onProfileSaved] once it saved, which the app implements with
- * [popBackStackAfterProfileSaved], and a flow of 2-step verification with [onTwoStepVerificationDone] once it is done,
- * which the app implements with [popBackStackAfterTwoStepVerification]. Active sessions' "Link desktop device" and the
- * user's own QR code ([MyQrCodeRoute]) open the QR code scanner, full screen, with [onScanQrCode] (for a device's login
- * code only, or any Telegram link); [QrLoginRoute], which a scanned or opened login code leads to, asks before it logs
- * the device in. The detail pane of [SettingsListDetail] adds them to a `NavHost` of its own, with these callbacks on
- * its own back stack.
+ * Passcode lock, [UpdateRoute] and [OpenSourceLicensesRoute] above About and [OpenSourceLibraryRoute] above the
+ * latter. [onBack] leaves each of them; Edit profile leaves with [onProfileSaved] once it saved, which the app
+ * implements with [popBackStackAfterProfileSaved], and a flow of 2-step verification with [onTwoStepVerificationDone]
+ * once it is done, which the app implements with [popBackStackAfterTwoStepVerification]. Active sessions' "Link desktop
+ * device" and the user's own QR code ([MyQrCodeRoute]) open the QR code scanner, full screen, with [onScanQrCode] (for
+ * a device's login code only, or any Telegram link); [QrLoginRoute], which a scanned or opened login code leads to,
+ * asks before it logs the device in. The detail pane of [SettingsListDetail] adds them to a `NavHost` of its own, with
+ * these callbacks on its own back stack.
  */
 
 @Suppress("LongParameterList") // Where the settings pages lead.
@@ -260,13 +262,7 @@ fun NavGraphBuilder.settingsPages(
     settingsPage<LanguageRoute> { LanguageScreenRoute(onBack = onBack) }
     settingsPage<RemindersRoute> { RemindersScreenRoute(onBack = onBack) }
     settingsPage<BackupRoute> { BackupScreenRoute(onBack, restore = it.toRoute<BackupRoute>().restore) }
-    settingsPage<AboutRoute> { AboutScreenRoute(onOpenLicenses = { onOpen(OpenSourceLicensesRoute) }, onBack = onBack) }
-    settingsPage<OpenSourceLicensesRoute> {
-        OpenSourceLicensesScreenRoute(onOpenLibrary = { onOpen(OpenSourceLibraryRoute(it)) }, onBack = onBack)
-    }
-    settingsPage<OpenSourceLibraryRoute> { entry ->
-        OpenSourceLibraryScreenRoute(libraryId = entry.toRoute<OpenSourceLibraryRoute>().libraryId, onBack = onBack)
-    }
+    aboutPages(onOpen, onBack)
     privacyPages(onOpen, onBack)
     devicePages(onOpen, onBack, onScanQrCode)
     settingsPage<PasscodeLockRoute> {
@@ -274,6 +270,27 @@ fun NavGraphBuilder.settingsPages(
     }
     settingsPage<SetPasscodeRoute> { SetPasscodeScreenRoute(onSaved = onBack, onBack = onBack) }
     twoStepVerificationPages(onOpen, onBack, onTwoStepVerificationDone)
+}
+
+/** About, and the Update page and the open-source licenses above it. */
+private fun NavGraphBuilder.aboutPages(
+    onOpen: (route: Any) -> Unit,
+    onBack: () -> Unit,
+) {
+    settingsPage<AboutRoute> {
+        AboutScreenRoute(
+            onOpenLicenses = { onOpen(OpenSourceLicensesRoute) },
+            onOpenUpdate = { onOpen(UpdateRoute) },
+            onBack = onBack,
+        )
+    }
+    settingsPage<UpdateRoute> { UpdateScreenRoute(onBack = onBack) }
+    settingsPage<OpenSourceLicensesRoute> {
+        OpenSourceLicensesScreenRoute(onOpenLibrary = { onOpen(OpenSourceLibraryRoute(it)) }, onBack = onBack)
+    }
+    settingsPage<OpenSourceLibraryRoute> { entry ->
+        OpenSourceLibraryScreenRoute(libraryId = entry.toRoute<OpenSourceLibraryRoute>().libraryId, onBack = onBack)
+    }
 }
 
 /**

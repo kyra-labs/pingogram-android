@@ -38,6 +38,7 @@ import dev.kyralabs.pingogram.core.common.FirstFrameGate
 import dev.kyralabs.pingogram.core.common.PingogramDispatchers.IO
 import dev.kyralabs.pingogram.core.data.di.Accounts
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
+import dev.kyralabs.pingogram.core.domain.repository.AppUpdateRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.LockState
 import dev.kyralabs.pingogram.core.domain.repository.PowerSavingPolicy
@@ -205,6 +206,10 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var focusSwitcherRequests: FocusSwitcherRequests
 
+    /** Whether Pingogram updates itself, so that the Update page is offered (`docs/adr/0056-in-app-updater.md`). */
+    @Inject
+    lateinit var updates: AppUpdateRepository
+
     /** The UnifiedPush distributors: `foss` lists them, `gms` has none (`docs/adr/0043-unifiedpush-for-foss.md`). */
     @Inject
     lateinit var pushDistributors: Optional<PushDistributors>
@@ -334,7 +339,8 @@ class MainActivity : ComponentActivity() {
                                         modifier = Modifier.semantics { testTagsAsResourceId = true },
                                     ) {
                                         // No switcher in the demo: its graph is no account (docs/adr/0034).
-                                        App(uiState, viewModel, links, shares, accountMenu.takeUnless { slot.isDemo })
+                                        val switcher = accountMenu.takeUnless { slot.isDemo }
+                                        App(uiState, viewModel, links, shares, switcher, updates.isActive())
                                     }
                                 }
                             }
@@ -492,6 +498,11 @@ class MainActivity : ComponentActivity() {
 private fun lockedChatGate(hiddenChatIds: StateFlow<Set<Long>?>): @Composable (Long, @Composable () -> Unit) -> Unit =
     { chatId, content -> LockedChatGate(hiddenChatIds, chatId, content) }
 
+/** Whether Pingogram updates itself, no until that is known. */
+@Composable
+private fun AppUpdateRepository.isActive(): Boolean =
+    isActive.collectAsStateWithLifecycle(initialValue = false).value
+
 /** The app, with what a notification, a link or another app asked to open ([MainActivityViewModel]). */
 @Composable
 private fun App(
@@ -500,6 +511,7 @@ private fun App(
     links: LinkViewModel,
     shares: ShareInbox,
     accountMenu: AccountMenuViewModel?,
+    updatesItself: Boolean = false,
 ) {
     val chatToOpen by viewModel.chatToOpen.collectAsStateWithLifecycle()
     val pageToOpen by viewModel.pageToOpen.collectAsStateWithLifecycle()
@@ -524,6 +536,7 @@ private fun App(
             shareToOpen = shareToOpen?.takeIf { loginKnown },
             onShareOpened = viewModel::onShareOpened,
             accounts = accountMenu,
+            updatesItself = updatesItself,
         )
     }
 }

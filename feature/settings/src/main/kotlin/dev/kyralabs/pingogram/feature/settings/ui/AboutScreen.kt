@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.ui.component.LocalFeedbackLauncher
+import dev.kyralabs.pingogram.core.ui.component.LocalUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.link.rememberAppUriHandler
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
@@ -35,14 +36,16 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The About page: hoists [AboutViewModel] and opens the links it asks for. [onOpenLicenses] opens the open-source
- * licenses; [onBack] leaves the page. On Android 12 and later, "Open Telegram links" opens Android's "Open by default"
- * settings of the app ([openLinkSettings]), where the user lets Pingogram open `t.me` links
- * (`docs/adr/0013-deep-links.md`); before 12, Android asks which app opens them anyway. "Send feedback" opens through
- * the app's [LocalFeedbackLauncher].
+ * licenses, and [onOpenUpdate] the Update page where Pingogram updates itself ([LocalUpdateLauncher]); elsewhere "Check
+ * for updates" opens GitHub's latest release. [onBack] leaves the page. On Android 12 and later, "Open Telegram links"
+ * opens Android's "Open by default" settings of the app ([openLinkSettings]), where the user lets Pingogram open `t.me`
+ * links (`docs/adr/0013-deep-links.md`); before 12, Android asks which app opens them anyway. "Send feedback" opens
+ * through the app's [LocalFeedbackLauncher].
  */
 @Composable
 internal fun AboutRoute(
     onOpenLicenses: () -> Unit,
+    onOpenUpdate: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AboutViewModel = hiltViewModel(),
@@ -63,9 +66,13 @@ internal fun AboutRoute(
             }
         }
     }
+    val updatesItself = LocalUpdateLauncher.current != null
     AboutScreen(
         state = state,
-        onEvent = viewModel::onEvent,
+        onEvent = { event ->
+            val opensPage = updatesItself && event == AboutEvent.OpenLatestRelease
+            if (opensPage) onOpenUpdate() else viewModel.onEvent(event)
+        },
         onOpenLicenses = onOpenLicenses,
         onBack = onBack,
         modifier = modifier,

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import dev.kyralabs.pingogram.core.ui.component.LocalUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.theme.BubbleColors
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
@@ -19,8 +20,9 @@ import dev.kyralabs.pingogram.feature.chat.R
 /**
  * A message of a kind this version of Pingogram cannot show (`docs/DESIGN_SYSTEM.md` §6 "Unsupported messages"),
  * padded in its bubble: that it cannot be shown yet, and, where [showsUpdateLink], "Update Pingogram", which opens the
- * latest release's page ([onUpdate]); builds an app store installed leave the link out, as the store updates them
- * (`AppInfo.isFromAppStore`, as About does).
+ * Update page ([LocalUpdateLauncher]), or the latest release's page where Pingogram doesn't update itself ([onUpdate]);
+ * builds an app store installed leave the link out, as the store updates them (`AppInfo.isFromAppStore`, as About
+ * does).
  */
 @Composable
 internal fun MessageUnsupported(
@@ -37,7 +39,7 @@ internal fun MessageUnsupported(
         )
         if (showsUpdateLink) {
             TextButton(
-                onClick = onUpdate,
+                onClick = LocalUpdateLauncher.current ?: onUpdate,
                 shapes = ButtonDefaults.shapes(),
                 colors = ButtonDefaults.textButtonColors(contentColor = colors.accent),
             ) {
