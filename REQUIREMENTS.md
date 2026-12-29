@@ -205,7 +205,15 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   bottom", always in the bottom sheet; it counts at once in the conversation and among its pinned messages, and
   changes nothing on the page of scheduled messages, which has only the sheet (owner decision 2026-12-27). It has a
   page of its own, Settings → Chats → Messages → "Message menu", with a drawn example of each choice that shows once
-  how the menu opens when it is picked (owner decision 2026-12-28). While the
+  how the menu opens when it is picked (owner decision 2026-12-28). On that page the user also chooses which actions
+  the menu shows (owner decision 2026-12-29): a switch for each, all on at first, kept on the phone for all accounts
+  and backed up. What is switched off moves under "More", the menu's last row, which opens in place and is closed each
+  time a menu opens; there is no "More" where nothing is switched off for the message, nor where nothing would be left
+  above it. The reactions have a switch too: while it is off, "React" under "More" opens the reactions picker.
+  Replying, deleting, sending again and what only polls and stickers offer always show, and so does unpinning among
+  the pinned messages. The switches count in both menus, in the conversation and among its pinned messages, not on
+  the page of scheduled messages nor in a sponsored message's own menu; what a screen reader offers on the message
+  itself stays complete. While the
   menu of a message taller than the screen is open, the conversation scrolls with the
   message, and closing the menu leaves the user where they scrolled to (owner decision 2026-12-27). Forwarding, and
   sharing into several chats, checks each picked chat's slow mode when Send is tapped: while a group would refuse

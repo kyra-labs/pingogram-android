@@ -6,9 +6,14 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import app.cash.turbine.test
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuItem
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuItem.Forward
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuItem.Pin
+import dev.kyralabs.pingogram.core.domain.model.MessageMenuItem.Reactions
 import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle.FromBottom
 import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle.NextToMessage
 import kotlinx.coroutines.CoroutineScope
@@ -83,6 +88,69 @@ class DataStoreMessageMenuSettingsRepositoryTest {
 
             assertEquals(NextToMessage, repository.style.first())
             val saved = repository.setStyle(FromBottom)
+            assertTrue((saved as Outcome.Failure).error is DomainError.Unknown)
+        }
+
+    @Test
+    fun `the menu shows everything until the user switches something off`() =
+        runTest {
+            val repository = DataStoreMessageMenuSettingsRepository(dataStore())
+
+            assertEquals(emptySet<MessageMenuItem>(), repository.switchedOff.first())
+        }
+
+    @Test
+    fun `emits each switch as it is saved, and leaves the others as they are`() =
+        runTest {
+            val repository = DataStoreMessageMenuSettingsRepository(dataStore())
+            repository.setStyle(FromBottom)
+
+            repository.switchedOff.test {
+                assertEquals(emptySet<MessageMenuItem>(), awaitItem())
+
+                assertEquals(Outcome.Success(Unit), repository.setShown(Pin, shown = false))
+                assertEquals(setOf(Pin), awaitItem())
+
+                repository.setShown(Reactions, shown = false)
+                assertEquals(setOf(Reactions, Pin), awaitItem())
+
+                assertEquals(Outcome.Success(Unit), repository.setShown(Pin, shown = true))
+                assertEquals(setOf(Reactions), awaitItem())
+            }
+            assertEquals(FromBottom, repository.style.first())
+        }
+
+    @Test
+    fun `what is switched off survives the app process`() =
+        runTest {
+            val firstProcess = CoroutineScope(Job() + StandardTestDispatcher(testScheduler))
+            DataStoreMessageMenuSettingsRepository(dataStore(firstProcess)).setShown(Forward, shown = false)
+            firstProcess.coroutineContext[Job]?.cancelAndJoin()
+
+            assertEquals(setOf(Forward), DataStoreMessageMenuSettingsRepository(dataStore()).switchedOff.first())
+        }
+
+    @Test
+    fun `a name this version does not know switches nothing off, and stays for the version that does`() =
+        runTest {
+            val dataStore = dataStore()
+            val key = stringSetPreferencesKey("chat.message_menu_off")
+            dataStore.edit { it[key] = setOf("Juggle", "Pin") }
+            val repository = DataStoreMessageMenuSettingsRepository(dataStore)
+
+            assertEquals(setOf(Pin), repository.switchedOff.first())
+            repository.setShown(Forward, shown = false)
+            repository.setShown(Pin, shown = true)
+            assertEquals(setOf("Juggle", "Forward"), dataStore.data.first()[key])
+        }
+
+    @Test
+    fun `switches that cannot be read are all on, and saving one fails`() =
+        runTest {
+            val repository = DataStoreMessageMenuSettingsRepository(FailingDataStore())
+
+            assertEquals(emptySet<MessageMenuItem>(), repository.switchedOff.first())
+            val saved = repository.setShown(Pin, shown = false)
             assertTrue((saved as Outcome.Failure).error is DomainError.Unknown)
         }
 
