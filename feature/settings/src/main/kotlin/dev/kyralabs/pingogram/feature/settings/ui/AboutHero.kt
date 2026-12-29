@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.settings.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.graphics.shapes.RoundedPolygon
 import dev.kyralabs.pingogram.core.ui.text.numericContent
 import dev.kyralabs.pingogram.core.ui.theme.experimentalTypography
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -36,9 +38,9 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * About's header (`docs/DESIGN_SYSTEM.md` §13.10): Pingogram's mark on a `Sunny` badge in
  * `primary`, the name in `displaySmallWide` `primary` over the version on a tonal pill (one heading for screen
- * readers), then "What's new" and "Check for updates" ([onEvent]), which open GitHub's release pages in the
- * browser, the latter only where [showsCheckForUpdates] (not when an app store installed Pingogram); on the rows'
- * container with `extraLarge` corners.
+ * readers), then "What's new", which opens GitHub's release notes in the browser, and "Check for updates" ([onEvent]),
+ * the latter only where [showsCheckForUpdates] (not when an app store installed Pingogram); on the rows' container with
+ * `extraLarge` corners.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -100,20 +102,26 @@ internal fun AboutHero(
     }
 }
 
-/** Pingogram's mark in `onPrimary` on a `Sunny` badge in `primary`, decorative (the name below says it). */
+/**
+ * The badge above a header's text, decorative (the text says it): Pingogram's mark, or another [icon], in `onPrimary`
+ * on a `Sunny` badge, or another [shape], in `primary`.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun AboutBadge() {
+internal fun AboutBadge(
+    @DrawableRes icon: Int = UiR.drawable.ic_pingogram,
+    shape: RoundedPolygon = MaterialShapes.Sunny,
+) {
     val colors = MaterialTheme.colorScheme
     Box(
         modifier =
             Modifier
                 .size(MaterialTheme.sizes.avatarLarge)
-                .background(colors.primary, MaterialShapes.Sunny.toShape()),
+                .background(colors.primary, shape.toShape()),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            painter = painterResource(UiR.drawable.ic_pingogram),
+            painter = painterResource(icon),
             contentDescription = null,
             modifier = Modifier.size(MaterialTheme.sizes.playBadge),
             tint = colors.onPrimary,
