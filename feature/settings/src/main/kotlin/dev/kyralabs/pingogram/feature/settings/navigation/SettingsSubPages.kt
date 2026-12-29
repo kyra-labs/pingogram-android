@@ -36,6 +36,7 @@ import dev.kyralabs.pingogram.core.navigation.SwipeActionsRoute
 import dev.kyralabs.pingogram.core.navigation.SwipeToReplyRoute
 import dev.kyralabs.pingogram.core.navigation.TranscriptionSettingsRoute
 import dev.kyralabs.pingogram.core.navigation.TwoStepVerificationRoute
+import dev.kyralabs.pingogram.core.navigation.UpdateRoute
 import dev.kyralabs.pingogram.core.navigation.WallpaperRoute
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsSubPage
 
@@ -68,6 +69,7 @@ internal val SettingsSubPage.route: Any
             SettingsSubPage.Proxies -> ProxiesRoute
             SettingsSubPage.NetworkUsage -> NetworkUsageRoute
             SettingsSubPage.Licenses -> OpenSourceLicensesRoute
+            SettingsSubPage.Update -> UpdateRoute
             SettingsSubPage.LastSeen -> privacy(PrivacySetting.LastSeen)
             SettingsSubPage.PhoneNumberPrivacy -> privacy(PrivacySetting.PhoneNumber)
             SettingsSubPage.ProfilePhotoPrivacy -> privacy(PrivacySetting.ProfilePhoto)
