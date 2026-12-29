@@ -31,6 +31,7 @@ object AppInfoModule {
             flavor = BuildConfig.FLAVOR,
             isDebug = BuildConfig.DEBUG,
             installer = installerOf(context),
+            updateOwner = updateOwnerOf(context),
         )
 }
 
@@ -49,3 +50,16 @@ private fun installerOf(context: Context): String? =
     } catch (_: IllegalArgumentException) {
         null
     }
+
+/** The other app that Android 14+ lets update this one; null when there is none, or it is this app itself. */
+private fun updateOwnerOf(context: Context): String? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
+    return try {
+        context.packageManager
+            .getInstallSourceInfo(context.packageName)
+            .updateOwnerPackageName
+            ?.takeIf { it != context.packageName }
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    }
+}
