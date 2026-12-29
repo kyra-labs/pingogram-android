@@ -49,6 +49,8 @@
     <string name="media_caption_less">Show less</string>
     <string name="media_downloading">Downloading</string>
     <string name="media_playback_failed">This video can\'t be played</string>
+    <!-- In place of a photo whose file is damaged, or of a kind this phone can't show; screen readers hear it too. -->
+    <string name="media_photo_unreadable">This photo can\'t be shown</string>
     <!-- The toolbar's actions (REQUIREMENTS.md FR-C6, FR-C10) -->
     <string name="media_forward">Forward</string>
     <string name="media_share">Share</string>

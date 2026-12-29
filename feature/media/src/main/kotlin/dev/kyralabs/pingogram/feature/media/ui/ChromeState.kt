@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.media.ui
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
@@ -18,6 +19,9 @@ internal class ChromeState(
 
     /** Set while TalkBack explores by touch: the chrome never hides then. */
     var keptShown by mutableStateOf(false)
+
+    /** The bottom bar's height in pixels, kept while the chrome is hidden. */
+    var barHeight by mutableIntStateOf(0)
 
     val visible: Boolean get() = shown || keptShown
 

@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 import kotlin.math.abs
 
@@ -46,6 +47,9 @@ internal class PictureSizes(
                 decoded.get(fileId)?.let { shown -> compare(fileId, it, shown) }
             }
         }
+
+    /** Whether a file is at [path]: the storage may have been cleared since it was downloaded. */
+    suspend fun isOnDevice(path: String): Boolean = withContext(dispatcher) { File(path).isFile }
 
     /** The image loader decoded file [fileId]'s picture at [size], turned as this phone's decoder turns it. */
     fun decoded(

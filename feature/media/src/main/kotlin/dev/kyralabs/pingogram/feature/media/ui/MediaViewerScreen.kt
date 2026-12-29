@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -165,7 +166,7 @@ internal fun MediaViewerScreen(
                                 content.current,
                                 content.playback,
                                 onEvent,
-                                modifier = Modifier.settledTag(flight),
+                                modifier = Modifier.settledTag(flight).onSizeChanged { chrome.barHeight = it.height },
                                 actions = actionsOf(content, onEvent),
                                 canPictureInPicture = canPictureInPicture,
                             )
@@ -402,6 +403,8 @@ private fun MediaPager(
         if (pageWaits(neighbours, before = page < content.currentIndex, pagerState)) return@HorizontalPager
         val item = content.items[page]
         val isShown = item.messageId == shownId
+        val zoomedIn = isShown && zoomed
+        val shownActions = if (isShown) content.actions.value else null
         val pageZoom = zoom.takeIf { isShown && item.media is ViewerMedia.Image && !item.isHidden }
         val onTap = pageTap(item, chrome, onEvent)
         val info = PageInfo(item, page, content.items.size, content.count?.positionOf(page))
@@ -423,24 +426,15 @@ private fun MediaPager(
                 Modifier.pullsProfilePhoto(pull).pageSemantics(
                     page = info,
                     chromeVisible = chrome.visible,
-                    zoomed = isShown && zoomed,
-                    actions =
-                        pageActions(
-                            info,
-                            pageZoom,
-                            isShown && zoomed,
-                            scope,
-                            live,
-                            if (isShown) content.actions.value else null,
-                            onEvent,
-                            turn,
-                        ),
+                    zoomed = zoomedIn,
+                    actions = pageActions(info, pageZoom, zoomedIn, scope, live, shownActions, onEvent, turn),
                     onTap = onTap.takeUnless { chrome.keptShown && !item.isHidden },
                 ),
             zoom = pageZoom,
             onHold = live?.hold,
             onDragOut = dragOut.forPage(content.files, item, isShown) { content.actions.value.canSave },
             leaving = rememberPageLeaving(pagerState, page, isShown).takeIf { MEDIA_FLIGHT_ENABLED },
+            barHeight = { chrome.barHeight },
         )
     }
 }
