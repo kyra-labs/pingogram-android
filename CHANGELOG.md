@@ -63,6 +63,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   stays in view, also among pinned and scheduled messages.
 - Searching the settings finds every switch and choice by its name, such as "Edit folders button", "Show stories" or
   "Message text size".
+- Animated stickers and emoji on screen together show their pictures at the same moments, so the phone has less to draw
+  while they play.
 
 ### Fixed
 
