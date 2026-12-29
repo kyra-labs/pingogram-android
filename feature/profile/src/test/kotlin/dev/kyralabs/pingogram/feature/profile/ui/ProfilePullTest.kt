@@ -198,6 +198,38 @@ class ProfilePullTest {
         assertFalse(bars.isAppearanceLightStatusBars)
     }
 
+    @Test
+    fun `a viewer whose photo flies home leaves the page its light icons, and closing the picture the theme's`() {
+        val bars = statusBar()
+        show()
+        open()
+        val key = MediaFlightKey(ProfilePreviewData.content.header.userId, 1, MediaFlightPlace.ProfileHeader)
+
+        // The photo leaves for the viewer, which finds the theme's icons and sets its own.
+        composeRule.runOnUiThread {
+            flight.away = key
+            isCovered = true
+        }
+        composeRule.waitForIdle()
+        assertTrue(bars.isAppearanceLightStatusBars)
+        composeRule.runOnUiThread { bars.isAppearanceLightStatusBars = false }
+
+        // On its way back the flight's scrim goes first: the page is uncovered under a viewer that is still there.
+        isCovered = false
+        composeRule.waitForIdle()
+        // Then the photo lands, and the viewer puts back what it found as it goes.
+        composeRule.runOnUiThread {
+            bars.isAppearanceLightStatusBars = true
+            flight.away = null
+        }
+        composeRule.waitForIdle()
+        assertFalse(bars.isAppearanceLightStatusBars)
+
+        grid.drag(-page.width)
+        grid.letGo()
+        assertTrue(bars.isAppearanceLightStatusBars)
+    }
+
     /** The status bar with a light theme's dark icons. */
     private fun statusBar(): WindowInsetsControllerCompat {
         val window = composeRule.activity.window
