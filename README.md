@@ -306,6 +306,12 @@ is downloaded from this repository's `tdlib-*` releases and checked against a pi
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Commits must be signed off (DCO).
 Report security issues as described in [SECURITY.md](SECURITY.md).
 
+## Support Pingogram
+
+Pingogram is free and has no ads of its own. If you like it, you can
+[buy me a coffee](https://buymeacoffee.com/kyralabs). It doesn't unlock anything: everyone gets the same app. If you'd
+like to be named here, say so in your message.
+
 ## Credits
 
 Pingogram is built on the work of others. Thank you:
