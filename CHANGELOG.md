@@ -70,8 +70,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   or edit, and in the bookmark, reminder and "Reply in another chat" sheets.
 - The privacy screen also hides the message and your note on bookmark cards, and the messages listed under a tag in
   Saved Messages. A tap still opens the message.
-- While the privacy screen hides a message, a screen reader shows the message first, as a tap does, before anything in it
-  opens.
+- While the privacy screen hides a message, a screen reader or a keyboard shows the message first, as a tap does, before
+  anything in it opens. Until then, a right click only opens its menu, and nothing of it can be dragged into another
+  app.
 - Turning the phone while you read a message taller than the screen keeps you at the same lines, also when you turn it
   back. Before, the chat jumped to other lines or even other messages.
 - While a message's menu is open, new messages no longer move the chat or count as read.
