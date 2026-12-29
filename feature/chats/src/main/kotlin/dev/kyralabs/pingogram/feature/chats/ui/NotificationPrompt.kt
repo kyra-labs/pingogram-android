@@ -10,49 +10,22 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.kyralabs.pingogram.core.ui.component.ButtonPair
-import dev.kyralabs.pingogram.core.ui.component.ButtonPairLabel
-import dev.kyralabs.pingogram.core.ui.component.ButtonPairPlacement
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
-import dev.kyralabs.pingogram.core.ui.theme.sizes
-import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -96,13 +69,7 @@ internal fun NotificationPromptHost(
             }
         }
     }
-    val motionScheme = MaterialTheme.motionScheme
-    AnimatedVisibility(
-        visible = state != NotificationPromptUiState.Hidden,
-        modifier = modifier,
-        enter = expandVertically(motionScheme.defaultSpatialSpec()) + fadeIn(motionScheme.defaultEffectsSpec()),
-        exit = shrinkVertically(motionScheme.defaultSpatialSpec()) + fadeOut(motionScheme.fastEffectsSpec()),
-    ) {
+    PromptVisibility(visible = state != NotificationPromptUiState.Hidden, modifier = modifier) {
         NotificationPromptCard(state = state, onEvent = viewModel::onEvent)
     }
 }
@@ -131,10 +98,9 @@ private fun rememberPermissionCheck(onChecked: (NotificationPromptEvent) -> Unit
 }
 
 /**
- * The card of [state]: a notifications icon, a title and why, then "Not now" and "Allow", or "Open settings" for
+ * The card of [state]: a title and why, then "Not now" and "Allow", or "Open settings" for
  * [NotificationPromptUiState.Blocked] ([NotificationPromptUiState.Hidden], while the card shrinks away, looks like
- * [NotificationPromptUiState.Ask]). A filled card on `surfaceContainerHigh` over the
- * list's `surface` sheet, inset like the rows and as wide as they are at most.
+ * [NotificationPromptUiState.Ask]).
  */
 @Composable
 internal fun NotificationPromptCard(
@@ -143,79 +109,20 @@ internal fun NotificationPromptCard(
     modifier: Modifier = Modifier,
 ) {
     val blocked = state == NotificationPromptUiState.Blocked
-    val spacing = MaterialTheme.spacing
-    Card(
-        modifier =
-            modifier
-                .widthIn(max = MaterialTheme.sizes.contentMaxWidth)
-                .fillMaxWidth()
-                .padding(start = spacing.small, top = spacing.small, end = spacing.small),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-    ) {
-        NotificationPromptText(blocked)
-        NotificationPromptButtons(blocked, onEvent)
-    }
-}
-
-/** The icon, title and explanation of the card. */
-@Composable
-private fun NotificationPromptText(blocked: Boolean) {
-    val spacing = MaterialTheme.spacing
-    Column(Modifier.padding(start = spacing.large, top = spacing.large, end = spacing.large)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painter = painterResource(UiR.drawable.ic_notifications),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-            )
-            val title = if (blocked) R.string.notification_prompt_blocked_title else R.string.notification_prompt_title
-            Text(
-                text = stringResource(title),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier =
-                    Modifier
-                        .padding(start = spacing.large)
-                        .semantics { heading() },
-            )
-        }
-        val body = if (blocked) R.string.notification_prompt_blocked_body else R.string.notification_prompt_body
-        Text(
-            text = stringResource(body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = spacing.small),
-        )
-    }
-}
-
-/** "Not now", then "Allow" or, [blocked], "Open settings", at the end of the card. */
-@Composable
-private fun NotificationPromptButtons(
-    blocked: Boolean,
-    onEvent: (NotificationPromptEvent) -> Unit,
-) {
+    val title = if (blocked) R.string.notification_prompt_blocked_title else R.string.notification_prompt_title
+    val body = if (blocked) R.string.notification_prompt_blocked_body else R.string.notification_prompt_body
     val action = if (blocked) R.string.notification_prompt_open_settings else R.string.notification_prompt_allow
     val event = if (blocked) NotificationPromptEvent.OpenSettings else NotificationPromptEvent.Allow
-    ButtonPair(
-        secondary = {
-            TextButton(onClick = { onEvent(NotificationPromptEvent.NotNow) }, shapes = ButtonDefaults.shapes()) {
-                ButtonPairLabel(
-                    text = stringResource(R.string.notification_prompt_not_now),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        },
-        primary = {
-            Button(onClick = { onEvent(event) }, shapes = ButtonDefaults.shapes()) {
-                ButtonPairLabel(
-                    text = stringResource(action),
-                    style = MaterialTheme.typography.labelLargeEmphasized,
-                )
-            }
-        },
-        modifier = Modifier.padding(MaterialTheme.spacing.small),
-        sideBySide = ButtonPairPlacement.End,
+    PromptCard(
+        icon = UiR.drawable.ic_notifications,
+        title = stringResource(title),
+        body = stringResource(body),
+        notNow =
+            PromptAction(stringResource(R.string.notification_prompt_not_now)) {
+                onEvent(NotificationPromptEvent.NotNow)
+            },
+        action = PromptAction(stringResource(action)) { onEvent(event) },
+        modifier = modifier,
     )
 }
 
