@@ -500,8 +500,7 @@ private fun lockedChatGate(hiddenChatIds: StateFlow<Set<Long>?>): @Composable (L
 
 /** Whether Pingogram updates itself, no until that is known. */
 @Composable
-private fun AppUpdateRepository.isActive(): Boolean =
-    isActive.collectAsStateWithLifecycle(initialValue = false).value
+private fun AppUpdateRepository.isActive(): Boolean = isActive.collectAsStateWithLifecycle(initialValue = false).value
 
 /** The app, with what a notification, a link or another app asked to open ([MainActivityViewModel]). */
 @Composable
