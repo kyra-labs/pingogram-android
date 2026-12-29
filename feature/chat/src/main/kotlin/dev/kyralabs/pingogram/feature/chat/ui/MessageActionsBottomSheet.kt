@@ -23,8 +23,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
@@ -32,13 +30,11 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -150,11 +146,7 @@ private fun ActionsContent(
     ) {
         if (sheet.reactions.isNotEmpty() || sheet.picker != null) QuickReactions(sheet, choose, onExpand)
         sheet.sentAt?.let { SentAt(it) }
-        sheet.actions.forEach { action ->
-            key(action) {
-                ActionItem(action, action.label, late(action), onClick = { choose(action.eventFor(sheet)) })
-            }
-        }
+        ActionItems(sheet.actions, late) { choose(it.eventFor(sheet)) }
     }
 }
 
@@ -227,32 +219,6 @@ internal fun MoreReactionsButton(onClick: () -> Unit) {
             contentDescription = stringResource(R.string.message_reactions_more),
             modifier = Modifier.size(IconButtonDefaults.mediumIconSize),
         )
-    }
-}
-
-/** One action: its icon and label in a clickable list item on the sheet's color; reporting and deleting in `error`. */
-@Composable
-private fun ActionItem(
-    action: MessageAction,
-    @StringRes labelRes: Int,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    val label = stringResource(labelRes)
-    val destructive = action.isDestructive
-    val scheme = MaterialTheme.colorScheme
-    ListItem(
-        onClick = onClick,
-        modifier = modifier,
-        leadingContent = { Icon(painterResource(action.icon), contentDescription = null) },
-        colors =
-            ListItemDefaults.colors(
-                containerColor = Color.Transparent,
-                contentColor = if (destructive) scheme.error else scheme.onSurface,
-                leadingContentColor = if (destructive) scheme.error else scheme.onSurfaceVariant,
-            ),
-    ) {
-        Text(label)
     }
 }
 
