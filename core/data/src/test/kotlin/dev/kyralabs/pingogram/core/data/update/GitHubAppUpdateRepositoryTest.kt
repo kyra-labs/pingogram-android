@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.core.data.update
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import app.cash.turbine.test
+import dev.kyralabs.pingogram.core.common.time.WallClock
 import dev.kyralabs.pingogram.core.datastore.DataStoreAppUpdateStore
 import dev.kyralabs.pingogram.core.domain.model.AppInfo
 import dev.kyralabs.pingogram.core.domain.model.AppUpdateCheck
@@ -13,6 +14,8 @@ import dev.kyralabs.pingogram.core.domain.model.SavedProxy
 import dev.kyralabs.pingogram.core.testing.FakeDemoRepository
 import dev.kyralabs.pingogram.core.testing.FakeNetworkRepository
 import dev.kyralabs.pingogram.core.testing.FakeProxyRepository
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -32,6 +35,8 @@ import java.io.File
 import java.io.IOException
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 /** When the updater asks GitHub, what it remembers of the answer, and what the chat list and the page are told. */
 @RunWith(RobolectricTestRunner::class)
@@ -54,13 +59,26 @@ class GitHubAppUpdateRepositoryTest {
         installer: String? = null,
     ): GitHubAppUpdateRepository {
         val addresses = UpdateAddresses()
+        val io = StandardTestDispatcher(testScheduler)
         return GitHubAppUpdateRepository(
             InstalledBuild(installed, "foss", sdk = 36, abis = listOf("arm64-v8a")),
             UpdateConditions(AppInfo("2.9.1", installed, installer = installer), demo, network) { proxies },
-            UpdateFeed(addresses, UpdateHttp(addresses, github::open), StandardTestDispatcher(testScheduler)),
+            UpdateFeed(addresses, UpdateHttp(addresses, github::open), io),
             store(),
-        ) { now }
+            clock,
+            io,
+        )
     }
+
+    /** The time is [now], which a test moves. */
+    private val clock =
+        object : WallClock {
+            override fun now(): Instant = now
+
+            override fun zone(): ZoneId = ZoneOffset.UTC
+
+            override val minutes: SharedFlow<Instant> = MutableSharedFlow()
+        }
 
     /** One for each test: a second DataStore on the same file is an error. */
     private var openStore: DataStoreAppUpdateStore? = null
