@@ -262,6 +262,8 @@ Pingogram needs Android 8.0 or newer and installs alongside other Telegram apps.
 
 - The plain and `-gms` APKs are the same app: one replaces the other and keeps your data.
 - Use `-universal.apk` unless you know your phone's ABI, and check it against `SHA256SUMS.txt`.
+- A Pingogram you downloaded from GitHub yourself updates itself: it looks for a new version once a day and tells you,
+  and downloads it only after a tap. In Settings → About → **Check for updates** you can check by hand or turn that off.
 - AppGallery offers Pingogram in every country it serves except India.
 
 ## Translations

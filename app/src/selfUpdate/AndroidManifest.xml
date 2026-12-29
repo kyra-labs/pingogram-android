@@ -2,4 +2,19 @@
 <!-- What the in-app updater declares, merged only into the builds where BuildConfig.SELF_UPDATE is true
      (docs/RELEASE.md, "In-app updates"): the APKs of a GitHub release, never a bundle, as Google Play forbids an app to
      update itself. Nothing of the updater belongs in another manifest. -->
-<manifest />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Android 12+ may then install an update without asking each time (owner approval 2026-12-29). -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <application>
+        <!-- Android's answers to an installation, and that this app was replaced; both come from Android alone. -->
+        <receiver
+            android:name="dev.kyralabs.pingogram.update.AppUpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
