@@ -45,6 +45,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 ### Changed
 
 - The folder tabs' settings moved to a page of their own: Settings → Chat folders → Folder tabs.
+- Holding the Privacy screen tile in Quick Settings now opens its page in Settings.
 - A tap on a message now opens its reactions and menu, and the message shows that you pressed it. Holding it still opens
   them too, and a double tap still does what you chose in Settings.
 - A tap or double tap just beside a message now counts as one on it, so small messages are easier to hit.
@@ -60,15 +61,21 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - "Chat header" and "Group bubbles" now show a small picture of each choice, so you see how it looks before you pick it.
 - Where a message's actions open from the bottom of the screen, the messages now move up with them, so that message
   stays in view, also among pinned and scheduled messages.
+- Searching the settings finds every switch and choice by its name, such as "Edit folders button", "Show stories" or
+  "Message text size".
 
 ### Fixed
 
+- Swiping back from a conversation now rounds the corners of the shrinking screen.
 - The privacy screen now also hides contacts, places, file names, song titles, voice transcripts, round videos and
   giveaway names. Voice messages and songs can still be played and paused while their words are hidden.
 - The privacy screen also hides a message's words in the pinned message bar, above the message field while you reply
   or edit, and in the bookmark, reminder and "Reply in another chat" sheets.
 - The privacy screen also hides the message and your note on bookmark cards, and the messages listed under a tag in
   Saved Messages. A tap still opens the message.
+- While the privacy screen hides a message, a screen reader or a keyboard shows the message first, as a tap does, before
+  anything in it opens. Until then, a right click only opens its menu, and nothing of it can be dragged into another
+  app.
 - Turning the phone while you read a message taller than the screen keeps you at the same lines, also when you turn it
   back. Before, the chat jumped to other lines or even other messages.
 - While a message's menu is open, new messages no longer move the chat or count as read.
@@ -91,6 +98,10 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A very long screenshot sent as a file opens in Pingogram's own viewer. Before, a tap on it asked for another app
   when Telegram had made no preview for it.
 - In a call, tapping the key's emojis now highlights the whole pill as it grows.
+- In Tamil, the privacy checkup in Settings → Privacy and security no longer squeezes its number and the words after it
+  against the edge, and with large text "Not now" stands below "Review" where both don't fit.
+- When you bookmark a message or set a reminder, the two buttons at the bottom are no longer squeezed with large text or
+  in languages with long words: they stand one above the other where they don't fit side by side.
 
 ## [2.9.1] - 2026-12-26
 

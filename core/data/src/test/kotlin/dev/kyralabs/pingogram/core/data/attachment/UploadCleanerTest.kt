@@ -299,6 +299,27 @@ class UploadCleanerTest {
         }
 
     @Test
+    fun `a held picture file keeps its whole upload directory once sent, and goes with it when released`() =
+        runTest {
+            val cleaner = cleaner()
+            val named = NamedFiles(client)
+            val (picture, small) = pictureCopies()
+
+            // The viewer holds the picture it shows, and knows nothing of the thumbnail beside it.
+            cleaner.hold(listOf(picture.path))
+            emit(updateNewMessage(pictureMessage(-1, picture, small)))
+            named.uploaded(10, picture, small)
+            emit(updateMessageSendSucceeded(pictureMessage(10, picture, small, state = null), oldMessageId = -1))
+            assertTrue(picture.exists() && small.exists())
+
+            cleaner.release(listOf(picture.path))
+            advanceTimeBy(UploadCleaner.DELETE_GRACE + 1.milliseconds)
+            runCurrent()
+            assertFalse(small.parentFile!!.exists())
+            assertEquals(emptySet<Long>(), named.missing())
+        }
+
+    @Test
     fun `TDLib calls no sent file downloaded once its copy is deleted, whatever its kind`() =
         runTest {
             cleaner()

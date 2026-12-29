@@ -60,6 +60,8 @@ interface AccountRepositories {
 
     fun chatMediaRepository(): ChatMediaRepository
 
+    fun outgoingMediaRepository(): OutgoingMediaRepository
+
     fun groupRepository(): GroupRepository
 
     fun searchRepository(): SearchRepository

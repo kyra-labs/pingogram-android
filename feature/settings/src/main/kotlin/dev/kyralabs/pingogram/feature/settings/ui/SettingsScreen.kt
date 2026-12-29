@@ -170,7 +170,12 @@ internal fun SettingsScreen(
                     verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium),
                 ) {
                     if (open) {
-                        SettingsSearchResults(search.query.text.toString(), summaries, onOpen)
+                        SettingsSearchResults(
+                            query = search.query.text.toString(),
+                            summaries = summaries,
+                            onOpen = onOpen,
+                            severalAccounts = state.otherAccounts.isNotEmpty(),
+                        )
                     } else {
                         SettingsHome(state, onEvent, onOpen, selection, summaries)
                     }
