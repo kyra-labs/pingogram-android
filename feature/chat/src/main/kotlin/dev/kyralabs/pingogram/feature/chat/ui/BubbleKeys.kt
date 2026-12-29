@@ -158,7 +158,7 @@ private class BubbleKeysNode(
             toggle()
             return
         }
-        opener.open(windowBounds(), takesFocus = true, returnFocus = ::returnFocus)
+        opener.open(PressedRow(windowBounds()), takesFocus = true, returnFocus = ::returnFocus)
     }
 
     /** Back to this row once the menu is gone, after the frame that removes it, if the row is still there. */

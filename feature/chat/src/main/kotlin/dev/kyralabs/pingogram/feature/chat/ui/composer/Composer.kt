@@ -41,7 +41,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.KeyEvent
@@ -387,7 +386,6 @@ private fun Composer(
     var scheduling by rememberSaveable { mutableStateOf(false) }
     // Read by the pill and the button only, so the first letter typed recomposes them and not this row.
     val canSend = remember(text) { derivedStateOf { !text.isBlank } }
-    val focusRequester = rememberFocusRequester(focus)
     ComposerBarWithTop(
         top,
         above = { HeldRecordingHints(held = voice.recording?.isLocked == false, voice.drag) },
@@ -412,7 +410,7 @@ private fun Composer(
                         onFocusChanged = onFocusChanged,
                         attachMenu = attachMenu,
                         panel = panel,
-                        focusRequester = focusRequester,
+                        focus = focus,
                         canSend = canSend,
                         bots = bots,
                         onFieldKey = onFieldKey,
@@ -510,7 +508,7 @@ private fun RowScope.ComposerPill(
     onFocusChanged: (Boolean) -> Unit,
     attachMenu: AttachMenuState,
     panel: ComposerPanelState,
-    focusRequester: FocusRequester,
+    focus: ComposerFocusState,
     canSend: State<Boolean>,
     bots: BotInput = BotInput(),
     onFieldKey: (KeyEvent) -> Boolean = { false },
@@ -519,6 +517,7 @@ private fun RowScope.ComposerPill(
     onPasteFiles: (uris: List<String>, isMedia: Boolean) -> Unit = { _, _ -> },
     onKeyboardFiles: (ChatEvent.KeyboardFiles) -> Unit = {},
 ) {
+    val focusRequester = rememberFocusRequester(focus)
     val keyboardToggle: (@Composable () -> Unit)? =
         botKeyboard?.keyboard?.let {
             { BotKeyboardToggle(panel, it, botKeyboard.state, focusRequester, onOpen = { attachMenu.close() }) }
@@ -528,11 +527,15 @@ private fun RowScope.ComposerPill(
         text = text,
         onSend = onSend,
         onLink = onLink,
-        onFocusChanged = onFocusChanged,
+        onFocusChanged = { focused ->
+            focus.onFocusChanged(focused)
+            onFocusChanged(focused)
+        },
         modifier =
             Modifier
                 .weight(1f)
                 .focusRequester(focusRequester)
+                .opensKeyboardOnTap(focus)
                 .composerContentReceiver(
                     enabled = composer.attachOptions.isNotEmpty() && composer.bar !is ComposerBar.Edit,
                     onReceiveFiles = onPasteFiles,
@@ -542,6 +545,7 @@ private fun RowScope.ComposerPill(
         inBar = true,
         onKeyEvent = onFieldKey,
         hint = hint,
+        showKeyboardOnFocus = focus.opensKeyboard,
         // The AI editor rewrites the message being written, never a caption or a comment.
         onAiEdit = LocalAiEditor.current?.let { open -> { open(text.content) } },
         onSnippets = bots.onOpenSnippets.takeIf { composer.hasSnippets },

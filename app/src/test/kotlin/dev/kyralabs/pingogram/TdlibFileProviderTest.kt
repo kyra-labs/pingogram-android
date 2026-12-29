@@ -4,17 +4,17 @@ import android.app.Activity
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
-import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import dev.kyralabs.pingogram.core.tdlib.TdlibDirectories
 import dev.kyralabs.pingogram.core.ui.file.ExternalFileResult
 import dev.kyralabs.pingogram.core.ui.file.shareTdlibFile
 import dev.kyralabs.pingogram.core.ui.file.tdlibFileUri
 import dev.kyralabs.pingogram.core.ui.file.viewTdlibFile
+import dev.kyralabs.pingogram.ui.ProviderPathsForgotten
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -36,15 +36,8 @@ class TdlibFileProviderTest {
     private val context = RuntimeEnvironment.getApplication()
     private val production = TdlibDirectories.of(context.filesDir)
 
-    /**
-     * FileProvider keeps the paths of each authority in a static cache, which outlives the test's application (and its
-     * own `filesDir`) in Robolectric's class loader; the next test reads them anew.
-     */
-    @Before
-    fun forgetProviderPaths() {
-        val cache = FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }
-        (cache.get(null) as MutableMap<*, *>).clear()
-    }
+    @get:Rule
+    val providerPaths = ProviderPathsForgotten()
 
     private fun file(
         directory: File,

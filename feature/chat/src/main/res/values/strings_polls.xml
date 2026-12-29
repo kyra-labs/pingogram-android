@@ -78,6 +78,7 @@
     <!-- "You got 1 of 2": correct answers chosen, of the quiz's correct answers. -->
     <string name="content_quiz_score">You got %1$d of %2$d</string>
     <string name="poll_open_photo">Open the poll\'s photo</string>
+    <!-- Screen readers: opens a link of a poll or of a message's text; %1$s is the words it is on, or its address. -->
     <string name="poll_open_link">Open link %1$s</string>
     <string name="poll_link_named">link: %1$s</string>
     <string name="poll_new_option">New option</string>

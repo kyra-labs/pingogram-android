@@ -55,6 +55,9 @@ import dev.kyralabs.pingogram.feature.chat.ui.giveaway.giveawayNumber
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.toPluralCount
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.whoText
 import dev.kyralabs.pingogram.feature.chat.ui.giveaway.winnersWonText
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.LocalPrivacyHidden
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.currentPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyCover
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -121,10 +124,13 @@ private fun DrawDetails(
             SecondaryLine(stringResource(R.string.giveaway_countries, countries), colors)
         }
         if (parameters.prizeDescription.isNotBlank()) {
+            val alsoStyle = MaterialTheme.typography.bodyMedium.userContent
             Text(
                 text = stringResource(R.string.giveaway_also, parameters.prizeDescription),
+                // The channel wrote it.
+                modifier = Modifier.privacyCover(currentPrivacyCover(alsoStyle)),
                 color = colors.content,
-                style = MaterialTheme.typography.bodyMedium.userContent,
+                style = alsoStyle,
             )
         }
     }
@@ -241,25 +247,32 @@ private fun ChannelChip(
     onClick: () -> Unit,
 ) {
     val name = channel.name.resolve()
+    // Behind the privacy screen the name and the picture are held back, and the picture is not asked for.
+    val private = LocalPrivacyHidden.current
+    val nameStyle = MaterialTheme.typography.labelLarge.userContent
+    val cover = currentPrivacyCover(nameStyle)
     AssistChip(
         onClick = onClick,
         label = {
             Text(
                 text = name,
+                modifier = Modifier.privacyCover(cover),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.labelLarge.userContent,
+                style = nameStyle,
             )
         },
         leadingIcon = {
-            Avatar(
-                photo = channel.photo,
-                name = name,
-                id = channel.id,
-                size = MaterialTheme.sizes.avatarBadge,
-                placeholderIcon = channel.placeholderIcon,
-                shape = AvatarShape.Channel,
-            )
+            Box(Modifier.privacyCover(cover)) {
+                Avatar(
+                    photo = channel.photo.takeUnless { private },
+                    name = name,
+                    id = channel.id,
+                    size = MaterialTheme.sizes.avatarBadge,
+                    placeholderIcon = channel.placeholderIcon,
+                    shape = AvatarShape.Channel,
+                )
+            }
         },
         colors = AssistChipDefaults.assistChipColors(containerColor = colors.block, labelColor = colors.blockContent),
         border = null,

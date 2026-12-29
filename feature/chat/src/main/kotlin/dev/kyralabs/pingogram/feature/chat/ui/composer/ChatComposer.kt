@@ -363,6 +363,19 @@ internal class ChatComposer(
         }
     }
 
+    override fun releaseCaption(sent: SentCaption) {
+        scope.launch {
+            draftReported.await()
+            val filled = filledWith?.takeIf { sent.beside.text.isBlank() && sent.isKeptBy(it) } ?: return@launch
+            if (isLent || mode.value is ComposerMode.Editing || text.content != filled.text) return@launch
+            filledWith = null
+            if (mode.value.replyTo == filled.replyTo) setMode(ComposerMode.Writing)
+            previews.adopt(options = null)
+            text.setContent(FormattedText.Empty)
+            scheduleSave()
+        }
+    }
+
     /**
      * Adds the refused [caption] below the composer's text, or the text an edit keeps aside, one at a time. The text's
      * own link preview choice stays, unless the caption has its first link. In the field it waits for the end of the

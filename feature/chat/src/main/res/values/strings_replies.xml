@@ -17,6 +17,7 @@
     <string name="message_no_maps_app">No maps app on this phone</string>
     <!-- Before Android 13, which confirms copies itself. -->
     <string name="message_link_copied">Link copied</string>
+    <string name="message_code_copied">Code copied</string>
 
     <!-- The item the lifted message's text selection offers beside Copy: replies quoting the selected text. -->
     <string name="quote_action">Quote</string>

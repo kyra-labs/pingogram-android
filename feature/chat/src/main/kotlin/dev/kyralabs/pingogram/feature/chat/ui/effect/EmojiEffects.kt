@@ -83,13 +83,12 @@ internal class EmojiEffects(
         }
     }
 
-    /** Runs [action] once neither of two quick taps, [first] and [second], turns out to be on an emoji with effects. */
-    fun ifNeither(
-        first: Deferred<Boolean>,
-        second: Deferred<Boolean>,
+    /** Runs [action] once none of the quick [taps] turns out to be on an emoji with effects. */
+    fun ifNone(
+        vararg taps: Deferred<Boolean>,
         action: () -> Unit,
     ) {
-        scope.launch { if (!first.await() && !second.await()) action() }
+        scope.launch { if (taps.none { it.await() }) action() }
     }
 
     /** The other person tapped a big emoji: its effect plays only while that emoji is on screen. */

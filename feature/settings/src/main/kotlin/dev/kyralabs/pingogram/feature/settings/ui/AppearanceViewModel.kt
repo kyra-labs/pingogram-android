@@ -9,10 +9,8 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.onFailure
 import dev.kyralabs.pingogram.core.domain.model.AccountWallpapers
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
-import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
 import dev.kyralabs.pingogram.core.domain.model.ColorSource
 import dev.kyralabs.pingogram.core.domain.model.Contrast
-import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.repository.AppearanceRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatListSettings
@@ -78,21 +76,6 @@ sealed interface AppearanceEvent {
         val option: ColorThemeOption,
     ) : AppearanceEvent
 
-    /** How group bubbles are colored (`docs/DESIGN_SYSTEM.md` §13.6). */
-    data class SetGroupBubbles(
-        val bubbles: GroupBubbles,
-    ) : AppearanceEvent
-
-    /** How much the conversation's top bar shows (`docs/DESIGN_SYSTEM.md` §13.5). */
-    data class SetChatHeaderStyle(
-        val style: ChatHeaderStyle,
-    ) : AppearanceEvent
-
-    /** "Shouts" turned on or off (`docs/DESIGN_SYSTEM.md` §13.6). */
-    data class SetShouts(
-        val show: Boolean,
-    ) : AppearanceEvent
-
     /** "Reset": the look's settings back to their defaults ([AppearanceSettings]'s). */
     data object Reset : AppearanceEvent
 
@@ -154,9 +137,6 @@ class AppearanceViewModel
                 is AppearanceEvent.SetThemeMode -> appearanceRepository.setThemeMode(event.themeMode)
                 is AppearanceEvent.SetAmoled -> appearanceRepository.setAmoled(event.enabled)
                 is AppearanceEvent.SetContrast -> appearanceRepository.setContrast(event.contrast)
-                is AppearanceEvent.SetGroupBubbles -> appearanceRepository.setGroupBubbles(event.bubbles)
-                is AppearanceEvent.SetChatHeaderStyle -> appearanceRepository.setChatHeaderStyle(event.style)
-                is AppearanceEvent.SetShouts -> appearanceRepository.setShouts(event.show)
                 is AppearanceEvent.SetColorTheme -> saveColorTheme(event.option)
                 else -> null
             }

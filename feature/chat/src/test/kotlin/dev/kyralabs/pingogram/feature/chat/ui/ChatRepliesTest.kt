@@ -156,6 +156,26 @@ class ChatRepliesTest : ChatViewModelHarness() {
             }
 
         @Test
+        fun `of two equal words in an album's caption, the one that was held is quoted`() =
+            runViewModelTest {
+                chats.setChats(chat(title = "Ada Lovelace"))
+                messages.setHistory(
+                    PRIVATE_CHAT,
+                    history(
+                        message(3, content = photo(caption = ""), mediaAlbumId = 77),
+                        message(2, content = photo(caption = "Go on, go on"), mediaAlbumId = 77),
+                    ),
+                )
+                val viewModel = viewModel()
+
+                send(viewModel, ReplyEvent.Quote(3, listOf("on"), at = 10))
+
+                type(viewModel, "Yes")
+                send(viewModel, ChatEvent.Send())
+                assertEquals(listOf(ReplyTarget(2, TextQuote(text("on"), 10))), messages.sentReplyTargets)
+            }
+
+        @Test
         fun `a selection outside the text quotes nothing and says so`() =
             runViewModelTest {
                 val viewModel = privateChat()

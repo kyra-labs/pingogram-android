@@ -78,7 +78,13 @@ What exists today:
      in the expanded detail pane.
    - A width change keeps the open chat: compact → expanded shows it beside the list, expanded → compact over it,
      without a navigation (today a pushed chat stays pushed on expanded windows). `rememberChatBesideList` and
-     `twoPanes` then read the same breakpoint.
+     `twoPanes` then read the same breakpoint. The conversation moves with all it holds, as movable content
+     (`rememberPaneConversation`): its view models, the topics opened in it, what was picked, and the camera or picker
+     it waits for. It leaves one place and takes the other in one recomposition, or Compose drops it. A recording ends
+     up locked, as when the screen stops: never sent, lost or left running with nothing to stop it. One held for too
+     short to send is thrown away.
+   - Each opening of the pane has a number, saved with the open chat (`ChatOverList.opening`): moved content is keyed
+     from its own root, so nothing else keeps the saved state of a closed conversation from the next one's.
 
 4. **The covered list costs no work** while the pane fully covers it:
    - **Laid out, never drawn** (step 8, owner, 2026-12-04): the list layer stays measured and placed, with its drawing

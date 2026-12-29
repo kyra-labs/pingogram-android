@@ -230,6 +230,8 @@ sealed interface ChatContent {
      * @property anchor where the list shows these items: it moves there once per anchor ([ListAnchor.id]).
      * @property loadId the last load whose messages these are (`ChatHistory.loadId`), which the list reports with its
      *   ends once it laid them out ([ChatEvent.NearOldestChanged]).
+     * @property isPreview the newest messages on the device, until the server has those the conversation opens at: the
+     *   list goes there by itself unless the user has touched it ([ChatEvent.ListTouched]).
      */
     data class Content(
         val items: ImmutableList<ChatItem>,
@@ -241,6 +243,7 @@ sealed interface ChatContent {
         val newerError: DomainError? = null,
         val anchor: ListAnchor = ListAnchor(),
         val loadId: Long = 0,
+        val isPreview: Boolean = false,
     ) : ChatContent
 }
 
@@ -308,7 +311,7 @@ sealed interface ChatItem {
      * @property hasAvatarColumn the bubble leaves room for an avatar: incoming messages in group chats.
      * @property time when it was sent, formatted for the list; screen readers always hear it.
      * @property showsTime the time and the state show: on the last bubble of a group and on a message alone, so a run
-     *   of messages is not crowded with times, and on a bubble whose time was tapped to show ([ChatEvent.ToggleTime]).
+     *   of messages is not crowded with times; a message's menu says its own.
      * @property status where an outgoing message is; null for incoming ones. In channels and Saved Messages, where
      *   nobody else reads them, only while it is sent or when sending failed.
      * @property canResend sending failed and TDLib can send it again (an album: one of its items): its "Not sent" label
@@ -434,6 +437,8 @@ sealed interface ChatItem {
         /** Where a forwarded message comes from, which tapping "Forwarded from …" opens; null if not forwarded. */
         val forwardSource: ForwardSource? = null,
         val isMuted: Boolean = false,
+        /** The message lets its text be copied (`Message.canBeSaved`); its chat may still not. */
+        val canBeSaved: Boolean = true,
         /** Its unit's key ([ItemUnit.key]), unique in the list; null for the message's id, or its album's. */
         val itemKey: Any? = null,
     ) : ChatItem {

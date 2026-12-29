@@ -120,10 +120,8 @@ private fun LinkMenuGroup(
     maxWidth: Dp,
     onChoose: (ChatEvent) -> Unit,
 ) {
-    // The label's start padding at its end too, as a long address reaches it (Material's end padding is narrower).
     val direction = LocalLayoutDirection.current
-    val labelInset = MenuDefaults.DropdownMenuGroupLabelHorizontalPadding.calculateStartPadding(direction)
-    val labelPadding = PaddingValues(start = labelInset, end = labelInset)
+    val labelPadding = menuLabelPadding()
     val address =
         rememberLinkAddress(
             url = url,
@@ -140,7 +138,7 @@ private fun LinkMenuGroup(
     ) {
         // A set width, as a group's label is otherwise no wider than an item can be; the items then fill the group.
         MenuDefaults.DropdownMenuGroupLabel(
-            modifier = Modifier.width(address.width + labelInset * 2),
+            modifier = Modifier.width(address.width + labelPadding.horizontal(direction)),
             padding = labelPadding,
         ) {
             Text(address.text, maxLines = ADDRESS_LINES, overflow = TextOverflow.Clip)
@@ -152,6 +150,17 @@ private fun LinkMenuGroup(
             onChoose(ReplyEvent.CopyUrl(url))
         }
     }
+}
+
+/**
+ * The padding of a menu group's label with its start's at its end too, which a long label reaches: Material's end
+ * padding is narrower.
+ */
+@Composable
+internal fun menuLabelPadding(): PaddingValues {
+    val padding = MenuDefaults.DropdownMenuGroupLabelHorizontalPadding
+    val start = padding.calculateStartPadding(LocalLayoutDirection.current)
+    return PaddingValues(start = start, end = start)
 }
 
 /** A link's address as its menu shows it: its [text] and the [width] that text takes. */

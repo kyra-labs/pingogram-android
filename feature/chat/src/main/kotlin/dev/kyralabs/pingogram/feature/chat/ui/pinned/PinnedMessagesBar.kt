@@ -13,6 +13,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -60,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
+import dev.kyralabs.pingogram.core.ui.privacy.LocalPrivacyScreen
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -68,6 +70,8 @@ import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.PinnedEvent
 import dev.kyralabs.pingogram.feature.chat.ui.preview.PinnedPreviewData
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.heldPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyHeld
 import dev.kyralabs.pingogram.feature.chat.ui.senderPreview
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -100,7 +104,10 @@ internal fun PinnedMessagesBar(
     val colors = MaterialTheme.colorScheme
     val currentOnEvent by rememberUpdatedState(onEvent)
     val label = pinnedLabel(bar)
-    val preview = senderPreview(bar.sender, bar.preview)
+    // While the privacy screen is on the sender's name stands apart, so that only the words are held back.
+    val held = LocalPrivacyScreen.current
+    val sender = bar.sender?.takeIf { held }?.let { stringResource(R.string.preview_sender_label, it.resolve()) }
+    val preview = senderPreview(bar.sender.takeUnless { held }, bar.preview)
     val showLabel = stringResource(R.string.pinned_show)
     val listLabel = stringResource(R.string.pinned_list)
     val closeLabel = stringResource(if (bar.canUnpin) R.string.pinned_unpin else R.string.pinned_hide)
@@ -132,6 +139,7 @@ internal fun PinnedMessagesBar(
         PinnedText(
             bar = bar,
             label = label,
+            sender = sender,
             preview = preview,
             modifier =
                 Modifier
@@ -180,12 +188,13 @@ private fun PinnedButtons(
 private fun PinnedText(
     bar: PinnedBar,
     label: String,
+    sender: String?,
     preview: AnnotatedString,
     modifier: Modifier = Modifier,
 ) {
     val motion = MaterialTheme.motionScheme
     AnimatedContent(
-        targetState = Shown(bar.messageId, bar.position, label, preview, bar.thumbnail),
+        targetState = Shown(bar.messageId, bar.position, label, sender, preview, bar.thumbnail),
         modifier = modifier,
         transitionSpec = {
             // To an older message the text comes from above, as the older message is above in the list.
@@ -206,15 +215,16 @@ private fun PinnedText(
                 PinnedThumbnailTile(thumbnail)
                 Spacer(Modifier.width(MaterialTheme.spacing.small))
             }
-            PinnedLines(shown.label, shown.preview, Modifier.weight(1f))
+            PinnedLines(shown.label, shown.sender, shown.preview, Modifier.weight(1f))
         }
     }
 }
 
-/** "Pinned · 4 of 5" over one line of the message. */
+/** "Pinned · 4 of 5" over one line of the message, which the privacy screen holds back. */
 @Composable
 private fun PinnedLines(
     label: String,
+    sender: String?,
     preview: AnnotatedString,
     modifier: Modifier = Modifier,
 ) {
@@ -227,13 +237,26 @@ private fun PinnedLines(
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.labelMedium,
         )
-        Text(
-            text = preview,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.bodyMedium.userContent,
-        )
+        val previewStyle = MaterialTheme.typography.bodyMedium.userContent
+        Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall)) {
+            sender?.let {
+                Text(
+                    text = it,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = previewStyle,
+                )
+            }
+            Text(
+                text = preview,
+                modifier = Modifier.weight(1f, fill = false).privacyHeld(heldPrivacyCover(previewStyle)),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = previewStyle,
+            )
+        }
     }
 }
 
@@ -242,6 +265,7 @@ private data class Shown(
     val messageId: Long,
     val position: Int,
     val label: String,
+    val sender: String?,
     val preview: AnnotatedString,
     val thumbnail: PinnedThumbnail?,
 )

@@ -17,12 +17,12 @@ import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.PinnedMessages
-import dev.kyralabs.pingogram.core.domain.model.isViewableImage
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageThreadRepository
+import dev.kyralabs.pingogram.core.domain.repository.PictureFiles
 import dev.kyralabs.pingogram.core.domain.repository.PinnedMessageRepository
 import dev.kyralabs.pingogram.core.domain.repository.PollRepository
 import dev.kyralabs.pingogram.core.domain.repository.SearchRepository
@@ -39,6 +39,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatRef
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTransfers
 import dev.kyralabs.pingogram.feature.chat.ui.ChatViewModel.Companion.LATEST_RELEASE_URL
 import dev.kyralabs.pingogram.feature.chat.ui.DeleteMessagesDialog
+import dev.kyralabs.pingogram.feature.chat.ui.DocumentOpening
 import dev.kyralabs.pingogram.feature.chat.ui.MessageActionsSheet
 import dev.kyralabs.pingogram.feature.chat.ui.OverlayCopies
 import dev.kyralabs.pingogram.feature.chat.ui.RepliedMessages
@@ -137,6 +138,7 @@ class PinnedMessagesViewModel internal constructor(
     timePatterns: TimePatterns,
     dispatcher: CoroutineDispatcher,
     locale: () -> Locale,
+    pictures: PictureFiles = PictureFiles { false },
 ) : ViewModel() {
     @Inject
     constructor(
@@ -155,6 +157,7 @@ class PinnedMessagesViewModel internal constructor(
         clock: WallClock,
         timePatterns: TimePatterns,
         @Dispatcher(Default) dispatcher: CoroutineDispatcher,
+        pictures: PictureFiles,
     ) : this(
         savedStateHandle.toRoute<PinnedMessagesRoute>().chatId,
         savedStateHandle.toRoute<PinnedMessagesRoute>().topic,
@@ -174,6 +177,7 @@ class PinnedMessagesViewModel internal constructor(
         timePatterns,
         dispatcher,
         Locale::getDefault,
+        pictures,
     )
 
     private val effectChannel = Channel<PinnedPageEffect>(Channel.BUFFERED)
@@ -215,6 +219,8 @@ class PinnedMessagesViewModel internal constructor(
 
     private val files =
         ChatFiles(fileRepository, viewModelScope) { effectChannel.trySend(PinnedPageEffect.ShowError(it)) }
+
+    private val opening = DocumentOpening(pictures, viewModelScope)
 
     /**
      * How far the pins' files are downloaded, apart from [uiState] so that their ticks recompose only the bubbles they
@@ -288,7 +294,7 @@ class PinnedMessagesViewModel internal constructor(
             actions = actions,
             polls = polls,
             scope = viewModelScope,
-            current = actionContext,
+            pins = PinnedMenu.Pins(actionContext, states::sentAt),
             output = PinnedMenu.Output(::jump) { effect -> effect.toPinnedEffect()?.let(effectChannel::trySend) },
         )
 
@@ -375,7 +381,7 @@ class PinnedMessagesViewModel internal constructor(
             is PinnedPageEvent.PlayPause -> playback.playPause(event.messageId)
             is PinnedPageEvent.Seek -> playback.seek(event.messageId, event.fraction)
             PinnedPageEvent.ChangePlaybackSpeed -> playback.changeSpeed()
-            PinnedPageEvent.Stopped -> playback.onStopped()
+            PinnedPageEvent.Stopped -> stopped()
             is PinnedPageEvent.OpenProfile -> names.openProfile(event.userId)
             is PinnedPageEvent.OpenChat -> names.openChat(event.chatId)
             is PinnedPageEvent.OpenMention -> names.openMention(event.target)
@@ -407,6 +413,12 @@ class PinnedMessagesViewModel internal constructor(
         effectChannel.trySend(PinnedPageEffect.Leave)
     }
 
+    /** The page is out of sight: playback pauses as the conversation's does, and a file being read opens nothing. */
+    private fun stopped() {
+        playback.onStopped()
+        opening.stop()
+    }
+
     /**
      * Opens the downloaded document [fileId] of pin [messageId] in another app, a picture sent as a file in the media
      * viewer; nothing while it is not on the device. Protected chats' documents open too, as in the conversation.
@@ -419,13 +431,14 @@ class PinnedMessagesViewModel internal constructor(
             val message = pins.first().loaded.firstOrNull { it.id == messageId } ?: return@launch
             val document = (message.content as? MessageContent.Document)?.document?.takeIf { it.file.id == fileId }
             val path = (transfers.fileStates.value[fileId] as? FileState.Downloaded)?.path
-            val effect =
-                when {
-                    document == null || path == null -> null
-                    document.isViewableImage -> PinnedPageEffect.OpenMedia(chatId, messageId)
-                    else -> PinnedPageEffect.OpenFile(ChatEffect.OpenFile(path, document.mimeType.ifBlank { null }))
-                }
-            effect?.let(effectChannel::trySend)
+            if (document == null || path == null) return@launch
+            val elsewhere = PinnedPageEffect.OpenFile(ChatEffect.OpenFile(path, document.mimeType.ifBlank { null }))
+            opening.open(
+                document,
+                path,
+                inViewer = { effectChannel.trySend(PinnedPageEffect.OpenMedia(chatId, messageId)) },
+                elsewhere = { effectChannel.trySend(elsewhere) },
+            )
         }
     }
 

@@ -7,6 +7,7 @@ import dev.kyralabs.pingogram.core.common.Dispatcher
 import dev.kyralabs.pingogram.core.common.PingogramDispatchers.IO
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.common.result.map
 import dev.kyralabs.pingogram.core.data.attachment.AndroidContentSource
 import dev.kyralabs.pingogram.core.data.attachment.AndroidMediaProcessor
@@ -17,6 +18,7 @@ import dev.kyralabs.pingogram.core.data.attachment.MediaProcessor
 import dev.kyralabs.pingogram.core.data.attachment.PhotoEditFiles
 import dev.kyralabs.pingogram.core.data.attachment.UploadFiles
 import dev.kyralabs.pingogram.core.data.attachment.lookForFilesOf
+import dev.kyralabs.pingogram.core.data.attachment.withNewFile
 import dev.kyralabs.pingogram.core.data.di.AccountScoped
 import dev.kyralabs.pingogram.core.data.error.toOutcome
 import dev.kyralabs.pingogram.core.data.mapper.albumGroups
@@ -49,6 +51,7 @@ import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.savedSize
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
 import dev.kyralabs.pingogram.core.tdlib.TdlibClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -66,8 +69,9 @@ import javax.inject.Inject
  * [AttachmentRepository] on TDLib and the app's cache ([UploadFiles]). Preparing and reading picked content runs on
  * [io] ([AttachmentPreparer], through the [ContentSource] and [MediaProcessor] seams); sending only sends requests: the
  * messages reach the conversation through TDLib's updates as being sent, as text messages do, and their copies are
- * deleted by `UploadCleaner` once uploaded. Copies a send leaves unsent are deleted here. One function per kind of
- * attachment, as in [AttachmentRepository] (hence `TooManyFunctions`).
+ * deleted by `UploadCleaner` once uploaded. Copies a send leaves unsent are deleted here, as are new files whose caller
+ * is gone before they are ready ([withNewFile]). One function per kind of attachment, as in [AttachmentRepository]
+ * (hence `TooManyFunctions`).
  */
 @Suppress("TooManyFunctions")
 @AccountScoped
@@ -127,26 +131,31 @@ class TdlibAttachmentRepository internal constructor(
     override suspend fun prepare(
         uri: String,
         kind: AttachmentKind,
-    ): Outcome<Attachment> = withContext(io) { preparer.prepare(uri, kind) }
+    ): Outcome<Attachment> = withNewFile(io, ::delete) { preparer.prepare(uri, kind) }
 
     override suspend fun prepare(
         uri: String,
         kind: AttachmentKind,
         edit: PhotoEdit,
-    ): Outcome<Attachment> = withContext(io) { preparer.prepare(uri, kind, edit = edit) }
+    ): Outcome<Attachment> = withNewFile(io, ::delete) { preparer.prepare(uri, kind, edit = edit) }
 
     override suspend fun edit(
         photo: Attachment.Photo,
         edit: PhotoEdit,
-    ): Outcome<Attachment.Photo> = withContext(io) { preparer.edit(photo, edit, MAX_PHOTO_SIDE) }
+    ): Outcome<Attachment.Photo> = withNewFile(io, ::delete) { preparer.edit(photo, edit, MAX_PHOTO_SIDE) }
 
     override suspend fun savedEdit(
         photoPath: String,
         edit: PhotoEdit,
         room: Int,
     ): SavedPhotoEdit {
-        val path = if (edit.savedSize > room) withContext(io) { editFiles.write(photoPath, edit) } else null
-        return path?.let(SavedPhotoEdit::InFile) ?: SavedPhotoEdit.Whole(edit)
+        if (edit.savedSize <= room) return SavedPhotoEdit.Whole(edit)
+        val written =
+            withNewFile(io, editFiles::delete) {
+                editFiles.write(photoPath, edit)?.let { Outcome.Success(it) }
+                    ?: Outcome.Failure(DomainError.FileUnavailable)
+            }
+        return written.getOrNull()?.let(SavedPhotoEdit::InFile) ?: SavedPhotoEdit.Whole(edit)
     }
 
     override suspend fun readEdit(saved: SavedPhotoEdit): Outcome<PhotoEdit> {
@@ -159,7 +168,7 @@ class TdlibAttachmentRepository internal constructor(
     }
 
     override suspend fun newCameraFile(): Outcome<String> =
-        withContext(io) {
+        withNewFile(io, { files.cameraFile(it)?.delete() }) {
             try {
                 Outcome.Success(files.newCameraFile().path)
             } catch (_: IOException) {
@@ -168,13 +177,19 @@ class TdlibAttachmentRepository internal constructor(
         }
 
     override suspend fun prepareCameraPhoto(path: String): Outcome<Attachment> =
-        withContext(io) {
-            val file = files.cameraFile(path) ?: return@withContext Outcome.Failure(DomainError.FileUnavailable)
-            try {
-                preparer.prepareCameraPhoto(file)
-            } finally {
-                file.delete()
+        try {
+            withNewFile(io, ::delete) {
+                val file = files.cameraFile(path) ?: return@withNewFile Outcome.Failure(DomainError.FileUnavailable)
+                try {
+                    preparer.prepareCameraPhoto(file)
+                } finally {
+                    file.delete()
+                }
             }
+        } catch (cancelled: CancellationException) {
+            // Cancelled before it started, nothing above has deleted the camera's file.
+            discardCameraFile(path)
+            throw cancelled
         }
 
     override suspend fun newCameraVideoFile(): Outcome<String> =
@@ -202,6 +217,9 @@ class TdlibAttachmentRepository internal constructor(
 
     override suspend fun missing(attachments: List<Attachment>): List<Attachment> =
         if (attachments.isEmpty()) attachments else withContext(io) { attachments.filterNot { File(it.path).isFile } }
+
+    /** Deletes the copy of [attachment], whose result was lost. Blocking IO. */
+    private fun delete(attachment: Attachment) = files.delete(listOf(attachment))
 
     override fun discard(attachments: List<Attachment>) {
         if (attachments.isEmpty()) return
@@ -273,10 +291,14 @@ class TdlibAttachmentRepository internal constructor(
         options: SendOptions,
         replyTo: ReplyTarget?,
     ): Outcome<Unit> {
+        val made =
+            withNewFile(io, { files.deleteUploads(listOf(it.path)) }) {
+                preparer.prepareSticker(uri, StickerSetLimits.STICKER_SIDE_PX)
+            }
         val sticker =
-            when (val prepared = withContext(io) { preparer.prepareSticker(uri, StickerSetLimits.STICKER_SIDE_PX) }) {
-                is Outcome.Failure -> return prepared
-                is Outcome.Success -> prepared.value
+            when (made) {
+                is Outcome.Failure -> return made
+                is Outcome.Success -> made.value
             }
         val input = TdApi.InputSticker(TdApi.InputFileLocal(sticker.path), null, sticker.width, sticker.height)
         val sent = sendContent(chatId, TdApi.InputMessageSticker(input, ""), options, replyTo)

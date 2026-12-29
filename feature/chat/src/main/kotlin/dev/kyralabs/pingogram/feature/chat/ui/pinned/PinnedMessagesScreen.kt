@@ -59,8 +59,10 @@ import dev.kyralabs.pingogram.feature.chat.ui.MoreMenu
 import dev.kyralabs.pingogram.feature.chat.ui.PausedUnderMenu
 import dev.kyralabs.pingogram.feature.chat.ui.PressedLinkMenu
 import dev.kyralabs.pingogram.feature.chat.ui.TappedLinkDialog
+import dev.kyralabs.pingogram.feature.chat.ui.TextSelectionBack
 import dev.kyralabs.pingogram.feature.chat.ui.TonalBarButton
 import dev.kyralabs.pingogram.feature.chat.ui.blurBehindMenu
+import dev.kyralabs.pingogram.feature.chat.ui.countTouches
 import dev.kyralabs.pingogram.feature.chat.ui.liftedBubble
 import dev.kyralabs.pingogram.feature.chat.ui.rememberMessageLiftState
 import dev.kyralabs.pingogram.feature.chat.ui.search.SearchTopBarSlot
@@ -102,7 +104,11 @@ internal fun PinnedMessagesScreen(
     ConversationBackdropBox(modifier) {
         PausedUnderMenu(lift) {
             Scaffold(
-                modifier = Modifier.fillMaxSize().blurBehindMenu(lift, MaterialTheme.sizes.messageMenuBlur),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .countTouches(lift.touches)
+                        .blurBehindMenu(lift, MaterialTheme.sizes.messageMenuBlur),
                 topBar = { ConversationBarSlot { barColor -> PinnedTopBar(state, query, onEvent, onBack, barColor) } },
                 // The sheet paints the bar's container around itself (ContentSheet), as the conversation's does.
                 containerColor = Color.Transparent,
@@ -122,8 +128,9 @@ internal fun PinnedMessagesScreen(
         }
         PressedLinkMenu(lift, onMenuEvent)
         TappedLinkDialog(lift, onMenuEvent)
+        TextSelectionBack(lift.textSelection)
     }
-    if (lifted == null) actions?.let { MessageActionsBottomSheet(it, onMenuEvent) }
+    if (lifted == null) actions?.let { MessageActionsBottomSheet(it, onMenuEvent, lift, items) }
 }
 
 /**

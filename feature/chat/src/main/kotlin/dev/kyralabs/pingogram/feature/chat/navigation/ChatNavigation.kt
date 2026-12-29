@@ -128,6 +128,10 @@ private fun entryResults(): SavedStateHandle? =
  * (`docs/PERFORMANCE.md` §3), so the pane keeps the saved state of the conversation it shows alone
  * ([rememberKeptConversation]), for process death and for what covers it.
  *
+ * The layout may move the pane to another place on screen (movable content), which keeps its composition and its view
+ * models. [opening] then says which opening of the pane this is: one closed and one opened after it at the same chat
+ * share nothing.
+ *
  * A forum topic or message thread opened in the pane (`REQUIREMENTS.md` FR-C9: a topic of the forum's topic list, a
  * post's comments) shows in the pane, in place of what opened it, on Material's shared axis X ([PaneThreads]); back,
  * and its top bar's back button, return to it. They are saved with the pane, so they survive rotation and process
@@ -159,11 +163,12 @@ fun ChatPane(
     onOpenMiniApp: ((MiniAppRoute) -> Unit)? = null,
     onLeft: (() -> Unit)? = onBack,
     savedMessages: Boolean = false,
+    opening: Int = 0,
 ) {
     val kept = rememberKeptConversation()
     key(chatId, messageId, topicId) {
         var threads by rememberSaveable(stateSaver = PaneThreads.Saver) { mutableStateOf(PaneThreads()) }
-        val placeOf = { top: PaneThread? -> panePlace(chatId, messageId, topicId, top) }
+        val placeOf = { top: PaneThread? -> panePlace(opening, chatId, messageId, topicId, top) }
         SideEffect { kept.show(placeOf(threads.entries.lastOrNull())) }
         // Back from a topic or thread follows the predictive back gesture, the one below sliding in with its progress
         // (docs/DESIGN_SYSTEM.md §5.1, Q-08).
@@ -254,14 +259,18 @@ private fun AnimatedContentTransitionScope<List<PaneThread>>.threadSteps(
         sharedAxisXExit(motionScheme, distance, forward)
 }
 
-/** The place of what a pane opened at chat [chatId], [messageId] and [topicId] shows: [top], or the chat if null. */
+/**
+ * The place of what a pane shows at its opening [opening], at chat [chatId], [messageId] and [topicId]: [top], or the
+ * chat if null.
+ */
 private fun panePlace(
+    opening: Int,
     chatId: Long,
     messageId: Long?,
     topicId: Int?,
     top: PaneThread?,
 ): ConversationPlace {
-    val spot = listOf(chatId, messageId, topicId) + top?.saved().orEmpty()
+    val spot = listOf(opening, chatId, messageId, topicId) + top?.saved().orEmpty()
     return ConversationPlace(top?.chatId ?: chatId, spot.joinToString())
 }
 

@@ -18,6 +18,7 @@ import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.navigation.GlobalSearchState
 import dev.kyralabs.pingogram.feature.contacts.navigation.navigateToEditContact
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToNewStory
+import dev.kyralabs.pingogram.feature.media.navigation.navigateToProfilePhoto
 import dev.kyralabs.pingogram.feature.media.navigation.navigateToStoryViewer
 import dev.kyralabs.pingogram.feature.miniapp.navigation.navigateToMiniApp
 import dev.kyralabs.pingogram.feature.settings.navigation.navigateToChatWallpaper
@@ -74,6 +75,7 @@ internal fun NavGraphBuilder.chatsTab(
                 onOpenScheduledMessages = navController::navigateToScheduledMessages,
                 onOpenWallpaper = navController::navigateToChatWallpaper,
                 onOpenMiniApp = navController::navigateToMiniApp,
+                onOpenProfilePhoto = navController::navigateToProfilePhoto,
                 onOpenTopic = navController::navigateToTopic,
                 prefetch = prefetch,
             )

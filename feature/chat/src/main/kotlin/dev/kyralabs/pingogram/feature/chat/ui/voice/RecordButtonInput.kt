@@ -11,21 +11,22 @@ import androidx.core.content.ContextCompat
 // What the record button's tap-or-hold gesture and its permission checks share (docs/adr/0032-round-video-messages.md).
 
 /**
- * Whether the press of pointer [id] ends within [millis], taking its changes in the initial pass: a tap. False once
- * it lasts longer, when it becomes a hold.
+ * How the press of pointer [id] ends within [millis], taking its changes in the initial pass. Null once it lasts
+ * longer, when it becomes a hold.
  */
-internal suspend fun AwaitPointerEventScope.releasedWithin(
+internal suspend fun AwaitPointerEventScope.endWithin(
     id: PointerId,
     millis: Long,
-): Boolean =
+): PressEnd? =
     withTimeoutOrNull(millis) {
-        while (true) {
+        var end: PressEnd? = null
+        while (end == null) {
             val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == id }
+            end = PressEnd.of(change)
             change?.consume()
-            if (change == null || !change.pressed) break
         }
-        true
-    } ?: false
+        end
+    }
 
 /** The camera's and the microphone's permissions, which recording video messages needs. */
 internal val VIDEO_NOTE_PERMISSIONS = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)

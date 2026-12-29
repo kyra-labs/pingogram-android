@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.core.data.attachment
 
 import dev.kyralabs.pingogram.core.domain.model.Attachment
+import dev.kyralabs.pingogram.core.domain.model.AttachmentThumbnail
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -51,6 +52,63 @@ class UploadFilesTest {
 
         assertTrue(outside.exists())
         assertTrue(camera.exists())
+    }
+
+    @Test
+    fun `deleting a file in a directory inside an upload directory deletes all of it, and no other`() {
+        val directory = files.newUploadDirectory()
+        val original = copyIn(File(directory, "original").apply { mkdirs() })
+        val thumbnail = File(directory, "thumbnail.jpg").apply { writeText("small") }
+        val other = copyIn()
+
+        files.deleteUploads(listOf(original.path))
+
+        assertFalse(original.exists())
+        assertFalse(thumbnail.exists())
+        assertFalse(directory.exists())
+        assertTrue(other.exists())
+    }
+
+    @Test
+    fun `discarding a picture sent without compression leaves nothing of its upload directory`() {
+        val directory = files.newUploadDirectory()
+        val original = copyIn(File(directory, "original").apply { mkdirs() })
+        val small = File(directory, "thumbnail.jpg").apply { writeText("small") }
+        val thumbnail = AttachmentThumbnail(small.path, 320, 240)
+
+        files.delete(listOf(Attachment.Document(original.path, 4, "copy.pdf", "image/jpeg", thumbnail)))
+
+        assertFalse(directory.exists())
+        assertTrue(directory.parentFile!!.exists())
+    }
+
+    @Test
+    fun `a file lying directly in the uploads directory is deleted alone`() {
+        val other = copyIn()
+        val loose = File(other.parentFile!!.parentFile, "loose.txt").apply { writeText("loose") }
+
+        files.deleteUploads(listOf(loose.path))
+
+        assertFalse(loose.exists())
+        assertTrue(other.exists())
+    }
+
+    @Test
+    fun `a file that lies nowhere below a directory has no entry in it, so nothing is deleted for it`() {
+        val root = File("/cache/uploads")
+
+        assertNull(File("/cache/other/id/original/photo.jpg").entryOf(root))
+        assertNull(File("/cache/uploads").entryOf(root))
+        assertNull(File("/").entryOf(root))
+    }
+
+    @Test
+    fun `a file's entry is the one directly in the directory, however deep the file lies`() {
+        val root = File("/cache/uploads")
+
+        assertEquals(File("/cache/uploads/id"), File("/cache/uploads/id/original/photo.jpg").entryOf(root))
+        assertEquals(File("/cache/uploads/id"), File("/cache/uploads/id/photo.jpg").entryOf(root))
+        assertEquals(File("/cache/uploads/loose.txt"), File("/cache/uploads/loose.txt").entryOf(root))
     }
 
     @Test

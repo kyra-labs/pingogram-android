@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -149,6 +150,41 @@ class VideoNoteRecordingTest {
         assertEquals(listOf(VideoNoteEvent.SwitchMode, VideoNoteEvent.SwitchMode), events)
         node(R.string.voice_record).assertExists()
     }
+
+    @Test
+    fun `a touch the system takes away before it is a hold, as a back swipe's, is no tap`() {
+        setScreen()
+
+        node(R.string.voice_record).takeTouchAwayAfter(TAP_MILLIS)
+
+        assertEquals(emptyList<ChatEvent>(), events)
+        node(R.string.voice_record).assertExists()
+    }
+
+    @Test
+    fun `a touch the system takes away before it is a hold does not ask for the camera's permission`() {
+        setScreen(camera = false)
+
+        node(R.string.voice_record).takeTouchAwayAfter(TAP_MILLIS)
+
+        assertEquals(emptyList<ChatEvent>(), events)
+    }
+
+    @Test
+    fun `a touch the system takes away from a hold too short to send ends its recording`() {
+        setScreen(video = true)
+
+        node(R.string.video_note_record).takeTouchAwayAfter(SHORT_HOLD_MILLIS)
+
+        assertEquals(listOf(VoiceEvent.Start(locked = false), VoiceEvent.Cancel), events)
+    }
+
+    private fun SemanticsNodeInteraction.takeTouchAwayAfter(millis: Long) =
+        performTouchInput {
+            down(center)
+            advanceEventTime(millis)
+            cancel()
+        }
 
     @Test
     fun `holding the microphone still records a voice message`() {
@@ -313,6 +349,9 @@ class VideoNoteRecordingTest {
     private companion object {
         /** Shorter than the hold before recording (150 ms). */
         const val TAP_MILLIS = 50L
+
+        /** A hold, but shorter than what is sent. */
+        const val SHORT_HOLD_MILLIS = 500L
         const val HOLD_MILLIS = 2_000L
 
         /** Farther than the lock distance (72 dp) at xxhdpi (3 px per dp). */

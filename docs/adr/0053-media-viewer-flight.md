@@ -281,8 +281,61 @@ damping, unchanged). The half pixel is a named token in `core:ui`, added in PR 2
 for decision 5's smallest corner; it is not a literal in the flight. No literal duration or easing anywhere; the
 predictive back figures are sizes, tokens in `core:ui` too.
 
+Profile pictures are the exception (owner decision 2026-12-26, decision 12): they fly on `profilePictureSpec()`.
+
 For a 1,500 px move the default spring (380, 0.8) reaches half a pixel in about 0.55 s and is within 1% after about
 0.3 s. Nothing in this design waits for the rest.
+
+### 12. Profile pictures
+
+A profile picture flies from a profile's or info page to the viewer and back as a message's media does, with these
+differences:
+
+- **Its key has a place.** The header and the carousel can show the same photo at once, and only the tapped one may
+  leave. The key is the user or chat, the photo's id, never its index, and the place (`MediaFlightPlace`). The viewer
+  has one page for all of a photo's places.
+- **It goes home by which photo it is** (`ProfilePhotoHomes`), not by where the viewer was opened. The header takes back
+  the photo it shows, if that was tapped there or if the carousel does not have it: one the user set for a contact, or a
+  public one. Every other photo goes to its place in the carousel, which the carousel scrolls to at once while the
+  viewer covers the page (`CarouselFollowsViewer`). The page itself never scrolls.
+- **The header's place can be as wide as the page,** where the user pulled the page down (`HeaderPicturePull`). The photo
+  leaves from there and lands there, square at the top and with `extraLarge` corners at the bottom, and the header's
+  scrim comes and goes with it.
+- **Its place is what shows of it.** A photo that the window, a list or the carousel's mask cuts off leaves from its
+  visible part and lands on it, square where it is cut; one of which nothing shows has no place, and the viewer fades
+  out. The place's corners are read in every frame, as a press may be changing them (`mediaOrigin`).
+- **It doesn't wait for the network.** A photo far down the carousel is several pages of TDLib's list away. The still
+  flies at once, and stays in the viewer until that photo's page is there, or says why it cannot be.
+- **It turns round without a jump.** Opened again on its way back, it goes on from where the finger let it go, the hold
+  easing out on the same spring; a message's media lets go of it at once.
+- **Focus goes back to it also where nothing flies,** as with reduced motion: to the picture that was tapped, if it
+  still shows.
+- **Its corners are relative.** An end's corners are a share of the largest radius its size has room for: 1 is a
+  circle, 0 a square. They follow the flight's progress, past its ends too, and each frame takes its radius from the
+  size it shows at. Radii in pixels, which bubbles keep, would flatten a growing circle in the first quarter of the way.
+  The place says which of the two its corners are (`mediaOrigin`), and the finger's hold rounds the picture as a share.
+- **Its spring bounces more.** `profilePictureSpec()` is the default spatial spring with a damping of 0.7. The scrim
+  and what fades with it stay on the effects springs.
+- **The finger pulls it in every direction** (`ProfilePhotoPull`, in the place of decision 7's vertical swipe). The
+  point under the finger stays under it while the picture shrinks to 66% and gets rounder, up to 0.62 of a circle when
+  it goes home to the header and 0.42 to the carousel, or not at all when that place is not on the screen. Both are
+  whole at 29% of the page's height, aside counting half; the scrim follows the way up or down alone, gone at 42%. It
+  closes past 13% up or down, or with a fling of 1.1 page heights per second the way of the pull, never for a pull or
+  throw aside; else it springs back. The pull sits on the page (`PulledViewer`), after the zoom and before the pager,
+  so the finger's first movement decides, however quick it is. A second finger ends it and never closes: the hold has
+  the zoom in it while the picture springs back.
+- **It takes a throw in every direction.** The finger's velocity splits: its part along the way home starts the
+  progress, as a message's does (decision 11), and the rest starts a second spring, an offset from 0 back to 0 on the
+  same spec, so the picture swings out in a bow.
+- **It never lands much smaller than its home.** The spring passes its end by a share of the way, and on a large window
+  the picture shrinks by many times a small home's size on that way. A throw is therefore limited by the ratio of the
+  two sizes, and the size stops at two thirds of the home's, while the place goes on with the spring.
+- **Its place stays empty until the flight rests.** A bubble draws its media again as soon as the flight reaches it; a
+  round picture that floats free would show double while it bounces. What flies changes hands at the same moment as a
+  message's (decision 4): from the first arrival the place's own picture flies, through the whole bounce, and the page
+  draws nothing more, so the last frame of the flight and the place are the same pixels.
+- **It passes under no message area** (decision 6). Its page can be open beside a conversation, whose message area would
+  hide the picture as it leaves and lands.
 
 ## Alternatives considered
 

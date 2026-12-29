@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.PreviewParameter
+import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
@@ -108,6 +110,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationSheet
 import dev.kyralabs.pingogram.feature.chat.ui.wallpaper.ConversationWallpaperLayer
 import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackEvent
 import dev.kyralabs.pingogram.feature.chat.ui.welcome.WelcomePackUi
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableList
 
@@ -147,7 +150,7 @@ import kotlinx.collections.immutable.toImmutableList
  * - **Message actions**: a long press on a bubble lifts it with its actions in a floating menu over the blurred
  *   conversation ([MessageActionsMenu], [lift]); screen readers and short windows get them in a sheet
  *   ([MessageActionsBottomSheet]). Deleting asks first ([DeleteMessagesAlert]); tapping a bubble's reaction chip
- *   toggles the user's reaction; swiping a bubble toward the end replies to it ([swipeToReply]).
+ *   toggles the user's reaction; swiping a bubble replies to it ([swipeToReply]).
  * - **Attach menu**: the composer's attach button opens it inside the bar, with what [attach] gives; back, Esc, a
  *   swipe down on it, and a tap or scroll on the messages close it ([AttachMenuEffects], [closesAttachMenu]). Picked
  *   photos, videos and files show in their preview, a new poll in its form ([AttachSheets]). Sending them now scrolls
@@ -234,7 +237,7 @@ internal fun ChatScreen(
     val scrollToSent = rememberScrollingToSent(state.content, scrollToNewest)
     val bubbleResources = rememberChatBubbleResources(state, jumpState, lift, onEvent)
     val lifted = liftedBubble(state.messageActions, (state.content as? ChatContent.Content)?.items, lift)
-    Box(modifier.conversationKeys(state, searching = search != null, attachMenu, onEvent)) {
+    Box(modifier.conversationKeys(state, searching = search != null, attachMenu, onEvent).countTouches(lift.touches)) {
         PausedUnderMenu(lift) {
             ChatScaffold(
                 state = state,
@@ -285,7 +288,7 @@ internal fun ChatScreen(
         }
         ConversationMenus(state, lifted, lift, bubbleResources, onEvent)
     }
-    ChatSheets(state, onEvent, reportComment, recordMode.rationale, actionsInSheet = lifted == null)
+    ChatSheets(state, onEvent, reportComment, recordMode.rationale, lift.takeIf { lifted == null })
     AttachSheets(state, attach, onEvent, scrollToSent)
 }
 
@@ -419,8 +422,7 @@ private fun ChatScreenBottomBar(
     val inline = rememberInlineInput(inlineResults, composerState, onEvent, onSent)
     // Remembered, so a new state (its first, say) does not compose the composer again for an equal function.
     val voice = remember(onEvent, onSent) { voiceEvents(onEvent, onSent = { onSent(SendOptions()) }) }
-    val writing = state.selection == null && search == null && recording == null
-    AttachMenuEffects(attachMenu, composer, enabled = writing)
+    AttachMenuEffects(attachMenu, composer, enabled = state.selection == null && search == null && recording == null)
     LeaveComposerWhileSelecting(selecting = state.selection != null)
     // Not while selecting: selection mode shows over search, and back leaves it first.
     val searchBack = rememberSearchBack(open = search != null, selecting = state.selection != null, onEvent)
@@ -429,8 +431,9 @@ private fun ChatScreenBottomBar(
         backProgress = selectionBack,
         onAction = { onEvent(SelectionEvent.Act(it)) },
     ) {
-        SearchBottomBarSlot(search, onEvent, { searchBack.value }) {
-            val editing = (composerState as? ComposerUiState.Available)?.bar is ComposerBar.Edit
+        val available = composerState as? ComposerUiState.Available
+        SearchBottomBarSlot(search, onEvent, { searchBack.value }, composerFocus.takeIf { available != null }) {
+            val editing = available?.bar is ComposerBar.Edit
             ChatBottomBar(
                 composer = composer,
                 text = composerText,
@@ -527,7 +530,9 @@ internal fun ChatBody(
                             bubbleResources,
                             contentPadding,
                             onEvent,
-                            if (pull != null) Modifier.pullAway(pull) else Modifier,
+                            (if (pull != null) Modifier.pullAway(pull) else Modifier)
+                                .keepsMessageAboveSheet(bubbleResources.lift, listState)
+                                .slidesSelection(listState, content.items, state.selection?.isFull == true, onEvent),
                         )
                     }
                     // At alpha 0 until pulled: composed only while it shows, not under every read channel's end.
@@ -577,7 +582,7 @@ private fun MessageList(
     val changes = LocalBubbleChanges.current
     val motionScheme = MaterialTheme.motionScheme
     val spacing = MaterialTheme.spacing
-    val showsNewerState = content.isLoadingNewer || content.newerError != null
+    val showsNewerState = !content.reachedEnd || content.isLoadingNewer || content.newerError != null
     val leadingEntries = if (showsNewerState) 1 else 0
     val entryIndex = rememberEntryIndex(content.items, leadingEntries)
     // Read in layout, not here: the floating pinned bar's height is part of the top (FloatingTopPadding).
@@ -589,7 +594,9 @@ private fun MessageList(
                 modifier
                     .tracedMeasure(OpenChatTrace.MESSAGES_MEASURE)
                     .fillMaxSize()
+                    .reportTouches(rememberListTouches(content.isPreview, listState, onEvent))
                     .then(if (changes != null) Modifier.holdPlace(changes, entryIndex) else Modifier)
+                    .keepPlaceAtNewWidth(listState, entryIndex)
                     .anchorPlacement(jumpState, listState, listPadding, spacing.extraExtraLarge, content.loadId)
                     .hideUntilAnchored(content.anchor, content.items, jumpState)
                     .testTag(MESSAGE_LIST_TEST_TAG),
@@ -607,8 +614,7 @@ private fun MessageList(
                     ChatItemRow(item, transfers, playback, bubbleResources, onEvent, checks = checks)
                 }
             }
-            val secretTitle = parts.secretTitle
-            if (secretTitle != null && content.reachedStart) secretIntro(secretTitle)
+            if (content.reachedStart) parts.secretTitle?.let { secretIntro(it) }
             if (content.isLoadingOlder || content.olderError != null) {
                 pagesState(OLDER_KEY, content.isLoadingOlder, content.olderError, R.string.chat_older_error, onEvent)
             }
@@ -621,13 +627,26 @@ private fun MessageList(
         newestMessageKey = content.items.newestMessageKey(),
         reachedEnd = content.reachedEnd,
         listState = listState,
+        held = bubbleResources.lift::showsMenu,
     )
     KeepPlaceOnReactions(content.items, listState)
-    ReportVisibleMessages(content.items, listState, onEvent)
+    ReportShownMessages(content.items, listState, bubbleResources, onEvent)
     ReportListPlace(content, listState, jumpState, leadingEntries, onEvent)
     ReportListDrags(listState, onEvent)
-    ReportSponsoredViews(content.items, listState, onEvent)
-    ReportNearEnds(listState, jumpState, onEvent)
+    ReportNearEnds(listState, jumpState, content.reachedEnd, onEvent)
+}
+
+/** Reports the messages on screen as seen and the sponsored ones as viewed, but not under a message's menu. */
+@Composable
+private fun ReportShownMessages(
+    items: ImmutableList<ChatItem>,
+    listState: LazyListState,
+    resources: BubbleResources,
+    onEvent: (ChatEvent) -> Unit,
+) {
+    val underMenu = resources.lift::showsMenu
+    ReportVisibleMessages(items, listState, resources.jump, underMenu, onEvent)
+    ReportSponsoredViews(items, listState, underMenu, onEvent)
 }
 
 /** What a secret chat with [name] says at its start. */
@@ -638,7 +657,9 @@ private fun LazyListScope.secretIntro(name: UiText) =
 
 /**
  * The entry [key] with the state of older or newer pages ([PagesState]): loading, or [errorText] with a retry after
- * [error].
+ * [error]. That of newer pages stays while newer messages are missing, with room below it for the centred jump button,
+ * which then shows even at the list's end: as the list's padding, that room would move the messages as it comes and
+ * goes.
  */
 private fun LazyListScope.pagesState(
     key: String,
@@ -647,17 +668,22 @@ private fun LazyListScope.pagesState(
     @StringRes errorText: Int,
     onEvent: (ChatEvent) -> Unit,
 ) = item(key = key, contentType = PAGES_STATE) {
-    PagesState(
-        isLoading = isLoading,
-        error = error,
-        errorText = errorText,
-        onRetry = { onEvent(ChatEvent.Retry) },
-        modifier = Modifier.entry(this, MaterialTheme.motionScheme, MaterialTheme.spacing.small),
-    )
+    val showsState = isLoading || error != null
+    // The button's height and the room Scaffold leaves between it and the composer below.
+    val jumpRoom = ButtonDefaults.MediumContainerHeight + MaterialTheme.spacing.large
+    Box(
+        Modifier
+            .entry(this, MaterialTheme.motionScheme, top = if (showsState) MaterialTheme.spacing.small else 0.dp)
+            .then(if (key == NEWER_KEY) Modifier.padding(bottom = jumpRoom) else Modifier),
+    ) {
+        if (showsState) PagesState(isLoading, error, errorText, onRetry = { onEvent(ChatEvent.Retry) })
+    }
 }
 
-private const val OLDER_KEY = "older"
-private const val NEWER_KEY = "newer"
+internal const val OLDER_KEY = "older"
+
+/** The entry below the newest loaded message with the state of newer pages. */
+internal const val NEWER_KEY = "newer"
 private const val PAGES_STATE = "pages"
 private const val SECRET_INTRO_KEY = "secretIntro"
 private const val SECRET_INTRO = "secretIntro"

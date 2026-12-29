@@ -27,6 +27,9 @@ import kotlinx.collections.immutable.persistentMapOf
  *   emoji without one shows a placeholder.
  * @property findings the date or time and the address the device found in the message's text, which
  *   [MessageAction.AddToCalendar] and [MessageAction.OpenInMaps] act on.
+ * @property canCopyText the message's text may be copied, as TDLib allows it: the lifted message lets it be selected,
+ *   which offers copying and quoting it.
+ * @property sentAt when the message was sent, above the actions: "Today at 9:41 AM".
  */
 @Immutable
 data class MessageActionsSheet(
@@ -38,6 +41,8 @@ data class MessageActionsSheet(
     val showsPicker: Boolean = false,
     val customEmojiPictures: ImmutableMap<Long, Int> = persistentMapOf(),
     val findings: TextFindings = TextFindings.None,
+    val canCopyText: Boolean = false,
+    val sentAt: UiText? = null,
 ) {
     /** Leaves the reactions and what was found in the text out, as the logs must. */
     override fun toString() = "MessageActionsSheet(messageId=$messageId, actions=$actions, showsPicker=$showsPicker, …)"
@@ -214,11 +219,13 @@ internal fun actionGroups(actions: List<MessageAction>): List<List<MessageAction
  * Selection mode (`REQUIREMENTS.md` FR-C6 "select"; `docs/DESIGN_SYSTEM.md` §6 "Selection mode"): the selected
  * [messageIds] among the loaded messages (an album's every item), at least one, and what the selection toolbar offers
  * for all of them ([actions], in its order: copying, forwarding, reporting, deleting), as TDLib allows for each.
+ * [isFull] while a finger has slid over more messages than can be selected.
  */
 @Immutable
 data class MessageSelection(
     val messageIds: ImmutableSet<Long>,
     val actions: ImmutableList<MessageAction>,
+    val isFull: Boolean = false,
 )
 
 /**

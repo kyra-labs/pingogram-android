@@ -72,7 +72,7 @@ class ChatListScreenScreenshotTest(
         capture(ScreenshotVariant.Dark, "fontScale200Dark")
     }
 
-    /** With Appearance → Chat list → "Edit folders button" off, the folder row ends at the tabs (owner, 2026-11-07). */
+    /** With Appearance → Chat list → "Edit folders button" off, the tabs have the whole bar (owner, 2026-11-07). */
     @Test
     fun withoutEditFoldersButton() {
         assumeTrue(stateName == "contentWithFolders")

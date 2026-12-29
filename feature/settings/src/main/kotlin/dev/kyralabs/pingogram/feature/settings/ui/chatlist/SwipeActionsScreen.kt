@@ -1,7 +1,9 @@
 package dev.kyralabs.pingogram.feature.settings.ui.chatlist
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,11 +21,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.repository.SwipeAction
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
+import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.RadioItem
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsLoading
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsPageScaffold
+import dev.kyralabs.pingogram.feature.settings.ui.SettingsSegment
 import dev.kyralabs.pingogram.feature.settings.ui.SwitchItem
 import kotlinx.coroutines.launch
 
@@ -104,7 +108,10 @@ internal fun SwipeActionsScreen(
     }
 }
 
-/** The actions a swipe toward [side] can do, the [chosen] one selected; none can be picked unless [enabled]. */
+/**
+ * The actions a swipe toward [side] can do, the [chosen] one selected and shown on a drawn chat row above them
+ * ([SwipeActionDemo]); none can be picked unless [enabled].
+ */
 @Composable
 private fun SwipeGroup(
     side: SwipeSide,
@@ -119,6 +126,11 @@ private fun SwipeGroup(
         footer = footer,
         rowsModifier = Modifier.selectableGroup(),
     ) {
+        item { shapes ->
+            SettingsSegment(shapes) {
+                SwipeActionDemo(side, chosen, enabled, Modifier.padding(MaterialTheme.spacing.large))
+            }
+        }
         SwipeAction.entries.forEach { action ->
             item(key = action) { shapes ->
                 RadioItem(
@@ -140,7 +152,7 @@ private fun SwipeGroup(
 
 /** "Swipe right" or "Swipe left": a swipe toward the end goes right in left-to-right layouts, left in right-to-left. */
 @StringRes
-private fun SwipeSide.titleRes(direction: LayoutDirection): Int {
+internal fun SwipeSide.titleRes(direction: LayoutDirection): Int {
     val towardRight = (this == SwipeSide.End) == (direction == LayoutDirection.Ltr)
     return if (towardRight) R.string.settings_swipe_right else R.string.settings_swipe_left
 }

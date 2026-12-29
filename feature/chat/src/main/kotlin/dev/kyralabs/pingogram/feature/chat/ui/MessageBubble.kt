@@ -67,8 +67,10 @@ import dev.kyralabs.pingogram.feature.chat.ui.drop.rememberBubbleDragOut
 import dev.kyralabs.pingogram.feature.chat.ui.effect.effectEmojiOf
 import dev.kyralabs.pingogram.feature.chat.ui.effect.playEffectOnClick
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.LocalPrivacyHidden
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.LocalPrivacyPartReveal
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.currentPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.partReveal
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyCover
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyReveal
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.rememberPrivacyHiding
@@ -96,9 +98,8 @@ import kotlin.math.max
  *   it clear of the round corners. A text bubble and a media bubble are one custom layout each
  *   ([rememberTextBubbleMeasurePolicy], [rememberMediaBubbleMeasurePolicy]), measured in one pass.
  * - **Time**: the time and the state show on the last bubble of a group and on a message alone
- *   ([ChatItem.Bubble.showsTime], decided by the ViewModel), so a run of messages is not crowded with times; tapping a
- *   bubble of the group where nothing inside takes the tap shows its own, and tapping again hides it
- *   ([ChatEvent.ToggleTime]).
+ *   ([ChatItem.Bubble.showsTime], decided by the ViewModel), so a run of messages is not crowded with times; every
+ *   message's actions say its own.
  * - **Reactions**: round badges on the bubble's bottom corner on the far side ([ReactionBadges]), overlapping it by
  *   its bottom padding, so they never cover the time; below the content for frames without a bubble. Each has a 48 dp
  *   touch target that does not move the layout ([touchTarget]).
@@ -115,23 +116,24 @@ import kotlin.math.max
  *   - *Padded* content (everything else) sits in the bubble's padding like text.
  * - **Screen readers** hear the bubble as one, with its time whether it shows or not: "{sender}, {time}: {content},
  *   {status}" ([bubbleDescription]), with the reply quote, the content's buttons, replying, copying and sending again
- *   ([messageShortcuts]) and the reaction badges as custom actions, and the actions sheet as its long click and a
- *   custom action. All of it is built in the `semantics` block, only when something reads the semantics tree, not in
- *   every bubble's composition. With more actions than a node takes, the last of the message's own buttons
- *   ([ownActions]) is "All buttons", which lists every one of them ([MessageButtonsHost]).
- * - **Long press** anywhere on the row, also on media and links, opens the message's actions
- *   ([ChatEvent.ShowMessageActions]) with a long-press haptic, lifting the message for its floating menu
- *   ([MessageLiftState]) where that suits; whatever was pressed inside does not take it as a tap. Screen readers' long
- *   click opens the actions sheet.
+ *   ([messageShortcuts]), the links of its text and the reaction badges as custom actions, and the actions sheet as
+ *   its long click and a custom action. All of it is built in the `semantics` block, only when something reads the
+ *   semantics tree, not in every bubble's composition. With more actions than a node takes, the last of the message's
+ *   own ([ownActions]) is "All buttons", which lists every one of them ([MessageButtonsHost]).
+ * - **Tap** on the bubble where nothing inside takes it ([bubbleTaps]) opens the message's actions
+ *   ([ChatEvent.ShowMessageActions]), lifting the message for its floating menu ([MessageLiftState]) where that suits.
+ *   The bubble shows the press ([pressLayer]). Screen readers' click and long click open the actions sheet.
+ * - **Long press** anywhere on the row, also on media and links, opens them too, with a long-press haptic; whatever was
+ *   pressed inside does not take it as a tap.
  * - **Keyboard and mouse** ([bubbleKeys], `docs/DESIGN_SYSTEM.md` §9): the row takes the keyboard's focus, and the
  *   bubble shows the theme's focus ring in its shape ([bubbleFocusRing]); Enter, the Menu key and Shift+F10 open the
  *   actions as a long press does, and so does a mouse's secondary button ([onLongPress]); the floating menu then takes
  *   the focus, and gives it back to the row as it closes. The sender's name and avatar are buttons of their own
  *   ([openProfileTarget]), with Material's pressed, hover and focus states.
  * - **Swipe to reply** ([swipeToReply]): where the user can reply ([canBeRepliedTo]) and outside selection mode, the
- *   bubble follows a horizontal swipe toward the end in the layout phase, revealing a reply icon drawn behind it;
- *   released past `sizes.swipeReplyDistance`, it replies ([ChatEvent.Reply]) with a `TextHandleMove` haptic at the
- *   threshold, then springs back.
+ *   bubble follows a horizontal swipe toward the end, or toward the start where the user chose that, in the layout
+ *   phase, revealing a reply icon drawn behind it; released past `sizes.swipeReplyDistance`, it replies
+ *   ([ChatEvent.Reply]) with a `TextHandleMove` haptic at the threshold, then springs back.
  * - **Selection mode** ([selection], `docs/DESIGN_SYSTEM.md` §2.2, §6): a check at the row's start, filled in
  *   `primary` once [RowSelection.isSelected], when the bubble takes `secondaryContainer`; a tap or a long press
  *   anywhere on the row selects or deselects it ([SelectionEvent.Toggle]) with a toggle haptic, and nothing inside
@@ -167,6 +169,7 @@ internal fun MessageBubbleRow(
     val privacy = rememberPrivacyHiding(bubble, selecting = selection != null)
     val showActions = rememberActionsOpener(bubble.id, onEvent, resources.lift, privacy)
     val focus = remember { MutableInteractionSource() }
+    val input = remember(focus, showActions) { BubbleInput(showActions.press, focus, showActions) }
     val isSelected = selection?.isSelected == true
     val toggle = rememberSelectionToggle(bubble.id, isSelected, onEvent)
     val swipe = rowSwipe(bubble, selecting = selection != null, resources, onEvent)
@@ -186,7 +189,7 @@ internal fun MessageBubbleRow(
                 .clearAndSetSemantics {
                     contentDescription = rowDescription(strings, privacy, bubble, reminder, wait.longValue)
                     if (selection != null) return@clearAndSetSemantics selectionSemantics(strings, isSelected, toggle)
-                    openActionsSemantics(strings, showActions)
+                    openActionsSemantics(strings, showActions, privacy)
                     customActions =
                         rowActions(
                             resources = strings,
@@ -213,15 +216,15 @@ internal fun MessageBubbleRow(
             uploads = uploads,
             isSelected = isSelected,
             modifier = Modifier.weight(1f).then(if (swipe != null) Modifier.swipeOffset(swipe) else Modifier),
-            focus = focus,
+            input = input,
             showsShare = selection == null && bubble.showsSideButton(resources.share, resources.shortcuts),
             privacy = privacy,
         )
     }
-    MessageButtonsHost(listsButtons, bubble, onEvent)
+    MessageButtonsHost(listsButtons, bubble, privacy.hidden, resources.onLinkClick, onEvent)
 }
 
-/** The row's swipe to reply, where the user can reply to [bubble] and is not [selecting] messages. */
+/** The row's swipe to reply, unless it is off, where the user can reply to [bubble] and is not [selecting] messages. */
 @Composable
 private fun rowSwipe(
     bubble: ChatItem.Bubble,
@@ -229,7 +232,7 @@ private fun rowSwipe(
     resources: BubbleResources,
     onEvent: (ChatEvent) -> Unit,
 ): SwipeToReplyState? =
-    if (!selecting && bubble.canBeRepliedTo(resources.shortcuts)) {
+    if (resources.swipe.isOn && !selecting && bubble.canBeRepliedTo(resources.shortcuts)) {
         rememberSwipeToReply(bubble.id, onEvent, resources.swipe)
     } else {
         null
@@ -238,7 +241,7 @@ private fun rowSwipe(
 /**
  * The bubble of a row, at the end for outgoing messages and at the start for incoming ones, beside the sender's avatar
  * in group chats; the list's rows and the message lifted for its floating menu ([MessageActionsMenu]) both show it.
- * While the row has the keyboard's focus ([focus], the list's rows only), the bubble shows its focus ring. Where
+ * The bubble shows the row's focus ring and presses, and its taps open the actions, as [input] says. Where
  * [showsShare] (the list's rows of channel posts, outside selection mode), the share button sits beside it
  * ([WithShareButton]), forwarding it ([ChatEvent.Forward]).
  */
@@ -253,14 +256,21 @@ internal fun BubbleRowContent(
     uploads: ImmutableMap<Long, MessageUpload>,
     isSelected: Boolean,
     modifier: Modifier = Modifier,
-    focus: MutableInteractionSource? = null,
+    input: BubbleInput? = null,
     showsShare: Boolean = false,
     privacy: PrivacyHiding = PrivacyHiding.None,
-) = CompositionLocalProvider(LocalPrivacyHidden provides privacy.hidden) {
+) = CompositionLocalProvider(
+    LocalPrivacyHidden provides privacy.hidden,
+    LocalPrivacyPartReveal provides privacy.partReveal(),
+) {
+    // Each part the floating copy shows too, so that the share button beside them, which it does not, stays.
+    val shown = Modifier.hiddenUnderCopy(input?.opener)
     WithAvatarColumn(
         isOutgoing = bubble.isOutgoing,
         modifier = modifier.privacyReveal(privacy),
-        avatarColumn = { if (bubble.hasAvatarColumn) SenderAvatarColumn(bubble.avatar, bubble.senderUserId, onEvent) },
+        avatarColumn = {
+            if (bubble.hasAvatarColumn) SenderAvatarColumn(bubble.avatar, shown, bubble.senderUserId, onEvent)
+        },
     ) {
         val messageBubble: @Composable (Modifier) -> Unit = { bubbleModifier ->
             MessageBubble(
@@ -272,7 +282,7 @@ internal fun BubbleRowContent(
                 uploads = uploads,
                 isSelected = isSelected,
                 modifier = bubbleModifier,
-                focus = focus,
+                input = input,
             )
         }
         // Vivid bubbles have their sender's name above them (docs/DESIGN_SYSTEM.md §13.6), with the button beside
@@ -295,10 +305,10 @@ internal fun BubbleRowContent(
                 style = resources.share,
                 onShare = { onEvent(resources.share.eventFor(bubble)) },
                 modifier = Modifier,
-                bubble = { named(Modifier) },
+                bubble = { named(shown.messageArea()) },
             )
         } else {
-            named(Modifier)
+            named(shown.messageArea())
         }
     }
 }
@@ -314,7 +324,7 @@ private fun MessageBubble(
     uploads: ImmutableMap<Long, MessageUpload>,
     isSelected: Boolean,
     modifier: Modifier = Modifier,
-    focus: MutableInteractionSource? = null,
+    input: BubbleInput? = null,
 ) {
     val style = resources.theme.styleOf(bubble.isOutgoing, isSelected, bubble.senderHue, bubble.isChannelPost)
     val position = bubble.position
@@ -333,7 +343,8 @@ private fun MessageBubble(
         // The focus ring in the frame's shape: the bubble's, or around content without a bubble.
         val frameShape = if (bare) bareShape else shape
         val ringed = if (mentionRing) outer.border(sizes.avatarRing, ringColor, frameShape) else outer
-        val modifier = ringed.bubbleFocusRing(focus, frameShape)
+        val modifier =
+            ringed.bubbleFocusRing(input?.focus, frameShape).pressLayer(input?.press, frameShape, style.colors.content)
         when (frameKind) {
             FrameKind.Emoji -> {
                 EmojiBubble(bubble, style.colors, onEvent, modifier)
@@ -371,6 +382,7 @@ private fun MessageBubble(
             // Over the bubble's bottom padding, clear of the time; below content without a bubble.
             overlap = if (bare) 0.dp else MaterialTheme.spacing.small,
             reactions = resources.reactions,
+            opener = input?.opener,
             onEvent = onEvent,
             modifier = bubbleModifier,
             frame = frame,
@@ -563,6 +575,29 @@ internal fun BubbleHeader(
 }
 
 /**
+ * The text or caption ([BubbleWords]) as [textLayout] holds it, with the platform's selection once a word of it was
+ * held ([SelectedMessageText]) and until the privacy screen hides it. It keeps its size and every line its place.
+ */
+@Composable
+private fun BubbleText(
+    bubble: ChatItem.Bubble,
+    style: BubbleStyle,
+    resources: BubbleResources,
+    onEvent: (ChatEvent) -> Unit,
+    textLayout: TextLayoutHolder,
+    modifier: Modifier = Modifier,
+) {
+    val selection = resources.lift.textSelection
+    if (selection.isIn(textLayout) && !LocalPrivacyHidden.current) {
+        SelectedMessageText(selection, bubble.id, bubble.canBeRepliedTo(resources.shortcuts), onEvent, modifier) {
+            BubbleWords(bubble, style, resources, onEvent, textLayout)
+        }
+    } else {
+        BubbleWords(bubble, style, resources, onEvent, textLayout, modifier)
+    }
+}
+
+/**
  * The text or caption in the message text style (`bodyLarge` at the size chosen in Chat appearance,
  * `MaterialTheme.chatStyle`) with its entities ([AnnotatedTextCache]); tapping a spoiler reveals it. Its code,
  * code blocks and hidden spoilers are rounded `small` blocks drawn behind it from its layout ([textBlocks]), in the
@@ -571,10 +606,10 @@ internal fun BubbleHeader(
  * ([ChatItem.Bubble.myMentions]) are chips on `primary` in `onPrimary` and the emphasized weight. Its custom emoji show
  * their pictures over their fallback emoji ([customEmoji], from [LocalCustomEmoji]), drawn in the draw phase too, in
  * the text's color where they take it. Its layout is kept in [textLayout], for the bubble's layout to put the meta
- * after its last line, and for the row's long press to find the link under it ([linkTarget]).
+ * after its last line, and for the row's long press to find the link, code block or word under it ([textTarget]).
  */
 @Composable
-private fun BubbleText(
+private fun BubbleWords(
     bubble: ChatItem.Bubble,
     style: BubbleStyle,
     resources: BubbleResources,
@@ -589,6 +624,7 @@ private fun BubbleText(
     val messageText = MaterialTheme.chatStyle.messageTextFor(remember(text) { trackingOf(text) }).userContent
     val customEmoji = LocalCustomEmoji.current?.takeIf { text.hasCustomEmoji() }
     val hasBlocks = text.hasTextBlocks()
+    val canCopy = resources.shortcuts.canCopy && bubble.canBeSaved
     if (hasBlocks || customEmoji != null) {
         val blocks = remember { TextBlocksLayout() }
         val onLayout =
@@ -620,10 +656,10 @@ private fun BubbleText(
             // Behind the text the blocks, then the custom emoji over it, in a layer of their own.
             modifier =
                 modifier
-                    .privacyCover(currentPrivacyCover())
+                    .privacyCover(currentPrivacyCover(messageText))
                     .then(blocksModifier)
                     .customEmoji(customEmoji, blocks, tint)
-                    .linkTarget(textLayout),
+                    .textTarget(textLayout, canCopy),
             color = content,
             style = messageText,
             onTextLayout = onLayout,
@@ -631,7 +667,7 @@ private fun BubbleText(
     } else {
         Text(
             text = text,
-            modifier = modifier.privacyCover(currentPrivacyCover()).linkTarget(textLayout),
+            modifier = modifier.privacyCover(currentPrivacyCover(messageText)).textTarget(textLayout, canCopy),
             color = style.colors.content,
             style = messageText,
             onTextLayout = { textLayout.result = it },

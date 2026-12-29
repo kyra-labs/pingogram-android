@@ -83,6 +83,31 @@ class ChatRecorderTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `a locked recording goes on while the chat is searched, and is sent whole after it`() =
+        runViewModelTest {
+            val viewModel = privateChat()
+            send(viewModel, VoiceEvent.Start(locked = true))
+            record(1_000)
+
+            send(viewModel, ChatSearchEvent.Open)
+            record(1_000)
+            send(viewModel, ChatSearchEvent.Close)
+            record(1_000)
+
+            assertTrue(viewModel.recording!!.isLocked)
+            assertEquals(3_000L, viewModel.recording!!.meter.elapsedMillis)
+            assertEquals(listOf("start:${voiceNoteFile("ogg")}:OggOpus"), recorder.calls)
+            assertTrue(voiceNotes.sentVoiceNotes.isEmpty())
+            send(viewModel, VoiceEvent.Send)
+            assertEquals(
+                3,
+                voiceNotes.sentVoiceNotes
+                    .single()
+                    .first.duration,
+            )
+        }
+
+    @Test
     fun `the meter follows the recorder's level and how long it has recorded`() =
         runViewModelTest {
             recorder.levels = listOf(0.2f, 0.8f)

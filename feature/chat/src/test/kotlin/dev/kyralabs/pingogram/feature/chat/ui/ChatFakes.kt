@@ -389,6 +389,29 @@ class FakeMessageRepository : MessageRepository {
         return onLoadNewest(chatId)
     }
 
+    /** The newest messages on the device, which [previewNewest] puts in the chat's place while a load waits. */
+    var onDevice: ChatHistory? = null
+
+    /** Whether the messages of [previewNewest] stay: [onLoadAround] looks at it before it replaces them. */
+    var isPreviewKept = false
+
+    override suspend fun previewNewest(
+        chatId: Long,
+        topic: MessageTopic?,
+    ): Boolean {
+        val history = onDevice ?: return false
+        setHistory(chatId, history)
+        return true
+    }
+
+    override fun keepPreview(
+        chatId: Long,
+        topic: MessageTopic?,
+    ): Boolean {
+        isPreviewKept = true
+        return true
+    }
+
     override suspend fun prefetchOpening(
         chatId: Long,
         topic: MessageTopic.Forum?,
@@ -506,6 +529,9 @@ class FakeMessageActionRepository : MessageActionRepository {
 
     var reactions: Outcome<AvailableReactions> = Outcome.Success(AvailableReactions(persistentListOf()))
 
+    /** Holds the answer with the [reactions] back until it returns. */
+    var beforeReactions: suspend () -> Unit = {}
+
     var onAction: suspend (String) -> Outcome<Unit> = { Outcome.Success(Unit) }
 
     /** The custom emoji TDLib knows, by id; a failure fails every request. */
@@ -542,6 +568,7 @@ class FakeMessageActionRepository : MessageActionRepository {
         messageId: Long,
     ): Outcome<AvailableReactions> {
         reactionRequests += messageId
+        beforeReactions()
         return reactions
     }
 

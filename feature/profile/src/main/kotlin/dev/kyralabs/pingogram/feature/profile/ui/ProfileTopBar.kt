@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -25,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.platform.LocalDensity
@@ -39,7 +37,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import dev.kyralabs.pingogram.core.ui.component.Avatar
+import dev.kyralabs.pingogram.core.domain.model.Photo
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 import dev.kyralabs.pingogram.core.ui.component.HiddenTitle
 import dev.kyralabs.pingogram.core.ui.component.RoundBackButton
@@ -74,7 +72,9 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * reduced motion); the morph progress is read in the draw phase, and the collapse only flips a derived boolean.
  *
  * Transparent on the page's color. Without [onBack] there is no back button. [actions] go at the bar's end, told
- * whether the bar is collapsed past half way (the profile's Call shows only then, and its ⋮ menu always).
+ * whether the bar is collapsed past half way (the profile's Call shows only then, and its ⋮ menu always). A tap on the
+ * picture opens its photo with [onOpenPhoto], where given; that picture also grows as the page is pulled down with
+ * [pull] ([HeaderLayers]), as wide as the page the size of [sharpPhoto] that fills it.
  */
 @Composable
 internal fun ProfileTopBar(
@@ -82,51 +82,59 @@ internal fun ProfileTopBar(
     scrollBehavior: TopAppBarScrollBehavior,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onOpenPhoto: ((photoId: Long) -> Unit)? = null,
+    pull: HeaderPicturePull? = null,
+    sharpPhoto: Photo? = null,
     actions: @Composable RowScope.(collapsed: Boolean) -> Unit = {},
 ) {
     val collapsing by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.collapsedFraction > HALF } }
-    val tint = profileTint(header?.profileColor)
     // Each row's title and the status only while that row can show (docs/PERFORMANCE.md, "Overdraw"): the hidden
     // copy held an emoji status that kept playing.
     val titles = rememberTwoRowTitles(scrollBehavior)
     val typography = MaterialTheme.typography
-    TwoRowsTopAppBar(
-        title = { expanded ->
-            header?.let {
-                if (titles.shows(expanded)) {
-                    ProfileTitle(it, expanded, collapsing)
-                } else {
-                    HiddenTitle(if (expanded) typography.displaySmallEmphasized else typography.titleLargeEmphasized)
+    val colors = TopAppBarDefaults.topAppBarColors(Color.Transparent, Color.Transparent)
+    val parts = rememberHeaderParts(pull, scrollBehavior)
+    val isLifted = pull?.isLifted == true
+    val barBehavior =
+        remember(scrollBehavior, pull) { pull?.let { scrollBehavior.withoutDrag() } ?: scrollBehavior }
+    HeaderLayers(
+        parts = parts,
+        tint = profileTint(header?.profileColor),
+        modifier = if (pull == null) modifier else modifier.dragsHeaderPicture(pull, scrollBehavior),
+        layer = {
+            if (isLifted && header != null) {
+                PulledParts(parts, header, colors.titleContentColor, onOpenPhoto, sharpPhoto)
+            }
+        },
+    ) {
+        TwoRowsTopAppBar(
+            title = { expanded ->
+                if (header != null) {
+                    if (!titles.shows(expanded)) {
+                        HiddenTitle(
+                            if (expanded) typography.displaySmallEmphasized else typography.titleLargeEmphasized,
+                        )
+                    } else if (expanded) {
+                        ExpandedTitle(parts, isLifted, header, collapsing, onOpenPhoto)
+                    } else {
+                        ProfileName(header, expanded = false)
+                    }
                 }
-            }
-        },
-        modifier =
-            if (tint == Color.Transparent) {
-                modifier
-            } else {
-                modifier.clip(MaterialTheme.shapes.extraLarge.copy(topStart = ZeroCornerSize, topEnd = ZeroCornerSize))
             },
-        subtitle = { expanded -> header?.let { if (expanded && titles.shows(expanded = true)) ProfileSubtitle(it) } },
-        navigationIcon = {
-            if (onBack != null) {
-                RoundBackButton(
-                    label = stringResource(R.string.profile_back),
-                    onClick = onBack,
-                    modifier = Modifier.padding(start = profileBarEdgeInset()),
-                )
-            }
-        },
-        actions = { actions(collapsing) },
-        titleHorizontalAlignment = Alignment.CenterHorizontally,
-        collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight,
-        expandedHeight = expandedHeight(),
-        colors =
-            TopAppBarDefaults.topAppBarColors(
-                containerColor = tint,
-                scrolledContainerColor = tint,
-            ),
-        scrollBehavior = scrollBehavior,
-    )
+            subtitle = { expanded ->
+                if (header != null && expanded && titles.shows(expanded = true)) {
+                    Resting(parts.statusRest, isLifted) { parts.status(header) }
+                }
+            },
+            navigationIcon = { if (onBack != null) ProfileBackButton(onBack) },
+            actions = { actions(collapsing) },
+            titleHorizontalAlignment = Alignment.CenterHorizontally,
+            collapsedHeight = TopAppBarDefaults.LargeAppBarCollapsedHeight,
+            expandedHeight = expandedHeight(),
+            colors = colors,
+            scrollBehavior = barBehavior,
+        )
+    }
 }
 
 /**
@@ -171,74 +179,76 @@ private fun expandedHeight(): Dp {
 }
 
 /**
- * How far in from the bar's start back's circle starts: on the window margin, past the bar's own `spacing.extraSmall`
+ * The bar's back button. Its circle starts on the window margin, past the bar's own `spacing.extraSmall`
  * (`docs/DESIGN_SYSTEM.md` §6 "Profile header", §13.10 "Top bar").
  */
 @Composable
-private fun profileBarEdgeInset(): Dp = MaterialTheme.spacing.windowMarginCompact - MaterialTheme.spacing.extraSmall
+private fun ProfileBackButton(onBack: () -> Unit) {
+    val spacing = MaterialTheme.spacing
+    RoundBackButton(
+        label = stringResource(R.string.profile_back),
+        onClick = onBack,
+        modifier = Modifier.padding(start = spacing.windowMarginCompact - spacing.extraSmall),
+    )
+}
 
 /**
- * The name, a heading: on the [expanded] row under the avatar (whose shape morphs while [collapsing]), in
- * `displaySmallEmphasized`, up to two lines and smaller rather than cut off at large font scales; collapsed in
- * `titleLargeEmphasized` on one line. A verified badge follows it in `primary`.
+ * The name, a heading: [expanded], under the picture, in `displaySmallEmphasized`, up to two lines and smaller rather
+ * than cut off at large font scales; collapsed in `titleLargeEmphasized` on one line. A verified badge follows it in
+ * `primary`.
  */
 @Composable
-private fun ProfileTitle(
+internal fun ProfileName(
     header: ProfileHeader,
     expanded: Boolean,
-    collapsing: Boolean,
 ) {
     val name = header.name.resolve()
     val typography = MaterialTheme.typography
     val style = if (expanded) typography.displaySmallEmphasized else typography.titleLargeEmphasized
     val verified = stringResource(R.string.profile_badge_verified)
     val resources = LocalResources.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        if (expanded) {
-            ProfileAvatar(header, name, collapsing)
-            Spacer(Modifier.size(MaterialTheme.spacing.medium))
-        }
-        Row(
-            modifier =
-                Modifier.semantics(mergeDescendants = true) {
-                    heading()
-                    if (header.isVerified) contentDescription = spokenList(resources, listOf(name, verified))
-                },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
-        ) {
-            Text(
-                text = name,
-                modifier = Modifier.weight(1f, fill = false),
-                maxLines = if (expanded) EXPANDED_TITLE_MAX_LINES else 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                autoSize = if (expanded) TextAutoSize.StepBased(maxFontSize = style.fontSize) else null,
-                style = style.userContent,
+    Row(
+        modifier =
+            Modifier.semantics(mergeDescendants = true) {
+                heading()
+                if (header.isVerified) contentDescription = spokenList(resources, listOf(name, verified))
+            },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
+    ) {
+        Text(
+            text = name,
+            modifier = Modifier.weight(1f, fill = false),
+            maxLines = if (expanded) EXPANDED_TITLE_MAX_LINES else 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            autoSize = if (expanded) TextAutoSize.StepBased(maxFontSize = style.fontSize) else null,
+            style = style.userContent,
+        )
+        if (header.isVerified) {
+            Icon(
+                painter = painterResource(UiR.drawable.ic_verified_filled),
+                contentDescription = null,
+                modifier = Modifier.size(MaterialTheme.sizes.inlineIcon),
+                tint = MaterialTheme.colorScheme.primary,
             )
-            if (header.isVerified) {
-                Icon(
-                    painter = painterResource(UiR.drawable.ic_verified_filled),
-                    contentDescription = null,
-                    modifier = Modifier.size(MaterialTheme.sizes.inlineIcon),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-            EmojiStatus(header.emojiStatusId, large = expanded)
         }
+        EmojiStatus(header.emojiStatusId, large = expanded)
     }
 }
 
 /**
- * The avatar at [MaterialTheme.sizes]' `avatarProfile`, clipped to the shape that morphs while [collapsing], with the
- * header's background emoji as a pattern beside it, where there is one ([rememberPatternInk]).
+ * The header's picture ([ProfileHeaderPicture]), cut to the shape that morphs while [collapsing], with the header's
+ * background emoji as a pattern beside it, where there is one ([rememberPatternInk]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ProfileAvatar(
+internal fun ProfileAvatar(
     header: ProfileHeader,
-    name: String,
     collapsing: Boolean,
+    onOpenPhoto: ((photoId: Long) -> Unit)?,
+    pull: HeaderPicturePull?,
+    sharpPhoto: Photo?,
 ) {
     val size = MaterialTheme.sizes.avatarProfile
     val start = header.avatarShape.rememberPolygon(size)
@@ -247,20 +257,13 @@ private fun ProfileAvatar(
     val ink = rememberPatternInk(header)
     val pattern =
         if (renderer != null && ink != null) {
-            Modifier.customEmojiPattern(renderer, header.backgroundEmojiId, ink)
+            Modifier.customEmojiPattern(renderer, header.backgroundEmojiId, ink, size) {
+                1f - (pull?.progress ?: 0f) / PATTERN_GONE_AT
+            }
         } else {
             Modifier
         }
-    Avatar(
-        photo = header.photo,
-        name = name,
-        id = header.userId,
-        size = size,
-        shape = header.avatarShape,
-        modifier = pattern.clip(shape),
-        placeholderIcon = header.placeholderIcon,
-        contentDescription = stringResource(R.string.profile_photo_description, name),
-    )
+    ProfileHeaderPicture(header, header.name.resolve(), shape, pattern, collapsing, onOpenPhoto, pull, sharpPhoto)
 }
 
 /**
@@ -288,7 +291,7 @@ private fun rememberPatternInk(header: ProfileHeader): ColorProducer? {
  * `spacing.extraLarge` under it, inside the header's tint, before its bottom edge.
  */
 @Composable
-private fun ProfileSubtitle(header: ProfileHeader) {
+internal fun ProfileSubtitle(header: ProfileHeader) {
     val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier.padding(bottom = MaterialTheme.spacing.extraLarge),
@@ -360,6 +363,9 @@ private const val EXPANDED_TITLE_MAX_LINES = 2
 
 /** The text whose line [expandedHeight] measures: its height is the line's, whatever the name or status says. */
 private const val LINE_SAMPLE = " "
+
+/** How far the picture is pulled when the pattern beside it has faded out. */
+private const val PATTERN_GONE_AT = 0.4f
 
 /** How far the bar collapses before the avatar morphs. */
 private const val HALF = 0.5f

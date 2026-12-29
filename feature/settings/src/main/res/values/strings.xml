@@ -73,6 +73,8 @@
     <!-- Settings → Appearance → Chats: the row that opens the account's wallpaper page, its summary what conversations show. -->
     <string name="settings_chat_wallpaper_row">Chat wallpaper</string>
     <string name="settings_chat_section_messages">Messages</string>
+    <!-- The settings of how group chats look, on the Chat appearance page -->
+    <string name="settings_chat_section_groups">Groups</string>
     <!-- Experimental UI only (docs/DESIGN_SYSTEM.md §13.6): how the bubbles of a group's people are colored. -->
     <string name="settings_group_bubbles">Group bubbles</string>
     <!-- Whether a group message of one short word in capitals ("YES", "SHIP!") shows large, without a bubble
@@ -741,6 +743,8 @@
     <string name="settings_notifications_notify_channels">New posts in channels</string>
     <string name="settings_notifications_preview">Message previews</string>
     <string name="settings_notifications_preview_summary">Show the text of messages in notifications</string>
+    <!-- When the sample notification below that switch came, beside the name of who wrote -->
+    <string name="settings_notifications_preview_sample_time">now</string>
     <string name="settings_notifications_stories">New stories</string>
     <string name="settings_notifications_stories_automatic">Automatic</string>
     <string name="settings_notifications_stories_all">All</string>
@@ -1052,7 +1056,6 @@
     <string name="settings_chat_folders_new">New folder</string>
     <string name="settings_chat_folders_none">No folders yet. Create one, or add one Telegram suggests.</string>
     <string name="settings_chat_folders_section_recommended">Suggested folders</string>
-    <string name="settings_chat_folders_section_tabs">Folder tabs</string>
     <string name="settings_chat_folders_add">Add</string>
     <!-- The screen reader's label of a suggested folder's button. %1$s is the folder's name. -->
     <string name="settings_chat_folders_add_named">Add %1$s</string>
@@ -1290,6 +1293,19 @@
     <string name="settings_mini_apps_summary">Bots’ own websites open from their buttons and links, after asking you the first time for each bot</string>
     <string name="settings_undo_redo">Undo and redo</string>
     <string name="settings_undo_redo_summary">In the message box’s menu, while there is something to undo or redo</string>
+    <!-- Swiping a message sideways in a chat answers it; its choices are settings_swipe_right, settings_swipe_left and the next text -->
+    <string name="settings_swipe_to_reply">Swipe to reply</string>
+    <!-- Swiping a message does nothing -->
+    <string name="settings_swipe_to_reply_off">Off</string>
+    <string name="settings_swipe_to_reply_off_text">Reply from a message’s menu</string>
+    <string name="settings_swipe_to_reply_info">Android’s back gesture swipes in from the edges of the screen. If you often reply by accident, choose the other direction, or turn it off.</string>
+    <!-- Where a message's reactions and actions (reply, copy, delete) open: a menu beside it, or a sheet from the screen's bottom edge -->
+    <string name="settings_message_menu">Message menu</string>
+    <string name="settings_message_menu_next_to_message">Next to the message</string>
+    <string name="settings_message_menu_next_to_message_text">Reactions and actions open right beside the message. The chat behind it is blurred.</string>
+    <string name="settings_message_menu_from_bottom">From the bottom</string>
+    <string name="settings_message_menu_from_bottom_text">Reactions and actions slide up from the bottom of the screen. The message stays in view above them.</string>
+    <string name="settings_message_menu_info">With a screen reader, on a phone turned sideways and for scheduled messages, the menu always opens from the bottom.</string>
     <string name="settings_listen">Listen to messages</string>
     <string name="settings_listen_summary">Reads a message, or a channel’s unread posts, aloud with a voice on this phone</string>
 
@@ -1472,7 +1488,7 @@
     <string name="settings_double_tap_react">React</string>
     <string name="settings_double_tap_reply">Reply</string>
     <string name="settings_double_tap_nothing">Nothing</string>
-    <string name="settings_double_tap_footer">A double tap on a message you already reacted to with your quick reaction takes it back. A single tap still does what it did before, at once.</string>
+    <string name="settings_double_tap_footer">A double tap on a message you already reacted to with your quick reaction takes it back. A single tap opens the message\'s menu.</string>
     <string name="settings_websites">Websites</string>
     <string name="settings_websites_summary">Sites you logged in to with Telegram</string>
     <string name="settings_websites_loading">Loading websites</string>
@@ -1548,6 +1564,8 @@
     <string name="settings_secret_chat_previews_summary">Telegram’s servers make the previews, so they see the links you send</string>
     <string name="settings_section_on_screen">On screen</string>
     <string name="settings_privacy_screen">Privacy screen</string>
+    <string name="settings_privacy_screen_use">Use privacy screen</string>
+    <string name="settings_privacy_screen_info">For reading in public: message text and photos in chats are blurred. Tap a message to show it until you scroll it away. The Quick Settings tile turns this on and off too.</string>
     <string name="settings_privacy_screen_summary">Blurs message text and photos in chats until you tap one, for reading in public</string>
     <string name="settings_hide_phone_numbers">Hide phone numbers</string>
     <!-- "Calling code", the "+44" part, never "country code": some places are regions. -->
@@ -1644,7 +1662,6 @@
     <string name="settings_holiday_decorations_summary">Snow in the Chats header and a winter picture in Catch-up, from 24 December to 1 January</string>
     <!-- Appearance → Chat list: what each folder tab above the chat list shows. -->
     <string name="settings_folder_tabs">Folder tabs</string>
-    <string name="settings_folder_tabs_summary">What each folder tab shows. With icons only, the open folder still shows its name.</string>
     <string name="settings_folder_tabs_text">Names</string>
     <string name="settings_folder_tabs_icon_and_text">Icons and names</string>
     <string name="settings_folder_tabs_icon">Icons</string>
@@ -1758,7 +1775,7 @@
     <string name="reminders_sort_time">By time</string>
     <string name="reminders_sort_chat">By chat</string>
     <string name="reminders_empty_title">No reminders yet</string>
-    <string name="reminders_empty_body">Long-press any message and choose Remind me. It comes back when you need it, even if the chat is muted. Stays on this phone. Not sent to Telegram.</string>
+    <string name="reminders_empty_body">Tap any message and choose Remind me. It comes back when you need it, even if the chat is muted. Stays on this phone. Not sent to Telegram.</string>
     <string name="settings_home_app">App</string>
     <string name="settings_home_stickers_emoji">Stickers and emoji</string>
     <string name="settings_home_devices">Devices</string>

@@ -7,6 +7,7 @@ import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.PinnedMessages
+import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPeople
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTimeFormatter
@@ -78,6 +79,9 @@ internal class PinnedPageStates(
         val history = ChatHistory(shown.toImmutableList(), reachedStart = true)
         return PinnedSources(chat, MessageState(history, this.replies, this.revealedSpoilers), people, now, formatter())
     }
+
+    /** When [message] was sent, for its actions. */
+    fun sentAt(message: Message): UiText = formatter().sentAt(message.date, clock.now())
 
     /** The formatter for the current time zone, language and clock setting, which can change while the app runs. */
     private fun formatter(): ChatTimeFormatter {

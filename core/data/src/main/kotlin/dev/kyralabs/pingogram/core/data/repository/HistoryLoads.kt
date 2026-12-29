@@ -30,9 +30,11 @@ import kotlin.time.Duration.Companion.seconds
  * to its page; and every caller that asks for a load while it runs or waits shares it ([loads]). Loads run in [scope],
  * the application's, so a caller that leaves does not cancel one for the others waiting for it. Once every caller has
  * left, a load still waiting for its turn never runs: fast taps through search results load the first and the last one
- * tapped, not each in between. One that runs still ends up in the window, as TDLib could not cancel the request anyway;
- * only a prefetch's ([load] with `cancellable`) stops then, unless another caller had joined it: the window then stays
- * as it was.
+ * tapped, not each in between. One that runs keeps its turn until it ends, as TDLib could not cancel the request
+ * anyway, and still ends up in the window, for a conversation opened again. But it never replaces messages someone
+ * observes ([HistoryWindow.finishingLoad]). That is decided as its page comes ([keepIfAwaited]), so whoever asks for it
+ * again before then gets it. Only a prefetch's ([load] with `cancellable`) stops once left, unless another caller had
+ * joined it: the window then stays as it was.
  *
  * A load that hangs, as on a proxy that swallows an answer, is given up after [LATE_AFTER] once another one is asked
  * for or waits behind it and nobody but a prefetch waits for it any more: "Try again" and a conversation opened anew,
@@ -134,6 +136,23 @@ internal class HistoryLoads(
         }
     }
 
+    /**
+     * Tells whether someone, not counting a prefetch, waits for load [key], [running], whose page has come. If nobody
+     * does, it leaves [loads] in the same step: the page may be dropped, so whoever asks for it from now on starts a
+     * new load.
+     */
+    private fun keepIfAwaited(
+        key: LoadKey,
+        running: Running,
+    ): Boolean {
+        var isAwaited = false
+        loads.computeIfPresent(key) { _, entry ->
+            if (entry === running) isAwaited = running.waiting > 0
+            entry.takeUnless { it === running && !isAwaited }
+        }
+        return isAwaited
+    }
+
     /** Load [key], lazy so it cannot finish, and remove itself, before it is in [loads]. */
     private fun newLoad(
         key: LoadKey,
@@ -151,7 +170,7 @@ internal class HistoryLoads(
                                 running.isLate = true
                                 if (holdsUpOthers(key)) giveUpLate(key)
                             }
-                        loadPage(key.history, fetch).also { timer.cancel() }
+                        loadPage(key, running, fetch).also { timer.cancel() }
                     }
                 } finally {
                     // Unless a newer load took its place after this one was stopped.
@@ -162,9 +181,11 @@ internal class HistoryLoads(
     }
 
     private suspend fun loadPage(
-        history: HistoryKey,
+        key: LoadKey,
+        running: Running,
         fetch: suspend (HistoryWindow) -> Outcome<HistoryPage?>,
     ): Outcome<Unit> {
+        val history = key.history
         val loadId = loadIds.incrementAndGet()
         store.update { cache -> cache.startingLoad(history, loadId) }
         // Gone only if TDLib closed in between.
@@ -176,7 +197,8 @@ internal class HistoryLoads(
             page = if (window == null) Outcome.Success(null) else fetch(window)
         } finally {
             // A stopped load ends with nothing, so the window takes changes again as before.
-            store.update { cache -> cache.finishingLoad(history, loadId, page?.getOrNull()) }
+            val isAwaited = keepIfAwaited(key, running)
+            store.update { cache -> cache.finishingLoad(history, loadId, page?.getOrNull(), isAwaited) }
         }
         return page.map {}
     }
@@ -232,10 +254,11 @@ internal data class LoadKey(
 
 /**
  * The pages of a history as TDLib answers them, as `docs/PERFORMANCE.md` §3 says: a chat's (`getChatHistory`) first
- * only what TDLib has locally, then, when that is not enough, from the server; a forum topic's
- * (`getForumTopicHistory`) and a message thread's (`getMessageThreadHistory`), which TDLib cannot answer locally only,
- * as TDLib answers them, which takes the server. Whether a page reaches the newest message comes from the last message
- * of the chat, topic or thread ([HistoryEnd]), which no page waits for before it is asked for.
+ * only what TDLib has locally, then, when that is not enough, from the server; a forum topic's first those among the
+ * forum's local ones ([LocalTopicPages]), then the server's (`getForumTopicHistory`); a message thread's
+ * (`getMessageThreadHistory`) as TDLib answers them, which takes the server. Whether a page reaches the newest message
+ * comes from the last message of the chat, topic or thread ([HistoryEnd]), which no page waits for before it is asked
+ * for.
  *
  * @param knownLastMessageId the last message of a topic or thread as the app knows it already; null if it does not.
  */
@@ -243,6 +266,9 @@ internal class HistoryPages(
     private val client: TdlibClient,
     private val knownLastMessageId: (HistoryKey) -> Long? = { null },
 ) {
+    /** What TDLib has on the device of a topic. */
+    val localTopics = LocalTopicPages(client, knownLastMessageId)
+
     /**
      * The newest messages, replacing the window: those TDLib has locally, else the server's, where none means that the
      * chat has none.
@@ -251,11 +277,16 @@ internal class HistoryPages(
         key: HistoryKey,
         fill: Boolean = false,
     ): Outcome<HistoryPage> =
-        localFirst(key, fromMessageId = 0, offset = 0, accept = { it.isNotEmpty() }, fill = fill)
-            .map { (messages, local) ->
-                val reachedStart = !local && messages.isEmpty()
-                HistoryPage(messages, Kind.Replacing, reachedStart = reachedStart, reachedEnd = true)
-            }
+        key.localPage { newest(key.chatId, it) } ?: localFirst(
+            key,
+            fromMessageId = 0,
+            offset = 0,
+            accept = { it.isNotEmpty() },
+            fill = fill,
+        ).map { (messages, local) ->
+            val reachedStart = !local && messages.isEmpty()
+            HistoryPage(messages, Kind.Replacing, reachedStart = reachedStart, reachedEnd = true)
+        }
 
     /**
      * The messages before [fromMessageId]: those TDLib has locally, else the server's. TDLib can answer with fewer
@@ -266,11 +297,15 @@ internal class HistoryPages(
         fromMessageId: Long,
     ): Outcome<HistoryPage> =
         // Offset 0: from fromMessageId itself on, which is loaded already.
-        localFirst(key, fromMessageId, offset = 0, accept = { page -> page.any { it.id < fromMessageId } })
-            .map { (messages, local) ->
-                val older = messages.filter { it.id < fromMessageId }
-                HistoryPage(older, Kind.Older, reachedStart = !local && older.isEmpty())
-            }
+        key.localPage { older(key.chatId, it, fromMessageId) } ?: localFirst(
+            key,
+            fromMessageId,
+            offset = 0,
+            accept = { page -> page.any { it.id < fromMessageId } },
+        ).map { (messages, local) ->
+            val older = messages.filter { it.id < fromMessageId }
+            HistoryPage(older, Kind.Older, reachedStart = !local && older.isEmpty())
+        }
 
     /**
      * The messages after [fromMessageId]: those TDLib has locally, else the server's; the window then reaches the
@@ -280,7 +315,7 @@ internal class HistoryPages(
         key: HistoryKey,
         fromMessageId: Long,
     ): Outcome<HistoryPage> =
-        whileFindingEnd(key) { end ->
+        key.localPage { newer(key.chatId, it, fromMessageId) } ?: whileFindingEnd(key) { end ->
             localFirst(
                 key,
                 fromMessageId,
@@ -307,7 +342,7 @@ internal class HistoryPages(
         val spans = { page: List<Message> ->
             page.any { it.id == messageId } || (page.any { it.id < messageId } && page.any { it.id > messageId })
         }
-        return whileFindingEnd(key) { end ->
+        return key.localPage { around(key.chatId, it, messageId) } ?: whileFindingEnd(key) { end ->
             localFirst(key, messageId, offset = -AROUND_NEWER, accept = spans, fill = fill)
                 .map { (messages, local) ->
                     val empty = !local && messages.isEmpty()
@@ -318,6 +353,11 @@ internal class HistoryPages(
                 }
         }
     }
+
+    /** The [page] of a forum topic that is on the device; null for the others, and where too little of it is. */
+    private suspend fun HistoryKey.localPage(
+        page: suspend LocalTopicPages.(MessageTopic.Forum) -> HistoryPage?,
+    ): Outcome<HistoryPage>? = (topic as? MessageTopic.Forum)?.let { localTopics.page(it) }?.let { Outcome.Success(it) }
 
     /**
      * The page [load] brings, with the end of the history [key] found meanwhile. Nothing waits for the end longer than
@@ -388,7 +428,7 @@ internal class HistoryPages(
         accept: (List<Message>) -> Boolean,
         fill: Boolean = false,
     ): Outcome<Pair<List<Message>, Boolean>> {
-        // TDLib has no local answer for a topic's or thread's history: it asks the server each time.
+        // TDLib has no local answer for a topic's or thread's history alone: it asks the server each time.
         val local = if (key.topic == null) fetch(key, fromMessageId, offset, onlyLocal = true) else null
         return when {
             local == null || (local is Outcome.Success && !accept(local.value)) -> {
@@ -521,8 +561,11 @@ private const val PAGE_SIZE = 50
  */
 private const val AROUND_NEWER = 30
 
-/** About a screenful of messages: a prefetched page reads on locally until it has this many ([HistoryPages.newest]). */
-private const val SCREENFUL = 20
+/**
+ * About a screenful of messages: a prefetched page reads on locally until it has this many ([HistoryPages.newest]), and
+ * a topic's local page needs them ([LocalTopicPages]).
+ */
+internal const val SCREENFUL = 20
 
 /** The most local reads a prefetched page adds, however few messages each brings. */
 private const val MAX_FILL_READS = 5

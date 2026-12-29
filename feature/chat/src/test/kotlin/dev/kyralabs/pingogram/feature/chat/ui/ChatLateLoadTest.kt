@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -91,6 +92,17 @@ class ChatLateLoadTest : ChatViewModelHarness() {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.effects.collect { effects += it } }
         return effects
     }
+
+    /** Every content the conversation showed, in order. */
+    private fun TestScope.contentsOf(viewModel: ChatViewModel): List<ChatContent.Content> {
+        val contents = mutableListOf<ChatContent.Content>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.uiState.collect { state -> (state.content as? ChatContent.Content)?.let { contents += it } }
+        }
+        return contents
+    }
+
+    private val ChatContent.Content.ids get() = items.flatMap { it.messageIds }
 
     private fun TestScope.after(time: Duration) {
         advanceTimeBy(time)
@@ -196,7 +208,9 @@ class ChatLateLoadTest : ChatViewModelHarness() {
             after(9.seconds)
             backgroundScope.launch { repository.loadNewest(PRIVATE_CHAT) }
             runCurrent()
-            assertEquals(ChatContent.Loading, viewModel.state.content)
+            // Meanwhile the one on the device shows (OpeningPreview).
+            assertTrue(viewModel.content.isPreview)
+            assertEquals(listOf(NEWEST), viewModel.bubbles.map { it.id })
             after(3.seconds)
             answer(NEWEST - 10)
 
@@ -204,6 +218,58 @@ class ChatLateLoadTest : ChatViewModelHarness() {
             assertEquals(AnchorTarget.Unread, viewModel.anchor.target)
             val outline = viewModel.outline()
             assertEquals("m${NEWEST - 10}", outline[outline.indexOf("unread") + 1])
+        }
+
+    @Test
+    fun `two seconds into the wait, not before, the newest messages on the device show`() =
+        runViewModelTest {
+            setChat(lastRead = MIDDLE)
+            local = ON_DEVICE
+            val viewModel = viewModel(repository = repository())
+            send(viewModel, ChatEvent.Started)
+
+            after(1_999.milliseconds)
+            assertEquals(ChatContent.Loading, viewModel.state.content)
+            after(1.milliseconds)
+
+            assertEquals(ON_DEVICE.reversed().toList(), viewModel.bubbles.map { it.id })
+            assertTrue(viewModel.content.isPreview && viewModel.content.isLoadingOlder)
+        }
+
+    @Test
+    fun `with an answer just before two seconds, the newest messages never show`() =
+        runViewModelTest {
+            setChat(lastRead = MIDDLE)
+            local = ON_DEVICE
+            val viewModel = viewModel(repository = repository())
+            val shown = contentsOf(viewModel)
+            send(viewModel, ChatEvent.Started)
+
+            after(1_999.milliseconds)
+            answer(MIDDLE)
+            after(3.seconds)
+
+            assertTrue(shown.isNotEmpty() && shown.none { it.isPreview })
+            assertEquals(setOf(ListAnchor(id = 1, target = AnchorTarget.Unread)), shown.map { it.anchor }.toSet())
+        }
+
+    @Test
+    fun `an answer just after two seconds brings the place and its messages in one step`() =
+        runViewModelTest {
+            setChat(lastRead = MIDDLE)
+            local = ON_DEVICE
+            val viewModel = viewModel(repository = repository())
+            val shown = contentsOf(viewModel)
+            send(viewModel, ChatEvent.Started)
+
+            after(2_001.milliseconds)
+            answer(MIDDLE)
+
+            val (before, after) = shown.partition { it.isPreview }
+            assertTrue(before.isNotEmpty() && after.isNotEmpty())
+            assertEquals(before + after, shown)
+            assertTrue(before.all { it.anchor.target == AnchorTarget.Newest && MIDDLE !in it.ids })
+            assertTrue(after.all { it.anchor.target == AnchorTarget.Unread && MIDDLE in it.ids })
         }
 
     @Test
@@ -251,5 +317,8 @@ class ChatLateLoadTest : ChatViewModelHarness() {
 
         /** What the chat opens with at its newest message. */
         val OPENED = 380L..NEWEST
+
+        /** The newest messages, on the device while the chat opens at [MIDDLE]. */
+        val ON_DEVICE = 396L..NEWEST
     }
 }

@@ -144,7 +144,9 @@ internal class ZoomState {
     ) {
         if (!isZoomed) return
         stopAnimation()
-        zoom = zoom.copy(pan = clampPan(panFor(zoom.pan, from, to), to, zoom.scale))
+        // The new page may not zoom as far: a tall picture's limit follows the window it is fitted in.
+        val scale = zoom.scale.coerceAtMost(to.maxScale)
+        zoom = Zoom(scale, clampPan(panFor(zoom.pan, from, to), to, scale))
     }
 
     /** Stops a running animation; the next one starts from the zoom as it is then. */

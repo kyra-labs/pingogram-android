@@ -65,6 +65,16 @@ internal class TopicMessageRepository(
         topic: MessageTopic?,
     ) = messages.loadNewest(chatId, this.topic)
 
+    override suspend fun previewNewest(
+        chatId: Long,
+        topic: MessageTopic?,
+    ) = messages.previewNewest(chatId, this.topic)
+
+    override fun keepPreview(
+        chatId: Long,
+        topic: MessageTopic?,
+    ) = messages.keepPreview(chatId, this.topic)
+
     override suspend fun sendText(
         chatId: Long,
         text: FormattedText,

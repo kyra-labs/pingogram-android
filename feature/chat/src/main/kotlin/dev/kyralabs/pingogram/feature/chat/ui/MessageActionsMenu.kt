@@ -1,9 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.animate
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,8 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.contextmenu.builder.item
-import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.foundation.verticalScroll
@@ -29,16 +24,12 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Scrim
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -50,26 +41,18 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.IntrinsicMeasurable
-import androidx.compose.ui.layout.IntrinsicMeasureScope
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.LayoutModifier
-import androidx.compose.ui.layout.Measurable
-import androidx.compose.ui.layout.MeasureResult
-import androidx.compose.ui.layout.MeasureScope
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.ui.component.rememberSelectionBack
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
+import dev.kyralabs.pingogram.core.ui.text.UiText
+import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackScale
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -79,11 +62,6 @@ import dev.kyralabs.pingogram.feature.chat.ui.content.downloadableFileId
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
 import kotlinx.collections.immutable.ImmutableList
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlin.math.min
-import kotlin.math.roundToInt
 
 /**
  * The floating actions of a long-pressed message (`REQUIREMENTS.md` FR-C6, FR-C7; `docs/DESIGN_SYSTEM.md` §6 "Message
@@ -100,10 +78,12 @@ import kotlin.math.roundToInt
  *   its menu move as one and the predictive back gesture reaches them.
  * - **Fitting**: the reactions, the message and the menu stay together, aligned with the bubble's side. Where they do
  *   not fit around the message's place in the safe area, they move into view on the motion scheme's default spatial
- *   spring; a menu too tall scrolls, and a message too tall to leave room for it scrolls in its place.
- * - **Text**: a second long press on the lifted message selects its text ([SelectionContainer]), which the platform's
- *   text toolbar copies; where the user may reply to it, the toolbar's "Quote" replies quoting the selection
- *   ([LiftedText]).
+ *   spring; a menu too tall scrolls. A message too tall to leave room for them stays in place, only the edges of its
+ *   copy moving ([LiftedWindow]), from the part the list shows to the room around the pressed line. There it scrolls,
+ *   also by a drag beside it, and the conversation with it, which stays where the user scrolled it.
+ * - **Text**: a second long press on the lifted message selects its text where it may be copied
+ *   ([SelectionContainer]), which the platform's text toolbar copies; where the user may reply to it, the toolbar's
+ *   "Quote" replies quoting the selection ([LiftedText]).
  * - **Motion**: the scrim and the blur fade in on the default effects spring as the reactions and the menu grow from
  *   the bubble on the fast spatial spring. A reaction or an action, a tap on the scrim and back fade them out (the
  *   message returning to its place), then send their event; the back gesture is predictive, shrinking them to 90%
@@ -127,26 +107,27 @@ internal fun MessageActionsMenu(
     val scope = rememberCoroutineScope()
     val motionScheme = MaterialTheme.motionScheme
     val motion = remember(lift, scope) { MenuMotion(lift, scope, motionScheme) }
-    LaunchedEffect(motion) { motion.open() }
-    // However the menu leaves (its own close, or the actions closing elsewhere), nothing stays lifted or blurred.
-    DisposableEffect(lift) { onDispose { lift.clear() } }
-    val close: (ChatEvent) -> Unit = remember(motion) { { event -> motion.close { currentOnEvent(event) } } }
+    val window = rememberLiftedWindow(motion, anchor, lift)
+    ReportWindowDrags(window, onEvent)
+    OpenMenu(motion, lift)
+    val close: (ChatEvent) -> Unit =
+        remember(motion, window) { { event -> motion.close(window) { currentOnEvent(event) } } }
     val back = rememberSelectionBack(enabled = !motion.closing) { close(ChatEvent.DismissMessageActions) }
-    val alignEnd = isOutgoing
-    val endIsRight = LocalLayoutDirection.current == LayoutDirection.Ltr
-    val originX = if (alignEnd == endIsRight) 1f else 0f
-    val focus = rememberMenuFocus(lift)
-    Box(modifier.fillMaxSize().menuFocus(focus) { close(ChatEvent.DismissMessageActions) }) {
+    val alignRight = isOutgoing == (LocalLayoutDirection.current == LayoutDirection.Ltr)
+    val originX = if (alignRight) 1f else 0f
+    // Beside a tall message too: the conversation scrolls with it.
+    val scrolling = Modifier.scrollsWindow(window, enabled = window.isTall && !motion.closing)
+    Box(modifier.fillMaxSize().menuFocus(rememberMenuFocus(lift)) { close(ChatEvent.DismissMessageActions) }) {
         Scrim(
             contentDescription = stringResource(R.string.message_actions_close),
             onClick = { close(ChatEvent.DismissMessageActions) },
+            modifier = scrolling,
             alpha = { lift.visibility },
         )
         MenuLayout(
             anchor = anchor,
-            alignRight = alignEnd == endIsRight,
-            move = { motion.move.value },
-            onFit = { motion.moved = it != 0 },
+            alignRight = alignRight,
+            window = window,
             modifier =
                 Modifier
                     .fillMaxSize()
@@ -163,9 +144,15 @@ internal fun MessageActionsMenu(
                     )
                 }
             }
-            LiftedText(sheet, onQuote = { close(it) }, content = message)
+            LiftedText(
+                sheet = sheet,
+                onQuote = { close(it) },
+                modifier = Modifier.liftedWindow(window, scrolling, menuSoftEdge()) { motion.alphaOf(window) },
+                content = message,
+            )
             MenuGroups(
                 actions = sheet.actions,
+                sentAt = sheet.sentAt,
                 onAction = { close(it.eventFor(sheet)) },
                 modifier = Modifier.popIn(motion, lift, TransformOrigin(originX, 0f)),
             )
@@ -175,44 +162,52 @@ internal fun MessageActionsMenu(
 }
 
 /**
- * The lifted message in a [SelectionContainer], scrolling where it is taller than its room. Where [sheet] offers
- * replying, its text selection's menu (the platform's text toolbar) offers "Quote" after its own items, which goes to
- * [onQuote] as [ReplyEvent.Quote] with what is selected, read as the menu opens.
+ * The lifted message, shown through its window by [modifier]: its text can be selected ([SelectableText]) only where
+ * [sheet] lets it be copied.
  */
 @Composable
 private fun LiftedText(
     sheet: MessageActionsSheet,
     onQuote: (ReplyEvent) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val lifted = modifier.testTag(LIFTED_MESSAGE_TAG)
+    if (sheet.canCopyText) {
+        SelectableText(sheet, onQuote, lifted, content)
+    } else {
+        Box(lifted, propagateMinConstraints = true) { content() }
+    }
+}
+
+/**
+ * [content] in a [SelectionContainer]. Where [sheet] offers replying, its text selection's menu (the platform's text
+ * toolbar) offers "Quote" after its own items, which goes to [onQuote] as [ReplyEvent.Quote] with what is selected,
+ * read as the menu opens.
+ */
+@Composable
+private fun SelectableText(
+    sheet: MessageActionsSheet,
+    onQuote: (ReplyEvent) -> Unit,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val selection = rememberSelectionState()
     val canQuote = MessageAction.Reply in sheet.actions
     val quoteLabel = stringResource(R.string.quote_action)
-    val currentOnQuote by rememberUpdatedState(onQuote)
     val messageId = sheet.messageId
     val quote =
         if (canQuote) {
-            Modifier.appendTextContextMenuComponents {
-                val selected = selection.selectedTexts.map { it.text }
-                if (selected.any { it.isNotBlank() }) {
-                    item(QuoteMenuKey, quoteLabel, R.drawable.ic_format_quote) {
-                        close()
-                        currentOnQuote(ReplyEvent.Quote(messageId, selected))
-                    }
-                }
-            }
+            Modifier.quotes(selection, quoteLabel) { onQuote(ReplyEvent.Quote(messageId, it)) }
         } else {
             Modifier
         }
     SelectionContainer(
         state = selection,
-        modifier = Modifier.verticalScroll(rememberScrollState()).testTag(LIFTED_MESSAGE_TAG).then(quote),
+        modifier = modifier.then(quote),
         content = content,
     )
 }
-
-/** The key of "Quote" in the lifted text's selection menu. */
-private data object QuoteMenuKey
 
 /**
  * The bubble of the open [actions] in [items] where a long press lifted it for the floating menu
@@ -246,6 +241,7 @@ internal fun LiftedBubble(
     val transferStates = transfers.collect()
     val fileState = transferStates.fileState(bubble.content.downloadableFileId)
     val bubblePlayback = playback?.takeIf { it.messageId == bubble.id }?.playback ?: Playback.Stopped
+    val press = resources.lift.anchor?.press
     BubbleRowContent(
         bubble = bubble,
         fileState = fileState,
@@ -255,64 +251,9 @@ internal fun LiftedBubble(
         uploads = transferStates.uploadsOf(bubble),
         isSelected = false,
         modifier = Modifier.fillMaxWidth(),
+        input = remember(press) { BubbleInput(press) },
         privacy = privacy,
     )
-}
-
-/**
- * Places the reactions (first), the message (second) and the menu (third): the message at its [anchor] (in the
- * window), the reactions above it and the menu below it on its side ([alignRight]), all moved by as much as they need
- * to fit, times [move] (0 to 1, read in the placement phase).
- */
-@Composable
-private fun MenuLayout(
-    anchor: LiftAnchor,
-    alignRight: Boolean,
-    move: () -> Float,
-    onFit: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val gap = MaterialTheme.spacing.small
-    Layout(content, modifier) { measurables, constraints ->
-        val (barMeasurable, messageMeasurable, menuMeasurable) = measurables
-        val width = constraints.maxWidth
-        val height = constraints.maxHeight
-        val gapPx = gap.roundToPx()
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val bar = barMeasurable.measure(loose)
-        val barSpace = if (bar.height > 0) bar.height + gapPx else 0
-        val anchorWidth = anchor.bounds.width.roundToInt()
-        // The menu leaves the message at least a share of the height; a taller menu scrolls.
-        val reserved = min(anchor.bounds.height.roundToInt(), height / MESSAGE_SHARE)
-        val menuMax = (height - barSpace - gapPx - reserved).coerceAtLeast(0)
-        val menu = menuMeasurable.measure(loose.copy(maxHeight = menuMax))
-        val messageMax = (height - barSpace - gapPx - menu.height).coerceAtLeast(0)
-        val message = messageMeasurable.measure(Constraints(anchorWidth, anchorWidth, 0, messageMax))
-        layout(width, height) {
-            val origin = coordinates?.positionInWindow() ?: Offset.Zero
-            val left = (anchor.bounds.left - origin.x).roundToInt()
-            val top = (anchor.bounds.top - origin.y).roundToInt()
-            val blockTop = top - barSpace
-            val blockBottom = top + message.height + gapPx + menu.height
-            val fit =
-                when {
-                    blockTop < 0 -> -blockTop
-                    blockBottom > height -> height - blockBottom
-                    else -> 0
-                }
-            onFit(fit)
-            val y = top + (fit * move()).roundToInt()
-
-            fun x(childWidth: Int): Int {
-                val aligned = if (alignRight) left + anchorWidth - childWidth else left
-                return aligned.coerceIn(0, (width - childWidth).coerceAtLeast(0))
-            }
-            bar.place(x(bar.width), y - barSpace)
-            message.place(left, y)
-            menu.place(x(menu.width), y + message.height + gapPx)
-        }
-    }
 }
 
 /** The quick reactions in a pill of the menu's color, scrolling sideways, then the button that opens the picker. */
@@ -352,34 +293,44 @@ private fun ReactionsBar(
 }
 
 /**
- * The actions as expressive menu groups: the everyday ones, then reporting and deleting in `error`; scrolls where the
- * window has no room for all of them.
+ * The actions as expressive menu groups: the everyday ones under when the message was sent ([sentAt]), then reporting
+ * and deleting in `error`; scrolls where the window has no room for all of them, with a soft edge where it goes on.
  */
 @Composable
 private fun MenuGroups(
     actions: ImmutableList<MessageAction>,
+    sentAt: UiText?,
     onAction: (MessageAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val groups = remember(actions) { actionGroups(actions) }
+    val late = rememberLateActions(actions)
+    val scroll = rememberScrollState()
     Column(
         // Room below the last group for its shadow, which the scroll would clip.
         modifier =
             modifier
                 .width(IntrinsicSize.Max)
-                .verticalScroll(rememberScrollState())
+                .softEdges(scroll, menuSoftEdge())
+                .verticalScroll(scroll)
                 .testTag(MESSAGE_ACTIONS_TAG)
                 .padding(bottom = MaterialTheme.spacing.small),
         verticalArrangement = Arrangement.spacedBy(MenuDefaults.GroupSpacing),
     ) {
         groups.forEachIndexed { groupIndex, group ->
             DropdownMenuGroup(shapes = MenuDefaults.groupShape(groupIndex, groups.size)) {
+                if (groupIndex == 0 && sentAt != null) {
+                    MenuDefaults.DropdownMenuGroupLabel(padding = menuLabelPadding()) { Text(sentAt.resolve()) }
+                }
                 group.forEachIndexed { index, action ->
-                    MenuAction(
-                        action,
-                        action.label,
-                        MenuDefaults.itemShape(index, group.size).shape,
-                    ) { onAction(action) }
+                    key(action) {
+                        MenuAction(
+                            action,
+                            action.label,
+                            MenuDefaults.itemShape(index, group.size).shape,
+                            late(action),
+                        ) { onAction(action) }
+                    }
                 }
             }
         }
@@ -392,6 +343,7 @@ private fun MenuAction(
     action: MessageAction,
     @StringRes label: Int,
     shape: Shape,
+    modifier: Modifier,
     onClick: () -> Unit,
 ) {
     val error = MaterialTheme.colorScheme.error
@@ -400,7 +352,7 @@ private fun MenuAction(
         text = { Text(stringResource(label)) },
         shape = shape,
         // "message_action_Delete": `benchmark/`'s journeys find the actions by it.
-        modifier = Modifier.fillMaxWidth().testTag("message_action_${action.name}"),
+        modifier = modifier.fillMaxWidth().testTag("message_action_${action.name}"),
         leadingIcon = { Icon(painterResource(action.icon), contentDescription = null) },
         colors =
             if (action.isDestructive) {
@@ -424,53 +376,6 @@ private fun Modifier.popIn(
         alpha = lift.visibility
         transformOrigin = origin
     }
-
-/**
- * The menu's motion: [open] fades the scrim and the blur in ([MessageLiftState.visibility], default effects spring),
- * grows the reactions and the menu ([pop], fast spatial spring) and moves the block into view ([move], default spatial
- * spring); [close] fades it all out on the fast effects spring, the message returning to its place on the fast spatial
- * spring, then runs what closed it, once: after the message is back where it was if it had been [moved] to fit, which
- * takes longer than the fade (`docs/DESIGN_SYSTEM.md` §5.1, Q-16), else as soon as the fade ends.
- */
-@Stable
-private class MenuMotion(
-    private val lift: MessageLiftState,
-    private val scope: CoroutineScope,
-    private val motionScheme: MotionScheme,
-) {
-    val pop = Animatable(POP_FROM)
-    val move = Animatable(0f)
-    var closing by mutableStateOf(false)
-        private set
-
-    /** Whether the block was moved to fit around the message ([MenuLayout]); set as it is placed, not observed. */
-    var moved = false
-    private var fade: Job? = null
-
-    fun open() {
-        fade = scope.launch { fadeTo(1f, motionScheme.defaultEffectsSpec()) }
-        scope.launch { pop.animateTo(1f, motionScheme.fastSpatialSpec()) }
-        scope.launch { move.animateTo(1f, motionScheme.defaultSpatialSpec()) }
-    }
-
-    fun close(then: () -> Unit) {
-        if (closing) return
-        closing = true
-        fade?.cancel()
-        val returning = scope.launch { move.animateTo(0f, motionScheme.fastSpatialSpec()) }
-        scope.launch {
-            fadeTo(0f, motionScheme.fastEffectsSpec())
-            // Removed before it is back, a moved message would snap the rest of the way into its place.
-            if (moved) returning.join()
-            then()
-        }
-    }
-
-    private suspend fun fadeTo(
-        target: Float,
-        spec: AnimationSpec<Float>,
-    ) = animate(lift.visibility, target, animationSpec = spec) { value, _ -> lift.visibility = value }
-}
 
 /** The floating menu of the user's own message 6 in the private chat, lifted from the middle of the window. */
 @PingogramPreviews
@@ -498,12 +403,6 @@ private fun MessageActionsMenuPreview() {
         ChatScreen(state = ChatPreviewData.ownActionsSheet, onEvent = {}, onBack = {}, lift = lift)
     }
 }
-
-/** How small the reactions and the menu start, of their size. */
-private const val POP_FROM = 0.8f
-
-/** The menu leaves the message at least this fraction of the height: 1 / [MESSAGE_SHARE]. */
-private const val MESSAGE_SHARE = 4
 
 /** The lifted copy of the message, for tests. */
 internal const val LIFTED_MESSAGE_TAG = "lifted_message"

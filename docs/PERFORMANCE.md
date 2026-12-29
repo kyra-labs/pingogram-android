@@ -244,19 +244,43 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   fill; prefetch the next page when the user is 20 items from the end, in both directions. A chat with unread
   messages opens around the first unread one (`from_message_id = last_read_inbox_message_id`,
   `offset = -30`), a jump to a message far back loads the page around it, never every page up to
-  it; the conversation shows nothing until that page is there, so it never jumps. A history holds at most 300
-  messages (six pages, `HistoryCache`'s `MAX_WINDOW_MESSAGES`): a page loaded past that drops as many from the other
-  end, which loads again as pages when the list comes back to it. The page after a page loads once the list has laid
-  the first one out (`ChatHistory.loadId`, `WindowEnd`): pages answered faster than the list draws would otherwise
-  drop the messages on screen.
-- TDLib has no local answer for the messages of a forum topic (`getForumTopicHistory`) or a thread
-  (`getMessageThreadHistory`), and `getForumTopic` and `getMessageThread` go to the server each time as well: each
-  request there is a round trip. So no page waits for another request to learn where the history ends (`HistoryPages`):
-  a topic's last message as the app knows it (`TdlibForumTopicRepository.known`) tells whether the page reaches the end,
-  and the topic is only asked for where that is not known, at the same time as the page, or where the page shows it is
-  old. A thread's page and `getMessageThread` go out at the same time. Round trips before the first message: one for a
-  topic opened from a list that shows it (two before), two for a topic opened from a link or a notification and for a
-  post's comments (three before), as the conversation needs the topic or thread to know where it opens.
+  it; the conversation shows nothing until that page is there, so it never jumps, but see the next point. A history
+  holds at most 300 messages (six pages, `HistoryCache`'s `MAX_WINDOW_MESSAGES`): a page loaded past that drops as
+  many from the other end, which loads again as pages when the list comes back to it. The page after a page loads once
+  the list has laid the first one out (`ChatHistory.loadId`, `WindowEnd`): pages answered faster than the list draws
+  would otherwise drop the messages on screen.
+- A conversation that opens at the unread divider or where the user left it, and has waited 2 s for the server, shows
+  the newest messages on the device meanwhile (`OpeningPreview`, `MessageRepository.previewNewest`), with the older
+  pages' indicator above them. TDLib's local answer has no gaps and always ends with the newest message, so what is
+  missing is older. They do not count as read, as reading the newest message reads all before it. The answer takes an
+  untouched list to its place in one step. Once the user touched it (a tap, a scroll, the keyboard, text, TalkBack's
+  focus in the list), it stays, the page around the place is dropped, and older pages lead there. After a failure they
+  stay, with "Try again" above them. A thread has nothing on the device, and a topic whose last message as the app
+  knows it is newer than those shows none either, so their loading sign stays.
+- When TDLib missed more messages of a group or channel than it catches up on, it says that the chat has no last message
+  (`updateChatLastMessage` without one) and then sends only the newest one. The loaded histories of the chat, its topics
+  and its threads then no longer reach the end (`HistoryChange.LastMessage`), so that message does not join old ones as
+  if nothing was missing between them: they load as newer pages, at once if the list is at the newest message. TDLib
+  says the same as the last message is deleted and it does not have the one before, which costs one empty page.
+- A forum topic opens from the device where it can. TDLib has no local answer for a topic alone
+  (`getForumTopicHistory`), but one for the whole forum (`getChatHistory` with `only_local`), which never has gaps: it
+  holds the messages TDLib knows to follow each other and stops where it does not. `LocalTopicPages` reads the forum's
+  messages around the place asked for, keeps the topic's, and takes them when they reach that place and fill about a
+  screen (20 messages), or are all there is to that side; else the server is asked. It looks through 500 messages at
+  most, and stops earlier in a topic few write in. Its offsets count messages of the whole forum. The device can be
+  behind what the app knows of a topic, whose last message comes with the topics from the server while TDLib still
+  catches up with the forum: a page ends the topic only if it reaches that one too, and the newest messages show from
+  the device only then. As for a chat, TDLib may ask the server for older or newer messages of the forum after such an
+  answer, for which nobody waits.
+- TDLib has no local answer for the messages of a thread (`getMessageThreadHistory`), and `getForumTopic` and
+  `getMessageThread` go to the server each time as well: each request there is a round trip. So no page waits for
+  another request to learn where the history ends (`HistoryPages`): a topic's last message as the app knows it
+  (`TdlibForumTopicRepository.known`) tells whether the page reaches the end, and the topic is only asked for where
+  that is not known, at the same time as the page, or where the page shows it is old. A thread's page and
+  `getMessageThread` go out at the same time. Round trips before the first message: for a topic opened from a list
+  that shows it, none with its messages on the device, else one; for one opened from a link or a notification, one
+  with them on the device, else two, as the conversation needs the topic to know where it opens; two for a post's
+  comments, for the same reason.
 - A tap on a topic, in its forum's list or in a chat list row, starts its opening page at once
   (`PrefetchChatHistory.start`), and its conversation, which opens without waiting, joins it. Topics nobody tapped load
   nothing: Telegram limits how often a client may ask.
@@ -264,6 +288,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   the conversation joins, history only (no `openChat`, no `viewMessages`), its local reads continued until about a
   screenful (20 messages) since TDLib's first local answer often holds one. Only it stops half-way when its caller
   leaves; any other load runs to its end once its turn has come, and not at all if every caller left before that.
+  What it brings then waits in memory for the chat to be opened again, but never takes the place of the messages of a
+  chat that is open: a jump that another one replaced leaves the list alone.
   A load that TDLib has not answered for 8 s (`HistoryLoads`' `LATE_AFTER`) is given up once another is asked for or
   waits behind it and nobody but a prefetch waits for it any more: "Try again" and a chat opened anew, which left it,
   send a new request. While someone waits for it, a page, a jump and the widget wait for their turn, so everyone gets the messages
@@ -395,6 +421,23 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   whole pixels, so each kept pixel lands where the whole photo puts it (`WallpaperPhotoDrawnTest`). Before Android 10
   Coil decodes with `BitmapFactory`, which cannot cut after scaling, so the whole photo is decoded. A pattern stays
   whole: an ALPHA_8 mask drawn to cover, about 4.3 MB at 1440 × 3120.
+- A picture zoomed in the media viewer is decoded from its file in regions (`feature:media`'s `region` package):
+  - At rest nothing is decoded but the picture for the page (`viewerDecodeSize`). The file is opened only once the
+    page is zoomed, with `BitmapRegionDecoder`; a GIF, a BMP or a damaged file can't be, and keeps that picture.
+  - The picture is divided into squares of 512 decoded pixels, read at the power of two nearest one decoded pixel a
+    screen pixel, never more than the file has, and only where that is sharper than the picture at rest.
+  - The budget is in bytes, counted as what each bitmap really takes (`allocationByteCount`): 32 MiB for the zoomed
+    picture, 12 MiB on a low-RAM phone, where regions of an opaque picture are decoded in `RGB_565`. A square at the
+    picture's edge is cut off, so a row of a 1080 px wide picture is 1080 × 512: a 1080 × 12000 screenshot at full
+    width in a 1080 × 2340 window is 6 rows of 1.1 MiB, 6.6 MiB at full resolution. Coarser only when what is in
+    view does not fit the budget.
+  - A row is read in one call, two rows where the same squares are missing, then cut into squares; one read at a
+    time, always for the first missing square nearest the middle of the view.
+  - While a finger moves or the zoom springs, nothing new is asked for, and a part that left the view is not started;
+    two frames after the zoom rests, what is in view is. The picture at rest stays under the squares.
+  - The squares belong to the page shown, never to Coil's memory cache. They go when the picture is fitted again, the
+    page is turned, the viewer closes, and with the other picture caches at `TRIM_MEMORY_UI_HIDDEN`.
+  - On a low-RAM phone a picture with regions gets no larger copy of the whole (`LowRamFullSize`'s zoomed size).
 - The media viewer's first and last frames (`docs/audit/performance-review-2026-11.md`, M2): the video player is built
   off the main thread and freed a second after the viewer closes, its bottom bar (caption, toolbar and tooltips)
   composes once the opening transform settled, and the overlay's entry is destroyed (its view models cleared) a frame
@@ -509,7 +552,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - A lazy list that opens away from its start (the conversation at the unread divider or at a found
   message) takes its position in its first measure (`requestScrollToItem` with a negative offset, from a
   layout modifier that knows the viewport, `anchorPlacement` in `feature:chat`), then corrects by the
-  entry's measured height: it never composes and measures the newest items first and then scrolls away.
+  entry's measured height: it never composes and measures the newest items first and then scrolls away. At a new
+  width (a rotation) it corrects the same way, before that frame is drawn (`keepPlaceAtNewWidth`).
 
 ## 5. Rendering
 
@@ -520,6 +564,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - Blur (reactions sheet, media viewer) via `RenderEffect` on API 31+, tonal scrim below. A blur is drawn again
   whenever what it covers changes: endless animations under one hold still while it shows (`LocalAnimationsPaused`,
   `core:ui`; the conversation behind the floating message menu), stickers and custom emoji on their frame.
+  And whenever its radius does, in new textures as it grows: a blur fades in by its opacity, over the sharp content, at
+  one radius, recording what it covers once (`feature:chat`'s `blurBehindMenu`).
 - Nothing fades in at a start, where nothing was on screen before to fade from: the floating navigation bar, its New
   chat button and the selected tab's icon are in place in the shell's first frame with a tab. Their fades drew three
   offscreen layers (`flush layers`) in every start (`PingogramNavigationBarTest`).
@@ -534,11 +580,12 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 - No path clips on scrolling content: the GPU clips rects and round rects analytically but turns a path into a mask
   on every draw. A group's, channel's, Saved Messages' or community's avatar photo is cut to its polygon once, off the
   main thread, and kept in Coil's memory cache as a hardware bitmap (`AvatarMask`), then drawn unclipped; circles and
-  forums' rounded squares keep their clip. Custom emoji are cut out of their text with one rect clip per glyph. A
-  media bubble is not clipped: its container is painted in its shape, and its photos, videos, GIFs and album cells,
-  whose corners differ (grouped bubbles, a square side under a header or above a caption), clip to the intersection of
-  up to three round rects with one radius each (`core:ui`'s `clipCorners`; `MediaBubbleClipTest` checks every
-  clip on screen).
+  forums' rounded squares keep their clip. The one picture in a profile's or info page's header is not cut in advance:
+  its shape morphs as the bar collapses, so it is clipped once, to that shape (`ProfileHeaderPicture`). Custom emoji
+  are cut out of their text with one rect clip per glyph. A media bubble is not clipped: its container is painted in
+  its shape, and its photos, videos, GIFs and album cells, whose corners differ (grouped bubbles, a square side under
+  a header or above a caption), clip to the intersection of up to three round rects with one radius each (`core:ui`'s
+  `clipCorners`; `MediaBubbleClipTest` checks every clip on screen).
 - Shared elements only where something moves: a media bubble sets up its side of the container transform to the media
   viewer (`sharedMediaBounds`) only once its media is asked to open (`SharedMediaShapes.opening`, before the viewer
   composes) and while a viewer's page shows it; the others only publish their corners. Its way between them clips to
@@ -608,7 +655,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 
 - Auto-download defaults: Wi-Fi — photos, videos ≤ 10 MB, files ≤ 3 MB, voice and video messages; mobile — photos
   only; roaming — nothing. User-configurable per network in Settings → Data and storage, sizes with the M3 Expressive
-  slider. Offline, the last network's rules stay. Stickers, avatars and thumbnails always download (a few KB each).
+  slider. Offline, the last network's rules stay. Stickers, avatars and thumbnails always download (a few KB each),
+  and so does the big size (640 px) of the one photo in a profile's or info page's header.
 - Image sizes: request the smallest TDLib `PhotoSize` ≥ the target view size; full size only in
   the viewer.
   A photo whose box follows the bubble's width (a rich message's) is asked for at 320 dp where the box is no wider,
@@ -696,8 +744,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   `ConversationScrollBenchmark`, `OpenChatBenchmark`, `CloseChatBenchmark`, `SendMessageBenchmark`,
   `OpenMediaBenchmark`, `CatchUpBenchmark`, `BookmarksScrollBenchmark`, `CallsAndStoriesBenchmark`,
   `ChatListIdleMemoryBenchmark`, `VideoStickerBenchmark` (frame timing with two video stickers playing, no budget;
-  needs two video stickers as the latest messages in Saved Messages);
-  generates Baseline Profiles.
+  needs two video stickers as the latest messages in Saved Messages), `MessageMenuScrollBenchmark` and
+  `MessageMenuOpenBenchmark` (below, no budget); generates Baseline Profiles.
   It drives `:app`'s `foss` flavor in two build types the Baseline Profile plugin adds:
   `benchmarkRelease` (R8 like `release`) for benchmarks and `nonMinifiedRelease` for profile
   generation. Both are non-debuggable and profileable, and are signed with the debug key, so they
@@ -780,6 +828,19 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
 
   Send back the `*-benchmarkData.json` file under that folder and what `compare.py` printed. The budget is
   `sendMessageSumMs.median` ≤ 50 ms (`benchmark/budgets.json`).
+- `MessageMenuScrollBenchmark` measures the frames of a long message flung under its open menu, up to its start and back
+  down: the conversation scrolls with it (`docs/DESIGN_SYSTEM.md` §6 "Message actions"), so the blur behind the menu is
+  drawn anew in each of those frames. It sends one text of 91 lines to Saved Messages per compilation mode and deletes
+  it at the end. Read it against `ConversationScrollBenchmark`, the same list with no blur; no budget yet. Run it as
+  `SendMessageBenchmark` above, with
+  `-Pandroid.testInstrumentationRunnerArguments.class=dev.kyralabs.pingogram.benchmark.MessageMenuScrollBenchmark`.
+- `MessageMenuOpenBenchmark` opens and closes the menu of one message, 10 times per compilation mode: the async section
+  `openMessageMenu`, from the tap's release (`feature:chat`'s `bubbleTaps`, so with the wait for a second tap where a
+  double tap does something) to the first frame that shows anything of the menu (`MenuMotion.open`), and the
+  frames both ways. It sends and changes nothing: send the text "Message menu benchmark" to Saved Messages once
+  yourself, and keep it on the first screen. No budget yet. Compare runs with the same double-tap setting. Run it as
+  `SendMessageBenchmark` above, with
+  `-Pandroid.testInstrumentationRunnerArguments.class=dev.kyralabs.pingogram.benchmark.MessageMenuOpenBenchmark`.
 - The photo editor (`docs/adr/0054-photo-editor.md` §6) is measured on a 50-megapixel photo of our own, which
   `tools/benchmark/photo_editor.py` draws (8160 × 6120, about 12 MB), puts on the phone and removes again, also when a
   run fails or is stopped with Ctrl+C. In PowerShell, from the repository, with the phone unlocked:

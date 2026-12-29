@@ -65,6 +65,7 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -649,15 +650,17 @@ internal fun KeyEmojis(
     overVideo: Boolean = false,
 ) {
     var large by rememberSaveable { mutableStateOf(false) }
-    val description = stringResource(R.string.call_key_description, emojis.joinToString(" "))
+    val key = emojis.joinToString(" ")
+    val description = stringResource(R.string.call_key_description, key)
     val label = stringResource(if (large) R.string.call_key_smaller else R.string.call_key_compare)
+    val ripple = ripple(radius = keyEmojisRippleRadius(key))
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             modifier =
                 Modifier
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceBright)
-                    .clickable(role = Role.Button, onClickLabel = label) { large = !large }
+                    .clickable(null, ripple, role = Role.Button, onClickLabel = label) { large = !large }
                     .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())
                     .padding(horizontal = MaterialTheme.spacing.medium, vertical = MaterialTheme.spacing.small)
                     .semantics { contentDescription = description },
@@ -670,10 +673,7 @@ internal fun KeyEmojis(
                 modifier = Modifier.size(MaterialTheme.sizes.inlineIcon),
             )
             Spacer(Modifier.size(MaterialTheme.spacing.small))
-            Text(
-                emojis.joinToString(" "),
-                style = if (large) MaterialTheme.typography.displaySmall else MaterialTheme.typography.titleLarge,
-            )
+            Text(key, style = keyEmojisStyle(large))
         }
         CallGrowingVisibility(visible = !overVideo || large) {
             Text(

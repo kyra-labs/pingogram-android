@@ -49,6 +49,7 @@ internal fun TdApi.Message.toMessage(clock: TimeSource.WithComparableMarks = Ela
         replyMarkup = replyMarkup?.toReplyMarkup(),
         summaryLanguage = summaryLanguageCode?.ifEmpty { null },
         suggestedPost = suggestedPostInfo?.toSuggestedPost(),
+        canBeSaved = canBeSaved,
     )
 }
 

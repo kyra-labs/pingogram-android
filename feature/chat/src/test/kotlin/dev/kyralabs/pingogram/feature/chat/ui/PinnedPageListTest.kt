@@ -7,16 +7,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -159,9 +162,7 @@ class PinnedPageListTest {
             }
         }
 
-        composeRule
-            .onNodeWithText("Release notes", substring = true, useUnmergedTree = true)
-            .performTouchInput { longClick() }
+        composeRule.holdBubble("Release notes")
         composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).assertExists()
         composeRule.onNodeWithText("Unpin").performClick()
         composeRule.waitForIdle()
@@ -174,6 +175,85 @@ class PinnedPageListTest {
             events.filterIsInstance<PinnedPageEvent.Menu>(),
         )
         assertTrue(events.none { it is PinnedPageEvent.Jump })
+    }
+
+    @Test
+    fun `a tap on a pin opens its menu`() {
+        val events = mutableListOf<PinnedPageEvent>()
+        val newest = PinnedPagePreviewData.items.filterIsInstance<ChatItem.Bubble>().first()
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                PinnedMessagesScreen(
+                    state = PinnedPagePreviewData.content,
+                    onEvent = { events += it },
+                    onBack = {},
+                )
+            }
+        }
+
+        composeRule
+            .onNodeWithText("Release notes", substring = true, useUnmergedTree = true)
+            .performTouchInput { click() }
+        composeRule.waitForIdle()
+
+        assertEquals(
+            listOf(PinnedPageEvent.Menu(ChatEvent.ShowMessageActions(newest.id))),
+            events.filterIsInstance<PinnedPageEvent.Menu>(),
+        )
+    }
+
+    @Test
+    fun `a long press tells the menu which part of the page shows the pins, below its top bar`() {
+        val lift = MessageLiftState()
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                PinnedMessagesScreen(state = PinnedPagePreviewData.content, onEvent = {}, onBack = {}, lift = lift)
+            }
+        }
+
+        composeRule.holdBubble("Release notes")
+
+        val viewport = checkNotNull(lift.anchor?.row?.viewport())
+        val back = composeRule.onNodeWithContentDescription("Back to chat").fetchSemanticsNode().boundsInWindow
+        val page = composeRule.onRoot().fetchSemanticsNode().boundsInWindow
+        assertTrue("$viewport below $back", viewport.top >= back.bottom)
+        assertEquals("$viewport down to the end of $page", page.bottom, viewport.bottom, 1f)
+    }
+
+    @Test
+    fun `the page scrolls with a long pin under its menu, and stays there once the menu is gone`() {
+        val long = (TallMessages.channel.content as ChatContent.Content).items.first()
+        lateinit var listState: LazyListState
+        composeRule.setContent {
+            var actions by remember { mutableStateOf<MessageActionsSheet?>(null) }
+            listState = rememberLazyListState()
+            PingogramTheme(dynamicColor = false) {
+                PinnedMessagesScreen(
+                    state =
+                        PinnedPagePreviewData.content.copy(
+                            content = PinnedPageContent.Content(persistentListOf(long)),
+                        ),
+                    onEvent = { event ->
+                        val shown = (event as? PinnedPageEvent.Menu)?.event as? ChatEvent.ShowMessageActions
+                        if (event is PinnedPageEvent.Menu) actions = shown?.let { menuOf(it.messageId) }
+                    },
+                    onBack = {},
+                    actions = actions,
+                    listState = listState,
+                )
+            }
+        }
+        composeRule.holdBubble(TallMessages.START)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).performTouchInput { swipeDown() }
+        composeRule.waitForIdle()
+        val scrolled = listState.firstVisibleItemScrollOffset
+        assertTrue("Scrolled by $scrolled", scrolled > 0)
+
+        composeRule.onRoot().performTouchInput { click(bottomRight - Offset(1f, 1f)) }
+        composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).assertDoesNotExist()
+        assertEquals(scrolled, listState.firstVisibleItemScrollOffset)
     }
 
     @Test
@@ -206,6 +286,7 @@ class PinnedPageListTest {
             reactionsMessageId = messageId,
             reactions = persistentListOf(),
             actions = persistentListOf(MessageAction.Copy, MessageAction.Unpin),
+            canCopyText = true,
         )
 
     private companion object {

@@ -77,6 +77,8 @@ internal object SummaryPreviewData {
                     MessageAction.Forward,
                     MessageAction.Report,
                 ),
+            canCopyText = true,
+            sentAt = ChatPreviewData.sentToday("8:00 AM"),
         )
 
     private const val CHANNEL = -1_001_000_000_300L

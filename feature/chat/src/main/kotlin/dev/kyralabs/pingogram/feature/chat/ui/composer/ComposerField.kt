@@ -71,8 +71,9 @@ import dev.kyralabs.pingogram.feature.chat.R
  * "Send" (else it starts a new line). The selection menu, Ctrl+B/I/U/K and screen readers' actions format the selected
  * text; "Link" asks for an address ([onLink]). [onKeyEvent] sees every key first and takes those it handles (the bot
  * command suggestions' arrows, Enter and Tab). [hint] shows after the text in the placeholder's color, an inline bot's
- * placeholder after "@gif " ([InlineHint]). Tab and Shift+Tab move the focus on ([tabKey]). Custom emoji in the text (a
- * draft's, an edited message's) show their pictures over their fallback emoji, as in bubbles.
+ * placeholder after "@gif " ([InlineHint]). Not [showKeyboardOnFocus], only a tap opens the keyboard. Tab and
+ * Shift+Tab move the focus on ([tabKey]). Custom emoji in the text (a draft's, an edited message's) show their
+ * pictures over their fallback emoji, as in bubbles.
  */
 @Composable
 internal fun ComposerField(
@@ -85,6 +86,7 @@ internal fun ComposerField(
     inBar: Boolean = false,
     onKeyEvent: (KeyEvent) -> Boolean = { false },
     hint: String? = null,
+    showKeyboardOnFocus: Boolean = true,
     onAiEdit: (() -> Unit)? = null,
     onSnippets: (() -> Unit)? = null,
 ) {
@@ -125,7 +127,7 @@ internal fun ComposerField(
             textStyle = textStyle,
             inputTransformation = text.inputTransformation,
             outputTransformation = outputTransformation,
-            keyboardOptions = sendKeys.keyboardOptions(),
+            keyboardOptions = sendKeys.keyboardOptions(showKeyboardOnFocus),
             onKeyboardAction = sendKeys.keyboardAction(onSend),
             lineLimits = lineLimits,
             interactionSource = interactionSource,
@@ -248,10 +250,11 @@ private fun fieldKey(
 }
 
 /** The on-screen keyboard's options: sentences, and a "Send" action key where [SendKeys.onScreenKeyboard]. */
-private fun SendKeys.keyboardOptions() =
+private fun SendKeys.keyboardOptions(showOnFocus: Boolean) =
     KeyboardOptions(
         capitalization = KeyboardCapitalization.Sentences,
         imeAction = if (onScreenKeyboard) ImeAction.Send else ImeAction.Default,
+        showKeyboardOnFocus = showOnFocus,
     )
 
 /** What the on-screen keyboard's action key does: sends where [SendKeys.onScreenKeyboard], else the field's default. */

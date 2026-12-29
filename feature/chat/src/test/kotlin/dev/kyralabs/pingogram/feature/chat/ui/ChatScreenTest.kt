@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
+import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
@@ -263,7 +264,6 @@ class ChatScreenTest {
         state = longChat(unread = 0, extra = 5, reachedEnd = false)
         composeRule.waitForIdle()
 
-        // Above the jump button's room, where the page's first message may peek in; the list itself does not move.
         assertEquals(before, composeRule.onNodeWithContentDescription(NEWEST).getBoundsInRoot())
     }
 
@@ -411,18 +411,24 @@ class ChatScreenTest {
     }
 
     @Test
-    fun `tapping a bubble whose group shows the time on its last one shows its own`() {
+    fun `tapping a message opens its actions, for screen readers too, but not a tap beside its bubble`() {
         setScreen(groupChat())
+        val first = composeRule.onNodeWithContentDescription(FIRST_OF_GROUP, substring = true)
 
-        // "Message 1", the first of the group, without its time: the time shows on "Message 2", the last.
-        composeRule.onNodeWithContentDescription(FIRST_OF_GROUP, substring = true).performTouchInput {
-            click(Offset(TEXT_X.toPx(), centerY))
-        }
-        composeRule.onNodeWithContentDescription(LAST_OF_GROUP, substring = true).performTouchInput {
-            click(Offset(TEXT_X.toPx(), centerY))
-        }
+        fun opened() = events.filterIsInstance<ChatEvent.ShowMessageActions>()
 
-        assertEquals(listOf(ChatEvent.ToggleTime(1)), events.filterIsInstance<ChatEvent.ToggleTime>())
+        first.performTouchInput { click(Offset(right - 1f, centerY)) }
+        composeRule.waitForIdle()
+        assertEquals(emptyList<ChatEvent>(), opened())
+        first.performTouchInput { click(Offset(TEXT_X.toPx(), centerY)) }
+        composeRule.waitForIdle()
+        assertEquals(listOf(ChatEvent.ShowMessageActions(1)), opened())
+
+        val click = first.fetchSemanticsNode().config[SemanticsActions.OnClick]
+        assertEquals(string(R.string.message_actions_open), click.label)
+        composeRule.runOnIdle { click.action?.invoke() }
+        assertEquals(List(2) { ChatEvent.ShowMessageActions(1) }, opened())
+        composeRule.assertAccessible()
     }
 
     @Test

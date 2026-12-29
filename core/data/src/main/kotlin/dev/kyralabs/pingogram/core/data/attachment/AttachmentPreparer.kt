@@ -28,7 +28,8 @@ import kotlin.math.roundToInt
  *   ([photoPlan]). Writing anew drops the metadata, the location included; the copy with it is deleted at once.
  * - **Videos**: sent as they are, with their size as they play, their length and a JPEG still of at most
  *   [MAX_THUMBNAIL_SIDE] pixels.
- * - **Documents**: as they are, under their name, which TDLib takes from the path. From the gallery, what Android
+ * - **Documents**: as they are, under their name, which TDLib takes from the path; a picture with a small copy of
+ *   itself as its thumbnail ([pictureThumbnail]), made from the file as it is sent. From the gallery, what Android
  *   cannot decode as a photo or video (a GIF, a format it does not know) goes as a document too, unchanged.
  *
  * Blocking IO: call it on the IO dispatcher. Cancelling it stops a copy at the next buffer; a failed or cancelled
@@ -88,7 +89,10 @@ internal class AttachmentPreparer(
         kind: AttachmentKind,
         photoMaxSide: Int,
     ): Attachment? {
-        val document = { Attachment.Document(copy.path, size, copy.name, type.orEmpty()) }
+        val document = {
+            val thumbnail = media.pictureThumbnail(copy, type.orEmpty(), directory)
+            Attachment.Document(copy.path, size, copy.name, type.orEmpty(), thumbnail)
+        }
         return when {
             kind == AttachmentKind.Document || type == GIF -> document()
             type?.startsWith(IMAGE) == true -> image(copy, directory, kind, photoMaxSide, document)
@@ -143,7 +147,7 @@ internal class AttachmentPreparer(
         copy.delete()
         return written.map { size ->
             if (original) {
-                Attachment.Document(target.path, target.length(), target.name, JPEG_TYPE)
+                pictureDocument(target, directory)
             } else {
                 Attachment.Photo(target.path, target.length(), size.width, size.height)
             }
@@ -359,11 +363,23 @@ internal class AttachmentPreparer(
     ): Attachment? {
         val info = media.imageInfo(copy) ?: return asItIs()
         return if (kind == AttachmentKind.Original || info.aspect > MAX_PHOTO_ASPECT) {
-            original(copy, directory, info)?.let { Attachment.Document(it.path, it.length(), it.name, JPEG_TYPE) }
+            original(copy, directory, info)?.let { pictureDocument(it, directory) }
         } else {
             photo(copy, directory, photoMaxSide) ?: asItIs()
         }
     }
+
+    /** The JPEG [file], written without metadata, as a document with its thumbnail beside it in [directory]. */
+    private fun pictureDocument(
+        file: File,
+        directory: File,
+    ) = Attachment.Document(
+        file.path,
+        file.length(),
+        file.name,
+        JPEG_TYPE,
+        media.pictureThumbnail(file, JPEG_TYPE, directory),
+    )
 
     /**
      * The image in [copy], whose metadata it deletes, as a file without it in [directory]: a JPEG's image data as it

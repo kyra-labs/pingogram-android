@@ -61,6 +61,8 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ReminderEvent
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ScheduleDialog
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.heldPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyHeld
 import java.time.Instant
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -165,17 +167,49 @@ private fun SheetHeader(state: ReminderSheetUiState) {
                 modifier = Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleLargeEmphasized,
             )
-            val text = state.text?.resolve()
-            if (text != null) {
-                val sender = state.sender?.resolve()
-                Text(
-                    text = if (sender != null) "${sender.bidiIsolated()}: ${text.bidiIsolated()}" else text,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium.userContent,
-                )
-            }
+            state.text?.resolve()?.let { MessageLine(state.sender?.resolve(), it) }
+        }
+    }
+}
+
+/**
+ * "Ada: See you at eight", one line. While the privacy screen is on the name stands alone before the words, which are
+ * held back.
+ */
+@Composable
+private fun MessageLine(
+    sender: String?,
+    text: String,
+) {
+    val style = MaterialTheme.typography.bodyMedium.userContent
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+    val cover = heldPrivacyCover(style)
+    if (cover == null || sender == null) {
+        Text(
+            text = if (sender != null) "${sender.bidiIsolated()}: ${text.bidiIsolated()}" else text,
+            modifier = Modifier.privacyHeld(cover),
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = style,
+        )
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall)) {
+            Text(
+                text = stringResource(R.string.preview_sender_label, sender),
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = style,
+            )
+            Text(
+                text = text,
+                modifier = Modifier.weight(1f, fill = false).privacyHeld(cover),
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = style,
+            )
         }
     }
 }

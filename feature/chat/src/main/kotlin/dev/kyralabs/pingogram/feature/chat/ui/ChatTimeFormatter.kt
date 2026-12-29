@@ -75,6 +75,19 @@ internal class ChatTimeFormatter(
             else -> UiText.Plain(fullDate.format(day))
         }
 
+    /** When a message was sent, as of [now], at the top of its actions: "Today at 9:41 AM", "Monday, March 17 at …". */
+    fun sentAt(
+        epochSeconds: Long,
+        now: Instant,
+    ): UiText {
+        val today = now.atZone(zone).toLocalDate()
+        return UiText.resource(
+            R.string.message_actions_sent_at,
+            dateLabel(day(epochSeconds), today),
+            time(epochSeconds),
+        )
+    }
+
     /** "online" or when the user with [status] was last online, as of [now] ([UserStatusFormatter]). */
     fun userStatus(
         status: UserStatus,

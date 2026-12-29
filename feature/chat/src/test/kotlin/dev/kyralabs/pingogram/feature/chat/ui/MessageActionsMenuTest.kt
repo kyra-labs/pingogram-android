@@ -75,6 +75,9 @@ class MessageActionsMenuTest {
 
     private var newContextMenu = false
 
+    /** What the menu offers for the message held. */
+    private var sheet = ChatPreviewData.ownMessageActions
+
     @Before
     fun useTextToolbar() {
         // The text toolbar, which the test can see, rather than the new context menu.
@@ -108,7 +111,7 @@ class MessageActionsMenuTest {
                 is ChatEvent.ShowMessageActions -> {
                     state.copy(
                         messageActions =
-                            ChatPreviewData.ownMessageActions.copy(
+                            sheet.copy(
                                 messageId = event.messageId,
                                 reactionsMessageId = event.messageId,
                             ),
@@ -129,19 +132,34 @@ class MessageActionsMenuTest {
     fun `a long press lifts the message with its reactions and menu`() {
         setScreen()
 
-        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).assertExists()
         composeRule.onNodeWithContentDescription(string(R.string.message_actions_close)).assertExists()
         composeRule.onNodeWithContentDescription(string(R.string.message_reaction_add, "👍")).assertExists()
         composeRule.onNodeWithText(string(R.string.message_action_reply)).assertExists()
+        composeRule.onNodeWithText("Today at 9:39 AM").assertExists()
+    }
+
+    @Test
+    fun `a tap lifts the message with the same menu`() {
+        setScreen()
+
+        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput {
+            click(Offset(width * BUBBLE_X, centerY))
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).assertExists()
+        composeRule.onNodeWithText(string(R.string.message_action_reply)).assertExists()
+        assertEquals(listOf(ChatEvent.ShowMessageActions(11)), events.filterIsInstance<ChatEvent.ShowMessageActions>())
     }
 
     @Test
     fun `an action of the menu closes it and goes to the message`() {
         setScreen()
-        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(string(R.string.message_action_copy)).performClick()
@@ -154,7 +172,7 @@ class MessageActionsMenuTest {
     @Test
     fun `a tap beside the menu closes it`() {
         setScreen()
-        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
         composeRule.waitForIdle()
 
         // Near the top of the scrim, far from the lifted message near the bottom.
@@ -175,11 +193,12 @@ class MessageActionsMenuTest {
         shadowOf(accessibility).setTouchExplorationEnabled(true)
         setScreen()
 
-        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).assertDoesNotExist()
         composeRule.onNodeWithText(string(R.string.message_action_reply)).assertExists()
+        composeRule.onNodeWithText("Today at 9:39 AM").assertExists()
     }
 
     @Test
@@ -187,7 +206,7 @@ class MessageActionsMenuTest {
     fun `in a short window, a long press opens the sheet instead`() {
         setScreen()
 
-        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).assertDoesNotExist()
@@ -199,7 +218,7 @@ class MessageActionsMenuTest {
     @Config(shadows = [NoMagnifier::class])
     fun `a second long press selects the lifted message's text`() {
         setScreen()
-        composeRule.onNodeWithContentDescription(ADA_LAST).performTouchInput { longClick() }
+        composeRule.holdBubble("See you there!")
         composeRule.waitForIdle()
 
         composeRule
@@ -209,6 +228,23 @@ class MessageActionsMenuTest {
 
         assertEquals(TextToolbarStatus.Shown, toolbar.status)
         assertTrue("Copy offered", toolbar.canCopy)
+    }
+
+    @Test
+    @Config(shadows = [NoMagnifier::class])
+    fun `where its text may not be copied, a second long press selects nothing`() {
+        sheet = sheet.copy(canCopyText = false)
+        setScreen()
+        composeRule.holdBubble("See you there!")
+        composeRule.waitForIdle()
+
+        composeRule
+            .onNode(hasText("See you there!") and hasAnyAncestor(hasTestTag(LIFTED_MESSAGE_TAG)))
+            .performTouchInput { longClick() }
+        composeRule.waitForIdle()
+
+        assertEquals(TextToolbarStatus.Hidden, toolbar.status)
+        composeRule.onNodeWithTag(LIFTED_MESSAGE_TAG).assertExists()
     }
 
     @Test
@@ -300,6 +336,9 @@ class MessageActionsMenuTest {
 
         /** How far down the screen a tap on the scrim lands, as a fraction of its height. */
         const val SCRIM_TAP_Y = 0.1f
+
+        /** Where across its row a tap lands on the other person's bubble, as a fraction of the row's width. */
+        const val BUBBLE_X = 0.2f
 
         /** Where swipes start from the row's start edge, and how far they go. */
         val SWIPE_START = 24.dp

@@ -22,6 +22,7 @@ import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.PhotoSize
 import dev.kyralabs.pingogram.core.domain.model.Thumbnail
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
+import dev.kyralabs.pingogram.core.ui.privacy.LocalPrivacyScreen
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.feature.chat.ui.content.asPicture
@@ -82,7 +83,10 @@ private fun Thumbnail?.picture(
     isRound: Boolean = false,
 ): PinnedThumbnail.Picture? = this?.asPicture()?.let { PinnedThumbnail.Picture(it.file.id, isVideo, isRound) }
 
-/** [thumbnail] as a `sizes.avatarSmall` tile with `medium` corners (a circle for a round video). */
+/**
+ * [thumbnail] as a `sizes.avatarSmall` tile with `medium` corners (a circle for a round video). While the privacy
+ * screen is on, a picture's tile stays tonal and nothing is asked for.
+ */
 @Composable
 internal fun PinnedThumbnailTile(
     thumbnail: PinnedThumbnail,
@@ -99,20 +103,22 @@ internal fun PinnedThumbnailTile(
                 modifier.size(size).clip(shape).background(colors.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
-                AsyncImage(
-                    model =
-                        remember(context, thumbnail.fileId, sizePx) {
-                            ImageRequest
-                                .Builder(context)
-                                .data(TdlibFileImage(thumbnail.fileId))
-                                .size(sizePx)
-                                .build()
-                        },
-                    contentDescription = null,
-                    modifier = Modifier.size(size),
-                    contentScale = ContentScale.Crop,
-                    colorFilter = MaterialTheme.pingogramColors.mediaColorFilter,
-                )
+                if (!LocalPrivacyScreen.current) {
+                    AsyncImage(
+                        model =
+                            remember(context, thumbnail.fileId, sizePx) {
+                                ImageRequest
+                                    .Builder(context)
+                                    .data(TdlibFileImage(thumbnail.fileId))
+                                    .size(sizePx)
+                                    .build()
+                            },
+                        contentDescription = null,
+                        modifier = Modifier.size(size),
+                        contentScale = ContentScale.Crop,
+                        colorFilter = MaterialTheme.pingogramColors.mediaColorFilter,
+                    )
+                }
                 if (thumbnail.isVideo) {
                     Icon(
                         painterResource(UiR.drawable.ic_play_arrow_filled),

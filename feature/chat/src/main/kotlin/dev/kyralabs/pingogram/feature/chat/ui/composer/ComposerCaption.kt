@@ -50,6 +50,13 @@ internal interface CaptionHandoff : ReplyHandoff {
         sent: SentCaption,
         replyTo: ReplyTarget?,
     )
+
+    /**
+     * Telegram took the message with [sent] after the conversation that sent it was left and the chat opened again
+     * with this composer: a field that still holds exactly the caption, as its draft filled it, is empty again, and
+     * the message's reply ends.
+     */
+    fun releaseCaption(sent: SentCaption)
 }
 
 /**
@@ -66,10 +73,10 @@ internal class SentCaption(
 }
 
 /**
- * What comes of a message sent from the attach menu once its conversation was left, its composer gone with it: its
- * caption goes to the composer of the chat where its account has that open again ([openComposer]), or else into the
- * chat's draft in [drafts]. A topic has neither. [firstLink] finds a text's first link, and [onError] says what
- * Telegram refused.
+ * What comes of a message sent from the attach menu once its conversation was left, its composer gone with it: a
+ * refused caption goes to the composer of the chat where its account has that open again ([openComposer]), or else into
+ * the chat's draft in [drafts]; one sent leaves both. A topic has neither. [firstLink] finds a text's first link, and
+ * [onError] says what Telegram refused.
  */
 internal class AfterLeaving(
     private val chatId: Long,
@@ -81,6 +88,7 @@ internal class AfterLeaving(
 ) {
     /** Telegram took the message with [sent]: its draft goes, but for what the field held beside the caption. */
     suspend fun onSent(sent: SentCaption) {
+        openComposer()?.releaseCaption(sent)
         val draft = drafts.firstOrNull().toComposerDraft()
         if (draft.isEmpty || draft.echoKey != sent.draft.echoKey) return
         messages.setDraft(chatId, sent.beside, replyTo = null, draft.linkPreview?.forText(sent.beside.text))

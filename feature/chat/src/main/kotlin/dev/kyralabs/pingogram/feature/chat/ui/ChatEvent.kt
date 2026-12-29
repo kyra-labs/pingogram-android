@@ -57,11 +57,19 @@ sealed interface ChatEvent {
 
     /**
      * The messages the list shows now, wholly or in part, by id (every item of an album); reported whenever that
-     * changes, and empty when the list leaves the screen. They go to TDLib as viewed, which reads them.
+     * changes, and empty when the list leaves the screen. They go to TDLib as viewed, which reads them. [loadId] is
+     * the last load in what the list laid out, as for [NearOldestChanged].
      */
     data class MessagesVisible(
         val messageIds: Set<Long>,
+        val loadId: Long = 0,
     ) : ChatEvent
+
+    /**
+     * The user touched the list, selected a message, opened the keyboard or moved TalkBack's focus into the list while
+     * its messages only stand in for those the conversation opens at ([ChatContent.Content.isPreview]): it stays there.
+     */
+    data object ListTouched : ListEvent
 
     /** The list came to rest at [place], or leaves the screen there: where the conversation opens again. */
     data class Rested(
@@ -96,14 +104,6 @@ sealed interface ChatEvent {
 
     /** A hidden spoiler in message [messageId] was tapped: every spoiler of its text shows. */
     data class RevealSpoilers(
-        val messageId: Long,
-    ) : ChatEvent
-
-    /**
-     * The bubble of message [messageId] was tapped where nothing else takes the tap: its time and state show, or hide
-     * again, where its group shows them on its last bubble only.
-     */
-    data class ToggleTime(
         val messageId: Long,
     ) : ChatEvent
 
@@ -342,6 +342,19 @@ sealed interface ChatEvent {
 
     /** Message [messageId] was long-pressed, or a screen reader asked for its actions: open the actions sheet. */
     data class ShowMessageActions(
+        val messageId: Long,
+    ) : ChatEvent
+
+    /**
+     * Message [messageId] was tapped, which opens its actions unless a second tap follows: ask for what they show, so
+     * that [ShowMessageActions] has it at once. Nothing shows yet.
+     */
+    data class PrepareMessageActions(
+        val messageId: Long,
+    ) : ChatEvent
+
+    /** The tap on message [messageId] opens no actions after all: drops what [PrepareMessageActions] asked for. */
+    data class ForgetMessageActions(
         val messageId: Long,
     ) : ChatEvent
 

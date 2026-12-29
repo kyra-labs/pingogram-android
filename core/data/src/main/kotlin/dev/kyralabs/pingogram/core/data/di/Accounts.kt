@@ -129,13 +129,16 @@ class Accounts internal constructor(
     /** The demo's client while the demo is on, for the demo's own functions (`DemoIncomingCall`); null otherwise. */
     fun demoClient(): TdlibClient? = if (mutableIsDemo.value) demoAccount().client else null
 
-    /** The graph the screens show: the demo's while it is on, otherwise the active account's. */
-    val active: AccountComponent
+    /** The slot the screens show: the demo's while it is on, otherwise the active account's. */
+    val activeSlot: AccountSlot
         get() {
             if (!loaded.isCompleted) readRegistry()
-            if (mutableIsDemo.value) return demoAccount().component
-            return account(AccountSlot(mutableRegistry.value.active)).component
+            return if (mutableIsDemo.value) AccountSlot.Demo else AccountSlot(mutableRegistry.value.active)
         }
+
+    /** The graph of [activeSlot]. */
+    val active: AccountComponent
+        get() = activeSlot.let { slot -> if (slot.isDemo) demoAccount() else account(slot) }.component
 
     /**
      * Makes the first account's graph, whose caches subscribe to its client's updates before the application starts

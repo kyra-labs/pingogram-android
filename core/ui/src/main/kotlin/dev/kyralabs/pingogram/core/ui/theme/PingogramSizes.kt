@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
  * @property avatarLarge an `Avatar` heading a screen on its own: the profile photo in Edit profile.
  * @property avatarProfile the `Avatar` heading a user's profile, under its large flexible top bar, the largest avatar
  *   of the app, as the profile is about that person.
+ * @property profilePictureFling how far in a second a finger must go for a profile picture it pulls down or back up to
+ *   follow its direction when let go, wherever it is.
  * @property profilePhotoItem the side of a photo in the profile's carousel of profile photos (square, as Telegram
  *   keeps them).
  * @property sharedMediaCell the smallest cell of a photo or video in the grid of a profile's shared media: three
@@ -60,8 +62,10 @@ import androidx.compose.ui.unit.dp
  * @property nextChatPullDistance how far a read channel is pulled up past its newest post to open the next unread
  *   channel: released past it, that channel opens.
  * @property messageMenuBlur the blur radius of the conversation behind a message lifted for its actions (API 31+).
- * @property privacyScreenBlur the blur radius of a message's text while the privacy screen hides it (API 31+): too
- *   strong for the words to be read, light enough that the lines still show where the text is.
+ * @property privacyScreenBlur the blur radius of a message's text while the privacy screen hides it (API 31+), for
+ *   `bodyLarge` at its default size; larger text, also by the font scale or the app's text size, is blurred by more in
+ *   proportion. Its strength is there so that nobody beside the user reads the words: readers who did not know them
+ *   read most through 6 and 9 dp and some through 12 dp, none through 16 dp. Never set it lower.
  * @property messageMenuMinWindowHeight the shortest window that lifts a long-pressed message with its menu beside it;
  *   shorter ones (phones in landscape) show its actions in a bottom sheet. Material's lower bound of medium heights.
  * @property mediaMaxWidth the widest a photo, a video or an album gets in a message, and the width of a poll: on a
@@ -132,6 +136,10 @@ import androidx.compose.ui.unit.dp
  *   third of the page's width.
  * @property masterSwitchMinHeight the least height of a settings page's master switch card, as tall as Android's
  *   Settings draws its own (`docs/DESIGN_SYSTEM.md` §13.10, "Master switch").
+ * @property menuSample the width of the small phones on Settings' Message menu page (`docs/DESIGN_SYSTEM.md` §13.10),
+ *   two beside each other on the narrowest phones.
+ * @property choicePicture the widest a picture that one of a setting's choices is chosen by gets (§13.10 "Picture
+ *   choices").
  * @property snowPieceMin the smallest a piece of the holidays' snow in the Chats header is across (`REQUIREMENTS.md`
  *   FR-X31).
  * @property snowPieceMax the largest a piece of that snow is across.
@@ -150,6 +158,7 @@ data class PingogramSizes(
     val avatarMedium: Dp = 56.dp,
     val avatarLarge: Dp = 96.dp,
     val avatarProfile: Dp = 120.dp,
+    val profilePictureFling: Dp = 350.dp,
     val profilePhotoItem: Dp = 120.dp,
     val sharedMediaCell: Dp = 112.dp,
     val avatarExtraSmall: Dp = 32.dp,
@@ -169,8 +178,8 @@ data class PingogramSizes(
     val reactionTile: Dp = 64.dp,
     val swipeReplyDistance: Dp = 64.dp,
     val nextChatPullDistance: Dp = 96.dp,
-    val messageMenuBlur: Dp = 16.dp,
-    val privacyScreenBlur: Dp = 6.dp,
+    val messageMenuBlur: Dp = 6.dp,
+    val privacyScreenBlur: Dp = 16.dp,
     val messageMenuMinWindowHeight: Dp = 480.dp,
     val mediaMaxWidth: Dp = 320.dp,
     val mediaMaxHeight: Dp = 360.dp,
@@ -218,6 +227,8 @@ data class PingogramSizes(
     val rowChipMaxWidth: Dp = 96.dp,
     val sideTapZone: Dp = 96.dp,
     val masterSwitchMinHeight: Dp = 72.dp,
+    val menuSample: Dp = 112.dp,
+    val choicePicture: Dp = 160.dp,
     val snowPieceMin: Dp = 8.dp,
     val snowPieceMax: Dp = 16.dp,
     val snowSway: Dp = 6.dp,

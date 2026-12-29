@@ -38,6 +38,8 @@ import dev.kyralabs.pingogram.feature.chat.ui.forward.ChatSearchField
 import dev.kyralabs.pingogram.feature.chat.ui.forward.NoTargets
 import dev.kyralabs.pingogram.feature.chat.ui.forward.TargetList
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ReplyPreviewData
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.heldPrivacyCover
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.privacyHeld
 import kotlinx.collections.immutable.persistentSetOf
 
 /**
@@ -82,12 +84,15 @@ internal fun ColumnScope.ReplyChatsContent(
             style = MaterialTheme.typography.titleLargeEmphasized,
         )
         sheet.preview?.let { preview ->
+            val previewStyle = MaterialTheme.typography.bodyMedium.userContent
             Text(
                 text = stringResource(R.string.reply_chats_message, preview.resolve().bidiIsolated()),
+                // The message's words: the privacy screen holds the line back.
+                modifier = Modifier.privacyHeld(heldPrivacyCover(previewStyle)),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.bodyMedium.userContent,
+                style = previewStyle,
             )
         }
     }

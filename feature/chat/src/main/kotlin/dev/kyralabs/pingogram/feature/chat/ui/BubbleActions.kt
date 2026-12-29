@@ -2,10 +2,12 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import android.content.res.Resources
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.text.LinkInteractionListener
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.ui.component.customActionsWithinLimit
 import dev.kyralabs.pingogram.core.ui.text.UiText
+import dev.kyralabs.pingogram.core.ui.text.links
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.attach.MessageUpload
 import dev.kyralabs.pingogram.feature.chat.ui.bots.botButtonActions
@@ -15,6 +17,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.poll.pollActions
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
 import dev.kyralabs.pingogram.feature.chat.ui.reminders.reminderActions
 import dev.kyralabs.pingogram.feature.chat.ui.rich.richActions
+import dev.kyralabs.pingogram.feature.chat.ui.rich.richTexts
 import dev.kyralabs.pingogram.feature.chat.ui.suggested.suggestedPostActions
 import dev.kyralabs.pingogram.feature.chat.ui.transcription.transcriptActions
 import dev.kyralabs.pingogram.feature.chat.ui.translation.originalTextAction
@@ -22,9 +25,9 @@ import kotlinx.collections.immutable.ImmutableMap
 
 /**
  * The screen reader's custom actions of [bubble]'s row, sending their events, never more than a node takes
- * ([customActionsWithinLimit]): showing it while privacy hides it ([hiding]), [firstActions], the buttons its message
- * brings ([ownActions]), [lastActions] and its [reminder]'s. Where they do not all fit, the last of the message's
- * buttons is "All buttons" ([onListButtons]), which lists every one of them.
+ * ([customActionsWithinLimit]): showing it while privacy hides it ([hiding]), [firstActions], the links and buttons
+ * its message brings ([ownActions]), [lastActions] and its [reminder]'s. Where they do not all fit, the last of the
+ * message's buttons is "All buttons" ([onListButtons]), which lists every one of them.
  */
 @Suppress("LongParameterList") // The bubble and the states its actions depend on, and where they send events.
 internal fun rowActions(
@@ -41,8 +44,9 @@ internal fun rowActions(
 ): List<CustomAccessibilityAction> =
     customActionsWithinLimit(
         before =
-            hiding.actions(resources) + firstActions(resources, bubble, fileState, isPlaying, style, uploads, onEvent),
-        own = ownActions(resources, bubble).map { (label, event) -> action(label, event, onEvent) },
+            hiding.actions(resources) +
+                firstActions(resources, bubble, fileState, isPlaying, style, uploads, hiding.hidden, onEvent),
+        own = ownActions(resources, bubble, hiding.hidden, style.onLinkClick, onEvent),
         after =
             lastActions(resources, bubble, onEvent) +
                 reminderActions(resources, bubble, reminder, style.shortcuts, onEvent),
@@ -56,8 +60,8 @@ internal fun rowActions(
 /**
  * The screen reader's first custom actions of [bubble], sending their events: [replyAction], [profileAction],
  * [forwardSourceAction], [threadAction], [shareAction], [contentActions], [messageShortcuts], opening the link preview
- * ([linkPreviewAction]), showing the original of a translated text, and the transcript's. Cancelling the [uploads]
- * comes first, while there are some. The message's own buttons follow ([ownActions]), then [lastActions].
+ * ([linkPreviewAction], unless [hidden]), showing the original of a translated text, and the transcript's. Cancelling the [uploads]
+ * comes first, while there are some. The message's own links and buttons follow ([ownActions]), then [lastActions].
  */
 @Suppress("LongParameterList") // The bubble and the states its actions depend on, and where they send events.
 private fun firstActions(
@@ -67,6 +71,7 @@ private fun firstActions(
     isPlaying: Boolean,
     style: BubbleResources,
     uploads: ImmutableMap<Long, MessageUpload>,
+    hidden: Boolean,
     onEvent: (ChatEvent) -> Unit,
 ): List<CustomAccessibilityAction> {
     val fixed =
@@ -80,7 +85,8 @@ private fun firstActions(
         ) +
             contentActions(bubble, fileState, isPlaying) + suggestedPostActions(bubble.suggestedPost) +
             messageShortcuts(bubble, style.shortcuts)
-    val preview = listOfNotNull(linkPreviewAction(resources, bubble, style.onLinkClick))
+    // Not while the privacy screen hides it: "Open this link?" shows the address.
+    val preview = listOfNotNull(linkPreviewAction(resources, bubble, style.onLinkClick).takeUnless { hidden })
     val texts =
         listOfNotNull(originalTextAction(resources, bubble)) +
             transcriptActions(resources, bubble, style.canTranscribe)
@@ -89,27 +95,81 @@ private fun firstActions(
 }
 
 /**
- * The buttons [bubble]'s message brings itself, any number of them, as labels and events: voting in a poll
- * ([pollActions]), its checklist's tasks ([checklistActions]), a giveaway's chats and people ([giveawayActions]), a
- * rich message's sections and media ([richActions]), the buttons a bot attached ([botButtonActions]) and a toggle per
- * reaction but the paid one.
+ * What [bubble]'s message brings itself, any number of them: opening the links of its text ([textLinkActions]) with
+ * [onLinkClick], and its buttons ([ownEvents]), sent to [onEvent]. While the privacy screen hides it ([hidden]), no
+ * link: "Open this link?" shows the address.
  */
 internal fun ownActions(
     resources: Resources,
     bubble: ChatItem.Bubble,
+    hidden: Boolean,
+    onLinkClick: LinkInteractionListener,
+    onEvent: (ChatEvent) -> Unit,
+): List<CustomAccessibilityAction> {
+    val links = if (hidden) emptyList() else textLinkActions(resources, bubble, onLinkClick)
+    return links + ownEvents(resources, bubble, hidden).map { (label, event) -> action(label, event, onEvent) }
+}
+
+/**
+ * Opening each link of [bubble]'s text, or a rich message's texts, as tapping it does ([onLinkClick]): "Open link" for
+ * a message's only one, else "Open link …" with the words it is on. A link its preview opens already
+ * ([linkPreviewAction]) is left out, as is one in a hidden spoiler.
+ */
+private fun textLinkActions(
+    resources: Resources,
+    bubble: ChatItem.Bubble,
+    onLinkClick: LinkInteractionListener,
+): List<CustomAccessibilityAction> {
+    val rich = bubble.content as? MessageContent.RichMessage
+    val texts = listOf(bubble.text) + rich?.let { richTexts(resources, it.message, bubble.rich) }.orEmpty()
+    val preview = bubble.linkPreview?.url?.ifBlank { null }
+    val links =
+        texts
+            .flatMap { it.links(bubble.spoilersRevealed) }
+            .distinctBy { it.url }
+            .filter { it.url != preview }
+    val isOnly = links.size == 1 && preview == null
+    return links.map { link ->
+        val label =
+            if (isOnly) {
+                resources.getString(R.string.message_action_open_link)
+            } else {
+                resources.getString(R.string.poll_open_link, link.text)
+            }
+        CustomAccessibilityAction(label) {
+            onLinkClick.open(link.url)
+            true
+        }
+    }
+}
+
+/**
+ * The buttons [bubble]'s message brings itself, any number of them, as labels and events: voting in a poll
+ * ([pollActions]), its checklist's tasks ([checklistActions]), a giveaway's chats and people ([giveawayActions]), a
+ * rich message's sections and media ([richActions]), the buttons a bot attached ([botButtonActions]) and a toggle per
+ * reaction but the paid one. While the privacy screen hides it ([hidden]), none of its poll, checklist or rich message.
+ */
+private fun ownEvents(
+    resources: Resources,
+    bubble: ChatItem.Bubble,
+    hidden: Boolean,
 ): List<Pair<String, ChatEvent>> {
-    val rich =
-        (bubble.content as? MessageContent.RichMessage)
-            ?.let { content ->
-                richActions(resources, bubble.id, content.message, bubble.rich) { spokenText(resources, bubble, it) }
-            }.orEmpty()
     val reactions =
         bubble.reactions.filter { it.label != ReactionLabel.Paid }.map { chip ->
             reactionToggleLabel(resources, chip.label, chip.isChosen) to
                 ChatEvent.ToggleReaction(bubble.reactionsMessageId, chip.label)
         }
+    val keyboard = bubble.keyboard?.let { botButtonActions(resources, it) }.orEmpty()
+    // A poll's, a checklist's, a giveaway's and a rich message's are named by its words and names, and act on what is
+    // not shown.
+    if (hidden) return keyboard + reactions
+    val rich =
+        (bubble.content as? MessageContent.RichMessage)
+            ?.let { content ->
+                richActions(resources, bubble.id, content.message, bubble.rich) { spokenText(resources, bubble, it) }
+            }.orEmpty()
     return pollActions(resources, bubble) + checklistActions(resources, bubble) + giveawayActions(resources, bubble) +
-        rich + bubble.keyboard?.let { botButtonActions(resources, it) }.orEmpty() + reactions
+        rich + keyboard + reactions
 }
 
 /** The last custom actions of [bubble]: every reaction, as its "+N" opens, selecting it, and the actions sheet. */
