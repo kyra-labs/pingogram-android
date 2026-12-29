@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
 import dev.kyralabs.pingogram.core.domain.model.SendKeys
+import dev.kyralabs.pingogram.core.domain.model.SwipeToReplyDirection
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.repository.ChatListSettings
 import dev.kyralabs.pingogram.core.domain.repository.RaiseToListenSettings
@@ -23,8 +24,8 @@ import org.robolectric.annotation.Config
 /**
  * The Chats page (owner decision 2026-11-19): its defaults, the settings changed (raise to listen off, so "Pause when
  * lowered" is gone; send silently by default and confirm bot commands on and undo and redo off, FR-X11 to FR-X13, a
- * message's menu from the bottom, FR-C6, light and dark), loading, 200% font scale, and the audit's variants
- * (`docs/DESIGN_SYSTEM.md` §12).
+ * message's menu from the bottom, FR-C6, and swiped toward the start to reply, FR-X33, light and dark), loading, 200%
+ * font scale, and the audit's variants (`docs/DESIGN_SYSTEM.md` §12).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -109,6 +110,7 @@ class ChatsPageScreenshotTest {
             confirmsBotCommands = true,
             showsUndoRedo = false,
             messageMenu = MessageMenuStyle.FromBottom,
+            swipeToReply = SwipeToReplyDirection.TowardStart,
         )
 
     private fun captureAudit(variant: ScreenshotVariant) =

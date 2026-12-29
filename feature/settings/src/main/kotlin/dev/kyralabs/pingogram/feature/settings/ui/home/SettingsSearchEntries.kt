@@ -109,6 +109,7 @@ private fun subPageTitle(subPage: SettingsSubPage): Int =
         SettingsSubPage.ChatAppearance -> R.string.settings_chat_appearance
         SettingsSubPage.ChatWallpaper -> R.string.settings_chat_wallpaper_row
         SettingsSubPage.DoubleTapReaction -> R.string.settings_double_tap
+        SettingsSubPage.SwipeToReply -> R.string.settings_swipe_to_reply
         SettingsSubPage.MessageMenu -> R.string.settings_message_menu
         SettingsSubPage.SwipeActions -> R.string.settings_swipe_actions
         SettingsSubPage.ChatsShownFirst -> R.string.shown_first_title

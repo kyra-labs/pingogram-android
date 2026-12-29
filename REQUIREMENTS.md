@@ -258,8 +258,8 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   (standard/medium/high per M3), and how chats look (Chat appearance with the message text size, bubble corners, chat
   header, group bubbles, shouts and wallpaper; owner decision 2026-12-28; the header and the group bubbles are each
   chosen by a drawn picture, as the message menu is). How chats behave is on its own page, Settings → Chats (owner decision 2026-11-19):
-  double-tap to react, the message menu, snippets, which Enter sends, voice messages (transcription, raise to listen,
-  skip silence), and the chat list's swipes and chats shown first.
+  double-tap to react, swipe to reply, the message menu, snippets, which Enter sends, voice messages (transcription,
+  raise to listen, skip silence), and the chat list's swipes and chats shown first.
 - FR-S2a Must: Pingogram's look (`docs/DESIGN_SYSTEM.md` §13, `docs/adr/0035-experimental-ui.md`): first an opt-in
   "Experimental UI" (owner decision 2026-11-07), the app's only look since the owner's decision of 2026-11-08, with no
   switch.
@@ -540,9 +540,10 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   viewer covers the chat.
 - FR-X33 Should: **Which way a message is swiped to reply** (owner decision 2026-12-28). Toward the end (the default:
   to the right, and to the left in right-to-left layouts), toward the start, or off, for who goes back from the
-  screen's edge and starts replies by accident. It belongs to the device, is backed up with the settings, and counts at
-  once in an open chat; a swipe the other way does nothing. Off, messages are not swiped at all. "Reply" in a message's
-  menu and for screen readers, and a double tap set to Reply (FR-X15), work whatever is chosen.
+  screen's edge and starts replies by accident. Chosen on a page of its own, Settings → Chats → Messages → "Swipe to
+  reply", which search finds. It belongs to the device, is backed up with the settings, and counts at once in an open
+  chat; a swipe the other way does nothing. Off, messages are not swiped at all. "Reply" in a message's menu and for
+  screen readers, and a double tap set to Reply (FR-X15), work whatever is chosen.
 
 ## 6. Non-functional requirements
 

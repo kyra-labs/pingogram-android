@@ -33,6 +33,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Compact chat list and Message previews in Settings show what they change on a drawn chat list and notification.
 - Privacy screen has a page of its own in Settings → Privacy and security, with two sample messages that show what
   it covers. Its switch on the Privacy and security page works as before.
+- Settings → Chats → "Swipe to reply" lets you swipe a message the other way to reply, or not at all, for when you go
+  back from the edge of the screen and start a reply by accident.
 - Settings → Chats → "Message menu" lets a message's menu open from the bottom of the screen instead of next to the
   message. The page shows an example of both.
 
