@@ -69,7 +69,8 @@ on a phone with its data kept. Distributing `gms` is allowed by `LICENSE-EXCEPTI
 
 ## In-app updates
 
-Pingogram installed from GitHub updates itself from there. What the releases and the build give its updater:
+Pingogram installed from GitHub updates itself from there (`docs/adr/0056-in-app-updater.md`). What the releases and the
+build give its updater:
 
 - **The update file.** `release.yml` attaches `update.json` to every release, pre-releases too.
   `tools/ci/update_file.py` writes it from the finished APKs:
