@@ -8,7 +8,7 @@ androidxActivity = "1.13.0"
 androidxBenchmark = "1.5.0"
 # androidx.core itself, which the app already gets through Compose, Activity and Navigation at this version; declared
 # where its classes are used directly (core:ui's FileProvider URIs), so the version is pinned here and nothing changes
-androidxCore = "1.19.1"
+androidxCore = "1.20.0"
 androidxCoreSplashscreen = "1.2.0"
 # Calls with Android's Telecom as a self-managed calling app (feature:calls, docs/adr/0016-calls-and-telecom.md):
 # CallsManager, a ConnectionService before Android 14 and the platform's call API from 14, minSdk 24.
