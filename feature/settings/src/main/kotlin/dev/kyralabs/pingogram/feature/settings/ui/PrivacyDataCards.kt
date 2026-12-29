@@ -82,7 +82,6 @@ private fun CheckupCard(
 ) {
     val colors = MaterialTheme.colorScheme
     val spacing = MaterialTheme.spacing
-    val resources = LocalResources.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
@@ -90,36 +89,13 @@ private fun CheckupCard(
         contentColor = colors.onPrimaryContainer,
     ) {
         Column(Modifier.padding(spacing.large), verticalArrangement = Arrangement.spacedBy(spacing.medium)) {
-            // The count is drawn large, between the words a language puts before and after it.
-            val locale = resources.configuration.locales[0]
-            val sentence =
-                splitAtCount(
-                    resources.getQuantityString(R.plurals.settings_privacy_checkup_what, open.size, open.size),
-                    String.format(locale, "%d", open.size),
-                )
-            Column(
-                Modifier.semantics(mergeDescendants = true) { heading() },
-                verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
-            ) {
-                Text(
-                    stringResource(R.string.settings_privacy_checkup),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(spacing.medium),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (sentence.before.isNotEmpty()) {
-                        Text(sentence.before, style = MaterialTheme.typography.titleMedium)
-                    }
-                    Text(sentence.count, style = MaterialTheme.experimentalTypography.displaySmallCondensed)
-                    if (sentence.after.isNotEmpty()) {
-                        Text(sentence.after, style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-            }
+            CheckupHeading(open.size)
             CheckupTags(open)
-            Row(horizontalArrangement = Arrangement.spacedBy(spacing.small)) {
+            // "Not now" wraps below "Review" where both don't fit beside each other.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(spacing.small),
+                verticalArrangement = Arrangement.spacedBy(spacing.small),
+            ) {
                 Button(
                     onClick = { onOpen(PrivacySecurityPage.Setting(open.first())) },
                     shapes = ButtonDefaults.shapes(),
@@ -199,6 +175,53 @@ internal fun StorageCard(
                 Text(
                     stringResource(if (isClearing) R.string.settings_clearing_cache else R.string.settings_clear_cache),
                 )
+            }
+        }
+    }
+}
+
+/**
+ * The checkup card's one heading: its name over how many settings are open to everybody, with the [count] drawn large
+ * between the words a language puts before and after it. The words before it stand on its line only where everything
+ * fits there, and on a line of their own above it otherwise, so they never squeeze the count and the words after it.
+ */
+@Composable
+private fun CheckupHeading(count: Int) {
+    val spacing = MaterialTheme.spacing
+    val resources = LocalResources.current
+    val sentence =
+        splitAtCount(
+            resources.getQuantityString(R.plurals.settings_privacy_checkup_what, count, count),
+            String.format(resources.configuration.locales[0], "%d", count),
+        )
+    Column(
+        Modifier.semantics(mergeDescendants = true) { heading() },
+        verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
+    ) {
+        Text(
+            stringResource(R.string.settings_privacy_checkup),
+            style = MaterialTheme.typography.labelMedium,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(spacing.medium),
+            verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (sentence.before.isNotEmpty()) {
+                Text(sentence.before, style = MaterialTheme.typography.titleMedium)
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(spacing.medium),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(sentence.count, style = MaterialTheme.experimentalTypography.displaySmallCondensed)
+                if (sentence.after.isNotEmpty()) {
+                    Text(
+                        sentence.after,
+                        modifier = Modifier.weight(1f, fill = false),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
             }
         }
     }
