@@ -1005,7 +1005,8 @@ Material parts (`app/.../ui/PingogramNavigationBar.kt`):
     move as one. The mouse wheel scrolls the conversation under the menu of a tall one, over the message and beside
     it. The menu takes the focus, the keyboard moving on to its first reaction, keeps the focus while it shows, and
     Esc closes it, giving the focus back to the message. A left click on a message opens nothing (owner decision
-    2026-12-27). In selection mode, Enter selects or deselects.
+    2026-12-27). In selection mode, Enter, the centre key or Space selects or deselects a message wherever in it the
+    focus is; as with a tap, nothing inside it opens.
   - **Senders**: in groups, the sender's name and avatar are buttons ("Open profile") with Material's pressed, hover
     and focus states, on the same 48 dp targets.
   - **Conversation**: Ctrl+F opens the search in the chat. Esc closes the attach menu, or else leaves selection

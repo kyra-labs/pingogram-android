@@ -29,6 +29,8 @@ import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
+import dev.kyralabs.pingogram.feature.chat.ui.RowSelection
+import dev.kyralabs.pingogram.feature.chat.ui.SelectionEvent
 import dev.kyralabs.pingogram.feature.chat.ui.drop.DragOutFile
 import dev.kyralabs.pingogram.feature.chat.ui.drop.DragOutKind
 import dev.kyralabs.pingogram.feature.chat.ui.drop.MessageDragOut
@@ -45,6 +47,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyOtherKindsFixtures 
 /**
  * The keyboard and the mouse on a message the privacy screen hides (`REQUIREMENTS.md` FR-X25): a key that clicks what
  * has the focus in it only shows it, as a tap does, and nothing of it is dragged out; a right click opens its menu.
+ * While messages are being selected, such a key selects the message, hidden or not, as a tap does.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -145,20 +148,54 @@ class PrivacyScreenKeyboardMouseTest {
         assertTrue("still hidden", nodes.isHidden())
     }
 
+    @Test
+    fun `in selection mode, Enter and Space on a visible message's photo only select the message`() {
+        show(Fixtures.photo(), selection = RowSelection(isSelected = false), privacyScreen = false)
+
+        assertKeysOnPhotoToggle()
+    }
+
+    @Test
+    fun `in selection mode, Enter and Space on a hidden message's photo only select it, and it stays hidden`() {
+        show(Fixtures.photo(), selection = RowSelection(isSelected = false))
+
+        assertKeysOnPhotoToggle()
+
+        assertTrue("still hidden", nodes.isHidden())
+    }
+
+    /** Every key that clicks, pressed on the photo inside the row, sends that the message is toggled, and no more. */
+    private fun assertKeysOnPhotoToggle() {
+        focus(clickable(R.string.content_open))
+        for (key in listOf(Key.Enter, Key.Spacebar, Key.NumPadEnter, Key.DirectionCenter)) {
+            events.clear()
+            press(key)
+            assertEquals("sent by $key", listOf<ChatEvent>(SelectionEvent.Toggle(Fixtures.ID)), events)
+        }
+    }
+
     private fun show(
         bubble: ChatItem.Bubble,
         fileState: FileState? = null,
+        selection: RowSelection? = null,
+        privacyScreen: Boolean = true,
     ) {
         composeRule.setContent {
             inputModes = LocalInputModeManager.current
             PingogramTheme(dynamicColor = false) {
-                CompositionLocalProvider(LocalPrivacyScreen provides true) {
-                    PrivacyKindsRows(listOf(bubble), { events += it }, fileState = fileState, dragOut = dragOut)
+                CompositionLocalProvider(LocalPrivacyScreen provides privacyScreen) {
+                    PrivacyKindsRows(
+                        listOf(bubble),
+                        { events += it },
+                        fileState = fileState,
+                        dragOut = dragOut,
+                        selection = selection,
+                    )
                 }
             }
         }
         composeRule.waitForIdle()
-        assertTrue("hidden at first", nodes.isHidden())
+        assertEquals("hidden at first", privacyScreen, nodes.isHidden())
     }
 
     /** What a click named [label] acts on inside the row; screen readers reach it as an action of the row instead. */

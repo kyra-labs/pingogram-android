@@ -52,4 +52,4 @@ private class RevealKeysNode(
 }
 
 /** The keys Compose's clickables take as a click. */
-private val ClickKeys = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter, Key.Spacebar)
+internal val ClickKeys = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter, Key.Spacebar)
