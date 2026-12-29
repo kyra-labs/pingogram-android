@@ -2,6 +2,8 @@ package dev.kyralabs.pingogram.feature.chat.ui.bookmarks
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -9,18 +11,24 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import dev.kyralabs.pingogram.core.testing.assertAccessible
+import dev.kyralabs.pingogram.core.testing.withTexts
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.BookmarkEvent
 import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The bookmark sheet's controls: tags as checkboxes, a new tag, the note and Save, and its accessibility. */
+/**
+ * The bookmark sheet's controls: tags as checkboxes, a new tag, the note and Save, where its two buttons stand, and its
+ * accessibility.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
 class BookmarkSheetScreenTest {
@@ -32,9 +40,16 @@ class BookmarkSheetScreenTest {
 
     private val events = mutableListOf<BookmarkEvent>()
 
-    private fun setSheet(state: BookmarkSheetUiState = BookmarkSheetPreviewData.new) {
+    private fun setSheet(
+        state: BookmarkSheetUiState = BookmarkSheetPreviewData.new,
+        texts: Map<Int, String> = emptyMap(),
+    ) {
         composeRule.setContent {
-            PingogramTheme(dynamicColor = false) { Surface { BookmarkSheetContent(state, onEvent = { events += it }) } }
+            CompositionLocalProvider(LocalResources provides composeRule.activity.resources.withTexts(texts)) {
+                PingogramTheme(dynamicColor = false) {
+                    Surface { BookmarkSheetContent(state, onEvent = { events += it }) }
+                }
+            }
         }
     }
 
@@ -88,9 +103,30 @@ class BookmarkSheetScreenTest {
     }
 
     @Test
+    fun `Save stands above Remove, both as wide as the sheet, where their texts don't fit side by side`() {
+        setSheet(
+            BookmarkSheetPreviewData.bookmarked,
+            texts = mapOf(R.string.bookmark_remove to LONG_REMOVE, R.string.bookmark_save to LONG_SAVE),
+        )
+
+        val save = composeRule.onNodeWithText(LONG_SAVE).fetchSemanticsNode().boundsInRoot
+        val remove = composeRule.onNodeWithText(LONG_REMOVE).fetchSemanticsNode().boundsInRoot
+        val note = composeRule.onNodeWithText("Ask about breakfast").fetchSemanticsNode().boundsInRoot
+        assertTrue("Save $save is above Remove $remove", save.bottom < remove.top)
+        listOf(save, remove).forEach {
+            assertEquals("as wide as the sheet's content", note.left to note.right, it.left to it.right)
+        }
+    }
+
+    @Test
     fun `every control has a name and a 48 dp target`() {
         setSheet()
 
         composeRule.assertAccessible()
+    }
+
+    private companion object {
+        const val LONG_REMOVE = "Remove it from my bookmarks"
+        const val LONG_SAVE = "Save it to my bookmarks"
     }
 }
