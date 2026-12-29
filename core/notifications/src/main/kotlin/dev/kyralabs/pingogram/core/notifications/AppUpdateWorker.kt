@@ -56,6 +56,8 @@ class AppUpdateWorker internal constructor(
     private var isInForeground = false
 
     override suspend fun doWork(): Result {
+        // How an earlier download ended doesn't stay beside this one.
+        notifications.clearFinished()
         val update = update() ?: return Result.failure()
         enterForeground()
         val result = dependencies.appUpdateDownloader().download(update) { bytes -> showProgress(update, bytes) }
