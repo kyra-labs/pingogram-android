@@ -15,7 +15,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,6 +46,9 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kyralabs.pingogram.core.ui.component.ButtonPair
+import dev.kyralabs.pingogram.core.ui.component.ButtonPairLabel
+import dev.kyralabs.pingogram.core.ui.component.ButtonPairPlacement
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -193,31 +195,28 @@ private fun NotificationPromptButtons(
     blocked: Boolean,
     onEvent: (NotificationPromptEvent) -> Unit,
 ) {
-    val spacing = MaterialTheme.spacing
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(spacing.small),
-        horizontalArrangement = Arrangement.spacedBy(spacing.small, Alignment.End),
-    ) {
-        TextButton(onClick = { onEvent(NotificationPromptEvent.NotNow) }, shapes = ButtonDefaults.shapes()) {
-            Text(
-                text = stringResource(R.string.notification_prompt_not_now),
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
-        Button(
-            onClick = { onEvent(if (blocked) NotificationPromptEvent.OpenSettings else NotificationPromptEvent.Allow) },
-            shapes = ButtonDefaults.shapes(),
-        ) {
-            val action = if (blocked) R.string.notification_prompt_open_settings else R.string.notification_prompt_allow
-            Text(
-                text = stringResource(action),
-                style = MaterialTheme.typography.labelLargeEmphasized,
-            )
-        }
-    }
+    val action = if (blocked) R.string.notification_prompt_open_settings else R.string.notification_prompt_allow
+    val event = if (blocked) NotificationPromptEvent.OpenSettings else NotificationPromptEvent.Allow
+    ButtonPair(
+        secondary = {
+            TextButton(onClick = { onEvent(NotificationPromptEvent.NotNow) }, shapes = ButtonDefaults.shapes()) {
+                ButtonPairLabel(
+                    text = stringResource(R.string.notification_prompt_not_now),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        },
+        primary = {
+            Button(onClick = { onEvent(event) }, shapes = ButtonDefaults.shapes()) {
+                ButtonPairLabel(
+                    text = stringResource(action),
+                    style = MaterialTheme.typography.labelLargeEmphasized,
+                )
+            }
+        },
+        modifier = Modifier.padding(MaterialTheme.spacing.small),
+        sideBySide = ButtonPairPlacement.End,
+    )
 }
 
 /** The card's two states. */

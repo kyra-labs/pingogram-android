@@ -28,6 +28,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import dev.kyralabs.pingogram.core.domain.model.FileRef
+import dev.kyralabs.pingogram.core.domain.model.Photo
+import dev.kyralabs.pingogram.core.domain.model.PhotoSize
 import dev.kyralabs.pingogram.core.ui.component.PaneAsWindow
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
@@ -35,6 +38,7 @@ import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPlace
 import dev.kyralabs.pingogram.feature.profile.ui.preview.ProfilePreviewData
+import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -199,6 +203,27 @@ class ProfilePullTest {
     }
 
     @Test
+    fun `a photo the user's list leaves out is as sharp at the page's width as one of the list`() {
+        val large = PhotoSize("d", LARGE, LARGE, FileRef(LARGE_FILE, 0))
+        show(photos = ProfilePhotos(unlisted = ProfilePhotoItem(1, Photo(persistentListOf(large), null))))
+
+        open()
+
+        assertEquals(page.width.toInt(), pictures.asked[LARGE_FILE])
+    }
+
+    @Test
+    fun `another photo's sizes are not the header's`() {
+        val large = PhotoSize("d", LARGE, LARGE, FileRef(LARGE_FILE, 0))
+        show(photos = ProfilePhotos(unlisted = ProfilePhotoItem(2, Photo(persistentListOf(large), null))))
+
+        open()
+
+        assertEquals(null, pictures.asked[LARGE_FILE])
+        assertEquals(page.width.toInt(), pictures.asked[HeaderPictures.BIG])
+    }
+
+    @Test
     fun `a viewer whose photo flies home leaves the page its light icons, and closing the picture the theme's`() {
         val bars = statusBar()
         show()
@@ -243,11 +268,14 @@ class ProfilePullTest {
 
     private fun bounds(node: SemanticsNodeInteraction): Rect = node.fetchSemanticsNode().boundsInRoot
 
-    private fun show(width: Dp = Dp.Infinity) {
+    private fun show(
+        width: Dp = Dp.Infinity,
+        photos: ProfilePhotos = ProfilePreviewData.content.photos,
+    ) {
         pictures.small.complete(Unit)
         pictures.big.complete(Unit)
         val content = ProfilePreviewData.content
-        val state = content.copy(header = content.header.copy(photo = pictures.photo.copy(id = 1)))
+        val state = content.copy(header = content.header.copy(photo = pictures.photo.copy(id = 1)), photos = photos)
         composeRule.runOnUiThread { screen.lifecycle.currentState = Lifecycle.State.RESUMED }
         composeRule.setContent {
             gridState = rememberLazyGridState()
@@ -308,5 +336,7 @@ class ProfilePullTest {
         const val STEPS = 5
         const val FRAMES = 20
         const val SCROLLED = 30f
+        const val LARGE = 1280
+        const val LARGE_FILE = 9
     }
 }

@@ -8,7 +8,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +37,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kyralabs.pingogram.core.ui.component.ButtonPair
+import dev.kyralabs.pingogram.core.ui.component.ButtonPairLabel
+import dev.kyralabs.pingogram.core.ui.component.ButtonPairPlacement
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -128,31 +130,40 @@ internal fun RestorePromptCard(
                 modifier = Modifier.padding(top = spacing.small),
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(spacing.small),
-            horizontalArrangement = Arrangement.spacedBy(spacing.small, Alignment.End),
-        ) {
+        RestorePromptButtons(fromFolder = state is RestorePromptUiState.FromFolder, onEvent)
+    }
+}
+
+/** "Not now", then "Restore" or, not [fromFolder], "Choose file", at the end of the card. */
+@Composable
+private fun RestorePromptButtons(
+    fromFolder: Boolean,
+    onEvent: (RestorePromptEvent) -> Unit,
+) {
+    ButtonPair(
+        secondary = {
             TextButton(onClick = { onEvent(RestorePromptEvent.NotNow) }, shapes = ButtonDefaults.shapes()) {
-                Text(
-                    stringResource(R.string.restore_prompt_not_now),
+                ButtonPairLabel(
+                    text = stringResource(R.string.restore_prompt_not_now),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
-            val fromFolder = state is RestorePromptUiState.FromFolder
+        },
+        primary = {
             Button(
                 onClick = { onEvent(if (fromFolder) RestorePromptEvent.Restore else RestorePromptEvent.ChooseFile) },
                 shapes = ButtonDefaults.shapes(),
             ) {
-                Text(
-                    text =
-                        stringResource(
-                            if (fromFolder) R.string.restore_prompt_restore else R.string.restore_prompt_choose,
-                        ),
+                val action = if (fromFolder) R.string.restore_prompt_restore else R.string.restore_prompt_choose
+                ButtonPairLabel(
+                    text = stringResource(action),
                     style = MaterialTheme.typography.labelLargeEmphasized,
                 )
             }
-        }
-    }
+        },
+        modifier = Modifier.padding(MaterialTheme.spacing.small),
+        sideBySide = ButtonPairPlacement.End,
+    )
 }
 
 /** "Restore from your backup of 12 Nov?" (day and month in the user's order) or "Restore settings from a backup?". */

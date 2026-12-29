@@ -112,6 +112,18 @@ class UploadFilesTest {
     }
 
     @Test
+    fun `the upload of a copy is the directory it was prepared in, and none for another file`() {
+        val directory = files.newUploadDirectory()
+        val original = copyIn(File(directory, "original").apply { mkdirs() })
+        val thumbnail = File(directory, "thumbnail.jpg")
+
+        assertEquals(directory.canonicalFile, files.uploadOf(original.path))
+        assertEquals(directory.canonicalFile, files.uploadOf(thumbnail.path))
+        assertNull(files.uploadOf(File(cacheDir, "other.pdf").path))
+        assertNull(files.uploadOf(""))
+    }
+
+    @Test
     fun `camera files are found by their path, and only in the camera directory`() {
         val camera = files.newCameraFile()
 

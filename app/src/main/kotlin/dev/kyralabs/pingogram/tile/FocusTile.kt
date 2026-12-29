@@ -27,13 +27,7 @@ internal object FocusTile {
     fun pageOf(intent: Intent?): PageToOpen? =
         when (intent?.action) {
             TileService.ACTION_QS_TILE_PREFERENCES -> {
-                val tile =
-                    IntentCompat.getParcelableExtra(
-                        intent,
-                        Intent.EXTRA_COMPONENT_NAME,
-                        ComponentName::class.java,
-                    )
-                PageToOpen.FocusSwitcher.takeIf { tile?.className == FocusTileService::class.java.name }
+                PageToOpen.FocusSwitcher.takeIf { longPressedTile(intent) == FocusTileService::class.java.name }
             }
 
             ACTION_OPEN_FOCUS -> {
@@ -83,6 +77,13 @@ internal data class FocusTileState(
         }
     }
 }
+
+/** The class name of the tile whose long press [intent] is ([TileService.ACTION_QS_TILE_PREFERENCES]), if it is one. */
+internal fun longPressedTile(intent: Intent?): String? =
+    intent
+        ?.takeIf { it.action == TileService.ACTION_QS_TILE_PREFERENCES }
+        ?.let { IntentCompat.getParcelableExtra(it, Intent.EXTRA_COMPONENT_NAME, ComponentName::class.java) }
+        ?.className
 
 /** Opens [intent]'s activity from the tile and closes the Quick Settings panel. */
 internal fun TileService.openActivity(intent: Intent) {

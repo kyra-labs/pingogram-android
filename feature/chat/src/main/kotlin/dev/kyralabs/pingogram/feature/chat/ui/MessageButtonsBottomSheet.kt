@@ -31,27 +31,28 @@ import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.preview.BotButtonsPreviewData
+import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 
 /**
  * The list of [bubble]'s links and buttons ([MessageButtonsBottomSheet], [ownActions]) while [isOpen], which its "All
- * buttons" action sets; without those of its content while the privacy screen hides it ([hidden]).
+ * buttons" action sets; without those the privacy screen holds back while it hides the message ([hiding]).
  */
 @Composable
 internal fun MessageButtonsHost(
     isOpen: MutableState<Boolean>,
     bubble: ChatItem.Bubble,
-    hidden: Boolean,
+    hiding: PrivacyHiding,
     onLinkClick: LinkInteractionListener,
     onEvent: (ChatEvent) -> Unit,
 ) {
     if (!isOpen.value) return
     val resources = LocalResources.current
     val buttons =
-        remember(resources, bubble, hidden, onLinkClick, onEvent) {
-            ownActions(resources, bubble, hidden, onLinkClick, onEvent).toImmutableList()
+        remember(resources, bubble, hiding, onLinkClick, onEvent) {
+            ownActions(resources, bubble, hiding, onLinkClick, onEvent).toImmutableList()
         }
     MessageButtonsBottomSheet(buttons, onDismiss = { isOpen.value = false })
 }
