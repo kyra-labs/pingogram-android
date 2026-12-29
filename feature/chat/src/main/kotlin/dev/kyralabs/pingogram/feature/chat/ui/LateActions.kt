@@ -28,14 +28,26 @@ import kotlin.math.roundToInt
  */
 @Composable
 internal fun rememberLateActions(actions: List<MessageAction>): (MessageAction) -> Modifier {
-    val motionScheme = MaterialTheme.motionScheme
     val first = remember { actions.toSet() }
-    val growIn =
-        remember(motionScheme) {
-            Modifier.clipToBounds() then
-                GrowInElement(motionScheme.defaultSpatialSpec(), motionScheme.defaultEffectsSpec())
-        }
+    val growIn = rememberGrowIn()
     return { action -> if (action in first) Modifier else growIn }
+}
+
+/** The same for "More", which comes late where the first action to go under it does. */
+@Composable
+internal fun rememberLateMore(hasMore: Boolean): Modifier {
+    val hadMore = remember { hasMore }
+    val growIn = rememberGrowIn()
+    return if (hadMore) Modifier else growIn
+}
+
+@Composable
+private fun rememberGrowIn(): Modifier {
+    val motionScheme = MaterialTheme.motionScheme
+    return remember(motionScheme) {
+        Modifier.clipToBounds() then
+            GrowInElement(motionScheme.defaultSpatialSpec(), motionScheme.defaultEffectsSpec())
+    }
 }
 
 private data class GrowInElement(

@@ -6,12 +6,16 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
@@ -19,19 +23,28 @@ import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.coroutines.flow.takeWhile
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * [actions] as the menu shows them, by what is switched off ([LocalSwitchedOffActions]). A menu that opens with nothing
- * left above "More" has none and shows them all.
+ * left above "More" has none and shows them all. An answer that comes late joins under "More" only once no finger is
+ * on the menu, so that nothing moves under one.
  */
 @Composable
-internal fun rememberMenuActions(actions: ImmutableList<MessageAction>): MenuActions {
+internal fun rememberMenuActions(
+    actions: ImmutableList<MessageAction>,
+    more: MoreState,
+): MenuActions {
     val switchedOff = LocalSwitchedOffActions.current
     val showsAll = remember { menuActions(actions, switchedOff).shown.isEmpty() }
-    return remember(actions, switchedOff) {
-        if (showsAll) MenuActions(actions) else menuActions(actions, switchedOff)
-    }
+    val now =
+        remember(actions, switchedOff) {
+            if (showsAll) MenuActions(actions) else menuActions(actions, switchedOff)
+        }
+    val underMore = remember { mutableStateOf(now.underMore) }
+    if (!more.isTouched) underMore.value = now.underMore
+    return MenuActions(now.shown, underMore.value)
 }
 
 /** Tells screen readers whether [more] is open; they open and close it as a tap does. */
@@ -69,6 +82,23 @@ internal fun UnderMore(
         exit = shrinkVertically(motion.defaultSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
     ) {
         Column { actions() }
+    }
+}
+
+/**
+ * Has the menu [scroll] along as the actions under [more] unfold where it has no room for them, until "More" is at its
+ * top; a touch ends it.
+ */
+@Composable
+internal fun FollowMore(
+    more: MoreState,
+    scroll: ScrollState,
+) {
+    LaunchedEffect(more, scroll, more.isOpen) {
+        if (!more.isOpen) return@LaunchedEffect
+        snapshotFlow { minOf(scroll.maxValue, more.top).takeUnless { more.isTouched } }
+            .takeWhile { it != null }
+            .collect { end -> if (end != null && end > scroll.value) scroll.scrollTo(end) }
     }
 }
 

@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Goldens of "More" at the end of a message's menu (`docs/DESIGN_SYSTEM.md` §6 "Message actions"), with five actions
- * switched off: closed, and open on a phone and in a wide window.
+ * switched off: closed, and open on a phone, in a short window and in a wide one.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -59,20 +59,33 @@ class MenuMoreScreenshotTest {
     }
 
     @Test
+    @Config(fontScale = FONT_SCALE_200)
+    fun sheetOpenFontScale200() = capture("sheet.open.fontScale200", held = null)
+
+    @Test
+    @Config(qualifiers = LANDSCAPE)
+    fun sheetOpenLandscape() = capture("sheet.open.landscape", held = null)
+
+    @Test
     @Config(qualifiers = EXPANDED)
     fun sheetOpenWide() = capture("sheet.open.wide")
 
+    /** Of the message that is [held], or the menu alone where that message has no room on the screen. */
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(
         name: String,
         themeMode: ThemeMode = ThemeMode.Light,
         layoutDirection: LayoutDirection = LayoutDirection.Ltr,
         opens: Boolean = true,
+        held: String? = GRACE,
     ) {
         val sheet = ChatPreviewData.incomingMessageActions.copy(actions = ACTIONS)
-        var state by mutableStateOf(ChatPreviewData.groupChat)
+        var state by mutableStateOf(ChatPreviewData.groupChat.copy(messageActions = sheet.takeIf { held == null }))
         val onEvent = { event: ChatEvent ->
-            if (event is ChatEvent.ShowMessageActions) state = state.copy(messageActions = sheet)
+            if (event is ChatEvent.ShowMessageActions) {
+                val actions = sheet.copy(messageId = event.messageId, reactionsMessageId = event.messageId)
+                state = state.copy(messageActions = actions)
+            }
         }
         composeRule.setContent {
             PingogramTheme(themeMode = themeMode, dynamicColor = false) {
@@ -86,7 +99,7 @@ class MenuMoreScreenshotTest {
             }
         }
         composeRule.waitForIdle()
-        composeRule.holdBubble(GRACE)
+        held?.let(composeRule::holdBubble)
         composeRule.waitForIdle()
         if (opens) {
             val more = composeRule.activity.getString(R.string.message_actions_more)
@@ -97,7 +110,9 @@ class MenuMoreScreenshotTest {
     }
 
     private companion object {
+        const val FONT_SCALE_200 = 2f
         const val GRACE = "Has anyone tried the expressive motion scheme yet?"
+        const val LANDSCAPE = "w891dp-h411dp-xxhdpi"
         val ACTIONS =
             persistentListOf(
                 MessageAction.Reply,
