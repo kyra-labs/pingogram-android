@@ -358,6 +358,15 @@ Chat wallpapers are the account's, synced to its other apps (owner decision 2026
   finds the copy gone only when that was deleted before. Whoever deletes such a copy therefore asks TDLib to look
   (`lookForFilesOf`, `viewMessages` as from a notification, which reads and counts nothing): `UploadCleaner` for sent
   messages, `TdlibAttachmentRepository.editMedia` for a replaced file.
+- TDLib names a local file by its real path (`realpath`, `check_full_local_location` in `FileLoaderUtils.cpp`), not by
+  the one it was sent with. On Android up to 10 these differ for everything in the app's folders, as `/data/user/0` is
+  a symbolic link to `/data/data` there. Never compare a path of TDLib's with one of our own as text: copies are known
+  by their upload directory (`UploadFiles.uploadOf`).
+- A message being sent has a temporary id until `updateMessageSendSucceeded` or `updateMessageSendFailed` names its new
+  one. For an hour after that `deleteMessages`, `forwardMessages` and replies still take the temporary id for the new
+  one (`MessagesManager::get_persistent_message_id`), then deleting by it succeeds without deleting anything.
+  `getMessage` and `getMessageProperties` do not find the message by it at all. Whoever keeps an id across a send
+  follows the change, as the media viewer does (`OutgoingMediaRepository.changedIds`).
 
 ## Compliance notes (must read)
 

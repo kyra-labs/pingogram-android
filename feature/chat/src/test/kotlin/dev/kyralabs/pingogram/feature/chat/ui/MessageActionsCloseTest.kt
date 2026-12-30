@@ -27,12 +27,12 @@ import org.junit.jupiter.api.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class MessageActionsCloseTest : ChatViewModelHarness() {
     @Test
-    fun `every action closes the menu`() =
+    fun `every action but React closes the menu`() =
         runViewModelTest {
             chats.setChats(chat())
             messages.setHistory(PRIVATE_CHAT, history(message(MESSAGE)))
 
-            assertEquals(NOT_IN_THE_MENU, MessageAction.entries.filterNot { closesTheMenu(it) }.toSet())
+            assertEquals(STAY_OPEN, MessageAction.entries.filterNot { closesTheMenu(it) }.toSet())
         }
 
     /** Opens the menu of [MESSAGE] in a conversation of its own and chooses [action]: whether the menu is closed. */
@@ -67,7 +67,7 @@ class MessageActionsCloseTest : ChatViewModelHarness() {
     private companion object {
         const val MESSAGE = 2L
 
-        /** The selection toolbar's alone: no menu offers it, so there is none to close. */
-        val NOT_IN_THE_MENU = setOf(MessageAction.SaveToGallery)
+        /** The reactions picker takes the menu's place, and no menu offers what is the selection toolbar's alone. */
+        val STAY_OPEN = setOf(MessageAction.React, MessageAction.SaveToGallery)
     }
 }

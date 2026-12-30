@@ -65,11 +65,11 @@ class ProfileHeaderPatternScreenshotTest {
         name: String = variant.goldenName,
     ) {
         val content = ProfilePreviewData.content
-        val state = content.copy(header = content.header.copy(profileColor = PROFILE_COLOR, backgroundEmojiId = EMOJI))
-        val renderer =
-            CustomEmojiRenderer(stickers = null, stills = { _, size -> picture(size) }).apply {
-                emoji = persistentMapOf(EMOJI to clover)
-            }
+        val state =
+            content.copy(
+                header = content.header.copy(profileColor = PROFILE_COLOR, backgroundEmojiId = PATTERN_EMOJI),
+            )
+        val renderer = patternRenderer()
         composeRule.setContent {
             ScreenshotTheme(variant) {
                 CompositionLocalProvider(LocalCustomEmoji provides renderer) {
@@ -91,45 +91,52 @@ class ProfileHeaderPatternScreenshotTest {
         )
     }
 
-    /** A four-leaf shape in black, which the pattern repaints in the header's ink. */
-    private fun picture(size: Int): ImageBitmap {
-        val bitmap = createBitmap(size, size)
-        val canvas = Canvas(bitmap)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BLACK }
-        val half = size / 2f
-        val leaf = half * LEAF
-        canvas.drawCircle(half, half - leaf, leaf, paint)
-        canvas.drawCircle(half, half + leaf, leaf, paint)
-        canvas.drawCircle(half - leaf, half, leaf, paint)
-        canvas.drawCircle(half + leaf, half, leaf, paint)
-        return bitmap.asImageBitmap()
-    }
-
     private companion object {
-        const val EMOJI = 42L
-
         /** A blue profile color (the theme's sixth sender hue). */
         const val PROFILE_COLOR = 5
-
-        const val LEAF = 0.5f
-
-        // Test artwork, not a theme color.
-        const val BLACK = 0xFF000000.toInt()
-
-        val clover =
-            CustomEmoji(
-                id = EMOJI,
-                sticker =
-                    Sticker(
-                        setId = 1,
-                        width = 100,
-                        height = 100,
-                        emoji = "🍀",
-                        format = StickerFormat.Webp,
-                        thumbnail = null,
-                        file = FileRef(EMOJI.toInt(), size = 1_000),
-                    ),
-                needsRepainting = true,
-            )
     }
 }
+
+/** The background emoji of a header in tests, which [patternRenderer] draws. */
+internal const val PATTERN_EMOJI = 42L
+
+/** Draws [PATTERN_EMOJI] as a four-leaf shape. */
+internal fun patternRenderer(): CustomEmojiRenderer =
+    CustomEmojiRenderer(stickers = null, stills = { _, size -> picture(size) }).apply {
+        emoji = persistentMapOf(PATTERN_EMOJI to clover)
+    }
+
+/** A four-leaf shape in black, which the pattern repaints in the header's ink. */
+private fun picture(size: Int): ImageBitmap {
+    val bitmap = createBitmap(size, size)
+    val canvas = Canvas(bitmap)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = BLACK }
+    val half = size / 2f
+    val leaf = half * LEAF
+    canvas.drawCircle(half, half - leaf, leaf, paint)
+    canvas.drawCircle(half, half + leaf, leaf, paint)
+    canvas.drawCircle(half - leaf, half, leaf, paint)
+    canvas.drawCircle(half + leaf, half, leaf, paint)
+    return bitmap.asImageBitmap()
+}
+
+private val clover =
+    CustomEmoji(
+        id = PATTERN_EMOJI,
+        sticker =
+            Sticker(
+                setId = 1,
+                width = 100,
+                height = 100,
+                emoji = "🍀",
+                format = StickerFormat.Webp,
+                thumbnail = null,
+                file = FileRef(PATTERN_EMOJI.toInt(), size = 1_000),
+            ),
+        needsRepainting = true,
+    )
+
+private const val LEAF = 0.5f
+
+// Test artwork, not a theme color.
+private const val BLACK = 0xFF000000.toInt()

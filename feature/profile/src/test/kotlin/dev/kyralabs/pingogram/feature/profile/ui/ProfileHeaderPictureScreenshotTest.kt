@@ -8,20 +8,25 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.createBitmap
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.Photo
 import dev.kyralabs.pingogram.core.domain.model.PhotoSize
+import dev.kyralabs.pingogram.core.ui.component.PaneAsWindow
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.profile.chatinfo.preview.ChatInfoPreviewData
 import dev.kyralabs.pingogram.feature.profile.ui.preview.ProfilePreviewData
@@ -35,8 +40,9 @@ import org.robolectric.annotation.Config
 
 /**
  * The header of a profile, a group's and a channel's page with a picture, in light and dark: the photo's big size,
- * sharp and cut to the chat's shape; and what a press does to that of a person and to a photo of the carousel. The
- * picture is drawn here at the size each file has, so a small one shows blurred.
+ * sharp and cut to the chat's shape; what a press does to that of a person and to a photo of the carousel; and a
+ * person's as the page is pulled down. The picture is drawn here at the size each file has, so a small one shows
+ * blurred.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -74,6 +80,30 @@ class ProfileHeaderPictureScreenshotTest {
     @Test
     fun pressedDark() = capturePressed(ScreenshotVariant.Dark)
 
+    @Test
+    fun pulledLight() = capturePulled("pulled.light", ScreenshotVariant.Light)
+
+    @Test
+    fun pulledDark() = capturePulled("pulled.dark", ScreenshotVariant.Dark)
+
+    @Test
+    fun pulledProfileColor() = capturePulled("pulled.profileColor", ScreenshotVariant.Light, profileColor = 5)
+
+    @Test
+    fun pageLight() = capturePage("page.light", ScreenshotVariant.Light)
+
+    @Test
+    fun pageDark() = capturePage("page.dark", ScreenshotVariant.Dark)
+
+    @Test
+    @Config(fontScale = 2f)
+    fun pageFontScale200() = capturePage("page.fontScale200", ScreenshotVariant.Light)
+
+    /** The extra pane beside a chat, whose status bar it shares: the scrim has the page's color there. */
+    @Test
+    @Config(qualifiers = EXPANDED)
+    fun pageInPane() = capturePage("page.pane", ScreenshotVariant.Light, width = 412.dp)
+
     private fun capture(
         name: String,
         header: ProfileHeader,
@@ -98,6 +128,59 @@ class ProfileHeaderPictureScreenshotTest {
             composeRule.mainClock.advanceTimeBy(SETTLED_MILLIS)
         }
         capture("pressed", variant)
+    }
+
+    /** The header pulled half way down the page, then all the way: its picture as wide as the page. */
+    private fun capturePulled(
+        name: String,
+        variant: ScreenshotVariant,
+        profileColor: Int = -1,
+    ) {
+        pictures.small.complete(Unit)
+        pictures.big.complete(Unit)
+        val emoji = if (profileColor < 0) 0 else PATTERN_EMOJI
+        val header = ProfilePreviewData.content.header.copy(profileColor = profileColor, backgroundEmojiId = emoji)
+        val page = HeaderPullPage(composeRule, header.copy(photo = pictures.photo.copy(id = 1)), variant)
+        page.show()
+        page.pullTo(HALF)
+        captureNode(HeaderPullPage.PAGE, "$name.half")
+        page.drag(page.pull.way * HALF)
+        captureNode(HeaderPullPage.PAGE, "$name.open")
+    }
+
+    /** The whole page, pulled half open with a finger, and then open. */
+    private fun capturePage(
+        name: String,
+        variant: ScreenshotVariant,
+        width: Dp = Dp.Infinity,
+    ) {
+        val content = ProfilePreviewData.content
+        show(variant) {
+            PaneAsWindow(Modifier.widthIn(max = width)) {
+                ProfileScreen(
+                    state = content.copy(header = content.header.copy(photo = pictures.photo.copy(id = 1))),
+                    media = ProfilePreviewData.media,
+                    onEvent = {},
+                    onMediaEvent = {},
+                    onBack = {},
+                    mediaActions = SharedMediaActions({ _, _ -> }, { _, _ -> }, {}),
+                    onOpenPhoto = { _, _ -> },
+                )
+            }
+        }
+        val grid = composeRule.onNodeWithTag(PROFILE_GRID_TEST_TAG)
+        val picture = composeRule.onNodeWithContentDescription("Profile photo of Ada Lovelace").fetchSemanticsNode()
+        grid.performTouchInput {
+            down(center)
+            moveBy(Offset(0f, viewConfiguration.touchSlop))
+            moveBy(Offset(0f, (this.width - picture.boundsInRoot.bottom) * HALF))
+        }
+        captureNode(HEADER, "$name.half")
+        grid.performTouchInput {
+            advanceEventTime(SETTLED_MILLIS)
+            up()
+        }
+        captureNode(HEADER, "$name.open")
     }
 
     @Composable
@@ -126,10 +209,13 @@ class ProfileHeaderPictureScreenshotTest {
     private fun capture(
         name: String,
         variant: ScreenshotVariant,
+    ) = captureNode(HEADER, "$name.${variant.goldenName}")
+
+    private fun captureNode(
+        tag: String,
+        name: String,
     ) {
-        composeRule
-            .onNodeWithTag(HEADER)
-            .captureRoboImage("src/test/snapshots/${javaClass.name}.$name.${variant.goldenName}.png")
+        composeRule.onNodeWithTag(tag).captureRoboImage("src/test/snapshots/${javaClass.name}.$name.png")
     }
 
     /** Hills under a low sun with a wood in front, [side] px wide, its thin trunks and rays there to show sharpness. */

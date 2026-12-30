@@ -118,8 +118,10 @@ private const val PLUS_TO_CLOSE_DEGREES = 45f
 
 /** This composer without the camera among its attach options, unless the device has a camera ([hasCamera]). */
 internal fun ComposerUiState.withoutCameraUnless(hasCamera: Boolean): ComposerUiState =
-    if (hasCamera || this !is ComposerUiState.Available || AttachOption.Camera !in attachOptions) {
+    if (hasCamera || this !is ComposerUiState.Available || attachOptions.none { it in CAMERA_OPTIONS }) {
         this
     } else {
-        copy(attachOptions = attachOptions.filter { it != AttachOption.Camera }.toImmutableList())
+        copy(attachOptions = attachOptions.filterNot { it in CAMERA_OPTIONS }.toImmutableList())
     }
+
+private val CAMERA_OPTIONS = setOf(AttachOption.Camera, AttachOption.Video)

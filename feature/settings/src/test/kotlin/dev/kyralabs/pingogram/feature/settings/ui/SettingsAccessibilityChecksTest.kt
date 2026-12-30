@@ -73,6 +73,7 @@ import dev.kyralabs.pingogram.feature.settings.ui.preview.StickersPreviewStates
 import dev.kyralabs.pingogram.feature.settings.ui.privacy.exceptions.PrivacyExceptionsPickerContent
 import dev.kyralabs.pingogram.feature.settings.ui.privacy.exceptions.PrivacyExceptionsScreen
 import dev.kyralabs.pingogram.feature.settings.ui.privacy.messages.NewChatPrivacyScreen
+import dev.kyralabs.pingogram.feature.settings.ui.privacyscreen.PrivacyScreenPage
 import dev.kyralabs.pingogram.feature.settings.ui.profilecolor.ProfileColorPreviewData
 import dev.kyralabs.pingogram.feature.settings.ui.profilecolor.ProfileColorScreen
 import dev.kyralabs.pingogram.feature.settings.ui.raisetolisten.RaiseToListenScreen
@@ -158,6 +159,12 @@ class SettingsAccessibilityChecksTest {
     @Test
     fun raiseToListenOff() =
         check { RaiseToListenScreen(RaiseToListenUiState.Content(RaiseToListenSettings(enabled = false)), {}, {}) }
+
+    @Test
+    fun privacyScreenOn() = check { PrivacyScreenPage(enabled = true, onEnabledChange = {}, onBack = {}) }
+
+    @Test
+    fun privacyScreenOff() = check { PrivacyScreenPage(enabled = false, onEnabledChange = {}, onBack = {}) }
 
     @Test
     fun chatAppearance() =

@@ -18,11 +18,12 @@ Samsung's Galaxy Store and Huawei's AppGallery reuse these answers (`docs/STORES
 | Package | `dev.kyralabs.pingogram` |
 | Category | Communication |
 | Contact email | the owner's support address (Play shows it publicly) |
-| Website | `https://github.com/kyra-labs/pingogram-android` |
+| Website | `https://pingogram.kyralabs.dev` (what Play shows today) |
 | Privacy policy | `https://pingogram.kyralabs.dev/privacy/`, the Pingogram website's page made from `PRIVACY.md` (§2 in prose; update both together), the same URL the app links in Settings → About and on the Welcome screen (§8) |
 | Sign in details | Pingogram needs a Telegram account, and every login needs a one-time code Telegram sends to the account's phone, so review cannot be given credentials, and Play's reviewers cannot use accounts of their own. Review uses the demo instead (`docs/adr/0034-demo-mode-for-store-review.md`, `REQUIREMENTS.md` FR-A9): sample chats stored on the phone, without an account or the network. In App content → "Sign in details" (formerly App access), choose "All or some functionality is restricted", add these instructions (the field takes at most 500 characters) and tick the box saying they give access to all of the app's functionality (owner, 2026-11-01: the demo answers every screen of a signed-in session with sample data, calls included; what it cannot do is listed in the ADR): "This version has no Android Auto support, so no car testing or second account is needed. Pingogram is a client for Telegram accounts. Signing in needs a one-time code sent to the account's phone, so we can't share credentials. Use the demo instead: on the first screen, press and hold the picture at the top for a second, then tap Open. It shows sample chats stored on the device, without an account or the network. Every screen works with sample data, calls included." **The demo is permanent**: the stores review every update, so it must open in every release (`docs/RELEASE.md`, release checklist). Never remove it, move the picture or change the gesture without the owner's decision and these instructions updated in the same pull request |
 | Android Auto | **Not declared** (owner, 2026-12-02): Play's review of an app that declares Android Auto asks for two accounts its reviewers can sign in to and message each other with, which a Telegram client cannot give (`docs/ANDROID_AUTO.md`). Never declare it again without the owner's decision and an answer for that review |
 | Ads | **No ads.** Sponsored messages in channels are Telegram's, shown as Telegram requires (`REQUIREMENTS.md` §2), not ads Pingogram serves or earns from: answer "No, my app does not contain ads", and say so in the review notes |
+| Donations | **None in the store builds.** The owner's rule (2026-12-30): no donation link and no word about donations in Google Play's build, in its listing, in the files for AppGallery and Galaxy Store (`docs/STORES.md`), or on `pingogram.kyralabs.dev` and `kyralabs.dev`, because Play links to both sites. Voluntary donations that unlock nothing are linked only on GitHub (the README and the repository's Sponsor button) and in the APKs from GitHub (`docs/API_TERMS.md`, 3.1–3.2) |
 
 ## 2. Data safety form
 
@@ -68,8 +69,9 @@ management by the developer.
 
 Not collected despite a permission: the camera (`CAMERA`) scans QR codes, decoded on the device, nothing kept or sent
 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`), in video calls is streamed to the other person, end-to-end
-encrypted, not collected, and opens the camera app for a photo the user sends in a chat or a story, which Pingogram
-sees only once the camera app hands it back; the microphone during calls is streamed, not collected
+encrypted, not collected, and opens the camera app for a photo the user sends in a chat or a story, or a video the
+user sends in a chat, which Pingogram sees only once the camera app hands it back; the microphone during calls is
+streamed, not collected
 (Google: data processed only in real time to provide the function and not stored is "processed ephemerally"; if the
 form asks about calls, answer audio and video "collected, processed ephemerally").
 
@@ -95,7 +97,7 @@ types). The texts are ready to paste; each feature also explains itself in the a
 | `REQUEST_INSTALL_PACKAGES` | Request install packages (App content → Sensitive app permissions) | "Pingogram is a messaging app whose users send each other files. When the user taps an app file (APK) that was sent to them in a chat and has downloaded, Pingogram hands it to Android's package installer, which asks the user before installing. Pingogram never downloads or installs apps on its own, and has no app store or updater." Core functionality: communication with file attachments | a chat with an APK file, tapping it after it downloaded, Android's install prompt |
 | `MANAGE_OWN_CALLS` | none (normal permission) | for the Data safety and review notes: "registers Pingogram's calls with Android's Telecom as a self-managed calling app, so headsets, cars and watches can answer and hang up, and a phone call puts a Pingogram call on hold." | |
 | `RECORD_AUDIO` | none; prominent disclosure in the app | voice messages and calls; the app explains before Android asks | |
-| `CAMERA` | none; prominent disclosure | the QR code scanner, video calls when the user turns the camera on, and opening the camera app to take a photo for a chat or a story (Android requires the permission for it once the app declares it), asked when the user first taps the camera | |
+| `CAMERA` | none; prominent disclosure | the QR code scanner, video calls when the user turns the camera on, and opening the camera app to take a photo for a chat or a story or to record a video for a chat (Android requires the permission for it once the app declares it), asked when the user first taps the camera | |
 | `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` | Location permissions (App content; foreground only, **no** `ACCESS_BACKGROUND_LOCATION`): user-facing feature "One-time location sharing" only | precise location reason: "Pingogram is a messaging app (a client for Telegram accounts). The only feature that uses location is one-time location sharing: in a chat, the user taps Attach, then Location, and Pingogram reads the device's location once, while that screen is open, and sends it to the chat the user chose. Nothing is read in the background, there is no live tracking, and the location is not stored or used for anything else. Approximate location is not sufficient for this feature because the person receiving the location uses it to find the sender: to meet up, to get directions, or to know exactly where they are in an emergency. An approximate location can be off by up to a few kilometres, which would put the pin on the wrong street or in the wrong neighbourhood and make the shared location misleading. The user stays in control: Pingogram asks for both approximate and precise location together only when they tap Location, so on Android 12 and later they can choose 'Approximate' in the system dialog, and Pingogram then sends that approximate location instead. Users who deny location can use every other feature." A new use of location (a Mini App's location request adds "Browser location access") updates this declaration before its release ships; targeting API 37 also asks why Android's location button is not enough | none (no background location) |
 | `READ_CONTACTS` | none; prominent disclosure (Play's User Data policy) | opt-in contacts sync; the rationale sheet says what is sent before Android asks, and it is off by default | |
 | `BLUETOOTH_CONNECT` | none | names of Bluetooth headsets to move a call to (Android 12+) | |
@@ -103,6 +105,12 @@ types). The texts are ready to paste; each feature also explains itself in the a
 | `RECEIVE_BOOT_COMPLETED` | none (normal permission) | after the phone restarts, the daily digest and birthday reminders the user turned on are scheduled again | |
 
 Not in the `gms` build: `FOREGROUND_SERVICE_SPECIAL_USE` ("Keep connected", `foss` only, which Play would question).
+
+Not in any bundle: the in-app updater of the APKs on GitHub (`docs/RELEASE.md`, "In-app updates"). Google Play forbids
+the apps it installs to update themselves (Device and Network Abuse policy), and the declaration of
+`REQUEST_INSTALL_PACKAGES` above says that Pingogram has no updater. That stays true for what Play gets, although the
+`-gms` APKs on GitHub are the same flavor: the build turns the updater off in every bundle, whoever builds it, and fails
+one whose manifest requests `UPDATE_PACKAGES_WITHOUT_USER_ACTION`. So Play only ever gets the bundle, never an APK.
 
 **Advertising ID** (App content → Advertising ID): **No**. Nothing in Pingogram reads it, and the `gms` manifest removes
 `com.google.android.gms.permission.AD_ID` in case a library brings it, so the answer stays true.

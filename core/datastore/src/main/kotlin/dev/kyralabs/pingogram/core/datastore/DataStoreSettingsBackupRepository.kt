@@ -106,6 +106,9 @@ internal val BackedUpSettings: Set<String> =
         "bots.mini_apps",
         "calls.data_saving",
         "chat.listen",
+        "chat.message_menu",
+        "chat.message_menu_off",
+        "chat.swipe_to_reply",
         "chat.double_tap.incoming",
         "chat.double_tap.outgoing",
         "chat.double_tap.incoming_action",
@@ -180,6 +183,7 @@ internal val BackedUpSettings: Set<String> =
         "transcription.automatic",
         "unanswered.button",
         "unanswered.after_days",
+        "updates.checks_daily",
     )
 
 /**
@@ -206,4 +210,9 @@ internal val LeftOutSettings: Map<String, String> =
         "birthday.declined." to "a one-time prompt per chat",
         "pinned.hidden_up_to." to "a pinned message hidden in one chat until the next one",
         "translation.bar_hidden." to "a translate bar hidden in one chat",
+        "updates.last_checked" to "about this phone's connection to GitHub",
+        "updates.last_failed" to "about this phone's connection to GitHub",
+        "updates.release" to "the file of a release that fits this phone",
+        "updates.card_hidden_version" to "a card hidden for a week",
+        "updates.card_hidden_until" to "a card hidden for a week",
     )

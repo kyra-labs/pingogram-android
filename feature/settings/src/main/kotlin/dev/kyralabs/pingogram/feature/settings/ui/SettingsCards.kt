@@ -22,7 +22,10 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -113,25 +116,7 @@ internal fun SettingsBannerCard(
             modifier = Modifier.padding(spacing.large),
             verticalArrangement = Arrangement.spacedBy(spacing.medium),
         ) {
-            Row(
-                modifier = Modifier.semantics(mergeDescendants = true) {},
-                horizontalArrangement = Arrangement.spacedBy(spacing.large),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(MaterialTheme.sizes.leadingIconContainer)
-                            .background(colors.onErrorContainer, MaterialShapes.Flower.toShape()),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(painter = painterResource(icon), contentDescription = null, tint = colors.errorContainer)
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
-                    Text(summary, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+            CardMessage(icon, title, summary, badge = colors.onErrorContainer, onBadge = colors.errorContainer)
             Button(
                 onClick = onClick,
                 modifier = Modifier.align(Alignment.End),
@@ -144,6 +129,75 @@ internal fun SettingsBannerCard(
             ) {
                 Text(button, style = MaterialTheme.typography.labelLargeEmphasized)
             }
+        }
+    }
+}
+
+/**
+ * Something the user should know or do before a page's one action: an [icon] on a `Flower` badge and the [title] over
+ * the [summary], on `primaryContainer` with `extraLarge` corners. As an error it is `errorContainer`, and screen
+ * readers hear it as it appears. One item for them.
+ */
+@Composable
+internal fun SettingsMessageCard(
+    @DrawableRes icon: Int,
+    title: String,
+    summary: String,
+    modifier: Modifier = Modifier,
+    isError: Boolean = false,
+) {
+    val colors = MaterialTheme.colorScheme
+    val container = if (isError) colors.errorContainer else colors.primaryContainer
+    val content = if (isError) colors.onErrorContainer else colors.onPrimaryContainer
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = container,
+        contentColor = content,
+    ) {
+        CardMessage(
+            icon = icon,
+            title = title,
+            summary = summary,
+            badge = content,
+            onBadge = container,
+            modifier =
+                Modifier
+                    .semantics { if (isError) liveRegion = LiveRegionMode.Polite }
+                    .padding(MaterialTheme.spacing.large),
+        )
+    }
+}
+
+/** An [icon] in [onBadge] on a `Flower` badge in [badge], beside the [title] over the [summary]. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun CardMessage(
+    @DrawableRes icon: Int,
+    title: String,
+    summary: String,
+    badge: Color,
+    onBadge: Color,
+    modifier: Modifier = Modifier,
+) {
+    val spacing = MaterialTheme.spacing
+    Row(
+        modifier = modifier.semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(spacing.large),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(MaterialTheme.sizes.leadingIconContainer)
+                    .background(badge, MaterialShapes.Flower.toShape()),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painter = painterResource(icon), contentDescription = null, tint = onBadge)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(summary, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

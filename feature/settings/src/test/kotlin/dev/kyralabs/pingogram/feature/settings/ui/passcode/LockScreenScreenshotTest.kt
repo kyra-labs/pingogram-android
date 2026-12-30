@@ -76,6 +76,16 @@ class LockScreenScreenshotTest {
     @Config(fontScale = FONT_SCALE_200)
     fun fontScale200() = capture("fontScale200", ThemeMode.Light, pin, digits = 2)
 
+    /** The fingerprint button and "Unlock" above "Forgot passcode?": the three don't fit side by side. */
+    @Test
+    @Config(fontScale = FONT_SCALE_200)
+    fun passwordFontScale200() =
+        capture(
+            "passwordFontScale200",
+            ThemeMode.Light,
+            LockUiState(entry = PasscodeEntryUiState(type = PasscodeType.Password), biometricUnlock = true),
+        )
+
     private fun capture(
         name: String,
         themeMode: ThemeMode,

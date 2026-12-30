@@ -152,7 +152,7 @@ private fun SwipeGroup(
 
 /** "Swipe right" or "Swipe left": a swipe toward the end goes right in left-to-right layouts, left in right-to-left. */
 @StringRes
-private fun SwipeSide.titleRes(direction: LayoutDirection): Int {
+internal fun SwipeSide.titleRes(direction: LayoutDirection): Int {
     val towardRight = (this == SwipeSide.End) == (direction == LayoutDirection.Ltr)
     return if (towardRight) R.string.settings_swipe_right else R.string.settings_swipe_left
 }

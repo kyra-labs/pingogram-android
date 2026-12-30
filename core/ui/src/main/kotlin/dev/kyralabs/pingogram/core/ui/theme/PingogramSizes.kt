@@ -29,6 +29,8 @@ import androidx.compose.ui.unit.dp
  * @property avatarLarge an `Avatar` heading a screen on its own: the profile photo in Edit profile.
  * @property avatarProfile the `Avatar` heading a user's profile, under its large flexible top bar, the largest avatar
  *   of the app, as the profile is about that person.
+ * @property profilePictureFling how far in a second a finger must go for a profile picture it pulls down or back up to
+ *   follow its direction when let go, wherever it is.
  * @property profilePhotoItem the side of a photo in the profile's carousel of profile photos (square, as Telegram
  *   keeps them).
  * @property sharedMediaCell the smallest cell of a photo or video in the grid of a profile's shared media: three
@@ -134,6 +136,10 @@ import androidx.compose.ui.unit.dp
  *   third of the page's width.
  * @property masterSwitchMinHeight the least height of a settings page's master switch card, as tall as Android's
  *   Settings draws its own (`docs/DESIGN_SYSTEM.md` §13.10, "Master switch").
+ * @property menuSample the width of the small phones on Settings' Message menu page (`docs/DESIGN_SYSTEM.md` §13.10),
+ *   two beside each other on the narrowest phones.
+ * @property choicePicture the widest a picture that one of a setting's choices is chosen by gets (§13.10 "Picture
+ *   choices").
  * @property snowPieceMin the smallest a piece of the holidays' snow in the Chats header is across (`REQUIREMENTS.md`
  *   FR-X31).
  * @property snowPieceMax the largest a piece of that snow is across.
@@ -152,6 +158,7 @@ data class PingogramSizes(
     val avatarMedium: Dp = 56.dp,
     val avatarLarge: Dp = 96.dp,
     val avatarProfile: Dp = 120.dp,
+    val profilePictureFling: Dp = 350.dp,
     val profilePhotoItem: Dp = 120.dp,
     val sharedMediaCell: Dp = 112.dp,
     val avatarExtraSmall: Dp = 32.dp,
@@ -220,6 +227,8 @@ data class PingogramSizes(
     val rowChipMaxWidth: Dp = 96.dp,
     val sideTapZone: Dp = 96.dp,
     val masterSwitchMinHeight: Dp = 72.dp,
+    val menuSample: Dp = 112.dp,
+    val choicePicture: Dp = 160.dp,
     val snowPieceMin: Dp = 8.dp,
     val snowPieceMax: Dp = 16.dp,
     val snowSway: Dp = 6.dp,

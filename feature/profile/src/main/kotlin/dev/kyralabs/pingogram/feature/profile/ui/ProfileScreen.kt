@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -45,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import dev.kyralabs.pingogram.core.common.result.DomainError
@@ -212,8 +213,9 @@ internal fun ProfilePage(
     withMedia: Boolean = true,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val pull = rememberHeaderPicturePull(gridState, scrollBehavior)
     Scaffold(
-        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = modifier.pullsHeaderPicture(pull, scrollBehavior),
         containerColor = profilePageColor(),
         topBar = {
             val content = page.state as? ProfileUiState.Content
@@ -222,13 +224,16 @@ internal fun ProfilePage(
                 scrollBehavior = scrollBehavior,
                 onBack = onBack,
                 onOpenPhoto = page.onOpenPhoto?.let { open -> { open(it, MediaFlightPlace.ProfileHeader) } },
+                pull = pull,
+                sharpPhoto = content?.let { it.photos.sizesOf(it.header.photo?.id) },
             ) { collapsed ->
                 content?.let { ProfileTopBarActions(it.actions, collapsed, page.onEvent) }
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
-        ProfileBody(page, innerPadding, gridState, withMedia)
+        // Only placed lower as the picture above it grows: nothing in it is composed or measured for that.
+        ProfileBody(page, innerPadding, gridState, withMedia, Modifier.offset { IntOffset(0, pull.shift) })
     }
 }
 
@@ -242,22 +247,23 @@ private fun ProfileBody(
     innerPadding: PaddingValues,
     gridState: LazyGridState,
     withMedia: Boolean,
+    modifier: Modifier,
 ) {
-    val modifier = Modifier.fillMaxSize().consumeWindowInsets(innerPadding)
+    val body = modifier.fillMaxSize().consumeWindowInsets(innerPadding)
     when (val state = page.state) {
         ProfileUiState.Loading -> {
             val description = stringResource(R.string.profile_loading)
-            Box(modifier.padding(innerPadding), contentAlignment = Alignment.Center) {
+            Box(body.padding(innerPadding), contentAlignment = Alignment.Center) {
                 DelayedLoadingIndicator(Modifier.semantics { contentDescription = description })
             }
         }
 
         is ProfileUiState.Error -> {
-            ProfileError(state.error, onRetry = { page.onEvent(ProfileEvent.Retry) }, modifier.padding(innerPadding))
+            ProfileError(state.error, onRetry = { page.onEvent(ProfileEvent.Retry) }, body.padding(innerPadding))
         }
 
         is ProfileUiState.Content -> {
-            ProfileGrid(state, page, innerPadding, gridState, withMedia, modifier)
+            ProfileGrid(state, page, innerPadding, gridState, withMedia, body)
         }
     }
 }

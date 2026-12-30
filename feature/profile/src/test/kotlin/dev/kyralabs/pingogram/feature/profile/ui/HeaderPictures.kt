@@ -17,13 +17,15 @@ import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImageKeyer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import org.junit.rules.ExternalResource
 import org.robolectric.RuntimeEnvironment
 import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * The files of a header's [photo] for tests, on the device or on their way ([small], [big]): Coil gets each as [draw]
- * paints it, at the side it asks for ([asked]) and never larger than the file (160 px and 640 px, as TDLib's).
+ * paints it, at the side it asks for ([asked]) and never larger than the file (160 px and 640 px, as TDLib's). Any
+ * other file is there with [big], at most 1280 px.
  */
 class HeaderPictures(
     private val draw: (fileId: Int, side: Int) -> Bitmap,
@@ -66,12 +68,26 @@ class HeaderPictures(
     @OptIn(DelicateCoilApi::class)
     override fun after() = SingletonImageLoader.reset()
 
+    /** From now on no file loads any more, and Coil's memory has none. */
+    fun forget() {
+        isGone = true
+        SingletonImageLoader.get(RuntimeEnvironment.getApplication()).memoryCache?.clear()
+    }
+
+    private var isGone = false
+
     private suspend fun fetch(
         fileId: Int,
         side: Int?,
     ): ImageFetchResult {
-        val (file, own) = if (fileId == BIG) big to BIG_SIDE else small to SMALL_SIDE
+        val (file, own) =
+            when (fileId) {
+                SMALL -> small to SMALL_SIDE
+                BIG -> big to BIG_SIDE
+                else -> big to LARGEST_SIDE
+            }
         file.await()
+        if (isGone) awaitCancellation()
         val picture = draw(fileId, minOf(own, side ?: own))
         return ImageFetchResult(picture.asImage(), isSampled = picture.width < own, DataSource.DISK)
     }
@@ -81,5 +97,6 @@ class HeaderPictures(
         const val BIG = 2
         private const val SMALL_SIDE = 160
         private const val BIG_SIDE = 640
+        private const val LARGEST_SIDE = 1280
     }
 }

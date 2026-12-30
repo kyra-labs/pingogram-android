@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +24,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.PasscodeType
+import dev.kyralabs.pingogram.core.ui.component.ButtonPairLabel
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.feature.settings.R
@@ -148,8 +148,8 @@ internal fun ChatUnlockScreen(
                 onCancel?.let { cancel ->
                     {
                         TextButton(onClick = cancel, shapes = ButtonDefaults.shapes()) {
-                            Text(
-                                stringResource(R.string.locked_chats_cancel),
+                            ButtonPairLabel(
+                                text = stringResource(R.string.locked_chats_cancel),
                                 style = MaterialTheme.typography.labelLarge,
                             )
                         }

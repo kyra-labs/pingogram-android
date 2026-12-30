@@ -131,9 +131,9 @@ import kotlin.math.max
  *   the focus, and gives it back to the row as it closes. The sender's name and avatar are buttons of their own
  *   ([openProfileTarget]), with Material's pressed, hover and focus states.
  * - **Swipe to reply** ([swipeToReply]): where the user can reply ([canBeRepliedTo]) and outside selection mode, the
- *   bubble follows a horizontal swipe toward the end in the layout phase, revealing a reply icon drawn behind it;
- *   released past `sizes.swipeReplyDistance`, it replies ([ChatEvent.Reply]) with a `TextHandleMove` haptic at the
- *   threshold, then springs back.
+ *   bubble follows a horizontal swipe toward the end, or toward the start where the user chose that, in the layout
+ *   phase, revealing a reply icon drawn behind it; released past `sizes.swipeReplyDistance`, it replies
+ *   ([ChatEvent.Reply]) with a `TextHandleMove` haptic at the threshold, then springs back.
  * - **Selection mode** ([selection], `docs/DESIGN_SYSTEM.md` §2.2, §6): a check at the row's start, filled in
  *   `primary` once [RowSelection.isSelected], when the bubble takes `secondaryContainer`; a tap or a long press
  *   anywhere on the row selects or deselects it ([SelectionEvent.Toggle]) with a toggle haptic, and nothing inside
@@ -173,7 +173,8 @@ internal fun MessageBubbleRow(
     val isSelected = selection?.isSelected == true
     val toggle = rememberSelectionToggle(bubble.id, isSelected, onEvent)
     val swipe = rowSwipe(bubble, selecting = selection != null, resources, onEvent)
-    val dragOut = rememberBubbleDragOut(bubble, resources.dragOut)
+    // Not while hidden: the drag would hand its files out and show a file's name.
+    val dragOut = rememberBubbleDragOut(bubble, resources.dragOut.takeUnless { privacy.hidden })
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val reminder = LocalReminderChips.current?.labelFor(bubble.id)
     val wait = rememberResendSeconds(bubble.resendWait, spoken = true)
@@ -221,10 +222,10 @@ internal fun MessageBubbleRow(
             privacy = privacy,
         )
     }
-    MessageButtonsHost(listsButtons, bubble, privacy.hidden, resources.onLinkClick, onEvent)
+    MessageButtonsHost(listsButtons, bubble, privacy, resources.onLinkClick, onEvent)
 }
 
-/** The row's swipe to reply, where the user can reply to [bubble] and is not [selecting] messages. */
+/** The row's swipe to reply, unless it is off, where the user can reply to [bubble] and is not [selecting] messages. */
 @Composable
 private fun rowSwipe(
     bubble: ChatItem.Bubble,
@@ -232,7 +233,7 @@ private fun rowSwipe(
     resources: BubbleResources,
     onEvent: (ChatEvent) -> Unit,
 ): SwipeToReplyState? =
-    if (!selecting && bubble.canBeRepliedTo(resources.shortcuts)) {
+    if (resources.swipe.isOn && !selecting && bubble.canBeRepliedTo(resources.shortcuts)) {
         rememberSwipeToReply(bubble.id, onEvent, resources.swipe)
     } else {
         null

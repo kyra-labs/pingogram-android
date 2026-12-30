@@ -5,10 +5,11 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -21,11 +22,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import dev.kyralabs.pingogram.core.domain.model.Photo
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightPlace
 import dev.kyralabs.pingogram.core.ui.transition.ShownPicture
+import dev.kyralabs.pingogram.core.ui.transition.clipCorners
 import dev.kyralabs.pingogram.core.ui.transition.mediaOrigin
 import dev.kyralabs.pingogram.core.ui.transition.mediaOriginPicture
 import dev.kyralabs.pingogram.feature.profile.R
@@ -38,7 +41,8 @@ import dev.kyralabs.pingogram.feature.profile.R
  *
  * With [onOpenPhoto] a tap opens the photo, told its id, in full screen. The picture is less round while it is pressed,
  * and flies there and back (`docs/adr/0053-media-viewer-flight.md`), but not while the bar is [collapsing], as [shape]
- * is another then. A picture made of initials never opens.
+ * is another then. With [pull] it also grows to the page's width as it is pulled down there ([WidePicture]), and
+ * [sharpPhoto] has the sizes for that. A picture made of initials does neither.
  */
 @Composable
 internal fun ProfileHeaderPicture(
@@ -48,6 +52,8 @@ internal fun ProfileHeaderPicture(
     modifier: Modifier = Modifier,
     collapsing: Boolean = false,
     onOpenPhoto: ((photoId: Long) -> Unit)? = null,
+    pull: HeaderPicturePull? = null,
+    sharpPhoto: Photo? = null,
 ) {
     val size = MaterialTheme.sizes.avatarProfile
     val description = stringResource(R.string.profile_photo_description, name)
@@ -57,7 +63,8 @@ internal fun ProfileHeaderPicture(
         if (photo == null || photo.id == 0L || onOpenPhoto == null) {
             modifier.clip(shape)
         } else {
-            modifier.opensPicture(photo.id, shape, collapsing, onOpenPhoto)
+            if (pull != null) PullsPicture(pull, fade)
+            modifier.opensPicture(photo.id, shape, collapsing, pull, onOpenPhoto)
         }
     Box(
         cut.size(size).clearAndSetSemantics {
@@ -65,6 +72,7 @@ internal fun ProfileHeaderPicture(
             role = Role.Image
         },
     ) {
+        if (photo != null && pull?.isLifted == true) WidePicture(sharpPhoto, photo.big.id, pull)
         Avatar(
             photo = null,
             name = name,
@@ -78,20 +86,44 @@ internal fun ProfileHeaderPicture(
     }
 }
 
-/** Cuts the picture of photo [photoId] to [shape], which a press changes, and opens it with [onOpen] on a tap. */
+/** Tells [pull] that this picture can be pulled once a size of it has loaded, and puts it to rest with another one. */
+@Composable
+private fun PullsPicture(
+    pull: HeaderPicturePull,
+    fade: PictureFade,
+) = DisposableEffect(pull, fade) {
+    pull.hasPicture = { fade.smallShown.bitmap != null || fade.bigShown.bitmap != null }
+    onDispose {
+        pull.hasPicture = { false }
+        pull.drop()
+    }
+}
+
+/**
+ * Cuts the picture of photo [photoId] to [shape], which a press and a [pull] change, and opens it with [onOpen] on a
+ * tap.
+ */
 @Composable
 private fun Modifier.opensPicture(
     photoId: Long,
     shape: Shape,
     collapsing: Boolean,
+    pull: HeaderPicturePull?,
     onOpen: (photoId: Long) -> Unit,
 ): Modifier {
     val interactions = remember { MutableInteractionSource() }
-    val pressed = rememberPressedShape(interactions, CornerSize(CIRCLE_PERCENT), CornerSize(PRESSED_PERCENT))
-    val cut = remember(pressed, shape, collapsing) { if (collapsing) shape else pressed.over(shape) }
+    val shapes = MaterialTheme.shapes
+    val pressed =
+        rememberPressedShape(
+            interactions = interactions,
+            rest = remember(pull, shapes) { pulledShape(CIRCLE_PERCENT, shapes.extraLarge, pull) },
+            pressed = remember(pull, shapes) { pulledShape(PRESSED_PERCENT, shapes.large, pull) },
+        )
+    val isPulled = remember(pull) { { pull != null && pull.progress > 0f } }
+    val cut = remember(pressed, shape, collapsing) { if (collapsing) shape else pressed.over(shape, isPulled) }
     val origin =
         if (collapsing) this else mediaOrigin(photoId, pressed.corners, MediaFlightPlace.ProfileHeader)
-    return origin.clip(cut).clickable(
+    return origin.clip(cut).clipCorners(pressed.corners, isPulled).clickable(
         interactionSource = interactions,
         indication = LocalIndication.current,
         onClickLabel = stringResource(R.string.profile_open_photo),
@@ -105,26 +137,25 @@ private fun PhotoSizes(
     photo: ProfilePhoto,
     fade: PictureFade,
 ) {
-    val size = MaterialTheme.sizes.avatarProfile
-    val sizePx = with(LocalDensity.current) { size.roundToPx() }
-    FadingImage(
+    val sizePx = with(LocalDensity.current) { MaterialTheme.sizes.avatarProfile.roundToPx() }
+    MovingImage(
         fileId = photo.small.id,
         sizePx = sizePx,
         fade = fade.small,
         modifier =
             Modifier
-                .size(size)
+                .fillMaxSize()
                 .mediaOriginPicture(placeholder = true, picture = fade.smallShown)
                 .graphicsLayer { alpha = fade.smallAlpha },
         shown = fade.smallShown,
     )
-    FadingImage(
+    MovingImage(
         fileId = photo.big.id,
         sizePx = sizePx,
         fade = fade.big,
         modifier =
             Modifier
-                .size(size)
+                .fillMaxSize()
                 .mediaOriginPicture(picture = fade.bigShown)
                 .graphicsLayer { alpha = fade.big.value },
         shown = fade.bigShown,

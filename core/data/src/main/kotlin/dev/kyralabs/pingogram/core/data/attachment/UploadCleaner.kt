@@ -13,6 +13,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.drinkless.tdlib.TdApi
+import java.io.File
 import javax.inject.Inject
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
@@ -34,8 +35,13 @@ import kotlin.time.Duration.Companion.seconds
  * - TDLib closing (logout): the copies of every message followed go; their messages are gone with the database.
  * - At start, copies and camera files older than [maxAge] go: what a crash or a closed preview left behind, or a
  *   message TDLib still had to send after a restart and that nothing else reported.
- * - Copies [hold] keeps (a share sending the same copies to several chats, one after the other) stay while held, even
- *   once a message uploaded them; [release] lets them go [DELETE_GRACE] later, unless a message still uploads them.
+ * - Copies [hold] keeps (a share sending the same copies to several chats, one after the other; the media viewer
+ *   showing one) stay while held, even once a message uploaded them; [release] lets them go [DELETE_GRACE] later,
+ *   unless a message still uploads them.
+ *
+ * Copies are known by the upload directory they were prepared in ([UploadFiles.uploadOf]), never by their paths: a
+ * directory is deleted whole, so it stays while any file in it is needed, and TDLib names a copy by its real path,
+ * which is not the app's own for the same file on Android up to 10.
  *
  * Updates are queued as they come and handled one at a time, in TDLib's order, on [io], where all file work runs.
  */
@@ -55,13 +61,13 @@ class UploadCleaner internal constructor(
         @ApplicationScope scope: CoroutineScope,
     ) : this(client, files, io, scope, MAX_AGE)
 
-    /** The copies of each message being sent (or failed, to be sent again), by id; touched on the queue only. */
-    private val following = HashMap<Long, Set<String>>()
+    /** The uploads of each message being sent (or failed, to be sent again), by id; touched on the queue only. */
+    private val following = HashMap<Long, Set<File>>()
 
-    /** How many holds keep each copy ([hold]); touched on the queue only. */
-    private val held = HashMap<String, Int>()
+    /** How many held files each upload has ([hold]), one held twice counting twice; touched on the queue only. */
+    private val held = HashMap<File, Int>()
 
-    /** The sent messages TDLib still names each copy in; touched on the queue only. */
+    /** The sent messages TDLib still names each upload's copies in; touched on the queue only. */
     private val sentCopies = SentCopies(client, scope)
 
     private val queue = Channel<Event>(Channel.UNLIMITED)
@@ -79,15 +85,17 @@ class UploadCleaner internal constructor(
 
     /**
      * Keeps the copies at [paths] until [release]: none of them is deleted meanwhile, whatever happens to the messages
-     * that upload them. Takes effect before any update TDLib sends after this call.
+     * that upload them. Files that are no copies are left alone. Takes effect before any update TDLib sends after this
+     * call.
      */
     fun hold(paths: Collection<String>) {
         if (paths.isNotEmpty()) queue.trySend(Event.Hold(paths.toList()))
     }
 
     /**
-     * Ends a [hold] of [paths]: after [DELETE_GRACE] (so that the messages sent while they were held are followed by
-     * then), the copies no message uploads and no other hold keeps are deleted. Returns at once.
+     * Ends a [hold] of [paths], which may have been held in several calls: after [DELETE_GRACE] (so that the messages
+     * sent while they were held are followed by then), the copies no message uploads and no other hold keeps are
+     * deleted. Returns at once.
      */
     fun release(paths: Collection<String>) {
         if (paths.isEmpty()) return
@@ -101,7 +109,7 @@ class UploadCleaner internal constructor(
     private fun handle(event: Event) {
         when (event) {
             is Event.GraceOver -> {
-                delete(event.paths)
+                delete(event.uploads)
             }
 
             is Event.Update -> {
@@ -109,22 +117,23 @@ class UploadCleaner internal constructor(
             }
 
             is Event.Hold -> {
-                event.paths.forEach { held[it] = (held[it] ?: 0) + 1 }
+                event.paths.mapNotNull(files::uploadOf).forEach { held[it] = (held[it] ?: 0) + 1 }
             }
 
             is Event.Release -> {
-                event.paths.forEach { path ->
-                    val count = (held[path] ?: 0) - 1
-                    if (count > 0) held[path] = count else held.remove(path)
+                val uploads = event.paths.mapNotNull(files::uploadOf)
+                uploads.forEach { upload ->
+                    val count = (held[upload] ?: 0) - 1
+                    if (count > 0) held[upload] = count else held.remove(upload)
                 }
-                delete(event.paths)
+                delete(uploads.toSet())
             }
         }
     }
 
     private fun handle(update: TdApi.Update) {
         when (update) {
-            is TdApi.UpdateNewMessage -> follow(update.message.id, update.message.content.localPaths())
+            is TdApi.UpdateNewMessage -> follow(update.message.id, files.uploadsOf(update.message.content))
             is TdApi.UpdateMessageSendSucceeded -> sent(update)
             is TdApi.UpdateMessageSendFailed -> failed(update)
             is TdApi.UpdateDeleteMessages -> deleted(update.messageIds)
@@ -135,22 +144,21 @@ class UploadCleaner internal constructor(
 
     private fun follow(
         messageId: Long,
-        paths: Collection<String>,
+        uploads: Set<File>,
     ) {
-        val copies = paths.filterTo(HashSet(), files::isUpload)
-        if (copies.isNotEmpty()) following[messageId] = copies
+        if (uploads.isNotEmpty()) following[messageId] = uploads
     }
 
     private fun sent(update: TdApi.UpdateMessageSendSucceeded) {
-        val paths = following.remove(update.oldMessageId).orEmpty() + update.localPaths().filter(files::isUpload)
-        sentCopies.add(update.message.chatId, update.message.id, paths)
-        delete(paths)
+        val uploads = following.remove(update.oldMessageId).orEmpty() + files.uploadsOf(update.message.content)
+        sentCopies.add(update.message.chatId, update.message.id, uploads)
+        delete(uploads)
     }
 
     private fun failed(update: TdApi.UpdateMessageSendFailed) {
-        val paths = following.remove(update.oldMessageId).orEmpty() + update.localPaths()
+        val uploads = following.remove(update.oldMessageId).orEmpty() + files.uploadsOf(update.message.content)
         val canRetry = (update.message.sendingState as? TdApi.MessageSendingStateFailed)?.canRetry == true
-        if (canRetry) follow(update.message.id, paths) else delete(paths)
+        if (canRetry) follow(update.message.id, uploads) else delete(uploads)
     }
 
     private fun deleted(messageIds: LongArray) {
@@ -163,18 +171,17 @@ class UploadCleaner internal constructor(
     }
 
     private fun closed() {
-        val all = following.values.flatten()
+        val all = following.values.flatten().toSet()
         following.clear()
         sentCopies.clear()
         delete(all)
     }
 
-    /** Deletes the copies among [paths] that no message being followed uploads and no hold keeps. */
-    private fun delete(paths: Collection<String>) {
-        if (paths.isEmpty()) return
-        val inUse = following.values.flatten().toSet()
-        val unused = paths.filter { it !in inUse && it !in held && files.isUpload(it) }
-        files.deleteUploads(unused)
+    /** Deletes those of [uploads] that no message being followed uploads from and no hold keeps. */
+    private fun delete(uploads: Set<File>) {
+        if (uploads.isEmpty()) return
+        val unused = uploads - following.values.flatten().toSet() - held.keys
+        files.deleteUploads(unused.map { it.path })
         sentCopies.deleted(unused)
     }
 
@@ -193,7 +200,7 @@ class UploadCleaner internal constructor(
         ) : Event
 
         class GraceOver(
-            val paths: Set<String>,
+            val uploads: Set<File>,
         ) : Event
     }
 
@@ -248,9 +255,9 @@ private fun TdApi.Update.concernsUploads(): Boolean =
         }
     }
 
-private fun TdApi.UpdateMessageSendSucceeded.localPaths() = message.content.localPaths()
-
-private fun TdApi.UpdateMessageSendFailed.localPaths() = message.content.localPaths()
+/** The uploads that the files of [content] are copies of. */
+private fun UploadFiles.uploadsOf(content: TdApi.MessageContent): Set<File> =
+    content.localPaths().mapNotNullTo(HashSet(), ::uploadOf)
 
 /**
  * The local paths of the files of a photo, video, GIF, document, sticker, voice or video message (with their

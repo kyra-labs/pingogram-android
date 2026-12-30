@@ -21,6 +21,7 @@ import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.ForwardOptions
 import dev.kyralabs.pingogram.core.domain.model.LinkPreviewOptions
 import dev.kyralabs.pingogram.core.domain.model.Message
+import dev.kyralabs.pingogram.core.domain.model.MessageIdChange
 import dev.kyralabs.pingogram.core.domain.model.MessageLink
 import dev.kyralabs.pingogram.core.domain.model.MessageProperties
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
@@ -35,6 +36,7 @@ import dev.kyralabs.pingogram.core.domain.repository.ChatMediaRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.MessageActionRepository
+import dev.kyralabs.pingogram.core.domain.repository.OutgoingMediaRepository
 import dev.kyralabs.pingogram.core.domain.repository.SharedStorageRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.ui.time.TimePatterns
@@ -193,6 +195,20 @@ class FakeChatMediaRepository : ChatMediaRepository {
     }
 
     override fun deletedMessages(chatId: Long): Flow<Set<Long>> = deletions
+}
+
+/** Media being sent: [idChanges] emits the messages sent; the files held are [held], as often as they are. */
+class FakeOutgoingMediaRepository : OutgoingMediaRepository {
+    val idChanges = MutableSharedFlow<MessageIdChange>()
+    val held = mutableListOf<String>()
+
+    override fun changedIds(chatId: Long): Flow<MessageIdChange> = idChanges
+
+    override fun hold(paths: Collection<String>) {
+        held += paths
+    }
+
+    override fun release(paths: Collection<String>) = paths.forEach { held -= it }
 }
 
 /**

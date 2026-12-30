@@ -1,6 +1,9 @@
 package dev.kyralabs.pingogram.core.ui.component
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -21,8 +24,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.kyralabs.pingogram.core.ui.navigation.Covered
+import dev.kyralabs.pingogram.core.ui.theme.MOTION_REST_THRESHOLD_PX
 import dev.kyralabs.pingogram.core.ui.theme.SharedAxisDistance
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackScale
+import dev.kyralabs.pingogram.core.ui.theme.predictiveBackShift
 import dev.kyralabs.pingogram.core.ui.trace.CloseChatTrace
 import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.core.ui.transition.LocalAnimationsPaused
@@ -61,6 +66,7 @@ fun CoveringPanes(
         if (state.isCovering && belowFocus.has) focusManager.clearFocus(force = true)
     }
     val stillness = remember { Stillness() }
+    val corner = MaterialTheme.shapes.extraLarge.topStart
     LaunchedEffect(state, stillness) { tearDownOnceStill(state, stillness) }
     Box(modifier.watchTouches(stillness)) {
         CoveredLayer(state) {
@@ -80,7 +86,7 @@ fun CoveringPanes(
                     state,
                     Modifier
                         .then(if (state.isCovering) TakesTouches else Modifier)
-                        .coverMotion(state, distance, towardsEnd),
+                        .coverMotion(state, distance, towardsEnd, corner),
                     cover,
                 )
             }
@@ -166,12 +172,14 @@ internal fun CoveringPanesState.belowShift(): Float =
 
 /**
  * The cover's part: shared axis X's incoming half, or with a back gesture its scale, opaque while the gesture is held,
- * following the gesture and then leaving from where it was released.
+ * following the gesture and then leaving from where it was released. Its corners round to [corner] in step with the
+ * scale.
  */
 private fun Modifier.coverMotion(
     state: CoveringPanesState,
     distance: Float,
     towardsEnd: Float,
+    corner: CornerSize,
 ): Modifier =
     graphicsLayer {
         val back = state.backProgress
@@ -179,6 +187,11 @@ private fun Modifier.coverMotion(
             val scale = predictiveBackScale(back ?: state.releasedAt)
             scaleX = scale
             scaleY = scale
+            val radius = predictiveBackShift(scale, corner.toPx(size, this))
+            if (radius > MOTION_REST_THRESHOLD_PX) {
+                shape = RoundedCornerShape(radius)
+                clip = true
+            }
         } else {
             translationX = towardsEnd * distance * (1f - state.progress.value)
         }

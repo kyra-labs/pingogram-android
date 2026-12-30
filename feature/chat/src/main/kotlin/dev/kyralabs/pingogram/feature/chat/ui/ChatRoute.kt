@@ -209,6 +209,8 @@ internal fun ConversationRoute(
     val connectionViewModel: ChatConnectionViewModel = hiltViewModel()
     val sendKeysViewModel: SendKeysViewModel = hiltViewModel()
     val doubleTapViewModel: DoubleTapViewModel = hiltViewModel()
+    val messageMenuViewModel: MessageMenuViewModel = hiltViewModel()
+    val swipeToReplyViewModel: SwipeToReplyViewModel = hiltViewModel()
     val welcomeViewModel = welcomeViewModel(chatId, topic)
     val actionBarViewModel: ChatActionBarViewModel =
         hiltViewModel<ChatActionBarViewModel, ChatActionBarViewModel.Factory>(key = "actionbar-$chatId") {
@@ -293,6 +295,9 @@ internal fun ConversationRoute(
     val sendsSilently by sendKeysViewModel.sendsSilently.collectAsStateWithLifecycle()
     val showsUndoRedo by sendKeysViewModel.showsUndoRedo.collectAsStateWithLifecycle()
     val doubleTap by doubleTapViewModel.doubleTap.collectAsStateWithLifecycle()
+    val messageMenu by messageMenuViewModel.style.collectAsStateWithLifecycle()
+    val switchedOffActions by messageMenuViewModel.switchedOff.collectAsStateWithLifecycle()
+    val swipeToReply by swipeToReplyViewModel.direction.collectAsStateWithLifecycle()
     ChatStartedEffect(viewModel)
     MarkWhen(OpenChatTrace.CONTENT_FIRST, state.content !is ChatContent.Loading)
     OpenChatTraceEffect(chatId, shown = state.content !is ChatContent.Loading)
@@ -333,7 +338,7 @@ internal fun ConversationRoute(
         onEvent = viewModel::onEvent,
         onShareLocation = { attach.onPick(AttachOption.Location) },
         onOpenInteractions = interactions::send,
-        onLaunchCamera = launchers::takePhoto,
+        onLaunchCamera = { path, video -> if (video) launchers.recordVideo(path) else launchers.takePhoto(path) },
         onPickReplacement = launchers::replace,
         onOpenStickerSet = emojiPackViewModel::openStickerSet,
     )
@@ -390,6 +395,9 @@ internal fun ConversationRoute(
         LocalSendsSilently provides sendsSilently,
         LocalShowsUndoRedo provides showsUndoRedo,
         LocalDoubleTapReaction provides doubleTap,
+        LocalMessageMenuStyle provides messageMenu,
+        LocalSwitchedOffActions provides switchedOffActions,
+        LocalSwipeToReplyDirection provides swipeToReply,
         LocalBirthdaySuggestions provides birthdays,
         LocalReminderChips provides reminderChips,
         LocalVideoNoteSurface provides videoNoteSurface,
@@ -507,7 +515,7 @@ internal fun ChatEffects(
         Context::viewTdlibFile,
     copyText: Context.(text: String) -> Unit = Context::copyPlainText,
     composerFocus: ComposerFocusState = rememberComposerFocusState(),
-    onLaunchCamera: (path: String) -> Unit = {},
+    onLaunchCamera: (path: String, video: Boolean) -> Unit = { _, _ -> },
     openUri: (uri: String) -> Boolean = rememberUriOpener(),
     openUriUnchanged: (uri: String) -> Boolean = rememberUriOpener(unchanged = true),
     onEvent: (ChatEvent) -> Unit = {},
@@ -701,7 +709,7 @@ private fun handOver(
     effect: ChatEffect,
     onOpenMedia: (messageId: Long) -> Unit,
     composerFocus: ComposerFocusState,
-    onLaunchCamera: (path: String) -> Unit,
+    onLaunchCamera: (path: String, video: Boolean) -> Unit,
     onShareLocation: () -> Unit = {},
 ) {
     when (effect) {
@@ -720,7 +728,7 @@ private fun handOver(
         }
 
         is ChatEffect.LaunchCamera -> {
-            onLaunchCamera(effect.path)
+            onLaunchCamera(effect.path, effect.video)
         }
 
         else -> {}

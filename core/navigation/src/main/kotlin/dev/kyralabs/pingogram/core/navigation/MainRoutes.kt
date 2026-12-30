@@ -222,6 +222,13 @@ data class ProxyLinkRoute(
 data object AboutRoute
 
 /**
+ * Pingogram's own updates (`docs/adr/0056-in-app-updater.md`), `:feature:settings`, pushed above [AboutRoute], the chat
+ * list's card and a message this version cannot show.
+ */
+@Serializable
+data object UpdateRoute
+
+/**
  * The open-source licenses (`REQUIREMENTS.md` FR-S1, About): the libraries, fonts and icons Pingogram is built from,
  * `:feature:settings`, pushed above [AboutRoute].
  */
@@ -375,9 +382,24 @@ data object ReactionNotificationsRoute
 @Serializable
 data object RaiseToListenRoute
 
+/**
+ * The privacy screen (owner decision 2026-12-28): its master switch and sample messages that show what it covers,
+ * pushed above [PrivacySecurityRoute].
+ */
+@Serializable
+data object PrivacyScreenRoute
+
 /** The quick reaction and where a double tap adds it, pushed above [SettingsChatsRoute]. */
 @Serializable
 data object QuickReactionRoute
+
+/** Where a message's menu opens (`REQUIREMENTS.md` FR-C6), pushed above [SettingsChatsRoute]. */
+@Serializable
+data object MessageMenuRoute
+
+/** Which way a message is swiped to reply (`REQUIREMENTS.md` FR-X33), pushed above [SettingsChatsRoute]. */
+@Serializable
+data object SwipeToReplyRoute
 
 /** Voice message transcription on the device: its switch and languages, pushed above [SettingsChatsRoute]. */
 @Serializable

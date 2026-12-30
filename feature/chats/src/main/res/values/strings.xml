@@ -680,4 +680,11 @@
     <string name="restore_prompt_not_now">Not now</string>
     <string name="restore_prompt_restore">Restore</string>
     <string name="restore_prompt_choose">Choose file</string>
+
+    <!-- The card above the chat list that tells of a newer version (docs/adr/0056-in-app-updater.md).
+         %1$s is the version, "2.10.0". -->
+    <string name="update_prompt_title">Pingogram %1$s is out</string>
+    <string name="update_prompt_body">See what\'s new and update right here in the app.</string>
+    <string name="update_prompt_not_now">Not now</string>
+    <string name="update_prompt_open">See what\'s new</string>
 </resources>

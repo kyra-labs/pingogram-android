@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import dev.kyralabs.pingogram.MainActivityUiState
@@ -12,6 +13,9 @@ import dev.kyralabs.pingogram.core.navigation.CatchUpRoute
 import dev.kyralabs.pingogram.core.navigation.DownloadsRoute
 import dev.kyralabs.pingogram.core.navigation.FocusRoute
 import dev.kyralabs.pingogram.core.navigation.LockedChatsRoute
+import dev.kyralabs.pingogram.core.navigation.PrivacyScreenRoute
+import dev.kyralabs.pingogram.core.navigation.PrivacySecurityRoute
+import dev.kyralabs.pingogram.core.navigation.SettingsRoute
 import dev.kyralabs.pingogram.core.navigation.WidgetChatPickerRoute
 import dev.kyralabs.pingogram.core.navigation.WidgetReplyRoute
 
@@ -50,6 +54,8 @@ internal fun OpenChatEffect(
  * - The Downloads page, which the transfers notification asks for while files download, above the chat list.
  * - The Chats tab, whose Focus switcher the Focus tile's long press opened through `FocusSwitcherRequests` (board 31).
  * - Settings → Focus, which the Focus tile opens while there is no profile to turn on.
+ * - Settings → Privacy and security → Privacy screen, which that tile's long press asks for, in place of what was open
+ *   in Settings, so back returns through Privacy and security.
  * - A Conversation widget's chat picker, which its "Choose a chat" asks for (board 33), and its reply sheet, which its
  *   Reply asks for in the chat's account, above whatever shows.
  */
@@ -72,6 +78,7 @@ internal fun OpenPageEffect(
                 PageToOpen.CatchUp -> navController.navigateAboveChats(CatchUpRoute)
                 PageToOpen.Downloads -> navController.navigateAboveChats(DownloadsRoute)
                 PageToOpen.Focus -> navController.navigateAboveChats(FocusRoute)
+                PageToOpen.PrivacyScreen -> navController.navigateToPrivacyScreen()
                 PageToOpen.FocusSwitcher -> navController.navigateToTopLevelDestination(TopLevelDestination.Chats)
                 is PageToOpen.WidgetChat -> navController.navigate(WidgetChatPickerRoute(page.appWidgetId))
                 is PageToOpen.WidgetReply -> navController.navigate(WidgetReplyRoute(page.chatId))
@@ -79,6 +86,14 @@ internal fun OpenPageEffect(
         }
         currentOnHandled()
     }
+}
+
+/** Nothing if it shows already. */
+private fun NavHostController.navigateToPrivacyScreen() {
+    if (currentDestination?.hasRoute<PrivacyScreenRoute>() == true) return
+    navigateToTopLevelDestination(TopLevelDestination.Settings)
+    navigate(PrivacySecurityRoute) { popUpTo<SettingsRoute>() }
+    navigate(PrivacyScreenRoute)
 }
 
 private fun NavHostController.navigateAboveChats(route: Any) {

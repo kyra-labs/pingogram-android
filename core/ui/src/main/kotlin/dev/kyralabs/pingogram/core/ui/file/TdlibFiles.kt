@@ -13,7 +13,7 @@ import java.util.Locale
 
 // TDLib's downloaded files handed to other apps (REQUIREMENTS.md FR-C6, FR-C10; §6.2): shared from the media viewer,
 // documents opened from the conversation. Only through the app's FileProvider, which :app declares with the authority
-// "${applicationId}.files" and res/xml/file_paths.xml: it serves TDLib's files directories and nothing else, never
+// "${applicationId}.files" and res/xml/file_paths.xml: of TDLib it serves the files directories and nothing else, never
 // TDLib's database. Paths outside them are refused here before the provider sees them. Each file goes to the app the
 // user picks with a read grant for its URI alone, which ends with that app's task.
 

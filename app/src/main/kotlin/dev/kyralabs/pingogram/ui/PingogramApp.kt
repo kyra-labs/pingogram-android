@@ -53,6 +53,7 @@ import dev.kyralabs.pingogram.core.navigation.LockedChatsRoute
 import dev.kyralabs.pingogram.core.navigation.NewChatRoute
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.core.navigation.SearchRoute
+import dev.kyralabs.pingogram.core.navigation.UpdateRoute
 import dev.kyralabs.pingogram.core.ui.component.HideNavigationBar
 import dev.kyralabs.pingogram.core.ui.component.LocalBookmarksLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalChatLauncher
@@ -66,6 +67,7 @@ import dev.kyralabs.pingogram.core.ui.component.LocalNavigationBarVisibility
 import dev.kyralabs.pingogram.core.ui.component.LocalPollStatisticsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalRecentCallsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalTabReselection
+import dev.kyralabs.pingogram.core.ui.component.LocalUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalWebViewUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.component.NavigationBarVisibility
 import dev.kyralabs.pingogram.core.ui.component.TabReselection
@@ -154,6 +156,8 @@ import dev.kyralabs.pingogram.share.IncomingShare
  * Tapping the tab that is already selected, in the floating bar or the rail, scrolls its screen back to the top: the
  * shell reports it through [tabReselection] ([LocalTabReselection]) instead of navigating.
  *
+ * The Update page opens from anywhere where Pingogram [updatesItself] (`docs/adr/0056-in-app-updater.md`).
+ *
  * The selected tab comes from the back stack, so it survives rotation and process death along with the
  * `NavController` state, and stays right when back or a deep link changes the destination.
  */
@@ -177,6 +181,7 @@ fun PingogramApp(
     onShareOpened: () -> Unit = {},
     accounts: AccountMenuSource? = null,
     nowPlayingPill: TabsPill = NowPlayingPill,
+    updatesItself: Boolean = false,
 ) {
     val currentEntry = navController.screenEntryAsState()
     val accountMenu = rememberAccountMenu(accounts)
@@ -210,6 +215,7 @@ fun PingogramApp(
     val openNewChat = remember(navController) { { navController.navigate(NewChatRoute) { launchSingleTop = true } } }
     val openNewContact = remember(navController) { { navController.navigateToNewContact() } }
     val openFeedback = remember(navController) { { navController.navigateToFeedback() } }
+    val openUpdate = remember(navController) { { navController.navigate(UpdateRoute) { launchSingleTop = true } } }
     val openRecentCalls = remember(navController) { { navController.navigateToRecentCalls() } }
     val openBookmarks = remember(navController) { { navController.navigateToBookmarks() } }
     val openDownloads = remember(navController) { { navController.navigateToDownloads() } }
@@ -263,6 +269,7 @@ fun PingogramApp(
                             LocalNavigationBarVisibility provides navigationBarVisibility,
                             LocalTabReselection provides tabReselection,
                             LocalFeedbackLauncher provides openFeedback,
+                            LocalUpdateLauncher provides openUpdate.takeIf { updatesItself },
                             LocalRecentCallsLauncher provides openRecentCalls,
                             LocalBookmarksLauncher provides openBookmarks,
                             LocalDownloadsLauncher provides openDownloads,

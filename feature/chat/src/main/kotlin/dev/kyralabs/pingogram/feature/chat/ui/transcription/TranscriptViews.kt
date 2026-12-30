@@ -287,7 +287,7 @@ private fun LanguageUnavailable(
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_translate),
+            painter = painterResource(UiR.drawable.ic_translate),
             contentDescription = null,
             tint = colors.content,
             modifier = Modifier.padding(top = MaterialTheme.spacing.extraSmall).size(MaterialTheme.sizes.inlineIcon),

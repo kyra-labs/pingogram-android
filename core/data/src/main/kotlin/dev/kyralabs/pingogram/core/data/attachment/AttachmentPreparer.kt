@@ -183,6 +183,31 @@ internal class AttachmentPreparer(
     }
 
     /**
+     * The video the camera app wrote into [file], moved into a new upload directory as a video to send; failing with
+     * `DomainError.FileUnavailable` when it holds none, `DomainError.FileTooLarge` above the size limit.
+     */
+    fun prepareCameraVideo(file: File): Outcome<Attachment> {
+        val size = file.length()
+        return when {
+            size <= 0 -> {
+                Outcome.Failure(DomainError.FileUnavailable)
+            }
+
+            size > MAX_FILE_SIZE -> {
+                Outcome.Failure(DomainError.FileTooLarge)
+            }
+
+            else -> {
+                inNewDirectory { directory ->
+                    val moved = File(directory, file.name)
+                    val video = if (file.renameTo(moved)) video(moved, size, directory) else null
+                    video?.let { Outcome.Success(it) } ?: Outcome.Failure(DomainError.FileUnavailable)
+                }
+            }
+        }
+    }
+
+    /**
      * The image at [uri] as a static sticker ([stickerPlan]): upright, its longer side exactly [side] pixels, written
      * anew as a WebP with its transparency, so no metadata goes with it. Its path and size; `DomainError.PhotoInvalid`
      * for what Android cannot decode as an image.

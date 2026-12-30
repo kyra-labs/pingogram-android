@@ -49,6 +49,14 @@
     <string name="media_caption_less">Show less</string>
     <string name="media_downloading">Downloading</string>
     <string name="media_playback_failed">This video can\'t be played</string>
+    <!-- In place of a photo whose file is damaged, or of a kind this phone can't show; screen readers hear it too. -->
+    <string name="media_photo_unreadable">This photo can\'t be shown</string>
+    <!-- A button below that: another app opens the photo, which was sent as a file. -->
+    <string name="media_open_elsewhere">Open in another app</string>
+    <!-- The title of the system's chooser of apps when the file has no known type. -->
+    <string name="media_open_with">Open with</string>
+    <string name="media_no_open_app">No app can open this file</string>
+    <string name="media_open_failed">This file isn\'t available</string>
     <!-- The toolbar's actions (REQUIREMENTS.md FR-C6, FR-C10) -->
     <string name="media_forward">Forward</string>
     <string name="media_share">Share</string>

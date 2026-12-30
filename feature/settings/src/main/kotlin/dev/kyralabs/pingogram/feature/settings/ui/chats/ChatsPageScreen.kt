@@ -53,9 +53,9 @@ internal fun ChatsPageRoute(
 
 /**
  * Settings → Chats (`REQUIREMENTS.md` FR-S2, `docs/DESIGN_SYSTEM.md` §13.10, owner decision 2026-11-19): how chats
- * behave, while Appearance keeps how they look. "Messages" (Double-tap to react, Snippets, which Enter sends),
- * "Voice messages" (transcription, raise to listen, skipping silences) and "Chat list" (Swipe actions, Chats shown
- * first).
+ * behave, while Appearance keeps how they look. "Messages" (Double-tap to react, Swipe to reply, Message menu,
+ * Snippets, which Enter sends), "Voice messages" (transcription, raise to listen, skipping silences) and "Chat list"
+ * (Swipe actions, Chats shown first).
  */
 @Composable
 internal fun ChatsPageScreen(
@@ -92,6 +92,8 @@ internal fun ChatsPageScreen(
 /** What opens the pages above the Chats page. */
 internal class ChatsPagePages(
     val onOpenQuickReaction: () -> Unit = {},
+    val onOpenSwipeToReply: () -> Unit = {},
+    val onOpenMessageMenu: () -> Unit = {},
     val onOpenSnippets: () -> Unit = {},
     val onOpenTranscription: () -> Unit = {},
     val onOpenSwipeActions: () -> Unit = {},

@@ -50,6 +50,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import dev.kyralabs.pingogram.core.ui.component.ButtonPair
+import dev.kyralabs.pingogram.core.ui.component.ButtonPairLabel
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
@@ -308,33 +310,40 @@ private fun SheetButtons(
     onEvent: (BookmarkEvent) -> Unit,
     onSave: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (state.isBookmarked) {
-            TextButton(
-                onClick = { onEvent(BookmarkEvent.Remove) },
-                enabled = !state.isSaving,
-                shapes = ButtonDefaults.shapes(),
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) { Text(stringResource(R.string.bookmark_remove)) }
-        } else {
-            TextButton(onClick = { onEvent(BookmarkEvent.Dismiss) }, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(R.string.bookmark_cancel))
+    ButtonPair(
+        secondary = {
+            if (state.isBookmarked) {
+                TextButton(
+                    onClick = { onEvent(BookmarkEvent.Remove) },
+                    enabled = !state.isSaving,
+                    shapes = ButtonDefaults.shapes(),
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { ButtonPairLabel(stringResource(R.string.bookmark_remove)) }
+            } else {
+                TextButton(onClick = { onEvent(BookmarkEvent.Dismiss) }, shapes = ButtonDefaults.shapes()) {
+                    ButtonPairLabel(stringResource(R.string.bookmark_cancel))
+                }
             }
-        }
-        Button(onClick = onSave, enabled = !state.isSaving && state.text != null, shapes = ButtonDefaults.shapes()) {
-            Icon(
-                painter = painterResource(UiR.drawable.ic_bookmark_filled),
-                contentDescription = null,
-                modifier = Modifier.size(ButtonDefaults.IconSize),
-            )
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(stringResource(R.string.bookmark_save), style = MaterialTheme.typography.labelLargeEmphasized)
-        }
-    }
+        },
+        primary = {
+            Button(
+                onClick = onSave,
+                enabled = !state.isSaving && state.text != null,
+                shapes = ButtonDefaults.shapes(),
+            ) {
+                Icon(
+                    painter = painterResource(UiR.drawable.ic_bookmark_filled),
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                )
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                ButtonPairLabel(
+                    text = stringResource(R.string.bookmark_save),
+                    style = MaterialTheme.typography.labelLargeEmphasized,
+                )
+            }
+        },
+    )
 }
 
 /** That bookmarks stay on this phone, after the phone symbol (board 34a). */

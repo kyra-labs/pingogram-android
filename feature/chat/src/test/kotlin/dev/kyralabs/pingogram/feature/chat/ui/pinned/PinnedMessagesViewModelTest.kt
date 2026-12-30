@@ -643,7 +643,7 @@ class PinnedMessagesViewModelTest {
         }
 
     @Test
-    fun `every action closes the pin's menu`() =
+    fun `every action but React closes the pin's menu`() =
         runTest {
             pinThree()
             val staysOpen =
@@ -658,7 +658,7 @@ class PinnedMessagesViewModelTest {
             // Not offered for a pin, which is sent and pinned; saving to the gallery is the selection toolbar's.
             val notOffered =
                 setOf(MessageAction.Resend, MessageAction.Pin, MessageAction.PinForSelf, MessageAction.SaveToGallery)
-            assertEquals(notOffered, staysOpen.toSet())
+            assertEquals(notOffered + MessageAction.React, staysOpen.toSet())
         }
 
     @Test

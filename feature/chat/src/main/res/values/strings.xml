@@ -406,6 +406,7 @@
     <string name="attach">Attach</string>
     <string name="attach_gallery">Gallery</string>
     <string name="attach_camera">Camera</string>
+    <string name="attach_video">Video</string>
     <string name="attach_file">File</string>
     <string name="attach_location">Location</string>
     <string name="attach_contact">Contact</string>
@@ -543,6 +544,10 @@
     <string name="message_actions_sent_at">%1$s at %2$s</string>
     <!-- The dimmed background behind a message and its menu, for screen readers: tapping it closes them. -->
     <string name="message_actions_close">Close message actions</string>
+    <!-- The last row of a message's menu: opens and closes the actions the user switched off, below it. -->
+    <string name="message_actions_more">More</string>
+    <!-- Opens every reaction to add one to the message; in its menu while the row of quick reactions is switched off. -->
+    <string name="message_action_react">React</string>
     <!-- Sends a message that failed to send again. -->
     <string name="message_action_resend">Send again</string>
     <string name="message_action_reply">Reply</string>

@@ -25,7 +25,7 @@ import org.robolectric.Shadows.shadowOf
 /**
  * Taking a photo with the camera app (#497): without the camera permission it asks first and launches once granted,
  * a refusal or a launch Android refuses says why in a snackbar and reports no photo, and the pending file outlives the
- * permission's dialog.
+ * permission's dialog. Recording a video goes the same way, to the camera app's video recording.
  */
 @RunWith(RobolectricTestRunner::class)
 class PhotoCaptureTest {
@@ -58,6 +58,11 @@ class PhotoCaptureTest {
 
     private fun take() {
         composeRule.runOnIdle { capture.take(PATH) }
+        composeRule.waitForIdle()
+    }
+
+    private fun record() {
+        composeRule.runOnIdle { capture.record(VIDEO_PATH) }
         composeRule.waitForIdle()
     }
 
@@ -163,8 +168,88 @@ class PhotoCaptureTest {
         assertNull(snackbarHostState.currentSnackbarData)
     }
 
+    @Test
+    fun `recording opens the camera app for a video into the file, not for a photo`() {
+        grantCamera()
+        setCapture()
+
+        record()
+
+        val launch = registry.launchesOf<ActivityResultContracts.CaptureVideo>().single()
+        assertEquals(Uri.parse("content://test/$VIDEO_PATH"), launch.input)
+        assertTrue(registry.launchesOf<ActivityResultContracts.TakePicture>().isEmpty())
+        assertTrue(registry.launchesOf<ActivityResultContracts.RequestPermission>().isEmpty())
+    }
+
+    @Test
+    fun `recording without the permission asks first and, once granted, still opens the video`() {
+        setCapture()
+
+        record()
+
+        val request = registry.launchesOf<ActivityResultContracts.RequestPermission>().single()
+        assertEquals(Manifest.permission.CAMERA, request.input)
+        assertTrue(registry.launchesOf<ActivityResultContracts.CaptureVideo>().isEmpty())
+
+        composeRule.runOnIdle { registry.answer(request, true) }
+        composeRule.waitForIdle()
+
+        val launch = registry.launchesOf<ActivityResultContracts.CaptureVideo>().single()
+        assertEquals(Uri.parse("content://test/$VIDEO_PATH"), launch.input)
+        assertTrue(registry.launchesOf<ActivityResultContracts.TakePicture>().isEmpty())
+        assertTrue(taken.isEmpty())
+    }
+
+    @Test
+    fun `a photo taken after a video was asked for opens the camera app for a photo again`() {
+        setCapture()
+        record()
+        composeRule.runOnIdle { registry.answer(registry.launches.single(), false) }
+        composeRule.waitForIdle()
+
+        take()
+        composeRule.runOnIdle {
+            registry.answer(registry.launchesOf<ActivityResultContracts.RequestPermission>().last(), true)
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(1, registry.launchesOf<ActivityResultContracts.TakePicture>().size)
+        assertTrue(registry.launchesOf<ActivityResultContracts.CaptureVideo>().isEmpty())
+    }
+
+    @Test
+    fun `a video's launch Android refuses reports nothing taken and says why`() {
+        grantCamera()
+        registry.beforeLaunch = { launch ->
+            if (launch.contract is ActivityResultContracts.CaptureVideo) throw SecurityException("revoked permission")
+        }
+        setCapture()
+
+        record()
+
+        assertEquals(listOf(false), taken)
+        assertEquals(permissionMessage(), snackbarHostState.currentSnackbarData?.visuals?.message)
+    }
+
+    @Test
+    fun `a video waits through the permission's dialog across process death, and stays a video`() {
+        val restoration = StateRestorationTester(composeRule)
+        setCapture(restoration)
+        record()
+        val request = registry.launches.single()
+
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.runOnIdle { registry.answer(request, true) }
+        composeRule.waitForIdle()
+
+        val launch = registry.launchesOf<ActivityResultContracts.CaptureVideo>().single()
+        assertEquals(Uri.parse("content://test/$VIDEO_PATH"), launch.input)
+        assertTrue(registry.launchesOf<ActivityResultContracts.TakePicture>().isEmpty())
+    }
+
     private companion object {
         const val PATH = "/cache/camera/photo.jpg"
+        const val VIDEO_PATH = "/cache/camera/video.mp4"
         const val NO_CAMERA_APP = "No camera app"
     }
 }

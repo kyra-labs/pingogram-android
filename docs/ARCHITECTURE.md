@@ -1400,6 +1400,11 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   the photo grows into a page that already shows it (a page that comes later, as the overlay stopped waiting, shares nothing until the way in ended, fading in with it instead, `sharedMediaViewerBounds`): the viewer holds it until its first page is there, which
   `ChatMediaRepository.opened` answers with the opened message alone (`getMessage`, from TDLib's memory), the pages
   on either side following from it.
+  A picture opened while this device sends it is shown from this device's copy, which `UploadCleaner` would delete once
+  it is sent, so the viewer holds the files it shows until it closes (`OutgoingMediaRepository.hold`, `release`) and
+  nothing is downloaded again. The item keeps the temporary id it was opened by, so its page and zoom stay; the view
+  model takes the message's new id from `OutgoingMediaRepository.changedIds` for whatever it asks TDLib about it (Save,
+  Delete, Forward, "Show in chat") and for the deletions TDLib reports.
   An overlay going out takes no touches, focus or screen readers from its first frame (`OverlayNavigator`'s
   `GoingOut`: its node reports no size, its content keeps its place and fades), so the screen below takes a tap while
   the photo is still on its way back. Both sides of the transform are clipped to where the conversation shows its
@@ -1935,8 +1940,10 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   draws the photo with its buttons and progress for Edit profile and the chat info's edit page; uploads with progress
   share `uploadPhoto` (`core:data`, the file's `updateFile`s).
 - Files leave the app only on the user's request and only through `:app`'s `FileProvider`
-  (`${applicationId}.files`, `res/xml/file_paths.xml`), which serves TDLib's files directories and
-  never its database; `core:ui`'s `TdlibFiles.kt` builds the URIs and the share and view intents.
+  (`${applicationId}.files`, `res/xml/file_paths.xml`), which serves three folders and never TDLib's database: TDLib's
+  files, the camera's (`cacheDir/camera`, which the camera app writes a picture or video for the attach menu into) and
+  the in-app updater's (`noBackupFilesDir/update`, below). `core:ui`'s `TdlibFiles.kt`, `CameraFiles.kt` and
+  `UpdateFiles.kt` build the URIs and refuse every other path first; the first also has the share and view intents.
   An app file (APK) opens in Android's package installer through the same view intent, which `REQUEST_INSTALL_PACKAGES`
   (both flavors, owner approval 2026-11-08) lets it accept; the installer asks the user before anything installs.
   The media viewer saves into the gallery through `MediaStore` (Android 10+) or the public
@@ -2393,12 +2400,39 @@ its folder or its password.
   `BackupRestoreFlow` takes through the password and a summary of what the backup holds to the restore; passwords go
   to the backup and are never kept or saved in the state, nor is the opened backup.
 - **The restore card** (`feature:chats` `restore/`, `RestorePromptViewModel`, `RestorePromptHost` in the chat list's
-  header beside the notification request): the kept folder's newest backup until restored or hidden for it
+  header once the notification request is answered): the kept folder's newest backup until restored or hidden for it
   (`BackupSettingsRepository.restoreDismissedFor`), or, while no folder is kept, the offer to restore from a file
   from a sign-in until used or hidden (`restorePromptPending`, set through `offerRestorePrompt()` by `core:data`'s
   `SignInRestoreOffer`, which `PingogramApplication` starts: an account that asked for a login, then ready; an account
   that starts ready, as after an update, offers nothing); never in the demo. "Restore" and a picked file open
   `BackupRoute(restore)` through `ChatListHeaderActions.openBackup`.
+
+## Updates from GitHub
+
+`REQUIREMENTS.md` FR-X34, `docs/adr/0056-in-app-updater.md`. Only a build with `BuildConfig.SELF_UPDATE` creates any of
+these classes, by hand in `:app`'s `AppUpdateModule` with `core:data`'s `AppUpdater`; every other one gets
+`NoAppUpdates`, so R8 leaves the rest out. That is why none of them has an `@Inject` constructor, and why the worker is no
+`@HiltWorker`.
+
+- **The check** (`core:data` `update/`): `UpdateFeed` reads the newest release's `update.json` through `UpdateHttp`, which
+  follows redirects to GitHub's hosts only; `UpdateManifest` refuses the whole file when anything in it is not as
+  `docs/RELEASE.md` says. `GitHubAppUpdateRepository` decides when to ask and what to offer, and `UpdateConditions` who
+  gets the updater at all. `core:datastore` keeps the switch, the last check, the found release and until when the card
+  is hidden.
+- **The download**: `AppUpdateWorker` (`core:notifications`, foreground `dataSync`) runs `HttpUpdateDownloader`, which
+  resumes a part file and hands it to `UpdateVerifier`. Only a file that passed gets the name that can be installed
+  (`UpdateFiles`, `noBackupFilesDir/update`, one version at a time). `AppUpdateDownloads` starts, stops and follows it.
+- **The installation**: `SessionUpdateInstaller` (`AppUpdateInstaller`) hands the file to a `PackageInstaller` session and
+  turns Android's answers into what the page shows. After a failure, `core:ui`'s `viewUpdateFile` opens the same file in
+  Android's own installer. It waits while `feature:calls`' `Calls.isInCall`.
+- **The notifications** (`core:notifications`): the download's, in "Transfers", open the Update page
+  (`AppUpdateIntents`). `AppUpdatedNotification` says that Pingogram is updated, in a channel "App updates" that is made
+  only then.
+- **The page**: `UpdateViewModel` (`feature:settings`) puts the three together. Other features open it through
+  `LocalUpdateLauncher` (`core:ui`), which is null where Pingogram doesn't update itself.
+- **The daily check and the card** (`feature:chats` `update/`): `UpdatePromptHost` calls `checkIfDue()` whenever the chat
+  list shows; there is no worker, alarm or polling. Its card shows after the notification request and the restore card,
+  one at a time (`ChatListPrompts`).
 
 ## Feedback
 

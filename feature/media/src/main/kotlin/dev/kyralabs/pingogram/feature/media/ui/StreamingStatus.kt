@@ -108,9 +108,9 @@ internal fun StreamingStatus(
     }
 }
 
-/** "Streaming · 33%" over [detail] on a pill of the media overlay. */
+/** What came of an item's file ("Streaming · 33%") over [detail] on a pill of the media overlay. */
 @Composable
-private fun StatusText(
+internal fun StatusText(
     title: String,
     detail: String?,
     modifier: Modifier = Modifier,

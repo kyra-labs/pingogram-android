@@ -16,6 +16,7 @@ import dev.kyralabs.pingogram.core.navigation.NewChatPrivacyRoute
 import dev.kyralabs.pingogram.core.navigation.PasscodeLockRoute
 import dev.kyralabs.pingogram.core.navigation.PasskeysRoute
 import dev.kyralabs.pingogram.core.navigation.PrivacyExceptionsRoute
+import dev.kyralabs.pingogram.core.navigation.PrivacyScreenRoute
 import dev.kyralabs.pingogram.core.navigation.PrivacySecurityRoute
 import dev.kyralabs.pingogram.core.navigation.PrivacySettingRoute
 import dev.kyralabs.pingogram.core.navigation.TwoStepVerificationRoute
@@ -28,6 +29,7 @@ import dev.kyralabs.pingogram.feature.settings.ui.lockedchats.LockedChatsRoute a
 import dev.kyralabs.pingogram.feature.settings.ui.passkeys.PasskeysRoute as PasskeysScreenRoute
 import dev.kyralabs.pingogram.feature.settings.ui.privacy.exceptions.PrivacyExceptionsRoute as PrivacyExceptionsScreenRoute
 import dev.kyralabs.pingogram.feature.settings.ui.privacy.messages.NewChatPrivacyRoute as NewChatPrivacyScreenRoute
+import dev.kyralabs.pingogram.feature.settings.ui.privacyscreen.PrivacyScreenRoute as PrivacyScreenPageRoute
 import dev.kyralabs.pingogram.feature.settings.ui.websites.ConnectedWebsitesRoute as ConnectedWebsitesScreenRoute
 
 /**
@@ -41,6 +43,7 @@ internal fun NavGraphBuilder.privacyPages(
     settingsPage<PrivacySecurityRoute> {
         PrivacySecurityScreenRoute(onOpen = { onOpen(it.route) }, onBack = onBack)
     }
+    settingsPage<PrivacyScreenRoute> { PrivacyScreenPageRoute(onBack = onBack) }
     settingsPage<NewChatPrivacyRoute> { NewChatPrivacyScreenRoute(onBack = onBack) }
     settingsPage<PrivacyExceptionsRoute> { entry ->
         val route = entry.toRoute<PrivacyExceptionsRoute>()
@@ -92,6 +95,7 @@ private val PrivacySecurityPage.route: Any
             PrivacySecurityPage.TwoStepVerification -> TwoStepVerificationRoute
             PrivacySecurityPage.PasscodeLock -> PasscodeLockRoute
             PrivacySecurityPage.LockedChats -> LockedChatsRoute
+            PrivacySecurityPage.PrivacyScreen -> PrivacyScreenRoute
             PrivacySecurityPage.DeleteAccount -> DeleteAccountRoute
             PrivacySecurityPage.LoginEmail -> LoginEmailRoute
             PrivacySecurityPage.AutoDelete -> AutoDeleteRoute

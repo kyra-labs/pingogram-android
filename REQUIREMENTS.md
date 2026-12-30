@@ -151,7 +151,7 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   animated TGS via rlottie or Lottie-compatible renderer), voice (waveform + player),
   documents, locations, contacts, polls, dice, service messages.
 - FR-C5 Must: Composer: multi-line text, formatting menu, attach menu (gallery via Photo
-  Picker, camera, file, location, contact, poll, checklist), voice record (hold), emoji & sticker panel,
+  Picker, camera, video, file, location, contact, poll, checklist), voice record (hold), emoji & sticker panel,
   send-as (channels), silent send, schedule send, reply/edit strip, draft sync. One floating bar over the messages holds
   the strip, the attach menu, the field and all its buttons, with nothing behind it (owner decision 2026-12-24,
   `docs/DESIGN_SYSTEM.md` §6 "Composer" and "Attach menu"). While a finger holds the button to record, the button grows
@@ -200,7 +200,20 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   same (owner decision 2026-12-27). While the actions are open, in the menu or in the bottom sheet, new messages
   neither move the conversation nor count as read, nor does a sponsored message count as viewed (owner decision
   2026-12-27). Under the bottom sheet the messages move up as far as the pressed one needs to stay in view, also
-  among the pinned and the scheduled messages, and back to where they were (owner decision 2026-12-27). While the
+  among the pinned and the scheduled messages, and back to where they were (owner decision 2026-12-27). The
+  "Message menu" setting says where the actions open: "Next to the message", at first, or "From the
+  bottom", always in the bottom sheet; it counts at once in the conversation and among its pinned messages, and
+  changes nothing on the page of scheduled messages, which has only the sheet (owner decision 2026-12-27). It has a
+  page of its own, Settings → Chats → Messages → "Message menu", with a drawn example of each choice that shows once
+  how the menu opens when it is picked (owner decision 2026-12-28). On that page the user also chooses which actions
+  the menu shows (owner decision 2026-12-29): a switch for each, all on at first, kept on the phone for all accounts
+  and backed up. What is switched off moves under "More", the menu's last row, which opens in place and is closed each
+  time a menu opens; there is no "More" where nothing is switched off for the message, nor where nothing would be left
+  above it. The reactions have a switch too: while it is off, "React" under "More" opens the reactions picker.
+  Replying, deleting, sending again and what only polls and stickers offer always show, and so does unpinning among
+  the pinned messages. The switches count in both menus, in the conversation and among its pinned messages, not on
+  the page of scheduled messages nor in a sponsored message's own menu; what a screen reader offers on the message
+  itself stays complete. While the
   menu of a message taller than the screen is open, the conversation scrolls with the
   message, and closing the menu leaves the user where they scrolled to (owner decision 2026-12-27). Forwarding, and
   sharing into several chats, checks each picked chat's slow mode when Send is tapped: while a group would refuse
@@ -231,7 +244,7 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
 - FR-P2 Must: User profile: photo carousel, bio, username, phone (if visible), shared media
   tabs, notifications toggle, block/report, start secret chat. A tap on the profile picture or on a photo of the
   carousel opens it in full screen, in the media viewer: all of the user's photos in the carousel's order, with Save and
-  Share.
+  Share. Pulling the page down at its top shows the profile picture as wide as the page, scrolling up takes it back.
 - FR-P3 Must: Group/channel info: description, members (paged), admins, links, settings
   (title, photo, permissions, admin rights, invite links, slow mode) where TDLib allows.
 - FR-P4 Must: Create group / channel / supergroup, add members, leave/delete.
@@ -251,9 +264,10 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
 - FR-S2 Must: Appearance: System / Light / Dark, a color theme (wallpaper colors on Android 12+, the brand's or
   curated Material 3 themes, `docs/adr/0016-color-themes.md`), AMOLED black option, contrast levels
   (standard/medium/high per M3), and how chats look (Chat appearance with the message text size, bubble corners, chat
-  header, group bubbles, shouts and wallpaper; owner decision 2026-12-28). How chats behave is on its own page, Settings → Chats (owner decision 2026-11-19):
-  double-tap to react, snippets, which Enter sends, voice messages (transcription, raise to listen, skip silence), and
-  the chat list's swipes and chats shown first.
+  header, group bubbles, shouts and wallpaper; owner decision 2026-12-28; the header and the group bubbles are each
+  chosen by a drawn picture, as the message menu is). How chats behave is on its own page, Settings → Chats (owner decision 2026-11-19):
+  double-tap to react, swipe to reply, the message menu, snippets, which Enter sends, voice messages (transcription,
+  raise to listen, skip silence), and the chat list's swipes and chats shown first.
 - FR-S2a Must: Pingogram's look (`docs/DESIGN_SYSTEM.md` §13, `docs/adr/0035-experimental-ui.md`): first an opt-in
   "Experimental UI" (owner decision 2026-11-07), the app's only look since the owner's decision of 2026-11-08, with no
   switch.
@@ -370,9 +384,9 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   Folder tabs → "Unread counters", on by default: off, the folder tabs show no unread counts, whatever they show
   (names, icons and names, or icons), and screen readers hear their names alone.
   The folder tabs' settings have a page of their own (owner decision 2026-12-28), opened by the "Folder tabs" row
-  of Chat folders, whose summary is what the tabs show: the three styles, then "Edit folders button", "Show tabs at
-  bottom", "Unread counters" and "Include muted chats". Settings search finds the page and opens it for each of its
-  settings.
+  of Chat folders, whose summary is what the tabs show: a drawn chat list that follows every setting, the three
+  styles, then "Edit folders button", "Show tabs at bottom", "Unread counters" and "Include muted chats". Settings
+  search finds the page and opens it for each of its settings.
 - FR-X11 Should: **Send silently by default** (owner decision 2026-11-23). Settings → Chats → Messages → "Send
   silently by default", off by default: on, messages sent from a chat (text, files and media, polls, checklists,
   locations, inline results, voice and round video messages) and from the share sheet go without a notification
@@ -450,7 +464,10 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   not in backups; until the chosen time has passed since the phone began keeping it, nothing is suggested. Nothing
   acts by itself or on several chats at once. The settings go into backups.
 - FR-X25 Should: **Privacy screen** (owner decisions 2026-11-25). Privacy and security → "Privacy screen", off by
-  default, and a Quick Settings tile that turns the same switch. While it is on, a conversation's
+  default, and a Quick Settings tile that turns the same switch. The row's switch turns it on and off, and the row
+  opens its page (owner decision 2026-12-28): the switch again, two sample messages, never the user's, that are
+  covered while it is on and that a tap shows and covers again, and what it is for. Holding the tile opens this page,
+  with Privacy and security below it. While it is on, a conversation's
   bubbles blur (a tonal cover below Android 12) what somebody wrote and what names a person, a place or a file:
   message text, photos and videos, polls, checklists, a contact's name and number, a place's name, address and
   coordinates, a file's name and picture, a song's title and performer, a voice or round video message's transcript, a
@@ -461,8 +478,9 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   wherever they show before the user has shown that message: the pinned messages bar (its preview and its picture),
   the strip above the message field while replying or editing, the bookmark, reminder and "Reply in another chat"
   sheets, the bookmarks page's cards (the message's words and the bookmark's note) and Saved Messages by tag. Nothing
-  shows them there; labels, names and buttons stay, and their taps work. Screen readers do not hear hidden words. The
-  widgets show chat names without message text. It stays on until turned off. The setting goes into backups.
+  shows them there; labels, names and buttons stay, and their taps work. Screen readers do not hear hidden words, and
+  until a message is shown, their actions, a keyboard and a mouse open no more of it than a tap does. The widgets show
+  chat names without message text. It stays on until turned off. The setting goes into backups.
 - FR-X26 Should: **Listen to posts** (owner decisions 2026-11-25). Settings → Chats → "Listen to messages", on by
   default, adds "Listen" to the message menu and, in a channel with unread posts, "Listen to unread posts". Android's
   text-to-speech reads them aloud in the device's language, with a voice that needs no network connection (each
@@ -530,6 +548,27 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   reduced motion, or while power saving holds stickers still, no tap is sent and nothing plays; nor does anything
   while the app is locked, the window has no focus, messages are being selected, or a menu, sheet or the media
   viewer covers the chat.
+- FR-X33 Should: **Which way a message is swiped to reply** (owner decision 2026-12-28). Toward the end (the default:
+  to the right, and to the left in right-to-left layouts), toward the start, or off, for who goes back from the
+  screen's edge and starts replies by accident. Chosen on a page of its own, Settings → Chats → Messages → "Swipe to
+  reply", where a drawing shows what the choice does, and which search finds. It belongs to the device, is backed up
+  with the settings, and counts at once in an open chat; a swipe the other way does nothing. Off, messages are not
+  swiped at all. "Reply" in a message's menu and for screen readers, and a double tap set to Reply (FR-X15), work
+  whatever is chosen.
+- FR-X34 Should: **Updates in the app** for who installed Pingogram from GitHub (owner decision 2026-12-29,
+  `docs/adr/0056-in-app-updater.md`). Never in the Google Play build, the demo, or where an app store or another app
+  such as Obtainium or F-Droid looks after updates: there "Check for updates" opens GitHub's latest release.
+  - Settings → About → "Check for updates" opens the Update page: the newest version, what changed in it, and the one
+    action that counts now: Download, then its progress with Cancel, then Install. "Update Pingogram" below a message
+    this version cannot show opens it too. Nothing downloads before a tap, and Android asks before it installs, where it
+    wants to.
+  - The download goes on in the background, with a notification in "Transfers", waits for a connection and resumes where
+    it stopped. Before Install shows, its size, SHA-256, package name, version and signing certificate are checked; a
+    file that fails is deleted. When Android refuses to install it, Android's own installer is offered.
+  - By itself Pingogram checks at most once in 24 hours, when the chat list shows, online, and never while a proxy is on;
+    a switch on the page turns that off (on by default, backed up with the settings). By hand it always checks.
+  - Installing waits while the user is in a call, as it closes the app. No connection, too little space, a file that
+    fails the checks and a refused installation each say what to do next.
 
 ## 6. Non-functional requirements
 
@@ -560,10 +599,16 @@ Binding budgets and techniques are in `docs/PERFORMANCE.md`; headline targets:
 - Optional app passcode with biometric prompt; screen obscured in recents when enabled.
 - Network only to Telegram data centers (via TDLib) and user-requested links; no third-party
   network calls (the `gms` flavor's push service, FR-N3, is the one exception; with UnifiedPush on in `foss`, the
-  distributor app talks to its own server). The one call Pingogram itself makes to a server that isn't Telegram's is
-  "Send test notification" (FR-N3, owner 2026-12-01): only when the user taps it, only to the push address the user's
-  distributor gave, HTTPS only, off the main thread with a 10 s timeout, and nothing sent but the encrypted test push.
+  distributor app talks to its own server). Besides updates (below), the one call Pingogram itself makes to a server
+  that isn't Telegram's is "Send test notification" (FR-N3, owner 2026-12-01): only when the user taps it, only to the
+  push address the user's distributor gave, HTTPS only, off the main thread with a 10 s timeout, and nothing sent but
+  the encrypted test push.
   `networkSecurityConfig` with cleartext disabled.
+- Updates (FR-X34, `docs/adr/0056-in-app-updater.md`), only in the builds on GitHub: Pingogram asks `github.com` for a
+  small file that names the newest version, and downloads the update from there after a tap. HTTPS only, redirects only
+  to `github.com` and `*.githubusercontent.com`, no cookies, no identifiers, `User-Agent: Pingogram` alone: GitHub sees
+  the IP address and nothing about the account. This connection doesn't use the user's proxy, so nothing is asked by
+  itself while one is on. `PRIVACY.md` says so.
 - Mini Apps (FR-X30, `docs/adr/0044-mini-apps.md` point 8), off by default: a Mini App the user opens is the bot's
   website, loaded in a WebView from the bot's servers and whatever they load (HTTPS only); it gets the profile data
   Telegram passes and sees what the user types into it; Pingogram sends it nothing else and sees nothing of it. Each
@@ -590,10 +635,11 @@ Binding budgets and techniques are in `docs/PERFORMANCE.md`; headline targets:
     the user first switches the microphone button to video, after it says why: the camera and the microphone run only
     while the user records, the video goes only into the message the user sends (end-to-end encrypted in secret
     chats), and is not kept.
-  - Opening the camera app to take a photo for a chat (the composer's camera button, the attach menu's "Camera") or a
-    new story ("Camera"), which Android allows only once the permission is granted, as the app declares it for the
-    uses above (#497; owner decision 2026-11-14). Asked when the user first taps the camera, the tap saying why;
-    Pingogram itself sees nothing until the camera app hands back the photo, which goes only into what the user sends.
+  - Opening the camera app to take a photo for a chat (the composer's camera button, the attach menu's "Camera"), to
+    record a video for it (the attach menu's "Video") or to take a photo for a new story ("Camera"), which Android
+    allows only once the permission is granted, as the app declares it for the uses above (#497; owner decision
+    2026-11-14). Asked when the user first taps the camera, the tap saying why; Pingogram itself sees nothing until the
+    camera app hands back the photo or video, which goes only into what the user sends.
 
 ### 6.3 Accessibility (Android standards)
 

@@ -14,6 +14,7 @@ import dev.kyralabs.pingogram.core.navigation.DeleteAccountRoute
 import dev.kyralabs.pingogram.core.navigation.FolderTabsRoute
 import dev.kyralabs.pingogram.core.navigation.LockedChatsRoute
 import dev.kyralabs.pingogram.core.navigation.LoginEmailRoute
+import dev.kyralabs.pingogram.core.navigation.MessageMenuRoute
 import dev.kyralabs.pingogram.core.navigation.MutedWordsRoute
 import dev.kyralabs.pingogram.core.navigation.NetworkUsageRoute
 import dev.kyralabs.pingogram.core.navigation.NewChatPrivacyRoute
@@ -21,6 +22,7 @@ import dev.kyralabs.pingogram.core.navigation.OpenSourceLicensesRoute
 import dev.kyralabs.pingogram.core.navigation.PasscodeLockRoute
 import dev.kyralabs.pingogram.core.navigation.PasskeysRoute
 import dev.kyralabs.pingogram.core.navigation.PersonalChannelRoute
+import dev.kyralabs.pingogram.core.navigation.PrivacyScreenRoute
 import dev.kyralabs.pingogram.core.navigation.PrivacySettingRoute
 import dev.kyralabs.pingogram.core.navigation.ProfileColorRoute
 import dev.kyralabs.pingogram.core.navigation.ProxiesRoute
@@ -31,8 +33,10 @@ import dev.kyralabs.pingogram.core.navigation.SnippetsRoute
 import dev.kyralabs.pingogram.core.navigation.StickerSetListRoute
 import dev.kyralabs.pingogram.core.navigation.StickersRoute
 import dev.kyralabs.pingogram.core.navigation.SwipeActionsRoute
+import dev.kyralabs.pingogram.core.navigation.SwipeToReplyRoute
 import dev.kyralabs.pingogram.core.navigation.TranscriptionSettingsRoute
 import dev.kyralabs.pingogram.core.navigation.TwoStepVerificationRoute
+import dev.kyralabs.pingogram.core.navigation.UpdateRoute
 import dev.kyralabs.pingogram.core.navigation.WallpaperRoute
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsSubPage
 
@@ -44,6 +48,8 @@ internal val SettingsSubPage.route: Any
             SettingsSubPage.ChatAppearance -> ChatAppearanceRoute
             SettingsSubPage.ChatWallpaper -> WallpaperRoute
             SettingsSubPage.DoubleTapReaction -> QuickReactionRoute
+            SettingsSubPage.SwipeToReply -> SwipeToReplyRoute
+            SettingsSubPage.MessageMenu -> MessageMenuRoute
             SettingsSubPage.SwipeActions -> SwipeActionsRoute
             SettingsSubPage.ChatsShownFirst -> ChatsShownFirstRoute
             SettingsSubPage.MutedWords -> MutedWordsRoute
@@ -52,6 +58,7 @@ internal val SettingsSubPage.route: Any
             SettingsSubPage.Transcription -> TranscriptionSettingsRoute
             SettingsSubPage.RaiseToListen -> RaiseToListenRoute
             SettingsSubPage.FolderTabs -> FolderTabsRoute
+            SettingsSubPage.PrivacyScreen -> PrivacyScreenRoute
             SettingsSubPage.TrendingStickers -> StickerSetListRoute(archived = false, emoji = false)
             SettingsSubPage.ArchivedStickers -> StickerSetListRoute(archived = true, emoji = false)
             SettingsSubPage.CustomEmoji -> StickersRoute(emoji = true)
@@ -62,6 +69,7 @@ internal val SettingsSubPage.route: Any
             SettingsSubPage.Proxies -> ProxiesRoute
             SettingsSubPage.NetworkUsage -> NetworkUsageRoute
             SettingsSubPage.Licenses -> OpenSourceLicensesRoute
+            SettingsSubPage.Update -> UpdateRoute
             SettingsSubPage.LastSeen -> privacy(PrivacySetting.LastSeen)
             SettingsSubPage.PhoneNumberPrivacy -> privacy(PrivacySetting.PhoneNumber)
             SettingsSubPage.ProfilePhotoPrivacy -> privacy(PrivacySetting.ProfilePhoto)

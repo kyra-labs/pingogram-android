@@ -9,6 +9,8 @@ import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.Photo
 import dev.kyralabs.pingogram.core.domain.model.PhotoSize
+import dev.kyralabs.pingogram.core.domain.model.Thumbnail
+import dev.kyralabs.pingogram.core.domain.model.ThumbnailFormat
 import dev.kyralabs.pingogram.core.domain.model.User
 import dev.kyralabs.pingogram.core.domain.model.UserProfilePhoto
 import dev.kyralabs.pingogram.core.domain.model.isViewableImage
@@ -44,7 +46,8 @@ internal fun Message.toMediaItem(
 
 /**
  * What the viewer shows of a photo, video or GIF, or of a picture sent as a file ([isViewableImage]: its file as the
- * photo's one size, [documentImageSize]); null for other content and for self-destructing media.
+ * photo's full size, [documentImageSize], and its thumbnail as a smaller one); null for other content and for
+ * self-destructing media.
  */
 internal fun MessageContent.toViewerMedia(): ViewerMedia? =
     when (this) {
@@ -65,7 +68,8 @@ internal fun MessageContent.toViewerMedia(): ViewerMedia? =
         is MessageContent.Document -> {
             document.takeIf { it.isViewableImage }?.let { image ->
                 val full = documentImageSize(image)
-                ViewerMedia.Image(Photo(persistentListOf(full), image.minithumbnail), full)
+                val sizes = listOfNotNull(full, documentPreviewSize(image)).toImmutableList()
+                ViewerMedia.Image(Photo(sizes, image.minithumbnail), full, fileType = image.mimeType)
             }
         }
 
@@ -84,16 +88,30 @@ internal fun UserProfilePhoto.toViewerMedia(): ViewerMedia.Image {
 }
 
 /**
- * The one size of a picture sent as a file: its file, in the shape of its thumbnail (TDLib gives a file no size of its
- * own). Without a thumbnail its shape is unknown, 0 by 0, until its file was read ([shaped]).
+ * The full size of a picture sent as a file: its file, in the shape of its thumbnail (TDLib gives a file no size of
+ * its own). Without a thumbnail its shape is unknown, 0 by 0, until its file was read ([shaped]).
  */
 private fun documentImageSize(document: Document): PhotoSize {
     val thumbnail = document.shapeThumbnail
     return filePictureSize(document.file, thumbnail?.width ?: 0, thumbnail?.height ?: 0)
 }
 
+/** The thumbnail of a picture sent as a file as its smaller size, shown until the file is decoded; null without one. */
+private fun documentPreviewSize(document: Document): PhotoSize? =
+    document.shapeThumbnail?.takeIf { it.isPicture }?.let { thumbnail ->
+        PhotoSize(DOCUMENT_THUMBNAIL_TYPE, thumbnail.width, thumbnail.height, thumbnail.file)
+    }
+
+/** JPEG, PNG, WebP and GIF thumbnails are pictures; MPEG4, WebM and TGS ones are animations Coil does not show. */
+internal val Thumbnail.isPicture: Boolean
+    get() =
+        when (format) {
+            ThumbnailFormat.Jpeg, ThumbnailFormat.Png, ThumbnailFormat.Webp, ThumbnailFormat.Gif -> true
+            ThumbnailFormat.Mpeg4, ThumbnailFormat.Webm, ThumbnailFormat.Tgs -> false
+        }
+
 /**
- * [file] as a picture's one size in the shape [width] by [height], as large as the viewer ever decodes
+ * [file] as a picture's full size in the shape [width] by [height], as large as the viewer ever decodes
  * ([DOCUMENT_IMAGE_SIDE] on its longer side, which the window then caps) and no side below 1; 0 by 0 for no shape.
  */
 private fun filePictureSize(
@@ -120,7 +138,8 @@ internal fun ViewerMedia.Image.shaped(
     height: Int,
 ): ViewerMedia.Image {
     val size = filePictureSize(full.file, width, height)
-    return copy(photo = photo.copy(sizes = persistentListOf(size)), full = size)
+    val sizes = photo.sizes.map { if (it == full) size else it }.toImmutableList()
+    return copy(photo = photo.copy(sizes = sizes), full = size)
 }
 
 /** The longer side a picture sent as a file is taken to have, in pixels: more than a window's with zoom room. */
@@ -129,8 +148,12 @@ private const val DOCUMENT_IMAGE_SIDE = 8192
 /** Not one of Telegram's size letters: the document's own file. */
 private const val DOCUMENT_SIZE_TYPE = "d"
 
+/** Not one of Telegram's size letters either: the document's thumbnail. */
+private const val DOCUMENT_THUMBNAIL_TYPE = "dt"
+
 /** Whether this is a picture sent as a file, whose [ViewerMedia.Image.full] size is only its thumbnail's shape. */
-internal val ViewerMedia.Image.isFilePicture: Boolean get() = full.type == DOCUMENT_SIZE_TYPE
+internal val ViewerMedia.isFilePicture: Boolean
+    get() = this is ViewerMedia.Image && full.type == DOCUMENT_SIZE_TYPE
 
 /**
  * The files the viewer follows for this media: its full file, and a photo's other sizes, the largest of which on the

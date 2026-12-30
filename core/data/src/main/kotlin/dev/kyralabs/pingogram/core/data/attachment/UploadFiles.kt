@@ -41,10 +41,10 @@ class UploadFiles internal constructor(
             if (!directory.mkdirs()) throw IOException("Cannot create an upload directory")
         }
 
-    /** A new, empty file in `camera/` for the camera app to write a photo into. */
-    fun newCameraFile(): File {
+    /** A new, empty file in `camera/` for the camera app to write a photo, or a [video], into. */
+    fun newCameraFile(video: Boolean = false): File {
         camera.mkdirs()
-        return File(camera, "${UUID.randomUUID()}.jpg").also { file ->
+        return File(camera, "${UUID.randomUUID()}.${if (video) "mp4" else "jpg"}").also { file ->
             if (!file.createNewFile()) throw IOException("Cannot create a camera file")
         }
     }
@@ -53,7 +53,16 @@ class UploadFiles internal constructor(
     fun cameraFile(path: String): File? = File(path).takeIf { it.isDirectlyIn(camera) }
 
     /** Whether [path] is a file in `uploads/`, i.e. one of the copies TDLib uploads from. */
-    fun isUpload(path: String): Boolean = path.isNotEmpty() && File(path).isUnder(uploads)
+    fun isUpload(path: String): Boolean = uploadOf(path) != null
+
+    /**
+     * The entry of `uploads/` that the file at [path] lies in, however deep: the directory it was prepared in, which
+     * [deleteUploads] deletes whole. Null for a file elsewhere.
+     */
+    fun uploadOf(path: String): File? {
+        val root = uploads.canonicalOrNull() ?: return null
+        return File(path).canonicalOrNull()?.entryOf(root)
+    }
 
     /** Deletes the copies of [attachments], with their directories. */
     fun delete(attachments: Collection<Attachment>) = deleteUploads(attachments.map { it.path })
@@ -64,14 +73,7 @@ class UploadFiles internal constructor(
      * use (the copy a photo was made from, a video's or a picture's thumbnail).
      */
     fun deleteUploads(paths: Collection<String>) {
-        val root = uploads.canonicalOrNull() ?: return
-        for (path in paths) {
-            File(path)
-                .takeIf { it.isUnder(uploads) }
-                ?.canonicalOrNull()
-                ?.entryOf(root)
-                ?.deleteRecursively()
-        }
+        for (path in paths) uploadOf(path)?.deleteRecursively()
     }
 
     /** Deletes what is older than [maxAgeMillis] in both directories: copies and camera files nothing will send. */
@@ -84,12 +86,6 @@ class UploadFiles internal constructor(
                 if (nowMillis - entry.lastModified() > maxAgeMillis) entry.deleteRecursively()
             }
         }
-    }
-
-    /** Whether this file is somewhere below [directory]. */
-    private fun File.isUnder(directory: File): Boolean {
-        val root = directory.canonicalOrNull() ?: return false
-        return canonicalOrNull()?.startsWith(root.path + File.separator) == true
     }
 
     /** Whether this file is an entry of [directory] itself. */

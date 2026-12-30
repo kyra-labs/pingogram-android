@@ -14,7 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.platform.LocalWindowInfo
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 
 /**
@@ -32,19 +32,22 @@ internal fun rememberLowRamDevice(): Boolean {
 }
 
 /**
- * A low-RAM phone's full size of [media] in a window of [window], fading in through [alpha]: decoded once a flown
- * media rests open (until then the bubble's copy shows as it is, where memory has it), to fit the window, and at the
- * size zooming shows sharp only once the page is [zoomed]; that one fades in over the fitted one, which then goes.
+ * A low-RAM phone's full size of [media], fading in through [alpha]: decoded once a flown media rests open (until then
+ * the bubble's copy shows as it is, where memory has it), to fit the window, and at the size zooming shows sharp only
+ * once the page is [zoomed]; that one fades in over the fitted one, which then goes. Of the fitted one, [picture]
+ * learns whether it has transparent parts and [failure] whether it could be decoded.
  */
 @Composable
 internal fun BoxScope.LowRamFullSize(
     media: ViewerMedia.Image,
-    window: IntSize,
+    picture: PictureAlpha,
     alpha: Animatable<Float, AnimationVector1D>,
     zoomed: Boolean,
+    failure: PictureFailure,
 ) {
     val full = media.full
     val fileId = full.file.id
+    val window = LocalWindowInfo.current.containerSize
     val due = LocalMediaFlight.current == null || rememberNeighboursAhead()
     // Nothing to show before it is decoded but the copy in memory: without one, what is under this stays.
     if (!due && cachedImageKey(fileId) == null) return
@@ -55,7 +58,17 @@ internal fun BoxScope.LowRamFullSize(
     val sharpAlpha = rememberViewerImageAlpha(fileId)
     val sharpShown by remember(sharpAlpha) { derivedStateOf { sharpAlpha.value >= 1f } }
     if (!sharpShown) {
-        ViewerImage(fileId, fitted.width, fitted.height, Modifier.matchParentSize(), alpha = alpha, fromMemory = !due)
+        ViewerImage(
+            fileId,
+            fitted.width,
+            fitted.height,
+            Modifier.matchParentSize(),
+            alpha = alpha,
+            fromMemory = !due,
+            picture = picture,
+            onShown = failure::onShown,
+            onError = failure::onError,
+        )
     }
     if (due && everZoomed && sharp != fitted) {
         ViewerImage(fileId, sharp.width, sharp.height, Modifier.matchParentSize(), alpha = sharpAlpha)

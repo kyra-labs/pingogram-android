@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.domain.model.SendKeys
+import dev.kyralabs.pingogram.core.domain.model.SwipeToReplyDirection
 import dev.kyralabs.pingogram.core.domain.repository.ChatListSettings
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
@@ -16,12 +17,15 @@ import dev.kyralabs.pingogram.feature.settings.ui.SettingsSplitRow
 import dev.kyralabs.pingogram.feature.settings.ui.SwitchItem
 import dev.kyralabs.pingogram.feature.settings.ui.chatlist.CompactListDemo
 import dev.kyralabs.pingogram.feature.settings.ui.chatlist.shortLabelRes
+import dev.kyralabs.pingogram.feature.settings.ui.messagemenu.nameRes
+import dev.kyralabs.pingogram.feature.settings.ui.swipereply.nameRes
 
 /**
- * "Messages": the rows of Double-tap to react and of Snippets ([pages]), which Enter sends on a keyboard and on
- * the screen keyboard, whether messages go without sound unless chosen (`REQUIREMENTS.md` FR-X11), whether a bot
- * command asks before it goes (FR-X12), whether bots' Mini Apps open (FR-X30, off by default), whether the message
- * box's menu offers Undo and Redo (FR-X13), and whether messages can be listened to (FR-X26).
+ * "Messages": the rows of Double-tap to react, of Swipe to reply with the way chosen, of Message menu with where the
+ * menu opens, and of Snippets ([pages]), which Enter sends on a keyboard and on the screen keyboard, whether messages
+ * go without sound unless chosen (`REQUIREMENTS.md` FR-X11), whether a bot command asks before it goes (FR-X12),
+ * whether bots' Mini Apps open (FR-X30, off by default), whether the message box's menu offers Undo and Redo (FR-X13),
+ * and whether messages can be listened to (FR-X26).
  */
 @Composable
 internal fun MessagesGroup(
@@ -38,6 +42,10 @@ internal fun MessagesGroup(
                 shapes,
                 pages.onOpenQuickReaction,
             )
+        }
+        item { shapes -> SwipeToReplyItem(state.swipeToReply, shapes, pages.onOpenSwipeToReply) }
+        item { shapes ->
+            PageRow(R.string.settings_message_menu, state.messageMenu.nameRes, shapes, pages.onOpenMessageMenu)
         }
         item { shapes ->
             PageRow(R.string.settings_snippets, R.string.settings_snippets_summary, shapes, pages.onOpenSnippets)
@@ -83,6 +91,14 @@ internal fun MessagesGroup(
         item { shapes -> ListenItem(state.listens, shapes, onEvent) }
     }
 }
+
+/** "Swipe to reply" (`REQUIREMENTS.md` FR-X33), named by where the swipe really goes in this layout. */
+@Composable
+private fun SwipeToReplyItem(
+    direction: SwipeToReplyDirection,
+    shapes: ListItemShapes,
+    onOpen: () -> Unit,
+) = PageRow(R.string.settings_swipe_to_reply, direction.nameRes(LocalLayoutDirection.current), shapes, onOpen)
 
 /** "Mini Apps" (`REQUIREMENTS.md` FR-X30): bots' own websites open from their buttons and links; off by default. */
 @Composable

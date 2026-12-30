@@ -33,8 +33,12 @@ import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.DeleteMessagesAlert
+import dev.kyralabs.pingogram.feature.chat.ui.LocalMessageMenuStyle
+import dev.kyralabs.pingogram.feature.chat.ui.LocalSwitchedOffActions
+import dev.kyralabs.pingogram.feature.chat.ui.MessageMenuViewModel
 import dev.kyralabs.pingogram.feature.chat.ui.OnDemand
 import dev.kyralabs.pingogram.feature.chat.ui.PollEvent
+import dev.kyralabs.pingogram.feature.chat.ui.amongPins
 import dev.kyralabs.pingogram.feature.chat.ui.content.LocalVideoNoteSurface
 import dev.kyralabs.pingogram.feature.chat.ui.copiedNotice
 import dev.kyralabs.pingogram.feature.chat.ui.copyPlainText
@@ -82,8 +86,15 @@ internal fun PinnedMessagesRoute(
     val videoNoteSurface = remember(viewModel) { { surface: Surface? -> viewModel.videoNoteSurface = surface } }
     val votersSheet by viewModel.votersSheet.collectAsStateWithLifecycle()
     val actions by viewModel.messageActions.collectAsStateWithLifecycle()
+    val messageMenuViewModel: MessageMenuViewModel = hiltViewModel()
+    val messageMenu by messageMenuViewModel.style.collectAsStateWithLifecycle()
+    val switchedOffActions by messageMenuViewModel.switchedOff.collectAsStateWithLifecycle()
     ConversationColors(chatId) {
-        CompositionLocalProvider(LocalVideoNoteSurface provides videoNoteSurface) {
+        CompositionLocalProvider(
+            LocalVideoNoteSurface provides videoNoteSurface,
+            LocalMessageMenuStyle provides messageMenu,
+            LocalSwitchedOffActions provides remember(switchedOffActions) { switchedOffActions.amongPins() },
+        ) {
             PinnedMessagesScreen(
                 state = state,
                 onEvent = viewModel::onEvent,

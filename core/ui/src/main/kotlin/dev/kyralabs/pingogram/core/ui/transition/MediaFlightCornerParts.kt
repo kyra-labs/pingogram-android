@@ -1,11 +1,14 @@
 package dev.kyralabs.pingogram.core.ui.transition
 
 import androidx.compose.ui.geometry.MutableRect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asAndroidPath
 import dev.kyralabs.pingogram.core.ui.theme.MOTION_REST_THRESHOLD_PX
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.min
 import kotlin.math.round
+import android.graphics.Path as AndroidPath
 
 /**
  * How a follower clips a frame's corners without a mask: the renderer clips directly to a rectangle and to a rounded
@@ -82,4 +85,21 @@ internal class MediaFlightCornerParts {
         radii[count] = radius
         count++
     }
+}
+
+/** Sets this path to [bounds] rounded by one [radius], which the renderer clips to directly. */
+internal fun Path.round(
+    bounds: MutableRect,
+    radius: Float,
+) {
+    rewind()
+    asAndroidPath().addRoundRect(
+        bounds.left,
+        bounds.top,
+        bounds.right,
+        bounds.bottom,
+        radius,
+        radius,
+        AndroidPath.Direction.CW,
+    )
 }

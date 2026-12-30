@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.intl.Locale
 import dev.kyralabs.pingogram.core.ui.component.LocalBookmarksLauncher
+import dev.kyralabs.pingogram.core.ui.component.LocalUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.component.tabHeaderActionSize
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -168,23 +169,35 @@ internal fun SettingsSearchBar(
 /**
  * What settings search finds for [query] ([searchEntries] over [SearchEntries]): the entries as the home's rows, in
  * one group, or "No settings found" in `bodyLarge` `onSurfaceVariant` (a polite live region); nothing before a word
- * is typed. A tap opens the entry ([onOpen]).
+ * is typed. A tap opens the entry ([onOpen]). "Notifications from all accounts" is found with [severalAccounts], which
+ * its page needs to show it.
  */
 @Composable
 internal fun SettingsSearchResults(
     query: String,
     summaries: SettingsHomeSummaries,
     onOpen: (HomeDestination) -> Unit,
+    severalAccounts: Boolean = false,
 ) {
     val resources = LocalResources.current
     val locale = Locale.current.platformLocale
     val hasBookmarks = LocalBookmarksLauncher.current != null
     val offersUnifiedPush = LocalOffersUnifiedPush.current
+    val offersUpdates = LocalUpdateLauncher.current != null
     val found =
-        remember(query, resources, locale, hasBookmarks, offersUnifiedPush) {
+        remember(query, resources, locale, hasBookmarks, offersUnifiedPush, offersUpdates, severalAccounts) {
             searchEntries(SearchEntries, query, resources, locale) {
-                (hasBookmarks || it.destination != HomeDestination.Bookmarks) &&
-                    (offersUnifiedPush || it.title != R.string.settings_unified_push)
+                when (it.title) {
+                    // Both in the foss build only.
+                    R.string.settings_unified_push, R.string.settings_keep_connected -> offersUnifiedPush
+
+                    R.string.settings_notifications_all_accounts -> severalAccounts
+
+                    // Only where Pingogram updates itself.
+                    R.string.settings_about_check_updates -> offersUpdates
+
+                    else -> hasBookmarks || it.destination != HomeDestination.Bookmarks
+                }
             }
         }
     if (query.isBlank()) return
@@ -200,6 +213,9 @@ internal fun SettingsSearchResults(
         )
         return
     }
+    // A page's count and size stand in its own row, not in its settings' rows, which name the page.
+    val pageState = HomeRowState(summaries, selection = null)
+    val settingState = HomeRowState(SettingsHomeSummaries(), selection = null)
     SettingsGroup {
         found.forEach { entry ->
             item(key = entry.title) { shapes ->
@@ -207,7 +223,7 @@ internal fun SettingsSearchResults(
                     entry = entry,
                     category = homeCategory(entry),
                     shapes = shapes,
-                    state = HomeRowState(summaries, selection = null),
+                    state = if (entry in SettingEntries) settingState else pageState,
                     onClick = { onOpen(entry.destination) },
                 )
             }

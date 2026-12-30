@@ -65,8 +65,8 @@ import kotlinx.coroutines.launch
  * - **Replacing media** ([pickReplacement], `REQUIREMENTS.md` FR-C6): content picked to replace the media of a message
  *   being edited opens in a preview of its own, one item without a caption (the edit's text is the caption), which
  *   [takeReplacement] hands over once ready, its copy then the taker's.
- * - **Camera** ([takePhoto]): a new file for the camera app ([ChatEffect.LaunchCamera]), whose photo joins the preview
- *   ([photoTaken]); not taken, the file is deleted.
+ * - **Camera** and **Video** ([takePhoto], [recordVideo]): a new file for the camera app ([ChatEffect.LaunchCamera]),
+ *   whose photo or video joins the preview ([photoTaken]); not taken, the file is deleted.
  * - **Process death**: the preview's ready attachments with their edits, the poll form and the camera's file are kept
  *   in [savedState]; items still being prepared are dropped, as their picker's grant does not survive, and an edit that
  *   was being applied is kept as one that could not be. One whose copy is gone by then is dropped with a snackbar, as
@@ -202,12 +202,18 @@ internal class ChatAttachments(
     }
 
     /** Asks the camera app for a photo, into a new file of the app's cache. */
-    fun takePhoto() {
+    fun takePhoto() = launchCamera(video = false)
+
+    /** Asks the camera app for a video, into a new file of the app's cache. */
+    fun recordVideo() = launchCamera(video = true)
+
+    private fun launchCamera(video: Boolean) {
         scope.launch {
-            when (val file = repository.newCameraFile()) {
+            when (val file = if (video) repository.newCameraVideoFile() else repository.newCameraFile()) {
                 is Outcome.Success -> {
                     savedState[KEY_CAMERA_FILE] = file.value
-                    onEffect(ChatEffect.LaunchCamera(file.value))
+                    savedState[KEY_CAMERA_VIDEO] = video
+                    onEffect(ChatEffect.LaunchCamera(file.value, video))
                 }
 
                 is Outcome.Failure -> {
@@ -217,15 +223,20 @@ internal class ChatAttachments(
         }
     }
 
-    /** The camera app returned: with a photo if [taken], which joins the preview; else its file is deleted. */
+    /** The camera app returned: with a photo or video if [taken], which joins the preview; else its file is deleted. */
     fun photoTaken(taken: Boolean) {
         val path = savedState.remove<String>(KEY_CAMERA_FILE) ?: return
+        val video = savedState.remove<Boolean>(KEY_CAMERA_VIDEO) == true
         if (!taken) {
             repository.discardCameraFile(path)
             return
         }
         val key = startItems(AttachmentKind.Media, count = 1).single()
-        track(scope.launch { finish(key, repository.prepareCameraPhoto(path)) })
+        track(
+            scope.launch {
+                finish(key, if (video) repository.prepareCameraVideo(path) else repository.prepareCameraPhoto(path))
+            },
+        )
     }
 
     /** Removes item [key] from the preview, deleting its copy; the preview closes with its last item. */
