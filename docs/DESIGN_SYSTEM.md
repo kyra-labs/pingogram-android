@@ -458,8 +458,8 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   its shared-axis Y step transition (a `SeekableTransitionState`, `AuthStepTransition`) towards the step back leads
   to, which its view model derives with the same reduction as back itself; a cancelled gesture returns on
   `defaultEffectsSpec`.
-- Lists: `Modifier.animateItem()` on every `LazyColumn` item; a new message fades in place while its
-  neighbours slide (§5.1); swipe actions reveal icons with scale springs; pull/overscroll uses
+- Lists: `Modifier.animateItem()` on every `LazyColumn` item; a new message rises into the chat together with the
+  messages above it (§5.1); swipe actions reveal icons with scale springs; pull/overscroll uses
   the stretch overscroll default. Only a user's profile doesn't stretch at its top: it pulls the header's picture open
   (§5.1).
 - Loading: `LoadingIndicator` (morphing polygons) for indeterminate, `LinearWavyProgressIndicator`
@@ -523,7 +523,13 @@ a row of §6 or §13 differs, this subsection wins; the rows are edited, and the
   - Signing in and out fade through (Q-06).
   - New story's two steps move on the shared axis X. The shared media tabs' content crossfades on the effects
     springs (Q-18).
-  - A new message fades in place while its neighbours slide (Q-13).
+  - New messages at a chat's end, sent or received, rise into it from behind the message field, together with the
+    messages above them: they start as far below their places as those have to move, on the same `defaultSpatialSpec`,
+    so all move as one and the gaps between them never change. They fade in on `fastEffectsSpec`. An entry moves in its
+    placement, in a layer of its own only while it arrives (`RisingRows`). Where the list does not follow the newest
+    message, where something stays below the new one (a pinned sponsored message), and while a bubble changes to its
+    translation, it fades in place. With reduced motion everything is at its place at once (Q-13; owner decision
+    2026-12-30).
   - A reaction badge added to a bubble scales in on `fastSpatialSpec`, read in its draw phase. No burst (Q-12).
   - In calls, video tiles fade in and out and the voice and video layouts crossfade, on the effects springs; a
     tile's bounds do not animate (Q-15). Floating reactions rise on `slowSpatialSpec` and fade on `slowEffectsSpec`,

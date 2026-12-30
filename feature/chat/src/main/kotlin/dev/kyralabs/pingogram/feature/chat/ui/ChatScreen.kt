@@ -562,7 +562,8 @@ internal fun ChatBody(
 
 /**
  * The entries of [content], newest first in a reverse layout, then the state of older pages above the oldest one.
- * Each entry animates to its new place and fades in and out on the motion scheme's springs.
+ * Each entry animates to its new place and fades in and out on the motion scheme's springs; new ones at the chat's end
+ * rise with those above them ([RisingRows]).
  */
 @Suppress("LongParameterList") // What the list shows, its state and the sheet's padding, all from ChatScreen.
 @Composable
@@ -580,11 +581,11 @@ private fun MessageList(
     val checks = rememberRowChecks(parts.selectedIds)
     val jumpState = bubbleResources.jump
     val changes = LocalBubbleChanges.current
-    val motionScheme = MaterialTheme.motionScheme
     val spacing = MaterialTheme.spacing
     val showsNewerState = !content.reachedEnd || content.isLoadingNewer || content.newerError != null
     val leadingEntries = if (showsNewerState) 1 else 0
     val entryIndex = rememberEntryIndex(content.items, leadingEntries)
+    val rising = rememberRisingRows(listState, changes)
     // Read in layout, not here: the floating pinned bar's height is part of the top (FloatingTopPadding).
     val listPadding =
         remember(contentPadding, spacing) { contentPadding.inset(horizontal = spacing.medium, bottom = spacing.small) }
@@ -595,6 +596,7 @@ private fun MessageList(
                     .tracedMeasure(OpenChatTrace.MESSAGES_MEASURE)
                     .fillMaxSize()
                     .reportTouches(rememberListTouches(content.isPreview, listState, onEvent))
+                    .then(remember(rising) { rising.onList() })
                     .then(if (changes != null) Modifier.holdPlace(changes, entryIndex) else Modifier)
                     .keepPlaceAtNewWidth(listState, entryIndex)
                     .anchorPlacement(jumpState, listState, listPadding, spacing.extraExtraLarge, content.loadId)
@@ -610,7 +612,7 @@ private fun MessageList(
             items(content.items, key = { it.key }, contentType = { it.contentType }) { item ->
                 val top = item.topSpacing(spacing.small, spacing.extraSmall)
                 // A box of its own: only it composes again as a bubble starts and ends changing, not the row.
-                Box(Modifier.entry(this, motionScheme, top, glides = changes?.areRunning != true)) {
+                Box(rising.entry(this, item.key, top).then(remember(rising, item.key) { rising.onEntry(item.key) })) {
                     ChatItemRow(item, transfers, playback, bubbleResources, onEvent, checks = checks)
                 }
             }
@@ -622,13 +624,7 @@ private fun MessageList(
     }
     KeepPlaceInNewItems(content.items, leadingEntries, listState)
     FollowListAnchor(content, listState, jumpState, leadingEntries)
-    FollowNewestMessage(
-        newestKey = content.items.firstOrNull()?.key,
-        newestMessageKey = content.items.newestMessageKey(),
-        reachedEnd = content.reachedEnd,
-        listState = listState,
-        held = bubbleResources.lift::showsMenu,
-    )
+    FollowNewestMessage(content.items, content.reachedEnd, listState, bubbleResources.lift::showsMenu, rising)
     KeepPlaceOnReactions(content.items, listState)
     ReportShownMessages(content.items, listState, bubbleResources, onEvent)
     ReportListPlace(content, listState, jumpState, leadingEntries, onEvent)

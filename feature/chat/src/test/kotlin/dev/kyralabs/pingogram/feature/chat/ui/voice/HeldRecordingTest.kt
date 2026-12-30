@@ -299,7 +299,7 @@ class HeldRecordingTest {
 
 /** The platform's own setter, which tells its listeners; Robolectric's only sets the field. */
 @ForType(ValueAnimator::class)
-private interface ValueAnimatorDirect {
+internal interface ValueAnimatorDirect {
     @Static
     @Direct
     fun setDurationScale(scale: Float)
