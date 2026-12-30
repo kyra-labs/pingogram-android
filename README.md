@@ -308,6 +308,14 @@ is downloaded from this repository's `tdlib-*` releases and checked against a pi
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Commits must be signed off (DCO).
 Report security issues as described in [SECURITY.md](SECURITY.md).
 
+## Support Pingogram
+
+Pingogram is free and has no ads of its own. If you like it, you can
+[buy me a coffee](https://buymeacoffee.com/kyralabs). It doesn't unlock anything: everyone gets the same app. If you'd
+like to be named here, say so in your message.
+
+<a href="https://buymeacoffee.com/kyralabs"><img src="docs/images/buy-me-a-coffee.png" height="48" alt="Buy me a coffee"></a>
+
 ## Credits
 
 Pingogram is built on the work of others. Thank you:
@@ -325,7 +333,7 @@ Pingogram is built on the work of others. Thank you:
 - [Unicode emoji data](https://www.unicode.org/emoji/), by Unicode, Inc.: Unicode License v3.
 - Every other library the app uses (Kotlin, AndroidX, Jetpack Compose, Media3 and the rest) is listed with its
   license in the app, under Settings → About → Open-source licenses, generated from the app's dependencies.
-- The store badges: see [docs/images/CREDITS.md](docs/images/CREDITS.md).
+- The store badges and the coffee button: see [docs/images/CREDITS.md](docs/images/CREDITS.md).
 - The translators on [Hosted Weblate](https://hosted.weblate.org/engage/pingogram/): odbsalt and Rafael (Brazilian
   Portuguese), Gamerplayhdn (Russian, in progress), and everyone else who helps there.
 
