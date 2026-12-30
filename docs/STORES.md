@@ -10,7 +10,7 @@ What the owner needs to publish Pingogram on Samsung's Galaxy Store and Huawei's
 It follows `docs/PLAY_STORE.md` and reuses its answers rather than repeating them: when a feature changes what the app
 reads, sends or asks for, update `PLAY_STORE.md` and check this file in the same PR.
 
-**Sources.** The store facts below were checked on 2026-10-29.
+**Sources.** The store facts below were checked on 2026-10-29, the rules on updates (§1) on 2026-12-29.
 - Samsung's are from its developer pages (developer.samsung.com), read directly.
 - Huawei's pages (developer.huawei.com) could not be fetched from here. Their facts come from the text of those
   official pages as search results quoted it, with the page named.
@@ -22,10 +22,18 @@ submitted.
 
 ## 1. Which build each store gets
 
-| Store | Build | File from the GitHub release's assets | Why |
+| Store | Build | File in the release's `pingogram-X.Y.Z-stores` artifact (§6) | Why |
 |---|---|---|---|
-| Galaxy Store | `gms` | `pingogram-X.Y.Z-universal-gms.apk` | Samsung phones have Google services, so `gms` gets push notifications through Firebase (`docs/adr/0004-push-delivery.md`). Universal, because the store serves one APK to every phone |
-| AppGallery | `foss` | `pingogram-X.Y.Z-universal.apk` | Huawei phones since 2019 have no Google services, so `gms` would get no pushes there. `foss` runs on TDLib's own connection and "Keep connected" (§4.3). An `hms` build with Huawei's push is blocked: Telegram offers third-party apps no way to register Huawei push credentials (`docs/adr/0033-hms-push-for-huawei-phones.md`). AppGallery keeps `foss` until that changes |
+| Galaxy Store | `gms` | `pingogram-X.Y.Z-galaxy-store.apk` | Samsung phones have Google services, so `gms` gets push notifications through Firebase (`docs/adr/0004-push-delivery.md`). Universal, because the store serves one APK to every phone |
+| AppGallery | `foss` | `pingogram-X.Y.Z-appgallery.apk` | Huawei phones since 2019 have no Google services, so `gms` would get no pushes there. `foss` runs on TDLib's own connection and "Keep connected" (§4.3). An `hms` build with Huawei's push is blocked: Telegram offers third-party apps no way to register Huawei push credentials (`docs/adr/0033-hms-push-for-huawei-phones.md`). AppGallery keeps `foss` until that changes |
+
+**Never upload an APK of the GitHub release.** Those hold the in-app updater (`docs/RELEASE.md`, "In-app updates"),
+which both stores forbid. It stays off where a store installed the app, but the APK must not hold it at all:
+- AppGallery: an app must not download or install updates from other sources (review guidelines §3.9, 14 January 2026);
+- Galaxy Store: an app must not start or support automatic updates (distribution guide §1.1.8).
+
+So `release.yml` makes the two files above from the app bundles, which never hold the updater. Each is one APK for every
+phone, with all languages and ABIs, and the release fails when one of them holds the updater.
 
 **Every build carries the owner's release key** (`docs/OWNER_SETUP.md` §3), so a phone moves between the stores and
 GitHub, and between `foss` and `gms`, without losing its data (`docs/RELEASE.md`):
@@ -33,9 +41,9 @@ GitHub, and between `foss` and `gms`, without losing its data (`docs/RELEASE.md`
   - Galaxy Store: "Galaxy Store must manage the signing key" for an AAB (Seller Portal's launch guide);
   - AppGallery: App Signing is required for an AAB and optional for an APK (AppGallery Connect, "App Signing").
 - **On AppGallery, leave App Signing off.** An APK keeps the release key as it is.
-- **Version codes** (`docs/RELEASE.md`): the universal APK has the lowest version code of its version. A phone that
-  installed a per-ABI APK of the same version from GitHub (e.g. arm64-v8a, `…02`) takes the store's update from the next
-  version on.
+- **Version codes** (`docs/RELEASE.md`): both have the universal APK's, the lowest version code of its version. A phone
+  that installed a per-ABI APK of the same version from GitHub (e.g. arm64-v8a, `…02`) takes the store's update from the
+  next version on.
 - **Updates from another store.** Android 14 and later ask the user before an app installed from one store updates
   from another (Samsung, "Cross-store updates").
 
@@ -188,10 +196,12 @@ store's form needs them.
 
 ## 6. How a release reaches the stores
 
-**Manual for now.** After `release.yml` publishes the GitHub release:
-1. **Galaxy Store** (Seller Portal → the app → *Update*): upload `pingogram-X.Y.Z-universal-gms.apk`, paste "What's
+**Manual for now.** After `release.yml` publishes the GitHub release, open its run (GitHub → Actions → Release → the
+version's tag), download the artifact `pingogram-X.Y.Z-stores` (kept for 90 days) and unzip it. The stores' two APKs are
+only there: those of the GitHub release are not for them (§1).
+1. **Galaxy Store** (Seller Portal → the app → *Update*): upload `pingogram-X.Y.Z-galaxy-store.apk`, paste "What's
    new", submit. Review time is **Unconfirmed**: forum posts quote 2–5 business days and report longer delays.
-2. **AppGallery** (AppGallery Connect → the app → *Version information*): upload `pingogram-X.Y.Z-universal.apk`, paste
+2. **AppGallery** (AppGallery Connect → the app → *Version information*): upload `pingogram-X.Y.Z-appgallery.apk`, paste
    "New features", check the content rating, submit. Review "generally takes 3-5 working days".
 
 Both refuse a version code that is not higher than the last one (AppGallery accepts an equal one only to re-release

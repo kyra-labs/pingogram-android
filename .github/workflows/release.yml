@@ -76,10 +76,12 @@ jobs:
           SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        # Two invocations: AGP cannot build the bundle while ABI splits (per-ABI APKs) are on.
+        # Two invocations: AGP cannot build the bundle while ABI splits (per-ABI APKs) are on. The second one also makes
+        # an APK for the app stores from the bundle, which never holds the in-app updater (docs/STORES.md §1).
         run: |
           ./gradlew :app:assembleFossRelease -Pversion="${{ steps.version.outputs.version }}" --stacktrace --no-daemon
-          ./gradlew :app:bundleFossRelease -Pversion="${{ steps.version.outputs.version }}" --stacktrace --no-daemon
+          ./gradlew :app:bundleFossRelease :app:packageFossReleaseUniversalApk \
+            -Pversion="${{ steps.version.outputs.version }}" --stacktrace --no-daemon
 
       # Every release ships the gms flavor too (docs/RELEASE.md, LICENSE-EXCEPTION.md). Its Firebase configuration is
       # written only after the foss build, so foss never sees it (docs/adr/0004-push-delivery.md).
@@ -100,13 +102,14 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           ./gradlew :app:assembleGmsRelease -Pversion="${{ steps.version.outputs.version }}" --stacktrace --no-daemon
-          ./gradlew :app:bundleGmsRelease -Pversion="${{ steps.version.outputs.version }}" --stacktrace --no-daemon
+          ./gradlew :app:bundleGmsRelease :app:packageGmsReleaseUniversalApk \
+            -Pversion="${{ steps.version.outputs.version }}" --stacktrace --no-daemon
 
       - name: Collect and rename artifacts
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          mkdir -p dist
+          mkdir -p dist stores
           shopt -s nullglob
           for f in app/build/outputs/apk/*/release/*.apk; do
             flavor=$(basename "$(dirname "$(dirname "$f")")")
@@ -119,19 +122,23 @@ jobs:
             cp "$f" "dist/pingogram-${VERSION}-${flavor}.aab"
           done
           ( cd dist && sha256sum *.apk > SHA256SUMS.txt )
-          ls -la dist
+          # The app stores' APKs stay out of dist, so they never reach the GitHub release (docs/STORES.md §1).
+          from_bundle=app/build/outputs/apk_from_bundle
+          cp "$from_bundle/fossRelease/app-foss-release-universal.apk" "stores/pingogram-${VERSION}-appgallery.apk"
+          cp "$from_bundle/gmsRelease/app-gms-release-universal.apk" "stores/pingogram-${VERSION}-galaxy-store.apk"
+          ls -la dist stores
 
-      # docs/PERFORMANCE.md §1: arm64-v8a at most 53 MB, universal at most 128 MB, in both flavors. A release over
-      # budget fails here, before anything is published.
+      # docs/PERFORMANCE.md §1: arm64-v8a at most 53 MB, universal at most 128 MB, in both flavors and in the app stores'
+      # APKs. A release over budget fails here, before anything is published.
       - name: Check APK sizes
         run: |
           status=0
           echo "| APK | Size | Budget |" >> "$GITHUB_STEP_SUMMARY"
           echo "|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
-          for f in dist/*.apk; do
+          for f in dist/*.apk stores/*.apk; do
             case "$f" in
               *-arm64-v8a.apk|*-arm64-v8a-*.apk) budget=53 ;;
-              *-universal.apk|*-universal-*.apk) budget=128 ;;
+              *-universal.apk|*-universal-*.apk|stores/*) budget=128 ;;
               *) budget="" ;;
             esac
             size=$(stat -c %s "$f")
@@ -143,6 +150,14 @@ jobs:
             fi
           done
           exit $status
+
+      # The 8 APKs of the GitHub release hold the in-app updater, or their users would never get another update; the
+      # app stores forbid it in theirs (docs/RELEASE.md, "In-app updates"). Anything else fails here, before anything is
+      # published.
+      - name: Check which APKs hold the updater
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python3 tools/ci/check_updater.py --version "$VERSION" --dist dist --stores stores
 
       # What the in-app updater reads (docs/RELEASE.md, "In-app updates"). A missing or unexpected APK, or one with
       # another version code than the tag's, fails here, before anything is published.
@@ -211,6 +226,16 @@ jobs:
         with:
           name: pingogram-${{ steps.version.outputs.version }}-play
           path: dist/pingogram-${{ steps.version.outputs.version }}-gmsRelease.aab
+          if-no-files-found: error
+          retention-days: 90
+
+      # The APKs for AppGallery (foss) and Galaxy Store (gms), without the in-app updater, which the owner uploads there
+      # (docs/STORES.md §6). Never on the GitHub release: its files are the ones that update themselves.
+      - name: Upload the app stores' APKs
+        uses: actions/upload-artifact@v7
+        with:
+          name: pingogram-${{ steps.version.outputs.version }}-stores
+          path: stores/*.apk
           if-no-files-found: error
           retention-days: 90
 

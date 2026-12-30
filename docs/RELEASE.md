@@ -51,12 +51,14 @@
 | `SHA256SUMS.txt` | checksums for all of the above |
 | `update.json` | the update file, which the in-app updater reads ("In-app updates") |
 | `pingogram-X.Y.Z-fossRelease.aab`, `-gmsRelease.aab` | Play bundles (workflow artifact only, not attached to the release); the `gms` one also alone as `pingogram-X.Y.Z-play`, the one to upload to Play (`docs/PLAY_STORE.md` §7) |
+| `pingogram-X.Y.Z-appgallery.apk`, `-galaxy-store.apk` | the app stores' universal APKs, `foss` and `gms`, without the in-app updater (workflow artifact `pingogram-X.Y.Z-stores` only, never attached to the release; `docs/STORES.md` §1) |
 | `mapping.txt` | R8 mapping (workflow artifact, 90 days) |
 
 The per-ABI APKs come from ABI splits configured in `AndroidApplicationConventionPlugin`. AGP cannot
 build an app bundle while splits are on (https://issuetracker.google.com/402800800), so a Gradle
 invocation that runs a `bundle*` task builds without splits, and `release.yml` builds the APKs and
-the bundle in two separate invocations. Native code for other ABIs (32-bit x86, riscv64), which some
+the bundle in two separate invocations. The second one also makes the app stores' APK from the
+bundle (`package<Variant>UniversalApk`). Native code for other ABIs (32-bit x86, riscv64), which some
 AndroidX libraries ship, is left out of every APK and the bundle, so devices with those ABIs are refused
 at install instead of crashing when TDLib loads.
 
@@ -87,11 +89,15 @@ build give its updater:
 - **The flag.** `BuildConfig.SELF_UPDATE` is true only in the APKs of `release`. It is false in every bundle (Google
   Play forbids it, `docs/PLAY_STORE.md` §3), in unsigned releases (`-Ppingogram.unsignedRelease=true`, which stores
   sign) and in debug and benchmark builds. The build decides it from the task it is asked for (`build-logic`,
-  `SelfUpdate`): `bundle<Variant>` by its full name leaves the updater out, and a bundle asked for in any other way,
-  such as an abbreviated name, fails before anything runs.
+  `SelfUpdate`): `bundle<Variant>` by its full name leaves the updater out, also of the APK that
+  `package<Variant>UniversalApk` makes from the bundle in the same call. A bundle asked for in any other way, such as an
+  abbreviated name or that APK alone, fails before anything runs.
 - **The manifest.** Everything the updater declares is in `app/src/selfUpdate/AndroidManifest.xml`, merged only where the
   flag is true. `check<Variant>BundleHasNoUpdater` runs before every bundle is packaged and fails when the merged
   manifest requests `UPDATE_PACKAGES_WITHOUT_USER_ACTION`.
+- **The check before publishing.** `tools/ci/check_updater.py` reads the finished APKs and fails the release unless all
+  8 APKs of the GitHub release request that permission and the app stores' two do not. A release that lost the updater
+  would leave its users without updates for good, and the stores forbid it (`docs/STORES.md` §1).
 - **Trying it on a phone.** `-Ppingogram.updateFeed=<address>` turns the updater on in `benchmarkRelease`, and only
   there: every other build type and every bundle fails with it. The address is `BuildConfig.UPDATE_FEED`, empty in all
   other builds, and is `https://` or `http://localhost`: only this build allows cleartext, and to localhost alone
@@ -191,7 +197,8 @@ third-party action sees them. Telethon and cryptg are pinned with their hashes i
    - updates the comparison links at the bottom of `CHANGELOG.md`.
 4. Merge, then tag the merge commit: `git tag -a vX.Y.Z -m "vX.Y.Z" && git push origin vX.Y.Z`.
 5. `release.yml` builds, signs, checksums, checks the APK sizes against `docs/PERFORMANCE.md` §1 (arm64-v8a ≤ 53 MB,
-   universal ≤ 128 MB; over budget fails the release before anything is published), extracts the changelog section
+   universal ≤ 128 MB; over budget fails the release before anything is published), checks which APKs hold the
+   in-app updater, extracts the changelog section
    (followed by a link to `docs/API_TERMS.md`), writes the update file and publishes the GitHub Release. Pre-release if
    version < 1.0.0 or has a suffix.
 6. Install the universal APK on at least two devices (one Android 8–10, one 14+), run the
@@ -289,6 +296,7 @@ internal track (`release.yml`'s `upload-to-play` job, Gradle Play Publisher) is 
 
 ## Galaxy Store and AppGallery
 
-`docs/STORES.md`: Galaxy Store gets the `gms` universal APK (`pingogram-X.Y.Z-universal-gms.apk`), AppGallery the
-`foss` one (`pingogram-X.Y.Z-universal.apk`), both from the GitHub release's assets and signed with the same key, and
-both uploaded by hand for now. Their listing images come from `tools/stores/images.sh`.
+`docs/STORES.md`: Galaxy Store gets a universal APK of `gms` (`pingogram-X.Y.Z-galaxy-store.apk`), AppGallery one of
+`foss` (`pingogram-X.Y.Z-appgallery.apk`), both from the workflow artifact `pingogram-X.Y.Z-stores`, never from the
+GitHub release's assets, whose APKs hold the in-app updater. They are signed with the same key and uploaded by hand for
+now. Their listing images come from `tools/stores/images.sh`.
