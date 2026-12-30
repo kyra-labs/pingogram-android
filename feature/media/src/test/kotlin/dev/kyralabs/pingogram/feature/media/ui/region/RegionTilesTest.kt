@@ -103,6 +103,27 @@ class RegionTilesTest {
     }
 
     @Test
+    fun `without memory for a square all of them go and none is asked for again, the app going on`() {
+        val tiles = tiles()
+        tiles.want(rows(0..5))
+        decodeOne(source)
+        assertEquals(rows(0..1).toSet(), tiles.shown.keys)
+
+        source.outOfMemory = true
+        decoding.runAll()
+        assertTrue(tiles.shown.isEmpty())
+        assertTrue(source.given.all { it.isRecycled })
+
+        source.outOfMemory = false
+        val asked = source.asked.size
+        tiles.want(rows(2..5))
+        decoding.runAll()
+        assertEquals(asked, source.asked.size)
+        assertTrue(tiles.shown.isEmpty())
+        assertTrue(job.isActive)
+    }
+
+    @Test
     fun `after a pan the read under way ends, the next starts at the new first missing square`() {
         val tiles = tiles()
         tiles.want(rows(0..5))
