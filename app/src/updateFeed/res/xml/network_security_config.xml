@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Replaces src/main's in a benchmarkRelease built with -Ppingogram.updateFeed (docs/RELEASE.md, "In-app updates"):
+     cleartext to localhost, where a computer serves the update file through `adb reverse`, and nowhere else. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>
