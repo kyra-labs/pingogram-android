@@ -222,6 +222,13 @@ data class ProxyLinkRoute(
 data object AboutRoute
 
 /**
+ * Pingogram's own updates (`docs/adr/0056-in-app-updater.md`), `:feature:settings`, pushed above [AboutRoute], the chat
+ * list's card and a message this version cannot show.
+ */
+@Serializable
+data object UpdateRoute
+
+/**
  * The open-source licenses (`REQUIREMENTS.md` FR-S1, About): the libraries, fonts and icons Pingogram is built from,
  * `:feature:settings`, pushed above [AboutRoute].
  */

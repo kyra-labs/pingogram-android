@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.intl.Locale
 import dev.kyralabs.pingogram.core.ui.component.LocalBookmarksLauncher
+import dev.kyralabs.pingogram.core.ui.component.LocalUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.component.tabHeaderActionSize
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -182,14 +183,18 @@ internal fun SettingsSearchResults(
     val locale = Locale.current.platformLocale
     val hasBookmarks = LocalBookmarksLauncher.current != null
     val offersUnifiedPush = LocalOffersUnifiedPush.current
+    val offersUpdates = LocalUpdateLauncher.current != null
     val found =
-        remember(query, resources, locale, hasBookmarks, offersUnifiedPush, severalAccounts) {
+        remember(query, resources, locale, hasBookmarks, offersUnifiedPush, offersUpdates, severalAccounts) {
             searchEntries(SearchEntries, query, resources, locale) {
                 when (it.title) {
                     // Both in the foss build only.
                     R.string.settings_unified_push, R.string.settings_keep_connected -> offersUnifiedPush
 
                     R.string.settings_notifications_all_accounts -> severalAccounts
+
+                    // Only where Pingogram updates itself.
+                    R.string.settings_about_check_updates -> offersUpdates
 
                     else -> hasBookmarks || it.destination != HomeDestination.Bookmarks
                 }
