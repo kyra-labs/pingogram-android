@@ -74,6 +74,10 @@ internal class BubbleTheme(
 
     /** The ink of a sender's [hue] for names and reply stripes (§13.6); null without hues. */
     fun inkOf(hue: Int): Color? = if (hue >= 0 && hues.isNotEmpty()) hues[hue % hues.size].ink else null
+
+    /** Whether [bubble] has a ring: it matches a keyword alert, or mentions the user in bubbles with hues. */
+    fun rings(bubble: ChatItem.Bubble): Boolean =
+        bubble.keywordMatches.isNotEmpty() || (bubble.mentionsMe && hues.isNotEmpty())
 }
 
 /** One sender hue's bubble styles and ink (§13.6). */

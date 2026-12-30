@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
@@ -32,8 +33,11 @@ import dev.kyralabs.pingogram.feature.chat.ui.MessageShortcuts
 import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
 import dev.kyralabs.pingogram.feature.chat.ui.rememberBubbleResources
 import dev.kyralabs.pingogram.feature.chat.ui.rememberMessageJumpState
+import dev.kyralabs.pingogram.feature.chat.ui.voice.ValueAnimatorDirect
 import kotlinx.collections.immutable.persistentListOf
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -42,10 +46,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.util.reflector.Reflector.reflector
+import kotlin.math.abs
 
 /**
  * What fades in one bubble as its text changes to a translation and back (`docs/DESIGN_SYSTEM.md` §6 "Message
- * translation"): the texts, each laid out once, the label of its meta, and the meta itself where it comes with it.
+ * translation"): the texts, each laid out once, the label of its meta, and the meta itself where it comes with it. And
+ * its time alone, as a new message joins its group (§5.1, Q-13).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -57,8 +64,12 @@ class BubbleFadeTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val listState = LazyListState()
-    private val changes = BubbleChanges(listState)
+    private var held = false
+    private val changes = BubbleChanges(listState, held = { held })
     private var bubble by mutableStateOf(bubble())
+
+    @After
+    fun moveAgain() = setAnimatorScale(1f)
 
     @Test
     fun `the texts fade over one another, and only the new one is left`() {
@@ -239,6 +250,87 @@ class BubbleFadeTest {
         assertTrue(changes.bubbles.isEmpty())
     }
 
+    @Test
+    fun `as a message joins its group it gets narrower while its time fades out, at its new height at once`() {
+        setBubble()
+        val before = picture()
+        val size = bubbleSize()
+
+        show(bubble.joined())
+        val first = picture()
+        val moving = listOf(bubbleSize()) + framesUntil(gone = TIME) { bubbleSize() }
+        val last = picture()
+        val rest = framesOf(PART_WAY) { picture() }.last()
+
+        val widths = moving.map { it.width }
+        val step = widths.zipWithNext { a, b -> abs(a - b) }.max()
+        assertTrue("it jumps as it starts", first.sameAs(before))
+        assertEquals("its height moves", setOf(size.height), moving.map { it.height }.toSet())
+        assertEquals("it does not start at its old width", size.width, widths.first())
+        assertTrue("it jumps by $step: $widths", step < (size.width - widths.last()) / 2)
+        assertTrue("it jumps as the change ends", last.sameAs(rest))
+    }
+
+    @Test
+    fun `where no new message rises its time goes at once`() {
+        setBubble()
+        val single = bubble
+        val asToday =
+            mapOf(
+                "a tap on it" to { show(single.copy(showsTime = false)) },
+                "under a message's menu" to {
+                    held = true
+                    show(single.joined())
+                    held = false
+                },
+                "with reduced motion" to {
+                    setAnimatorScale(0f)
+                    show(single.joined())
+                },
+            )
+        asToday.forEach { (name, change) ->
+            show(single)
+            change()
+
+            assertFalse(name, isShown(TIME))
+        }
+    }
+
+    @Test
+    fun `a translation that comes as its time fades out takes over from where it is`() {
+        setBubble()
+        show(bubble.joined())
+        val widths = listOf(bubbleSize().width) + framesOf(PART_WAY) { bubbleSize().width }
+
+        show(translated().joined())
+
+        assertTrue("the entries around it do not follow", changes.areRunning)
+        assertEquals("it jumped", widths.last(), bubbleSize().width)
+    }
+
+    /** This bubble, first of the group that a message below it starts with it. */
+    private fun ChatItem.Bubble.joined() = copy(position = GroupPosition.First, showsTime = translation != null)
+
+    /** The size of the bubble around the text. */
+    private fun bubbleSize() = checkNotNull(node("Hola").layoutInfo.coordinates.parentLayoutCoordinates).size
+
+    private fun isShown(text: String) =
+        composeRule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun <T> framesUntil(
+        gone: String,
+        look: () -> T,
+    ): List<T> {
+        val seen = mutableListOf<T>()
+        while (isShown(gone) && seen.size < MAX_FRAMES) {
+            assertFalse("the entries around it do not glide", changes.areRunning)
+            seen += framesOf(1, look)
+        }
+        return seen
+    }
+
+    private fun setAnimatorScale(scale: Float) = reflector(ValueAnimatorDirect::class.java).setDurationScale(scale)
+
     private fun setBubble() {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
@@ -317,7 +409,7 @@ class BubbleFadeTest {
             showsSenderName = false,
             avatar = null,
             hasAvatarColumn = false,
-            time = "9:41 AM",
+            time = TIME,
             isEdited = false,
             status = null,
             forwardedFrom = null,
@@ -335,6 +427,7 @@ class BubbleFadeTest {
     }
 
     private companion object {
+        const val TIME = "9:41 AM"
         const val TRANSLATION = "Hello, and a few more words, so that it takes more than one line of the bubble"
 
         /** Neither gone nor there. */

@@ -72,7 +72,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   "Message text size".
 - Animated stickers and emoji on screen together show their pictures at the same moments, so the phone has less to draw
   while they play.
-- New messages rise into the chat together with the ones above them, instead of fading in under them.
+- New messages rise into the chat together with the ones above them, instead of fading in under them. The bubble above
+  gets narrower smoothly as its time fades out.
 
 ### Fixed
 

@@ -82,7 +82,8 @@ class RisingMessagesTest {
 
         val frames = framesOf(sent().withLink())
 
-        assertTrue("its time had no line of its own", frames.last().getValue(LAST).height < height)
+        val heights = frames.map { it.getValue(LAST).height }.distinct()
+        assertTrue("its time had no line of its own, or its height moves: $heights", heights.single() < height)
         assertRiseTogether("a line shorter", frames, LAST - 1)
     }
 

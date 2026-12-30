@@ -526,10 +526,12 @@ a row of §6 or §13 differs, this subsection wins; the rows are edited, and the
   - New messages at a chat's end, sent or received, rise into it from behind the message field, together with the
     messages above them: they start as far below their places as those have to move, on the same `defaultSpatialSpec`,
     so all move as one and the gaps between them never change. They fade in on `fastEffectsSpec`. An entry moves in its
-    placement, in a layer of its own only while it arrives (`RisingRows`). Where the list does not follow the newest
-    message, where something stays below the new one (a pinned sponsored message), and while a bubble changes to its
-    translation, it fades in place. With reduced motion everything is at its place at once (Q-13; owner decision
-    2026-12-30).
+    placement, in a layer of its own only while it arrives (`RisingRows`). The bubble above, where the new message joins
+    its group, gets narrower on the same spring while its time and state fade out on `fastEffectsSpec`, and its lower
+    corner goes with it (a media bubble's changes at once); its height is the new one at once (`BubbleMotion`), so the
+    others need not follow it. Where the list does not follow the newest message, where something stays below the new
+    one (a pinned sponsored message), and while a bubble changes to its translation, the new one fades in place. With
+    reduced motion everything is at its place at once (Q-13; owner decision 2026-12-30).
   - A reaction badge added to a bubble scales in on `fastSpatialSpec`, read in its draw phase. No burst (Q-12).
   - In calls, video tiles fade in and out and the voice and video layouts crossfade, on the effects springs; a
     tile's bounds do not animate (Q-15). Floating reactions rise on `slowSpatialSpec` and fade on `slowEffectsSpec`,

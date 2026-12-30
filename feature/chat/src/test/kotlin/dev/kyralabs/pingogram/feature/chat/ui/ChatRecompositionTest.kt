@@ -187,6 +187,25 @@ class ChatRecompositionTest {
     }
 
     @Test
+    fun `a new message of a group composes the bubble above it only as its time starts to go and once it is gone`() {
+        val before = messages(MESSAGES)
+        setScreen(before)
+
+        val above = before.bubbles().first()
+        val new = bubble(id = MESSAGES + 1L, above.isOutgoing).copy(position = GroupPosition.Last)
+        state = before.replacing(above.copy(position = GroupPosition.First, showsTime = false)).withNewest(new)
+        val composed =
+            List(SETTLE_FRAMES) {
+                val earlier = counter.recomposedOwnFunctions.size
+                frame()
+                counter.recomposedOwnFunctions.drop(earlier).count { it.endsWith(".PaddedBubble") }
+            }
+
+        assertEquals(composed.toString(), 2, composed.count { it > 0 })
+        assertEquals(1, counter.recomposedOwnFunctions.count { it.endsWith(".MessageBubbleRow") })
+    }
+
+    @Test
     fun `a new message above a sponsored message composes neither it nor the bubbles on screen`() {
         val ad = ChatItem.Sponsored(SponsoredPreviewData.text, UiText.Plain("Today"))
         val before = messages(MESSAGES).withNewest(ad)

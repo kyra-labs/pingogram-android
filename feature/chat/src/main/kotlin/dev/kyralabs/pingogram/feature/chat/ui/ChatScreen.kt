@@ -95,10 +95,10 @@ import dev.kyralabs.pingogram.feature.chat.ui.search.SearchBottomBarSlot
 import dev.kyralabs.pingogram.feature.chat.ui.search.SearchTopBarSlot
 import dev.kyralabs.pingogram.feature.chat.ui.search.rememberSearchBack
 import dev.kyralabs.pingogram.feature.chat.ui.secret.SecretChatIntro
-import dev.kyralabs.pingogram.feature.chat.ui.translation.BubbleChanges
 import dev.kyralabs.pingogram.feature.chat.ui.translation.LocalBubbleChanges
 import dev.kyralabs.pingogram.feature.chat.ui.translation.TranslateBarSlot
 import dev.kyralabs.pingogram.feature.chat.ui.translation.holdPlace
+import dev.kyralabs.pingogram.feature.chat.ui.translation.rememberBubbleChanges
 import dev.kyralabs.pingogram.feature.chat.ui.translation.rememberEntryIndex
 import dev.kyralabs.pingogram.feature.chat.ui.videonote.RoundVideoPreview
 import dev.kyralabs.pingogram.feature.chat.ui.voice.RecordModeUiState
@@ -521,7 +521,7 @@ internal fun ChatBody(
                     val pull = rememberNextChannelPull(nextChannel.takeIf { content.reachedEnd }, onEvent)
                     CompositionLocalProvider(
                         LocalChatGifs provides rememberChatGifs(listState, state.transfers),
-                        LocalBubbleChanges provides remember(listState) { BubbleChanges(listState) },
+                        LocalBubbleChanges provides rememberBubbleChanges(listState, bubbleResources.lift),
                     ) {
                         MessageList(
                             state.messageListParts(),
