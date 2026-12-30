@@ -75,7 +75,7 @@ internal fun ChatItemRow(
 /**
  * An entry of the list: [top] above it, animating as the list changes on the [motionScheme]'s springs. It [glides] to a
  * new place, or while a bubble's size moves ([BubbleChanges.areRunning]) is where the list puts it in every frame, so
- * the two never overlap. A new one [fadesIn] at its place, or not where it fades in on its way there ([RisingRows]).
+ * the two never overlap. A new one [fadesIn] at its place, or not where it fades in on its way there ([rises]).
  */
 internal fun Modifier.entry(
     scope: LazyItemScope,

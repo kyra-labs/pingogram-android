@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.VectorConverter
-import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
@@ -19,7 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import dev.kyralabs.pingogram.feature.chat.ui.translation.BubbleChanges
@@ -69,40 +67,22 @@ internal class RisingRows(
 
     private fun isRising(key: Any) = key in arriving || rises[key]?.glide === way
 
-    /** The list's [entry] with [key]: on its way up, that stands for the list's own fade and glide until it ends. */
-    fun entry(
-        scope: LazyItemScope,
-        key: Any,
-        top: Dp,
-    ): Modifier {
-        val animates = moves && !isRising(key)
-        val glides = animates && changes?.areRunning != true
-        return Modifier.entry(scope, motionScheme, top, glides, fadesIn = animates)
-    }
+    /** Whether the list fades the entry with [key] in: on its way up it fades in by itself. */
+    fun fadesIn(key: Any): Boolean = moves && !isRising(key)
+
+    /** Whether the list has the entry with [key] glide to a new place: not on its way up, or while a bubble changes. */
+    fun glides(key: Any): Boolean = fadesIn(key) && changes?.areRunning != true
+
+    fun riseOf(key: Any): RowRise? = rises[key]
 
     /** On the list: the entries that arrive start their way as it measures them. */
-    fun onList(): Modifier =
+    val onList: Modifier =
         Modifier.layout { measurable, constraints ->
             val newest = if (arriving.isEmpty()) null else entries().firstOrNull()
             val placeable = measurable.measure(constraints)
             newest?.let(::start)
             arriving = emptySet()
             layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-        }
-
-    /** On the entry with [key]: moves it while it is on its way, in a layer of its own only as long. */
-    fun onEntry(key: Any): Modifier =
-        Modifier.layout { measurable, constraints ->
-            val placeable = measurable.measure(constraints)
-            layout(placeable.width, placeable.height) {
-                val rise = rises[key]
-                val distance = rise?.glide?.distance
-                if (distance == null) {
-                    placeable.place(0, 0)
-                } else {
-                    placeable.placeWithLayer(distance) { alpha = rise.alpha.value }
-                }
-            }
         }
 
     /** The entries that arrive start their way below [newest], which was the newest one before. */
@@ -137,6 +117,24 @@ internal class RisingRows(
     private val LazyListItemInfo.top: Int get() = offset + size
 }
 
+/** On the entry of [rows]' list with [key]: moves it while it is on its way, in a layer of its own only as long. */
+internal fun Modifier.rises(
+    rows: RisingRows,
+    key: Any,
+): Modifier =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) {
+            val rise = rows.riseOf(key)
+            val distance = rise?.glide?.distance
+            if (distance == null) {
+                placeable.place(0, 0)
+            } else {
+                placeable.placeWithLayer(distance) { alpha = rise.alpha.value }
+            }
+        }
+    }
+
 /** The [RisingRows] of [listState]'s list, in which [changes] are the bubbles whose size moves. */
 @Composable
 internal fun rememberRisingRows(
@@ -152,7 +150,7 @@ internal fun rememberRisingRows(
 }
 
 /** An entry on its way ([glide]), read as it is placed, and how much of it shows ([alpha]), read as its layer draws. */
-private class RowRise(
+internal class RowRise(
     val glide: RowGlide,
     val alpha: Animatable<Float, AnimationVector1D>,
 )
@@ -162,7 +160,7 @@ private class RowRise(
  * `animateItem` does with the entries above, in whole pixels, so the two are the same in every frame.
  */
 @Stable
-private class RowGlide {
+internal class RowGlide {
     private val animation = Animatable(IntOffset.Zero, IntOffset.VectorConverter)
 
     var distance by mutableStateOf<IntOffset?>(null)
