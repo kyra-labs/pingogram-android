@@ -73,8 +73,8 @@ class ContributorsScreenTest {
         assertEquals(listOf("Marco Caceffo", "Folder bar and video in the attach menu"), spoken("Marco Caceffo"))
         assertEquals(listOf("avokadick", "Folder tabs"), spoken("avokadick"))
         assertEquals(listOf("odbsalt", "Brazilian Portuguese"), spoken("odbsalt"))
-        assertEquals(listOf("Rafael", "Brazilian Portuguese"), spoken("Rafael"))
         assertEquals(listOf("Gamerplayhdn", "Russian"), spoken("Gamerplayhdn"))
+        assertEquals(listOf("Rafael", "Russian"), spoken("Rafael"))
         assertEquals(listOf("柠夏", "Chinese README"), spoken("柠夏"))
         composeRule
             .onNodeWithText(string(R.string.settings_contributors_everyone_else))

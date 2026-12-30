@@ -59,7 +59,7 @@ internal val codeContributors: ImmutableList<Contributor> =
 internal val translationContributors: ImmutableList<Contributor> =
     persistentListOf(
         Contributor("odbsalt", ContributorRole.Translation("pt-BR")),
-        Contributor("Rafael", ContributorRole.Translation("pt-BR")),
         Contributor("Gamerplayhdn", ContributorRole.Translation("ru")),
+        Contributor("Rafael", ContributorRole.Translation("ru")),
         Contributor("柠夏", ContributorRole.Readme("zh")),
     )

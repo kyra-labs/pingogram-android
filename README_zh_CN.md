@@ -299,7 +299,7 @@ Pingogram 建立在许多优秀项目的成果之上，谨向以下项目和贡�
 - [Unicode emoji data](https://www.unicode.org/emoji/)：由 Unicode, Inc. 提供，采用 Unicode License v3。
 - 应用使用的其他所有库（Kotlin、AndroidX、Jetpack Compose、Media3 等）的许可证，均可在应用的“设置” → “关于” → “开源许可证”中查看；该列表根据应用依赖项自动生成。
 - 应用商店徽章和咖啡按钮：参见 [docs/images/CREDITS.md](docs/images/CREDITS.md)。
-- 感谢 [Hosted Weblate](https://hosted.weblate.org/engage/pingogram/) 上的翻译贡献者：odbsalt 和 Rafael（巴西葡萄牙语）、Gamerplayhdn（俄语，进行中），以及所有参与翻译的人。
+- 感谢 [Hosted Weblate](https://hosted.weblate.org/engage/pingogram/) 上的翻译贡献者：odbsalt（巴西葡萄牙语）、Gamerplayhdn 和 Rafael（俄语，进行中），以及所有参与翻译的人。
 
 ## 许可证
 

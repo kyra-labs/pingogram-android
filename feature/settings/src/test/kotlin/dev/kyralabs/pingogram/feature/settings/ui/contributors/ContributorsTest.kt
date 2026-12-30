@@ -20,8 +20,8 @@ class ContributorsTest {
         assertEquals(
             listOf(
                 "odbsalt" to ContributorRole.Translation("pt-BR"),
-                "Rafael" to ContributorRole.Translation("pt-BR"),
                 "Gamerplayhdn" to ContributorRole.Translation("ru"),
+                "Rafael" to ContributorRole.Translation("ru"),
                 "柠夏" to ContributorRole.Readme("zh"),
             ),
             translationContributors.map { it.name to it.role },
