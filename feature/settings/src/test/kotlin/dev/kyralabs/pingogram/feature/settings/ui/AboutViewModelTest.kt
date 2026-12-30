@@ -71,4 +71,58 @@ class AboutViewModelTest {
             assertFalse(viewModel.uiState.value.showsCheckForUpdates, store)
         }
     }
+
+    @Test
+    fun `Support Pingogram shows in a build that names its address and opens it in the browser`() =
+        runTest {
+            val viewModel = AboutViewModel(AppInfo(versionName = "1.2.3", supportUrl = SUPPORT_URL))
+
+            assertTrue(viewModel.uiState.value.showsSupport)
+            viewModel.effects.test {
+                viewModel.onEvent(AboutEvent.OpenSupport)
+
+                assertEquals(AboutEffect.OpenUrl("https://buymeacoffee.com/kyralabs"), awaitItem())
+            }
+        }
+
+    @Test
+    fun `a build without the address neither shows Support Pingogram nor opens anything for it`() =
+        runTest {
+            assertFalse(viewModel.uiState.value.showsSupport)
+            viewModel.effects.test {
+                viewModel.onEvent(AboutEvent.OpenSupport)
+
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `Support Pingogram hides for a build an app store installed, even one that names the address`() =
+        runTest {
+            for (store in listOf("com.android.vending", "com.huawei.appmarket", "com.sec.android.app.samsungapps")) {
+                val viewModel =
+                    AboutViewModel(AppInfo(versionName = "1.2.3", installer = store, supportUrl = SUPPORT_URL))
+
+                assertFalse(viewModel.uiState.value.showsSupport, store)
+                viewModel.effects.test {
+                    viewModel.onEvent(AboutEvent.OpenSupport)
+
+                    expectNoEvents()
+                }
+            }
+        }
+
+    @Test
+    fun `the Contributors row is the route's to open, not a link`() =
+        runTest {
+            viewModel.effects.test {
+                viewModel.onEvent(AboutEvent.OpenContributors)
+
+                expectNoEvents()
+            }
+        }
+
+    private companion object {
+        const val SUPPORT_URL = "https://buymeacoffee.com/kyralabs"
+    }
 }

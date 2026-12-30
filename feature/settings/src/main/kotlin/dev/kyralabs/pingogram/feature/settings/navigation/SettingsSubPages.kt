@@ -10,6 +10,7 @@ import dev.kyralabs.pingogram.core.navigation.ChatsShownFirstRoute
 import dev.kyralabs.pingogram.core.navigation.CleanupRoute
 import dev.kyralabs.pingogram.core.navigation.ColorThemeRoute
 import dev.kyralabs.pingogram.core.navigation.ConnectedWebsitesRoute
+import dev.kyralabs.pingogram.core.navigation.ContributorsRoute
 import dev.kyralabs.pingogram.core.navigation.DeleteAccountRoute
 import dev.kyralabs.pingogram.core.navigation.FolderTabsRoute
 import dev.kyralabs.pingogram.core.navigation.LockedChatsRoute
@@ -68,6 +69,7 @@ internal val SettingsSubPage.route: Any
             SettingsSubPage.AutoDownloadRoaming -> AutoDownloadRoute(AutoDownloadNetwork.Roaming.name)
             SettingsSubPage.Proxies -> ProxiesRoute
             SettingsSubPage.NetworkUsage -> NetworkUsageRoute
+            SettingsSubPage.Contributors -> ContributorsRoute
             SettingsSubPage.Licenses -> OpenSourceLicensesRoute
             SettingsSubPage.Update -> UpdateRoute
             SettingsSubPage.LastSeen -> privacy(PrivacySetting.LastSeen)

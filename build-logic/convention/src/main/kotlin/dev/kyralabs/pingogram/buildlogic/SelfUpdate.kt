@@ -25,6 +25,13 @@ class SelfUpdate(
             else -> false
         }
 
+    /**
+     * The address About's "Support Pingogram" opens in a build of [buildType], or null where the build has no such row:
+     * only the APKs that update themselves, GitHub's, carry it. A store's build or bundle holds no donation link
+     * (`docs/PLAY_STORE.md` §1, Donations).
+     */
+    fun supportUrl(buildType: String?): String? = SUPPORT_URL.takeIf { isEnabled(buildType) }
+
     /** Why [variant] of [buildType] cannot be built at all as asked, or null when it can. */
     fun refusal(
         variant: String,
@@ -59,6 +66,9 @@ class SelfUpdate(
 
         /** Lets an app update itself without asking the user each time: the updater's, in `src/selfUpdate`. */
         const val PERMISSION = "android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"
+
+        /** Where a voluntary donation to Pingogram's developer goes; it unlocks nothing (`docs/API_TERMS.md` 3.1). */
+        const val SUPPORT_URL = "https://buymeacoffee.com/kyralabs"
 
         private const val RELEASE = "release"
         private const val FEED_BUILD_TYPE = "benchmarkRelease"

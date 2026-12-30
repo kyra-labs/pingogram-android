@@ -240,6 +240,26 @@ class SettingsHomeTest {
     }
 
     @Test
+    fun `search finds Contributors, which opens the page above About`() {
+        show()
+        search("contributors")
+
+        composeRule.onNode(hasText(string(R.string.settings_contributors_title)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsSubPage.Contributors), openedSubPages)
+        assertEquals(SettingsPage.About, SettingsSubPage.Contributors.parent)
+    }
+
+    @Test
+    fun `search finds nothing for the support row's words`() {
+        show()
+        search("coffee")
+
+        composeRule.onNode(hasText(string(R.string.settings_about_support))).assertDoesNotExist()
+        composeRule.onNode(hasText(string(R.string.settings_about_support_summary))).assertDoesNotExist()
+    }
+
+    @Test
     fun `search finds Check for updates only where Pingogram updates itself`() {
         show()
         search("check for updates")

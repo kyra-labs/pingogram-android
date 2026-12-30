@@ -11,6 +11,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Added
 
+- Settings → About has a Contributors page that thanks the people who build and translate Pingogram.
 - The attach menu has a Video option next to Camera: it opens the camera app to record a video, which joins the
   preview before it is sent like any other. With eight options the menu's rows now have the same length, four and
   four, instead of a full row and a short one.

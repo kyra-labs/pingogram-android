@@ -229,6 +229,13 @@ data object AboutRoute
 data object UpdateRoute
 
 /**
+ * Contributors (`REQUIREMENTS.md` FR-S1, About): who writes and translates Pingogram, `:feature:settings`, pushed above
+ * [AboutRoute].
+ */
+@Serializable
+data object ContributorsRoute
+
+/**
  * The open-source licenses (`REQUIREMENTS.md` FR-S1, About): the libraries, fonts and icons Pingogram is built from,
  * `:feature:settings`, pushed above [AboutRoute].
  */

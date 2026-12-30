@@ -18,11 +18,14 @@ import javax.inject.Inject
  * @property versionName the app's version, e.g. `0.3.0`.
  * @property showsCheckForUpdates whether "Check for updates" shows: not when an app store installed Pingogram
  *   ([AppInfo.isFromAppStore]), as the store updates it and GitHub's releases would be another build.
+ * @property showsSupport whether "Support Pingogram" shows: only in a build that names where it goes
+ *   ([AppInfo.supportUrl], the APKs from GitHub), and not when an app store installed it.
  */
 @Immutable
 data class AboutUiState(
     val versionName: String,
     val showsCheckForUpdates: Boolean = true,
+    val showsSupport: Boolean = false,
 )
 
 /** What the user does on the About page, handled by [AboutViewModel.onEvent]. */
@@ -38,6 +41,12 @@ sealed interface AboutEvent {
 
     /** "Check for updates" where Pingogram doesn't update itself: the latest release on GitHub, in the browser. */
     data object OpenLatestRelease : AboutEvent
+
+    /** The Contributors row was tapped: the route opens the page. */
+    data object OpenContributors : AboutEvent
+
+    /** "Support Pingogram" was tapped: where a donation goes, in the browser. */
+    data object OpenSupport : AboutEvent
 }
 
 /** One-off side effects of [AboutViewModel], handled once by its route. */
@@ -55,9 +64,15 @@ class AboutViewModel
     constructor(
         appInfo: AppInfo,
     ) : ViewModel() {
+        private val supportUrl = appInfo.supportUrl?.takeUnless { appInfo.isFromAppStore }
+
         val uiState: StateFlow<AboutUiState> =
             MutableStateFlow(
-                AboutUiState(appInfo.versionName, showsCheckForUpdates = !appInfo.isFromAppStore),
+                AboutUiState(
+                    versionName = appInfo.versionName,
+                    showsCheckForUpdates = !appInfo.isFromAppStore,
+                    showsSupport = supportUrl != null,
+                ),
             ).asStateFlow()
 
         private val releaseNotesUrl = releaseNotesUrl(appInfo.versionName)
@@ -68,9 +83,17 @@ class AboutViewModel
         fun onEvent(event: AboutEvent) {
             when (event) {
                 AboutEvent.OpenSourceCode -> effectChannel.trySend(AboutEffect.OpenUrl(SOURCE_CODE_URL))
+
                 AboutEvent.OpenPrivacyPolicy -> effectChannel.trySend(AboutEffect.OpenUrl(PRIVACY_POLICY_URL))
+
                 AboutEvent.OpenReleaseNotes -> effectChannel.trySend(AboutEffect.OpenUrl(releaseNotesUrl))
+
                 AboutEvent.OpenLatestRelease -> effectChannel.trySend(AboutEffect.OpenUrl(LATEST_RELEASE_URL))
+
+                AboutEvent.OpenSupport -> supportUrl?.let { effectChannel.trySend(AboutEffect.OpenUrl(it)) }
+
+                // A page of the app, which the route opens.
+                AboutEvent.OpenContributors -> Unit
             }
         }
 

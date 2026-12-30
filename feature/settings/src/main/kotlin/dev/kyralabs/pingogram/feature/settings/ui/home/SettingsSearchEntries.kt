@@ -247,6 +247,7 @@ private fun subPageTitle(subPage: SettingsSubPage): Int =
         SettingsSubPage.AutoDownloadRoaming -> R.string.settings_home_auto_download_roaming
         SettingsSubPage.Proxies -> R.string.settings_proxy
         SettingsSubPage.NetworkUsage -> R.string.settings_network_usage
+        SettingsSubPage.Contributors -> R.string.settings_contributors_title
         SettingsSubPage.Licenses -> R.string.settings_about_licenses
         SettingsSubPage.Update -> R.string.settings_about_check_updates
         SettingsSubPage.LastSeen -> R.string.settings_privacy_last_seen

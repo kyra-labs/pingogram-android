@@ -45,7 +45,8 @@ abstract class BundleUpdaterCheckTask : DefaultTask() {
 }
 
 /**
- * Gives every variant of `:app` its `BuildConfig.SELF_UPDATE` and `UPDATE_FEED`, adds the updater's manifest
+ * Gives every variant of `:app` its `BuildConfig.SELF_UPDATE`, `UPDATE_FEED` and `SUPPORT_URL` (empty wherever
+ * `SELF_UPDATE` is false, [SelfUpdate.supportUrl]), adds the updater's manifest
  * (`src/selfUpdate`) only where [selfUpdate] turns it on, and fails before anything runs when a build asks for what
  * [selfUpdate] refuses.
  */
@@ -58,6 +59,8 @@ internal fun Project.configureSelfUpdate(selfUpdate: SelfUpdate) {
             val feed = selfUpdate.feed.takeIf { enabled }
             variant.buildConfigFields?.put("SELF_UPDATE", BuildConfigField("boolean", enabled, null))
             variant.buildConfigFields?.put("UPDATE_FEED", BuildConfigField("String", "\"${feed.orEmpty()}\"", null))
+            val support = selfUpdate.supportUrl(variant.buildType).orEmpty()
+            variant.buildConfigFields?.put("SUPPORT_URL", BuildConfigField("String", "\"$support\"", null))
             if (enabled) variant.sources.manifests.addStaticManifestFile("src/selfUpdate/AndroidManifest.xml")
             // Cleartext to localhost, where a computer serves the feed through `adb reverse`.
             if (feed != null) variant.sources.res?.addStaticSourceDirectory("src/updateFeed/res")
