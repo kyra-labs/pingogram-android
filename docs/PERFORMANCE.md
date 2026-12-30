@@ -435,6 +435,8 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
     time, always for the first missing square nearest the middle of the view.
   - While a finger moves or the zoom springs, nothing new is asked for, and a part that left the view is not started;
     two frames after the zoom rests, what is in view is. The picture at rest stays under the squares.
+  - A picture with an alpha channel is drawn with its squares in one layer of the screen's size at most (`onChecks`),
+    where a square replaces what is below it; any other is drawn without a layer.
   - The squares belong to the page shown, never to Coil's memory cache. They go when the picture is fitted again, the
     page is turned, the viewer closes, and with the other picture caches at `TRIM_MEMORY_UI_HIDDEN`.
   - On a low-RAM phone a picture with regions gets no larger copy of the whole (`LowRamFullSize`'s zoomed size).

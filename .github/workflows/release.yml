@@ -144,6 +144,13 @@ jobs:
           done
           exit $status
 
+      # What the in-app updater reads (docs/RELEASE.md, "In-app updates"). A missing or unexpected APK, or one with
+      # another version code than the tag's, fails here, before anything is published.
+      - name: Write the update file
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: python3 tools/ci/update_file.py --version "$VERSION" --dist dist --changelog CHANGELOG.md
+
       - name: Extract changelog section
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -185,6 +192,7 @@ jobs:
           files: |
             dist/*.apk
             dist/SHA256SUMS.txt
+            dist/update.json
           fail_on_unmatched_files: true
 
       - name: Upload AAB and R8 mapping (artifact only)
