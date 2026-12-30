@@ -7,8 +7,10 @@ import dev.kyralabs.pingogram.buildlogic.ApkSizeCheckTask
 import dev.kyralabs.pingogram.buildlogic.PingogramAndroid
 import dev.kyralabs.pingogram.buildlogic.PingogramVersion
 import dev.kyralabs.pingogram.buildlogic.ReleaseSigning
+import dev.kyralabs.pingogram.buildlogic.SelfUpdate
 import dev.kyralabs.pingogram.buildlogic.TelegramSecrets
 import dev.kyralabs.pingogram.buildlogic.configureKotlinAndroid
+import dev.kyralabs.pingogram.buildlogic.configureSelfUpdate
 import dev.kyralabs.pingogram.buildlogic.registerDebugOnlyChecks
 import dev.kyralabs.pingogram.buildlogic.registerIconSourcesCheck
 import org.gradle.api.GradleException
@@ -84,6 +86,14 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                     }
                 }
             }
+            // Only the APKs users install from GitHub update themselves (docs/RELEASE.md, "In-app updates").
+            configureSelfUpdate(
+                SelfUpdate(
+                    bundle = requestsBundle(),
+                    unsignedRelease = asksForUnsignedRelease(),
+                    feed = providers.gradleProperty(SelfUpdate.FEED_PROPERTY).orNull,
+                ),
+            )
             // LeakCanary and other debug-only tools stay out of every other build type (docs/PERFORMANCE.md §9).
             registerDebugOnlyChecks()
             // Icons are Material Symbols at optical size 24, with one stroke weight (docs/DESIGN_SYSTEM.md §8).
@@ -138,11 +148,8 @@ private fun Project.configureSigning(android: ApplicationExtension) {
         }
 
         is ReleaseSigning.Resolution.Missing -> {
-            // F-Droid builds release APKs without the owner's key and signs them itself, and a reproducibility check
-            // compares an unsigned build with a signed release (docs/RELEASE.md, "F-Droid").
-            if (providers.gradleProperty(UNSIGNED_RELEASE_PROPERTY).orNull != "true") {
-                failReleasePackaging(resolution.message)
-            }
+            // F-Droid builds release APKs without the owner's key and signs them itself (docs/RELEASE.md, "F-Droid").
+            if (!asksForUnsignedRelease()) failReleasePackaging(resolution.message)
         }
     }
 
@@ -176,6 +183,9 @@ private fun Project.failReleasePackaging(message: String) {
 
 /** The Gradle property that lets release variants package without a signing config: unsigned APKs. */
 private const val UNSIGNED_RELEASE_PROPERTY = "pingogram.unsignedRelease"
+
+private fun Project.asksForUnsignedRelease(): Boolean =
+    providers.gradleProperty(UNSIGNED_RELEASE_PROPERTY).orNull == "true"
 
 /**
  * Library files that only tools read, left out of the minified variants (docs/PERFORMANCE.md §8): Android Studio's

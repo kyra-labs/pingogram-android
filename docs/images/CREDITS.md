@@ -13,6 +13,10 @@ it for linking to an app:
 - `appgallery-badge.png`: "Explore it on AppGallery" from the badge package Huawei AppGallery Connect gave for
   Pingogram: the black badge, on the same transparent 646 × 250 canvas as the others so they line up.
 
+The button in the README's "Support Pingogram" section, `buy-me-a-coffee.png`, is Buy Me a Coffee's own yellow website
+button (https://buymeacoffee.com/brand), used unchanged for linking to the project's page there. The name and the logo
+are Buy Me a Coffee's.
+
 The screenshots in `docs/screenshots/` (and the store screenshots made from them) show an Android status bar and
 gesture navigation bar drawn by `tools/readme/system-bars.js`:
 
