@@ -36,7 +36,7 @@ sealed interface AboutEvent {
     /** "What's new": this version's release notes on GitHub, in the browser. */
     data object OpenReleaseNotes : AboutEvent
 
-    /** "Check for updates": the latest release on GitHub, in the browser; the app asks no server itself. */
+    /** "Check for updates" where Pingogram doesn't update itself: the latest release on GitHub, in the browser. */
     data object OpenLatestRelease : AboutEvent
 }
 
@@ -60,8 +60,7 @@ class AboutViewModel
                 AboutUiState(appInfo.versionName, showsCheckForUpdates = !appInfo.isFromAppStore),
             ).asStateFlow()
 
-        /** This version's release on GitHub, tagged `v` and the version. */
-        private val releaseNotesUrl = "$SOURCE_CODE_URL/releases/tag/v${appInfo.versionName}"
+        private val releaseNotesUrl = releaseNotesUrl(appInfo.versionName)
 
         private val effectChannel = Channel<AboutEffect>(Channel.BUFFERED)
         val effects: Flow<AboutEffect> = effectChannel.receiveAsFlow()
@@ -87,5 +86,8 @@ class AboutViewModel
 
             /** The newest release on GitHub, where the APKs are (`docs/RELEASE.md`). */
             const val LATEST_RELEASE_URL = "$SOURCE_CODE_URL/releases/latest"
+
+            /** Version [versionName]'s release on GitHub, tagged `v` and the version. */
+            fun releaseNotesUrl(versionName: String): String = "$SOURCE_CODE_URL/releases/tag/v$versionName"
         }
     }
