@@ -214,37 +214,44 @@ private fun List<ChatItem>.sponsoredCardIds(): Map<Any, Long> =
  * ([reachedEnd], before and after): a newer page coming in below stays below.
  *
  * Asked for after the composition that brings the entry and before the list measures it ([SideEffect]), so the entry
- * is laid out in view in the frame it arrives: it fades in and the entries above glide up to make room. Asked for a
- * frame later, the list would first lay the entry out of view and then jump to it, animating nothing.
+ * is laid out in view in the frame it arrives: it rises there with the entries above, which glide up to make room.
+ * Asked for a frame later, the list would first lay the entry out of view and then jump to it, animating nothing.
  *
- * [newestKey] is the first entry's, [newestMessageKey] the newest message's ([newestMessageKey]): they differ while a
- * sponsored message is pinned below every message, where a new message arrives above it. The list follows either: a
- * new message, and a sponsored message placed below the newest one. While [held], as the message menu covers the list,
- * it follows nothing: the page stays where it is under the menu, and after it.
+ * The first of [items] and the newest message ([newestMessageKey]) differ while a sponsored message is pinned below
+ * every message, where a new message arrives above it. The list follows either: a new message, and a sponsored message
+ * placed below the newest one. While [held], as the message menu covers the list, it follows nothing: the page stays
+ * where it is under the menu, and after it.
+ *
+ * The entries that came below all others, where the list was at its end, are [rising]. Above a pinned sponsored
+ * message, which they would cross, new entries fade in at their place, and so they do in a list that was not quite at
+ * its end, whose entries the scroll there puts at their new places at once.
  */
 @Composable
 internal fun FollowNewestMessage(
-    newestKey: Any?,
-    newestMessageKey: Any?,
+    items: ImmutableList<ChatItem>,
     reachedEnd: Boolean,
     listState: LazyListState,
     held: () -> Boolean,
+    rising: RisingRows,
 ) {
-    val shown = remember { ShownNewest(newestKey, newestMessageKey, reachedEnd) }
+    val shown = remember { ShownNewest(items, reachedEnd) }
     SideEffect {
-        val previousKey = shown.key
-        val previousMessageKey = shown.messageKey
+        val previous = shown.items
+        val previousKey = previous.firstOrNull()?.key
+        val previousMessageKey = previous.newestMessageKey()
         val previousReachedEnd = shown.reachedEnd
-        shown.key = newestKey
-        shown.messageKey = newestMessageKey
+        shown.items = items
         shown.reachedEnd = reachedEnd
-        val changed = newestKey != previousKey || newestMessageKey != previousMessageKey
+        val changed = items.firstOrNull()?.key != previousKey || items.newestMessageKey() != previousMessageKey
         val follows = previousReachedEnd && reachedEnd && !held()
         if (!changed || !follows) return@SideEffect
         // Entries may have come with it (a date separator), so the previous newest ones are looked up by key, in the
         // layout the list last measured, the one on screen.
         val visible = listState.layoutInfo.visibleItemsInfo
-        if (visible.any { it.key == previousKey || it.key == previousMessageKey }) listState.requestScrollToItem(0)
+        if (visible.none { it.key == previousKey || it.key == previousMessageKey }) return@SideEffect
+        val atEnd = !listState.canScrollBackward && visible.first().key == previousKey
+        if (atEnd) rising.expect(items, previous)
+        listState.requestScrollToItem(0)
     }
 }
 
@@ -296,10 +303,9 @@ private fun List<ChatItem>.onlyReactionsChanged(next: List<ChatItem>): Boolean =
                 )
         }
 
-/** The newest entries [FollowNewestMessage] last saw, and whether the history then reached the chat's end. */
+/** The entries [FollowNewestMessage] last saw, and whether the history then reached the chat's end. */
 private class ShownNewest(
-    var key: Any?,
-    var messageKey: Any?,
+    var items: ImmutableList<ChatItem>,
     var reachedEnd: Boolean,
 )
 
