@@ -133,6 +133,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   don't fit side by side.
 - With large text or in languages with long words, the fingerprint button below the passcode is no longer squeezed, and
   "Unlock" stands above "Forgot passcode?" where they don't fit side by side.
+- The send button no longer blinks as you start typing or send a message.
 
 ## [2.9.1] - 2026-12-26
 
