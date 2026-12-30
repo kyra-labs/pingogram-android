@@ -431,7 +431,8 @@ internal fun rememberShownBubble(
     bubble: ChatItem.Bubble,
     changes: BubbleChanges?,
 ): ShownBubble {
-    val shown = remember(bubble.id) { ShownBubble(bubble) }
+    // By key: a message gets another id as it is sent, and an album as more of it loads.
+    val shown = remember(bubble.key) { ShownBubble(bubble) }
     val losesTime = shown.losesTimeIn(bubble) && changes?.restAt(bubble.key) == true && !isReducedMotion()
     shown.show(bubble, losesTime, onScreen = { changes?.isOnScreen(bubble.key) == true })
     val motion = shown.motion
