@@ -9,12 +9,13 @@ import kotlinx.collections.immutable.persistentListOf
 /**
  * The people the Contributors page thanks, kept by hand in this file.
  *
- * People only, no organizations or bots, and each one asked first: nobody is added, renamed or removed here without
- * their say. A name is written as its bearer writes it and is not translated. Whoever wrote code is under
+ * People only, no organizations or bots. Whoever wrote code or the Chinese README is asked first, and is not added,
+ * renamed or removed without their say; the app's translators are named as the README names them. A name is written
+ * as its bearer writes it and is not translated. Whoever wrote code is under
  * [codeContributors], whoever translated the app or its texts under [translationContributors]. The order of each list
  * is the owner's, the creator first; it says nothing about who came when.
  *
- * @property name the person's name or handle, as they gave it.
+ * @property name the person's name or handle, as they gave it or as the README has it.
  * @property role what they did.
  */
 @Immutable
