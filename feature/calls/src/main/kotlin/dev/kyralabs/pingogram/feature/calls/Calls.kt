@@ -68,6 +68,9 @@ class Calls
 
         override fun canVideoCall(userId: Long): Flow<Boolean> = videoCallable(userId, profiles, camera)
 
+        /** Whether the user is in a call or a voice chat here, or one rings: what the updater must not end. */
+        val isInCall: Flow<Boolean> = inCall(manager.call, groupCallManager.call)
+
         override val canReceiveDemoCall: Boolean get() = demo.isDemo.value
 
         /** In the demo, user [userId] calls a moment later (`docs/adr/0034-demo-mode-for-store-review.md`). */
@@ -103,6 +106,13 @@ internal fun voiceChatSummary(
                 }
             }
         }.distinctUntilChanged()
+
+/** Whether a [call] or a [groupCall] is under way, from its first ring or its joining to its end (`Calls.isInCall`). */
+internal fun inCall(
+    call: Flow<ActiveCall?>,
+    groupCall: Flow<ActiveGroupCall?>,
+): Flow<Boolean> =
+    combine(call, groupCall) { active, activeGroup -> !active.isOver() || !activeGroup.isOver() }.distinctUntilChanged()
 
 /**
  * Whether user [userId] can get a video call (`Calls.canVideoCall`): the device has a camera, and the user's full

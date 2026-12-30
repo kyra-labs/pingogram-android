@@ -630,6 +630,66 @@
     <string name="settings_about_feedback">Send feedback or report a bug</string>
     <string name="settings_about_feedback_summary">Prepares a report that you read and share yourself</string>
 
+    <!-- The Update page (Settings, About, Check for updates): Pingogram's own updates from GitHub. -->
+    <string name="settings_update_title">Update</string>
+    <!-- While GitHub is asked for the newest version; in large letters. -->
+    <string name="settings_update_checking">Checking…</string>
+    <string name="settings_update_up_to_date">You\'re up to date</string>
+    <!-- When GitHub was last asked for a new version; %1$s is a time, "9:41 AM". -->
+    <string name="settings_update_checked_today">Checked today, %1$s</string>
+    <!-- When GitHub was last asked for a new version; %1$s is a date and a time. -->
+    <string name="settings_update_checked">Checked %1$s</string>
+    <!-- %1$s is a whole number of megabytes. -->
+    <string name="settings_update_size">%1$s MB</string>
+    <!-- An update's size and day, "54 MB · January 5", or the version and the last check, "Version 2.10.0 · Checked today, 9:41 AM". -->
+    <string name="settings_update_parts">%1$s · %2$s</string>
+    <!-- How much of the update is on the phone, both whole numbers of megabytes: "31 of 54 MB". -->
+    <string name="settings_update_progress">%1$s of %2$s MB</string>
+    <string name="settings_update_downloaded">Downloaded</string>
+    <!-- Said once by screen readers when the update is downloaded and checked. -->
+    <string name="settings_update_ready">Ready to install</string>
+    <!-- The headers above what changed in the update: what is new, what works better, what was fixed. -->
+    <string name="settings_update_new">New</string>
+    <string name="settings_update_better">Better</string>
+    <string name="settings_update_fixed">Fixed</string>
+    <string name="settings_update_download">Download</string>
+    <string name="settings_update_downloading">Downloading</string>
+    <string name="settings_update_waiting">Waiting for a connection</string>
+    <string name="settings_update_cancel">Cancel download</string>
+    <string name="settings_update_install">Install</string>
+    <string name="settings_update_install_note">Pingogram closes for a moment to update</string>
+    <!-- Why "Install" is off. -->
+    <string name="settings_update_in_call">Installing would end your call. Hang up first.</string>
+    <string name="settings_update_installing">Installing…</string>
+    <!-- Android lets an app install apps only once the user allowed it in Android's settings. -->
+    <string name="settings_update_allow_title">Allow updates once</string>
+    <!-- "Allow from this source" is the name of the switch in Android's settings, as Android says it. -->
+    <string name="settings_update_allow_text">Android asks you to let Pingogram install apps. Turn on \"Allow from this source\", then come back here.</string>
+    <string name="settings_update_allow_button">Open Android\'s settings</string>
+    <string name="settings_update_try_again">Try again</string>
+    <string name="settings_update_no_connection">No connection to GitHub</string>
+    <string name="settings_update_no_connection_download">The download goes on where it stopped.</string>
+    <string name="settings_update_no_connection_check">Check your connection, then try again.</string>
+    <string name="settings_update_check_failed">Couldn\'t check for updates</string>
+    <string name="settings_update_check_failed_text">Pingogram couldn\'t read GitHub\'s answer. Try again later.</string>
+    <string name="settings_update_no_room">Not enough space</string>
+    <!-- %1$s is a whole number of megabytes. -->
+    <string name="settings_update_no_room_text">The update needs about %1$s MB. Free up some space, then try again.</string>
+    <string name="settings_update_not_genuine">Something\'s wrong with the file</string>
+    <string name="settings_update_not_genuine_text">It isn\'t the one Pingogram published, so it was deleted. Nothing was installed.</string>
+    <string name="settings_update_not_installed">Android didn\'t install the update</string>
+    <string name="settings_update_not_installed_text">Android\'s own installer may still do it.</string>
+    <string name="settings_update_open_installer">Open the installer</string>
+    <string name="settings_update_installer_not_opened">Couldn\'t open the installer</string>
+    <!-- Below the switch "Check for updates". -->
+    <string name="settings_update_daily_summary">Once a day, when you open Pingogram</string>
+    <!-- Opens the installed version's changes on GitHub; %1$s is the version, "2.10.0". -->
+    <string name="settings_update_whats_new">What\'s new in %1$s</string>
+    <string name="settings_update_github_note">Pingogram asks GitHub, where its versions are published. GitHub sees your IP address, as for any website, and nothing about your account.</string>
+    <!-- Shown only while a proxy is on. -->
+    <string name="settings_update_proxy_note">Checking by hand and downloading don\'t go through your proxy, so GitHub sees your real IP address.</string>
+    <string name="settings_update_check_now">Check now</string>
+
     <!-- Open-source licenses (FR-S1, About) -->
     <!-- Spoken by screen readers for the progress indicator while the list of libraries loads. -->
     <string name="settings_licenses_loading">Loading licenses</string>

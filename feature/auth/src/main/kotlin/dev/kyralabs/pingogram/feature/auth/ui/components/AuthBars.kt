@@ -154,7 +154,7 @@ internal fun ConnectionBanner(
     AuthBanner(
         visible = isOffline,
         modifier = modifier,
-        icon = { Icon(painterResource(R.drawable.ic_wifi_off), contentDescription = null) },
+        icon = { Icon(painterResource(UiR.drawable.ic_wifi_off), contentDescription = null) },
     ) {
         Text(
             text = stringResource(R.string.auth_offline_banner),

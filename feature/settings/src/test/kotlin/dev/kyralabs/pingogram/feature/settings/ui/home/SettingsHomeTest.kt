@@ -19,6 +19,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.navigation.PrivacyScreenRoute
+import dev.kyralabs.pingogram.core.ui.component.LocalUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.text.LocalPhoneNumbersHidden
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.settings.R
@@ -63,6 +64,7 @@ class SettingsHomeTest {
 
     private var shown by mutableStateOf(SettingsPreviewData.content)
     private var offersUnifiedPush by mutableStateOf(false)
+    private var openUpdate by mutableStateOf<(() -> Unit)?>(null)
 
     private fun string(id: Int): String = RuntimeEnvironment.getApplication().getString(id)
 
@@ -78,6 +80,7 @@ class SettingsHomeTest {
                 CompositionLocalProvider(
                     LocalPhoneNumbersHidden provides phoneNumbersHidden,
                     LocalOffersUnifiedPush provides offersUnifiedPush,
+                    LocalUpdateLauncher provides openUpdate,
                 ) {
                     SettingsScreen(
                         state = shown,
@@ -234,6 +237,19 @@ class SettingsHomeTest {
         row.performClick()
 
         assertEquals(listOf(SettingsPage.Notifications), opened)
+    }
+
+    @Test
+    fun `search finds Check for updates only where Pingogram updates itself`() {
+        show()
+        search("check for updates")
+        val row = composeRule.onNode(hasText(string(R.string.settings_about_check_updates)) and hasClickAction())
+        row.assertDoesNotExist()
+
+        openUpdate = {}
+        row.performClick()
+
+        assertEquals(listOf(SettingsSubPage.Update), openedSubPages)
     }
 
     @Test

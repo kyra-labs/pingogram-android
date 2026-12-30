@@ -7,6 +7,8 @@ your data. It applies to every build: the ones on GitHub, Google Play, Samsung G
 
 - Pingogram has **no server**. It sends your data only to Telegram, the service you sign in to, through Telegram's
   official library (TDLib), encrypted in transit.
+- **Updates**: a Pingogram you downloaded from GitHub asks GitHub once a day whether there is a newer version. GitHub
+  sees your IP address and nothing about your account (see "Updates from GitHub" below).
 - **Mini Apps**, off unless you turn them on, are bots' own websites: one you open loads from the bot's servers and
   gets what Telegram passes it (see "Mini Apps" below).
 - The developer receives **nothing**: no analytics, no crash reports, no advertising identifiers, no tracking.
@@ -44,10 +46,25 @@ your data. It applies to every build: the ones on GitHub, Google Play, Samsung G
   which then fetches the message from Telegram. The push app's server (ntfy.sh by default, or a server you choose)
   sees when a push arrives and how big it is, not what it says. Turning it off or logging out removes the address
   from Telegram and from your push app.
-- **A test push** (the same builds, only when you tap "Send test notification"): the one time Pingogram itself
-  contacts a server that isn't Telegram's. It sends one push to your push app's server, at the address that server
-  gave, over HTTPS, encrypted with your phone's key, holding nothing but random bytes, to check that the push comes
-  back. Otherwise Pingogram talks only to Telegram, apart from the Mini Apps you open (below).
+- **A test push** (the same builds, only when you tap "Send test notification"): Pingogram sends one push to your push
+  app's server, at the address that server gave, over HTTPS, encrypted with your phone's key, holding nothing but random
+  bytes, to check that the push comes back. Otherwise Pingogram talks only to Telegram, apart from updates and the Mini
+  Apps you open (both below).
+
+## Updates from GitHub
+
+Only the Pingogram you downloaded from GitHub does this. One from an app store, or one that another app such as
+Obtainium or F-Droid keeps up to date, never does.
+
+- **The check**: when you open Pingogram, at most once a day, it downloads a small file from GitHub that names the
+  newest version. You can turn this off in Settings → About → Check for updates, and check by hand there.
+- **The update**: it downloads only after you tap "Download", also from GitHub, and installs only after you tap
+  "Install".
+- **What GitHub sees**: your IP address and that Pingogram asks, as with any website you visit. Pingogram sends no
+  account, no phone number, no identifier and no cookie, and not which version you have. GitHub's own privacy policy
+  (https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) covers what it does with that.
+- **With a proxy**: Pingogram's proxies carry only its connection to Telegram. While one is on, the daily check stays
+  off; checking by hand and downloading go straight to GitHub, which then sees your real IP address. The page says so.
 
 ## Mini Apps
 

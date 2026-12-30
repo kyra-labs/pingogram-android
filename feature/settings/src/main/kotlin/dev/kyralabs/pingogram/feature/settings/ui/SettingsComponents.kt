@@ -75,7 +75,8 @@ internal fun settingsPageColor(): Color =
  * A settings page pushed above the Settings tab, or shown beside Settings home on expanded windows: a medium flexible
  * top app bar ([SettingsTopBar]) with back, [title] and [actions] at its end, as Settings home has, collapsing as the
  * page scrolls, and [content] in [SettingsContent]. The floating navigation bar hides on pushed screens, so the content
- * keeps clear of [contentWindowInsets] only: the system bars, and the keyboard too on pages with text fields.
+ * keeps clear of [contentWindowInsets] only: the system bars, and the keyboard too on pages with text fields. A page
+ * with one main action can have it in a [bottomBar], which pads itself for the system bars.
  */
 @Composable
 internal fun SettingsPageScaffold(
@@ -85,10 +86,11 @@ internal fun SettingsPageScaffold(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     actions: (@Composable RowScope.() -> Unit)? = null,
     contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
+    bottomBar: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    SettingsPageFrame(title, onBack, modifier, snackbarHostState, actions, contentWindowInsets) { innerPadding ->
-        SettingsContent(innerPadding, content = content)
+    SettingsPageFrame(title, onBack, modifier, snackbarHostState, actions, contentWindowInsets, bottomBar) { padding ->
+        SettingsContent(padding, content = content)
     }
 }
 
@@ -106,6 +108,7 @@ internal fun SettingsPageFrame(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     actions: (@Composable RowScope.() -> Unit)? = null,
     contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
+    bottomBar: @Composable () -> Unit = {},
     body: @Composable (innerPadding: PaddingValues) -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -130,6 +133,7 @@ internal fun SettingsPageFrame(
                 actions = actions,
             )
         },
+        bottomBar = bottomBar,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         contentWindowInsets = contentWindowInsets,
     ) { innerPadding ->

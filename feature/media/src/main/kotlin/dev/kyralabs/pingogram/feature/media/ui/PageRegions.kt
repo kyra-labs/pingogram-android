@@ -22,6 +22,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -73,6 +74,14 @@ internal class PageRegions(
     @Deprecated("Android sends onTrimMemory instead; this one is no longer called on its own.")
     override fun onLowMemory() = Unit
 }
+
+/** How a page is zoomed: its [state], whether it [isZoomed] in, its [bounds] and the [regions] decoded for it. */
+internal data class PageZoom(
+    val state: ZoomState?,
+    val isZoomed: Boolean,
+    val bounds: ZoomBounds,
+    val regions: PageRegions?,
+)
 
 /** Whether a [zoomed] page decodes its whole picture sharper, as before: nothing of it is decoded in parts. */
 internal fun PageRegions?.sharpensWhole(zoomed: Boolean): Boolean = zoomed && this?.unavailable != false
@@ -163,12 +172,14 @@ private fun rememberOpenedRegions(
 /**
  * [regions]' squares over the picture in its fitted box, coarser ones under finer ones, so the picture decoded for
  * the page shows wherever none is ready. While the zoom moves, only what was asked for and is still in view is decoded;
- * two frames after it rests, what is in view is asked for, nearest the middle first.
+ * two frames after it rests, what is in view is asked for, nearest the middle first. Over a [picture] with transparent
+ * parts a square replaces what is below it, so a half transparent part is not drawn twice ([onChecks]).
  */
 @Composable
 internal fun BoxScope.RegionLayer(
     regions: PageRegions?,
     bounds: ZoomBounds,
+    picture: PictureAlpha,
 ) {
     val tiles = regions?.tiles ?: return
     val zoom = regions.zoom
@@ -188,11 +199,12 @@ internal fun BoxScope.RegionLayer(
         }
     }
     Canvas(Modifier.matchParentSize()) {
-        val picture = tiles.picture
-        scale(size.width / picture.width, size.height / picture.height, pivot = Offset.Zero) {
+        val pixels = tiles.picture
+        val blend = if (picture.hasAlpha) BlendMode.Src else BlendMode.SrcOver
+        scale(size.width / pixels.width, size.height / pixels.height, pivot = Offset.Zero) {
             tiles.shown.entries.sortedByDescending { it.key.sample }.forEach { (tile, image) ->
-                val rect = tile.rect(picture)
-                drawImage(image, dstOffset = rect.topLeft, dstSize = rect.size)
+                val rect = tile.rect(pixels)
+                drawImage(image, dstOffset = rect.topLeft, dstSize = rect.size, blendMode = blend)
             }
         }
     }
