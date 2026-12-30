@@ -102,8 +102,10 @@ class PageRegionsTest {
         // In the file's shape: a picture at rest shown in another one gets no regions.
         val atRest = createBitmap(shape.width, shape.height).apply { eraseColor(AT_REST) }
         composeRule.setContent {
-            Box(Modifier.requiredSize(PAGE_WIDTH.dp(), PAGE_HEIGHT.dp()).background(Behind)) {
-                ZoomablePage(media, files, zoom, decoding, atRest)
+            ScreenshotTheme(ScreenshotVariant.Light) {
+                Box(Modifier.requiredSize(PAGE_WIDTH.dp(), PAGE_HEIGHT.dp()).background(Behind)) {
+                    ZoomablePage(media, files, zoom, decoding, atRest)
+                }
             }
         }
         composeRule.waitForIdle()
@@ -127,7 +129,7 @@ class PageRegionsTest {
         val opened = rememberPageRegions(filePicture(), files, zoom, null, bounds)
         SideEffect { regions = opened }
         val size = with(LocalDensity.current) { Size(bounds.content.width, bounds.content.height).toDpSize() }
-        Box(Modifier.requiredSize(size)) { RegionLayer(opened, bounds) }
+        Box(Modifier.requiredSize(size)) { RegionLayer(opened, bounds, PictureAlpha()) }
     }
 
     @Composable
