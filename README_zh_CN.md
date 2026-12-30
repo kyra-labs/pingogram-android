@@ -285,6 +285,8 @@ TDLib AAR 文件从此仓库的 `tdlib-*` 发布版本下载，并使用固定�
 
 Pingogram 完全免费，也没有自己的广告。如果你喜欢它，可以[请我喝杯咖啡](https://buymeacoffee.com/kyralabs)。这不会解锁任何功能：每个人用到的都是同一个应用。如果你希望自己的名字出现在这里，请在留言中说明。
 
+<a href="https://buymeacoffee.com/kyralabs"><img src="docs/images/buy-me-a-coffee.png" height="48" alt="请我喝杯咖啡"></a>
+
 ## 致谢
 
 Pingogram 建立在许多优秀项目的成果之上，谨向以下项目和贡献者致谢：
@@ -296,7 +298,7 @@ Pingogram 建立在许多优秀项目的成果之上，谨向以下项目和贡�
 - [Material Color Utilities](https://github.com/material-foundation/material-color-utilities)：由 Google 提供；其中的 harmonize、CAM16 和 HCT 代码、Celebi 量化器、Score、色调调色板以及 SchemeContent 的动态配色已移植到 Kotlin，采用 Apache License 2.0。
 - [Unicode emoji data](https://www.unicode.org/emoji/)：由 Unicode, Inc. 提供，采用 Unicode License v3。
 - 应用使用的其他所有库（Kotlin、AndroidX、Jetpack Compose、Media3 等）的许可证，均可在应用的“设置” → “关于” → “开源许可证”中查看；该列表根据应用依赖项自动生成。
-- 应用商店徽章：参见 [docs/images/CREDITS.md](docs/images/CREDITS.md)。
+- 应用商店徽章和咖啡按钮：参见 [docs/images/CREDITS.md](docs/images/CREDITS.md)。
 - 感谢 [Hosted Weblate](https://hosted.weblate.org/engage/pingogram/) 上的翻译贡献者：odbsalt 和 Rafael（巴西葡萄牙语）、Gamerplayhdn（俄语，进行中），以及所有参与翻译的人。
 
 ## 许可证
