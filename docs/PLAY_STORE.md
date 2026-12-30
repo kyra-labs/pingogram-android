@@ -105,6 +105,12 @@ types). The texts are ready to paste; each feature also explains itself in the a
 
 Not in the `gms` build: `FOREGROUND_SERVICE_SPECIAL_USE` ("Keep connected", `foss` only, which Play would question).
 
+Not in any bundle: the in-app updater of the APKs on GitHub (`docs/RELEASE.md`, "In-app updates"). Google Play forbids
+the apps it installs to update themselves (Device and Network Abuse policy), and the declaration of
+`REQUEST_INSTALL_PACKAGES` above says that Pingogram has no updater. That stays true for what Play gets, although the
+`-gms` APKs on GitHub are the same flavor: the build turns the updater off in every bundle, whoever builds it, and fails
+one whose manifest requests `UPDATE_PACKAGES_WITHOUT_USER_ACTION`. So Play only ever gets the bundle, never an APK.
+
 **Advertising ID** (App content → Advertising ID): **No**. Nothing in Pingogram reads it, and the `gms` manifest removes
 `com.google.android.gms.permission.AD_ID` in case a library brings it, so the answer stays true.
 
