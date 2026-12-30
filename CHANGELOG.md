@@ -47,6 +47,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- After you sign in, Pingogram asks one thing at a time above your chats: first whether it may notify you, then whether to
+  restore a backup.
 - The folder tabs' settings moved to a page of their own: Settings → Chat folders → Folder tabs.
 - Holding the Privacy screen tile in Quick Settings now opens its page in Settings.
 - A tap on a message now opens its reactions and menu, and the message shows that you pressed it. Holding it still opens
