@@ -18,6 +18,9 @@ internal class FakeRegionSource(
     val given = mutableListOf<Bitmap>()
     var closed = false
 
+    /** Whether there is no memory for another decode. */
+    var outOfMemory = false
+
     /** Run inside the next decode, as what the main thread does meanwhile. */
     var meanwhile: (() -> Unit)? = null
 
@@ -29,6 +32,7 @@ internal class FakeRegionSource(
         asked += rect to sample
         configs += config
         meanwhile?.also { meanwhile = null }?.invoke()
+        if (outOfMemory) throw OutOfMemoryError("no room for the region")
         if (rect in broken) return null
         val format = if (opaque) config else Bitmap.Config.ARGB_8888
         return createBitmap(decoded(rect.width, sample), decoded(rect.height, sample), format).also { given += it }

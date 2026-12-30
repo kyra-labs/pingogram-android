@@ -37,7 +37,6 @@ import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -53,7 +52,6 @@ import coil3.memory.MemoryCache
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.PhotoSize
 import dev.kyralabs.pingogram.core.domain.model.Thumbnail
-import dev.kyralabs.pingogram.core.domain.model.ThumbnailFormat
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -116,6 +114,7 @@ internal fun MediaPage(
     onCancelStream: (() -> Unit)? = null,
     onDragOut: (() -> Boolean)? = null,
     leaving: State<Boolean>? = null,
+    onOpenElsewhere: () -> Unit = {},
     barHeight: () -> Int = { 0 },
 ) {
     val failure = rememberPictureFailure(item, files)
@@ -150,11 +149,11 @@ internal fun MediaPage(
         ) {
             // Where the file gives regions, a low-RAM phone decodes no larger copy of the whole picture as well.
             MediaLayers(shown, surface, videoSurface) { photo ->
-                PhotoLayers(photo, files, regions.sharpensWhole(zoomed), failure)
+                PhotoLayers(photo, files, PageZoom(zoomState, zoomed, bounds, regions), failure)
             }
-            RegionLayer(regions, bounds)
             if (item.isLivePhoto) LiveBadge(Modifier.align(Alignment.TopStart).padding(MaterialTheme.spacing.medium))
         }
+        val short = maxHeight < MaterialTheme.sizes.messageMenuMinWindowHeight
         // What is shown over the media comes and goes with the flight's scrim, as the bars do.
         FadingWithFlight(Modifier.matchParentSize()) {
             when {
@@ -173,7 +172,7 @@ internal fun MediaPage(
 
                 playback?.showsFrame != true -> {
                     DownloadProgress(media.fileId, files[media.fileId], Modifier.align(Alignment.Center))
-                    UnreadablePicture(failure, barHeight)
+                    UnreadablePicture(failure, onOpenElsewhere.takeIf { media.isFilePicture }, barHeight, short)
                 }
             }
         }
@@ -309,7 +308,7 @@ private fun BoxScope.MediaLayers(
 private fun BoxScope.PhotoLayers(
     media: ViewerMedia.Image,
     files: ImmutableMap<Int, FileState>,
-    zoomed: Boolean,
+    zoom: PageZoom,
     failure: PictureFailure,
 ) {
     // The bubble's copy of the full size, in memory: it shows at full opacity from the first frame, and the full size
@@ -335,7 +334,9 @@ private fun BoxScope.PhotoLayers(
             preview.height,
             Modifier.matchParentSize(),
             fadeIn = false,
-            fromMemory = true,
+            // The bubble shows a photo's size as large as the page may need it, but a file's thumbnail as a small icon:
+            // that copy only stands in until the thumbnail itself is decoded, which is small and quick.
+            fromMemory = !media.isFilePicture,
             onShown = { previewShown.value = true },
         )
     }
@@ -345,22 +346,7 @@ private fun BoxScope.PhotoLayers(
     val fullBegun by remember(full) { derivedStateOf { full.value > 0f } }
     if (awaitsPictureSize(media, files) && !fullCached && !fullBegun) return
     // Without a shape (no thumbnail, and the file not read yet or unreadable) there is no size to decode at.
-    if (!media.hasShape) return
-    val window = LocalWindowInfo.current.containerSize
-    if (LocalLowRamDevice.current) {
-        LowRamFullSize(media, window, full, zoomed, failure)
-    } else {
-        val decode = remember(media.full, window) { viewerDecodeSize(media.full.width, media.full.height, window) }
-        ViewerImage(
-            media.full.file.id,
-            decode.width,
-            decode.height,
-            Modifier.matchParentSize(),
-            alpha = full,
-            onShown = failure::onShown,
-            onError = failure::onError,
-        )
-    }
+    if (media.hasShape) FullPicture(media, zoom, full, failure)
 }
 
 /**
@@ -493,14 +479,6 @@ private fun previewSize(
             it.file.id != media.full.file.id &&
                 (files[it.file.id] is FileState.Downloaded || it.file.id in cached)
         }.maxByOrNull { it.width.toLong() * it.height }
-
-/** JPEG, PNG, WebP and GIF thumbnails are pictures; MPEG4, WebM and TGS ones are animations Coil does not show. */
-private val Thumbnail.isPicture: Boolean
-    get() =
-        when (format) {
-            ThumbnailFormat.Jpeg, ThumbnailFormat.Png, ThumbnailFormat.Webp, ThumbnailFormat.Gif -> true
-            ThumbnailFormat.Mpeg4, ThumbnailFormat.Webm, ThumbnailFormat.Tgs -> false
-        }
 
 /** Nothing covers the minithumbnail: an item without a picture to show over it. */
 private val NotCovered: () -> Boolean = { false }

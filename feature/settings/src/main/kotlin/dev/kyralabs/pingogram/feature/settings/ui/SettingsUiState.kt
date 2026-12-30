@@ -132,6 +132,7 @@ enum class SettingsSubPage(
     Proxies(SettingsPage.DataStorage),
     NetworkUsage(SettingsPage.DataStorage),
     Licenses(SettingsPage.About),
+    Update(SettingsPage.About),
     PrivacyScreen(SettingsPage.PrivacySecurity),
     LastSeen(SettingsPage.PrivacySecurity),
     PhoneNumberPrivacy(SettingsPage.PrivacySecurity),
