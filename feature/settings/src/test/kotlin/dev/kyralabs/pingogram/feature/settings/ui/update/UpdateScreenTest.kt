@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -55,6 +56,14 @@ class UpdateScreenTest {
         composeRule.runOnIdle { this.state = state }
         composeRule.waitForIdle()
     }
+
+    private fun header(title: String) = composeRule.onNode(hasText(title, substring = true) and isHeading())
+
+    private fun SemanticsNodeInteraction.assertSaidPolitely() =
+        assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+
+    private fun SemanticsNodeInteraction.assertSilent() =
+        assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
 
     private fun tap(label: String) = composeRule.onNodeWithText(label).assertIsEnabled().performClick()
 
@@ -113,15 +122,41 @@ class UpdateScreenTest {
     }
 
     @Test
-    fun `it says politely, and only then, that the update can be installed`() {
+    fun `it says politely what a check found, each time`() {
+        state = previewUpToDate.copy(content = UpdateContent.Checking)
+        setScreen()
+        header("Checking").assertSilent()
+
+        show(previewUpToDate)
+        header("You're up to date").assertSaidPolitely()
+        show(previewUpToDate.copy(content = UpdateContent.Checking))
+        header("Checking").assertSilent()
+        show(previewState(UpdateStep.Available))
+        header("2.10.0").assertSaidPolitely()
+    }
+
+    @Test
+    fun `it does not repeat the version after a cancelled download`() {
+        setScreen()
+        header("2.10.0").assertSaidPolitely()
+
+        show(previewState(UpdateStep.Downloading(PREVIEW_BYTES)))
+        header("2.10.0").assertSilent()
+        show(previewState(UpdateStep.Available))
+        header("2.10.0").assertSilent()
+    }
+
+    @Test
+    fun `it says politely that the update can be installed, and nothing while it downloads`() {
         state = previewState(UpdateStep.Downloading(PREVIEW_BYTES))
         setScreen()
-        val header = composeRule.onNode(hasText("2.10.0") and isHeading())
-        header.assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
+        header("2.10.0").assertSilent()
+        show(previewState(UpdateStep.Waiting(PREVIEW_BYTES)))
+        header("2.10.0").assertSilent()
 
         show(previewState(UpdateStep.Ready(isInCall = false)))
 
-        header.assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        header("2.10.0").assertSaidPolitely()
         composeRule.onNodeWithContentDescription("Ready to install", substring = true).assertExists()
     }
 

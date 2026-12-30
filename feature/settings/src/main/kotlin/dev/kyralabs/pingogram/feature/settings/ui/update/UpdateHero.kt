@@ -12,6 +12,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -32,7 +37,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * The page's header in the look of About's: the badge, with a check while up to date, "Pingogram" over the version or
  * what is known, and a pill with the update's size and date, how much is there of it, or when the last check was. One
- * heading for screen readers, which hear once, politely, when the update can be installed.
+ * heading for screen readers, which hear it when it [isAnnounced].
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -44,6 +49,7 @@ internal fun UpdateHero(
     val spacing = MaterialTheme.spacing
     val content = state.content
     val isReady = (content as? UpdateContent.Found)?.step is UpdateStep.Ready
+    val isAnnounced = isAnnounced(content)
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
@@ -63,7 +69,7 @@ internal fun UpdateHero(
                 modifier =
                     Modifier.semantics(mergeDescendants = true) {
                         heading()
-                        if (isReady) liveRegion = LiveRegionMode.Polite
+                        if (isAnnounced) liveRegion = LiveRegionMode.Polite
                     },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
@@ -84,6 +90,23 @@ internal fun UpdateHero(
                 }
             }
         }
+    }
+}
+
+/**
+ * Whether screen readers hear the header by itself, politely: what a check found, and that the update can be installed.
+ * They don't while it downloads, nor once a cancelled download is back at the version they heard before.
+ */
+@Composable
+private fun isAnnounced(content: UpdateContent): Boolean {
+    val step = (content as? UpdateContent.Found)?.step
+    val isDownloading = step is UpdateStep.Downloading || step is UpdateStep.Waiting
+    var hasDownloaded by remember { mutableStateOf(false) }
+    LaunchedEffect(isDownloading) { if (isDownloading) hasDownloaded = true }
+    return when (step) {
+        null -> content == UpdateContent.UpToDate
+        UpdateStep.Available -> !hasDownloaded
+        else -> step is UpdateStep.Ready
     }
 }
 
