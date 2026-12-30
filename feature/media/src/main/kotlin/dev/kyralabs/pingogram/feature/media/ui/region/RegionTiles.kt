@@ -25,8 +25,9 @@ import kotlinx.coroutines.withContext
  * longer wanted goes once every wanted one is there (the coarser squares stay under the finer ones until those are
  * ready) or when together they would pass [budget] bytes. They belong to the page that shows the picture, never to
  * the image loader's cache. Each is kept in graphics memory only ([hardware]): kept in software it took the native
- * heap and, once drawn, a texture of the same size again. A square that goes is recycled at once. Used from the
- * main thread; [shown] is read where the page draws.
+ * heap and, once drawn, a texture of the same size again. A square that goes is recycled at once. Where the phone has
+ * no memory left for one, all of them go and no more is decoded: the picture under them stays. Used from the main
+ * thread; [shown] is read where the page draws.
  */
 @Stable
 internal class RegionTiles(
@@ -43,6 +44,7 @@ internal class RegionTiles(
     private var wanted: List<RegionTile> = emptyList()
     private var inView: Set<RegionTile>? = null
     private var worker: Job? = null
+    private var outOfMemory = false
 
     /** The picture's size in pixels, as it shows. */
     val picture: IntSize get() = source.size
@@ -63,6 +65,7 @@ internal class RegionTiles(
 
     /** The page now shows [tiles], most wanted first: these are decoded, and no other is started. */
     fun want(tiles: List<RegionTile>) {
+        if (outOfMemory) return
         wanted = tiles
         inView = null
         dropUnwanted()
@@ -99,7 +102,14 @@ internal class RegionTiles(
     private suspend fun decodeWanted() {
         var read = next()
         while (read != null) {
-            val parts = decode(read)
+            val parts =
+                try {
+                    decode(read)
+                } catch (_: OutOfMemoryError) {
+                    outOfMemory = true
+                    clear()
+                    return
+                }
             // A part that can't be decoded is not asked for again; the picture under it stays.
             if (parts == null) failed += read.tiles
             bytesPerPixel = maxOf(bytesPerPixel, parts?.first ?: 0)
