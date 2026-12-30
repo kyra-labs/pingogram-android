@@ -35,15 +35,17 @@ import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * The About page: hoists [AboutViewModel] and opens the links it asks for. [onOpenLicenses] opens the open-source
- * licenses, and [onOpenUpdate] the Update page where Pingogram updates itself ([LocalUpdateLauncher]); elsewhere "Check
- * for updates" opens GitHub's latest release. [onBack] leaves the page. On Android 12 and later, "Open Telegram links"
- * opens Android's "Open by default" settings of the app ([openLinkSettings]), where the user lets Pingogram open `t.me`
- * links (`docs/adr/0013-deep-links.md`); before 12, Android asks which app opens them anyway. "Send feedback" opens
+ * The About page: hoists [AboutViewModel] and opens the links it asks for. [onOpenContributors] opens the Contributors
+ * page, [onOpenLicenses] the open-source licenses, and [onOpenUpdate] the Update page where Pingogram updates itself
+ * ([LocalUpdateLauncher]); elsewhere "Check for updates" opens GitHub's latest release. [onBack] leaves the page. On
+ * Android 12 and later, "Open Telegram links" opens Android's "Open by default" settings of the app
+ * ([openLinkSettings]), where the user lets Pingogram open `t.me` links (`docs/adr/0013-deep-links.md`); before 12,
+ * Android asks which app opens them anyway. "Send feedback" opens
  * through the app's [LocalFeedbackLauncher].
  */
 @Composable
 internal fun AboutRoute(
+    onOpenContributors: () -> Unit,
     onOpenLicenses: () -> Unit,
     onOpenUpdate: () -> Unit,
     onBack: () -> Unit,
@@ -70,8 +72,11 @@ internal fun AboutRoute(
     AboutScreen(
         state = state,
         onEvent = { event ->
-            val opensPage = updatesItself && event == AboutEvent.OpenLatestRelease
-            if (opensPage) onOpenUpdate() else viewModel.onEvent(event)
+            when {
+                event == AboutEvent.OpenContributors -> onOpenContributors()
+                updatesItself && event == AboutEvent.OpenLatestRelease -> onOpenUpdate()
+                else -> viewModel.onEvent(event)
+            }
         },
         onOpenLicenses = onOpenLicenses,
         onBack = onBack,
@@ -100,7 +105,9 @@ private fun Context.openLinkSettings() {
 }
 
 /**
- * About Pingogram (`REQUIREMENTS.md` FR-S1): the logo in the theme's `primary`, the app and its version, its source
+ * About Pingogram (`REQUIREMENTS.md` FR-S1): the logo in the theme's `primary`, the app and its version, "Community"
+ * with the Contributors page and, only where the build has it ([AboutUiState.showsSupport]), "Support Pingogram",
+ * which opens where a voluntary donation goes in the browser and says nothing more about it; then the app's source
  * code on GitHub and its privacy policy (both opened in the browser), its license, the open-source licenses of what it
  * is built from ([onOpenLicenses]), "Open Telegram links" in Android's settings where they have it
  * ([onOpenLinkSettings], null where they do not), "Send feedback" ([onSendFeedback], where the app has it), and the
@@ -119,6 +126,7 @@ internal fun AboutScreen(
 ) {
     SettingsPageScaffold(title = stringResource(R.string.settings_about), onBack = onBack, modifier = modifier) {
         AboutHero(state.versionName, onEvent, state.showsCheckForUpdates)
+        AboutCommunity(showsSupport = state.showsSupport, onEvent = onEvent)
         SettingsGroup(title = stringResource(R.string.settings_section_app)) {
             item { shapes ->
                 SettingsRow(
@@ -223,6 +231,21 @@ private fun AboutScreenPreview() {
     PingogramPreview {
         AboutScreen(
             state = AboutUiState(versionName = "0.3.0"),
+            onEvent = {},
+            onOpenLicenses = {},
+            onBack = {},
+            onOpenLinkSettings = {},
+            onSendFeedback = {},
+        )
+    }
+}
+
+@PingogramPreviews
+@Composable
+private fun AboutScreenSupportPreview() {
+    PingogramPreview {
+        AboutScreen(
+            state = AboutUiState(versionName = "0.3.0", showsSupport = true),
             onEvent = {},
             onOpenLicenses = {},
             onBack = {},

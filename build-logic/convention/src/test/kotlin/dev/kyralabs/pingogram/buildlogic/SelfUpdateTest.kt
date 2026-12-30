@@ -87,6 +87,36 @@ class SelfUpdateTest {
     }
 
     @Test
+    fun `a build names the support address exactly where it updates itself`() {
+        val builds =
+            listOf(
+                selfUpdate(),
+                selfUpdate(unsignedRelease = true),
+                selfUpdate(bundle = true),
+                selfUpdate(bundle = true, unsignedRelease = true),
+                selfUpdate(feed = FEED),
+                selfUpdate(bundle = true, feed = FEED),
+            )
+        for (build in builds) {
+            for (buildType in buildTypes) {
+                val expected = "https://buymeacoffee.com/kyralabs".takeIf { build.isEnabled(buildType) }
+
+                assertEquals(expected, build.supportUrl(buildType), buildType)
+            }
+        }
+    }
+
+    @Test
+    fun `no bundle and no unsigned release, which a store signs, names the support address`() {
+        for (buildType in buildTypes) {
+            assertNull(selfUpdate(bundle = true).supportUrl(buildType), buildType)
+            assertNull(selfUpdate(bundle = true, feed = FEED).supportUrl(buildType), buildType)
+        }
+        assertNull(selfUpdate(unsignedRelease = true).supportUrl("release"))
+        assertEquals("https://buymeacoffee.com/kyralabs", selfUpdate().supportUrl("release"))
+    }
+
+    @Test
     fun `other permissions and a comment that names it are fine`() {
         val others =
             permission("uses-permission", "android.permission.REQUEST_INSTALL_PACKAGES") +

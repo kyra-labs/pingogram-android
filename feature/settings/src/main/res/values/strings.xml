@@ -609,6 +609,10 @@
 
     <!-- About -->
     <string name="settings_section_app">App</string>
+    <string name="settings_about_section_community">Community</string>
+    <string name="settings_about_contributors_summary">Everyone who builds and translates it</string>
+    <string name="settings_about_support">Support Pingogram</string>
+    <string name="settings_about_support_summary">Buy the developer a coffee</string>
     <string name="settings_about_app_name" translatable="false">Pingogram</string>
     <!-- %1$s is the version, such as "0.3.0". -->
     <string name="settings_about_version">Version %1$s</string>

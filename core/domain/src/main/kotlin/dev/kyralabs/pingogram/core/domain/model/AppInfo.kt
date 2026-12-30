@@ -12,6 +12,8 @@ package dev.kyralabs.pingogram.core.domain.model
  *   Android names none (installed from a file, or by `adb`).
  * @property updateOwner the package of the app that Android 14 and later lets update Pingogram without asking, or null
  *   when there is none or it is Pingogram itself.
+ * @property supportUrl where About's "Support Pingogram" goes, or null in a build without that row: every build but
+ *   the APKs from GitHub (`docs/PLAY_STORE.md` §1, Donations).
  */
 data class AppInfo(
     val versionName: String,
@@ -20,6 +22,7 @@ data class AppInfo(
     val isDebug: Boolean = false,
     val installer: String? = null,
     val updateOwner: String? = null,
+    val supportUrl: String? = null,
 ) {
     /**
      * Installed from an app store that updates Pingogram by itself: Google Play, Huawei AppGallery or Samsung's Galaxy

@@ -25,6 +25,7 @@ import dev.kyralabs.pingogram.core.navigation.ChatFoldersRoute
 import dev.kyralabs.pingogram.core.navigation.ChatsShownFirstRoute
 import dev.kyralabs.pingogram.core.navigation.CleanupRoute
 import dev.kyralabs.pingogram.core.navigation.ColorThemeRoute
+import dev.kyralabs.pingogram.core.navigation.ContributorsRoute
 import dev.kyralabs.pingogram.core.navigation.DataStorageRoute
 import dev.kyralabs.pingogram.core.navigation.DeleteAccountRoute
 import dev.kyralabs.pingogram.core.navigation.EditProfileRoute
@@ -70,6 +71,7 @@ import dev.kyralabs.pingogram.feature.settings.ui.NotificationSettingsPage
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsPage
 import dev.kyralabs.pingogram.feature.settings.ui.chats.ChatsPagePages
 import dev.kyralabs.pingogram.feature.settings.ui.chats.ChatsPageRoute
+import dev.kyralabs.pingogram.feature.settings.ui.contributors.ContributorsScreen
 import dev.kyralabs.pingogram.feature.settings.ui.stickers.set.StickerSetSheetRoute
 import dev.kyralabs.pingogram.feature.settings.ui.stickers.stickerSetKind
 import dev.kyralabs.pingogram.feature.settings.ui.twostep.TwoStepVerificationFlow
@@ -199,9 +201,9 @@ private fun NavGraphBuilder.stickerPages(
  * destination), [PrivacySettingRoute],
  * [BlockedUsersRoute], [ActiveSessionsRoute], [TwoStepVerificationRoute], [PasscodeLockRoute] and [DeleteAccountRoute]
  * above Privacy and security, [TwoStepVerificationFlowRoute] above 2-step verification, [SetPasscodeRoute] above
- * Passcode lock, [UpdateRoute] and [OpenSourceLicensesRoute] above About and [OpenSourceLibraryRoute] above the
- * latter. [onBack] leaves each of them; Edit profile leaves with [onProfileSaved] once it saved, which the app
- * implements with [popBackStackAfterProfileSaved], and a flow of 2-step verification with [onTwoStepVerificationDone]
+ * Passcode lock, [ContributorsRoute], [UpdateRoute] and [OpenSourceLicensesRoute] above About and
+ * [OpenSourceLibraryRoute] above the latter. [onBack] leaves each of them; Edit profile leaves with [onProfileSaved]
+ * once it saved, which the app implements with [popBackStackAfterProfileSaved], and a flow of 2-step verification with [onTwoStepVerificationDone]
  * once it is done, which the app implements with [popBackStackAfterTwoStepVerification]. Active sessions' "Link desktop
  * device" and the user's own QR code ([MyQrCodeRoute]) open the QR code scanner, full screen, with [onScanQrCode] (for
  * a device's login code only, or any Telegram link); [QrLoginRoute], which a scanned or opened login code leads to,
@@ -272,18 +274,20 @@ fun NavGraphBuilder.settingsPages(
     twoStepVerificationPages(onOpen, onBack, onTwoStepVerificationDone)
 }
 
-/** About, and the Update page and the open-source licenses above it. */
+/** About, and Contributors, the Update page and the open-source licenses above it. */
 private fun NavGraphBuilder.aboutPages(
     onOpen: (route: Any) -> Unit,
     onBack: () -> Unit,
 ) {
     settingsPage<AboutRoute> {
         AboutScreenRoute(
+            onOpenContributors = { onOpen(ContributorsRoute) },
             onOpenLicenses = { onOpen(OpenSourceLicensesRoute) },
             onOpenUpdate = { onOpen(UpdateRoute) },
             onBack = onBack,
         )
     }
+    settingsPage<ContributorsRoute> { ContributorsScreen(onBack = onBack) }
     settingsPage<UpdateRoute> { UpdateScreenRoute(onBack = onBack) }
     settingsPage<OpenSourceLicensesRoute> {
         OpenSourceLicensesScreenRoute(onOpenLibrary = { onOpen(OpenSourceLibraryRoute(it)) }, onBack = onBack)

@@ -131,6 +131,7 @@ enum class SettingsSubPage(
     AutoDownloadRoaming(SettingsPage.DataStorage),
     Proxies(SettingsPage.DataStorage),
     NetworkUsage(SettingsPage.DataStorage),
+    Contributors(SettingsPage.About),
     Licenses(SettingsPage.About),
     Update(SettingsPage.About),
     PrivacyScreen(SettingsPage.PrivacySecurity),
