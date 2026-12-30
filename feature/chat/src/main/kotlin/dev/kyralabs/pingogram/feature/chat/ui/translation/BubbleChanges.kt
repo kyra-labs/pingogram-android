@@ -20,6 +20,7 @@ import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.unit.Constraints
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
+import dev.kyralabs.pingogram.feature.chat.ui.MessageLiftState
 import dev.kyralabs.pingogram.feature.chat.ui.viewport
 import kotlinx.collections.immutable.ImmutableList
 import kotlin.math.min
@@ -27,11 +28,13 @@ import kotlin.math.min
 /**
  * The bubbles of the conversation's list, [listState], that are changing to a translation or a summary, or back
  * ([BubbleMotion]). The entries around them follow their size as it moves, without a glide of their own ([areRunning]),
- * and the reading position stays ([holdPlace]).
+ * and the reading position stays ([holdPlace]). While the list is [held] under a message's menu, no new message moves
+ * it.
  */
 @Stable
 internal class BubbleChanges(
     private val listState: LazyListState,
+    private val held: () -> Boolean = { false },
 ) {
     private val running = mutableStateListOf<ShownBubble>()
 
@@ -44,6 +47,13 @@ internal class BubbleChanges(
     /** Whether the list shows the entry with [key] now, not only keeps it composed. */
     fun isOnScreen(key: Any): Boolean =
         Snapshot.withoutReadObservation { listState.layoutInfo.visibleItemsInfo.any { it.key == key } }
+
+    /** Whether the list rests with the entry with [key] at its end, so that a new one below it rises. */
+    fun restAt(key: Any): Boolean =
+        Snapshot.withoutReadObservation {
+            val newest = listState.layoutInfo.visibleItemsInfo.firstOrNull()
+            newest?.key == key && !listState.canScrollBackward && !areRunning && !held()
+        }
 
     /** Counts [bubble] among those changing while [change] runs. */
     suspend fun during(
@@ -99,6 +109,13 @@ internal class BubbleChanges(
         }
     }
 }
+
+/** The [BubbleChanges] of [listState]'s list, held while a message's menu shows over it ([lift]). */
+@Composable
+internal fun rememberBubbleChanges(
+    listState: LazyListState,
+    lift: MessageLiftState,
+): BubbleChanges = remember(listState, lift) { BubbleChanges(listState, held = lift::showsMenu) }
 
 /** The [BubbleChanges] of the list a bubble is in; null where changes show at once (the pinned page, a lifted copy). */
 internal val LocalBubbleChanges = staticCompositionLocalOf<BubbleChanges?> { null }

@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
+import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import dev.kyralabs.pingogram.core.ui.transition.snapWhenReducedMotion
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.TextLayoutHolder
@@ -98,9 +99,21 @@ internal class ShownBubble(
     var frame: BubbleFrame? = null
         private set
 
-    /** Shows [next], in motion where a translation or summary came, went or changed and it is [onScreen]. */
+    /** Whether a message below joins its group in [next], which so no longer shows its time. */
+    fun losesTimeIn(next: ChatItem.Bubble): Boolean =
+        next.translation == bubble.translation &&
+            bubble.showsTime &&
+            !next.showsTime &&
+            next.position.joinsNext &&
+            !bubble.position.joinsNext
+
+    /**
+     * Shows [next], in motion where a translation or summary came, went or changed and it is [onScreen], or where only
+     * its time goes ([losesTime]).
+     */
     fun show(
         next: ChatItem.Bubble,
+        losesTime: Boolean = false,
         onScreen: () -> Boolean,
     ) {
         val previous = bubble
@@ -109,7 +122,11 @@ internal class ShownBubble(
         val changes = next.translation != previous.translation
         // Not observed: this composition is the one that starts the change, and what it holds is read further down.
         Snapshot.withoutReadObservation {
-            val running = motion ?: if (changes && frame != null && onScreen()) BubbleMotion(text, previous) else null
+            val starts = frame != null && (losesTime || (changes && onScreen()))
+            // A text that changes has the entries around it follow, which a time that goes does not: it takes over.
+            val running =
+                motion?.takeUnless { changes && it.isTimeOnly }
+                    ?: if (starts) BubbleMotion(text, previous, isTimeOnly = losesTime) else null
             if (running == null) text.bubble = next else text = running.show(next)
             motion = running
         }
@@ -148,11 +165,15 @@ internal class ShownBubble(
  * A bubble's change from one text to another (`docs/DESIGN_SYSTEM.md` §6 "Message translation"), read in the layout and
  * draw phases only: its [frame] moves on the spatial spring from where it was, and the texts and labels fade over one
  * another. Each text is laid out once, at its own size. Changing again on the way turns back from where everything is.
+ *
+ * @property isTimeOnly a message below joined the bubble's group, and only its time goes: the bubble gets narrower and
+ *   its lower corner smaller ([corner]), while its height is the new one at once, so nothing around it has to follow.
  */
 @Stable
 internal class BubbleMotion(
     text: ShownText,
     bubble: ChatItem.Bubble,
+    val isTimeOnly: Boolean = false,
 ) {
     /** The texts, the one shown last. */
     var texts by mutableStateOf(listOf(Fading(text)))
@@ -164,6 +185,9 @@ internal class BubbleMotion(
 
     /** The whole meta, for a bubble that shows its time with its translation only. */
     val meta = Animatable(if (bubble.showsTime) 1f else 0f)
+
+    /** How far the corner beside the message that joined is on its way to its new size. */
+    val corner = Animatable(if (isTimeOnly) 0f else 1f)
 
     /** The bubble whose meta is shown, or fades out. */
     var metaOf by mutableStateOf(bubble)
@@ -191,7 +215,12 @@ internal class BubbleMotion(
         private set
 
     /** Where the bubble is on its way; null until its layout says where that leads. */
-    val frame: BubbleFrame? get() = if (target == null) null else track?.frame(isMetaWhole)
+    val frame: BubbleFrame?
+        get() {
+            val goal = target ?: return null
+            val now = track?.frame(isMetaWhole)
+            return if (isTimeOnly) now?.copy(height = goal.height) else now
+        }
 
     /** How far the label shown still is from its place, towards the meta's end. */
     val labelOffset: Int get() = (target?.metaWidth ?: 0) - (frame?.metaWidth ?: 0)
@@ -293,6 +322,7 @@ internal class BubbleMotion(
     ) = coroutineScope {
         launch { snapshotFlow { target }.filterNotNull().collect { moveTo(it, specs, onHeight) } }
         launch { snapshotFlow { Triple(texts, labels, showsTime) }.collect { fade(specs) } }
+        if (isTimeOnly) launch { corner.animateTo(1f, specs.spatial) }
         do {
             snapshotFlow { isSettled() }.first { it }
             // The last step is laid out before anything else changes.
@@ -333,7 +363,8 @@ internal class BubbleMotion(
         val goal = target ?: return false
         return track?.isAt(goal) == true &&
             (texts + labels).all { it.alpha.value == if (it.isShown()) 1f else 0f } &&
-            meta.value == if (showsTime) 1f else 0f
+            meta.value == (if (showsTime) 1f else 0f) &&
+            corner.value == 1f
     }
 }
 
@@ -392,7 +423,8 @@ internal class BubbleMotionSpecs(
 
 /**
  * What [bubble] shows ([ShownBubble]), in motion where its translation or summary changes while [changes] has it on
- * screen; without [changes] (a list or a copy that does not move its bubbles) every change shows at once.
+ * screen, and where a new message below it joins its group; without [changes] (a list or a copy that does not move its
+ * bubbles) every change shows at once.
  */
 @Composable
 internal fun rememberShownBubble(
@@ -400,7 +432,8 @@ internal fun rememberShownBubble(
     changes: BubbleChanges?,
 ): ShownBubble {
     val shown = remember(bubble.id) { ShownBubble(bubble) }
-    shown.show(bubble, onScreen = { changes?.isOnScreen(bubble.key) == true })
+    val losesTime = shown.losesTimeIn(bubble) && changes?.restAt(bubble.key) == true && !isReducedMotion()
+    shown.show(bubble, losesTime, onScreen = { changes?.isOnScreen(bubble.key) == true })
     val motion = shown.motion
     if (motion != null && changes != null) {
         val scheme = MaterialTheme.motionScheme
@@ -411,7 +444,11 @@ internal fun rememberShownBubble(
                 fadeOut = snapWhenReducedMotion(scheme.fastEffectsSpec()),
             )
         LaunchedEffect(motion) {
-            changes.during(shown) { motion.run(specs, changes::follow) }
+            if (motion.isTimeOnly) {
+                motion.run(specs, onHeight = {})
+            } else {
+                changes.during(shown) { motion.run(specs, changes::follow) }
+            }
             shown.settle()
         }
     }

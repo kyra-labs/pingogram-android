@@ -81,6 +81,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.translation.LocalBubbleChanges
 import dev.kyralabs.pingogram.feature.chat.ui.translation.ShownMeta
 import dev.kyralabs.pingogram.feature.chat.ui.translation.clipChange
 import dev.kyralabs.pingogram.feature.chat.ui.translation.rememberShownBubble
+import dev.kyralabs.pingogram.feature.chat.ui.translation.shapeOnTheWay
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentMapOf
 import kotlin.math.max
@@ -338,7 +339,7 @@ private fun MessageBubble(
     // A message that mentions the user is ringed in `primary` (docs/DESIGN_SYSTEM.md §13.6), the keyword alert match
     // the match bar shows in `tertiary` (board 30, §13.13).
     val keywordRing = bubble.keywordMatches.isNotEmpty()
-    val mentionRing = keywordRing || (bubble.mentionsMe && resources.theme.hues.isNotEmpty())
+    val mentionRing = resources.theme.rings(bubble)
     val ringColor = if (keywordRing) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
     val frame: @Composable (Modifier) -> Unit = { outer ->
         // The focus ring in the frame's shape: the bubble's, or around content without a bubble.
@@ -409,6 +410,7 @@ private fun PaddedBubble(
     modifier: Modifier = Modifier,
 ) {
     val shown = rememberShownBubble(bubble, LocalBubbleChanges.current)
+    val background = shown.shapeOnTheWay(bubble, shape, resources.theme)
     Layout(
         contents =
             listOf(
@@ -440,7 +442,7 @@ private fun PaddedBubble(
                 },
                 { ShownMeta(shown, bubble, style.colors) },
             ),
-        modifier = modifier.background(style.colors.container, shape).clipChange(shown),
+        modifier = modifier.background(style.colors.container, background).clipChange(shown),
         measurePolicy = rememberTextBubbleMeasurePolicy(shown.textLayout, shown),
     )
 }
