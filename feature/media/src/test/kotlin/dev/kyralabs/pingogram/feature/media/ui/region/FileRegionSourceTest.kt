@@ -322,7 +322,8 @@ class FileRegionSourceTest {
         val source = open(file("big.png", big.encoded(Bitmap.CompressFormat.PNG)))
         val result = AtomicReference<Bitmap?>()
         val decoding = thread { result.set(source.decode(IntRect(0, 0, 3000, 3000), 1, Bitmap.Config.ARGB_8888)) }
-        while (!source.lock().isLocked && decoding.isAlive) Thread.onSpinWait()
+        // Not once the lock is taken: the decode reads whether the source is closed only after that.
+        while (decoding.stackTrace.none { it.methodName == "decodeRegion" } && decoding.isAlive) Thread.onSpinWait()
 
         source.close()
         val stillDecoding = source.lock().isLocked
