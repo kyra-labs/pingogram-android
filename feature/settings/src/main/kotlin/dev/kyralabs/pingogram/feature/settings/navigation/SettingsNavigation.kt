@@ -203,10 +203,11 @@ private fun NavGraphBuilder.stickerPages(
  * above Privacy and security, [TwoStepVerificationFlowRoute] above 2-step verification, [SetPasscodeRoute] above
  * Passcode lock, [ContributorsRoute], [UpdateRoute] and [OpenSourceLicensesRoute] above About and
  * [OpenSourceLibraryRoute] above the latter. [onBack] leaves each of them; Edit profile leaves with [onProfileSaved]
- * once it saved, which the app implements with [popBackStackAfterProfileSaved], and a flow of 2-step verification with [onTwoStepVerificationDone]
- * once it is done, which the app implements with [popBackStackAfterTwoStepVerification]. Active sessions' "Link desktop
- * device" and the user's own QR code ([MyQrCodeRoute]) open the QR code scanner, full screen, with [onScanQrCode] (for
- * a device's login code only, or any Telegram link); [QrLoginRoute], which a scanned or opened login code leads to,
+ * once it saved, which the app implements with [popBackStackAfterProfileSaved], and a flow of 2-step verification
+ * with [onTwoStepVerificationDone] once it is done, which the app implements with
+ * [popBackStackAfterTwoStepVerification]. Active sessions' "Link desktop device" and the user's own QR code
+ * ([MyQrCodeRoute]) open the QR code scanner, full screen, with [onScanQrCode] (for a device's login code only, or any
+ * Telegram link); [QrLoginRoute], which a scanned or opened login code leads to,
  * asks before it logs the device in. The detail pane of [SettingsListDetail] adds them to a `NavHost` of its own, with
  * these callbacks on its own back stack.
  */
