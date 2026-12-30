@@ -332,8 +332,8 @@ Pingogram is built on the work of others. Thank you:
 - Every other library the app uses (Kotlin, AndroidX, Jetpack Compose, Media3 and the rest) is listed with its
   license in the app, under Settings → About → Open-source licenses, generated from the app's dependencies.
 - The store badges and the coffee button: see [docs/images/CREDITS.md](docs/images/CREDITS.md).
-- The translators on [Hosted Weblate](https://hosted.weblate.org/engage/pingogram/): odbsalt and Rafael (Brazilian
-  Portuguese), Gamerplayhdn (Russian, in progress), and everyone else who helps there.
+- The translators on [Hosted Weblate](https://hosted.weblate.org/engage/pingogram/): odbsalt (Brazilian
+  Portuguese), Gamerplayhdn and Rafael (Russian, in progress), and everyone else who helps there.
 
 ## License
 
