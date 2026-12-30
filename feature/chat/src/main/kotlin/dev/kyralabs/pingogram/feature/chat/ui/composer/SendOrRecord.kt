@@ -33,14 +33,16 @@ internal fun SendOrRecord(
     record: @Composable () -> Unit,
 ) {
     val spec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-    val progress = remember { Animatable(if (showSend) 1f else 0f) }
-    LaunchedEffect(showSend) { progress.animateTo(if (showSend) 1f else 0f, spec) }
+    val target = if (showSend) 1f else 0f
+    val progress = remember { Animatable(target) }
+    LaunchedEffect(target) { progress.animateTo(target, spec) }
     // Changes only as the morph starts and ends (the spring overshoots, so its value would cross 1 again): the button
-    // leaving stays composed while it runs, not a frame more.
-    val morphing = progress.isRunning
+    // leaving stays composed while it runs, not a frame more. The effect starts it only after the frame in which
+    // [showSend] changes, so that frame counts by its target: otherwise it would show neither button.
+    val morphing = progress.isRunning || progress.targetValue != target
     val container = MaterialTheme.colorScheme.primary
     Box(
-        modifier = Modifier.drawBehind { if (hasBackdrop && progress.isRunning) drawPill(container) },
+        modifier = Modifier.drawBehind { if (hasBackdrop && morphing) drawPill(container) },
         contentAlignment = Alignment.Center,
     ) {
         if (morphing || !showSend) {
