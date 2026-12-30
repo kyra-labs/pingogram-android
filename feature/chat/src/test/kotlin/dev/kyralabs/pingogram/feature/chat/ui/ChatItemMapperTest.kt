@@ -70,6 +70,14 @@ class ChatItemMapperTest {
         assertEquals(listOf<Any>(3L, "album:9", "date:$day"), items.map { it.key })
     }
 
+    @Test
+    fun `a message that got its final id keeps the key it was listed under`() {
+        val items = items(message(6).copy(keyId = 1_001L), message(5))
+
+        assertUniqueKeys(items)
+        assertEquals(listOf<Any>(1_001L, 5L), items.filterIsInstance<ChatItem.Bubble>().map { it.key })
+    }
+
     private fun photo(
         id: Long,
         album: Long,

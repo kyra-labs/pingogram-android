@@ -73,6 +73,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- A message you send no longer flickers when it goes from sending to sent.
 - Swiping back from a conversation now rounds the corners of the shrinking screen.
 - The privacy screen now also hides contacts, places, file names, song titles, voice transcripts, round videos and
   giveaway names. Voice messages and songs can still be played and paused while their words are hidden.

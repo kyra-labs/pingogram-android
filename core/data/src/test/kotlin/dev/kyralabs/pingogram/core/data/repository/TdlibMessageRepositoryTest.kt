@@ -452,7 +452,7 @@ class TdlibMessageRepositoryTest {
 
             client.emit(updateMessageSendFailed(failed, oldMessageId = 1_001))
 
-            assertEquals(listOf(failed.toMessage(), loaded(5)), repository.snapshot().messages)
+            assertEquals(listOf(failed.toMessage().copy(keyId = 1_001), loaded(5)), repository.snapshot().messages)
         }
 
     @Test
