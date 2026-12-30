@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 /** The hand-kept list of contributors: who is on it, once each, under the right heading. */
 class ContributorsTest {
     @Test
-    fun `those who wrote code are listed in the order they joined, the creator first`() {
+    fun `those who wrote code are listed in the owner's order, the creator first`() {
         assertEquals(
             listOf("YamTee", "Hillary Tumwesigye", "Marco Caceffo", "avokadick"),
             codeContributors.map { it.name },

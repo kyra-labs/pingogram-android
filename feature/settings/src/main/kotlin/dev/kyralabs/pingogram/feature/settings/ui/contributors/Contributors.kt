@@ -11,8 +11,8 @@ import kotlinx.collections.immutable.persistentListOf
  *
  * People only, no organizations or bots, and each one asked first: nobody is added, renamed or removed here without
  * their say. A name is written as its bearer writes it and is not translated. Whoever wrote code is under
- * [codeContributors], whoever translated the app or its texts under [translationContributors], each in the order
- * they joined.
+ * [codeContributors], whoever translated the app or its texts under [translationContributors]. The order of each list
+ * is the owner's, the creator first; it says nothing about who came when.
  *
  * @property name the person's name or handle, as they gave it.
  * @property role what they did.
