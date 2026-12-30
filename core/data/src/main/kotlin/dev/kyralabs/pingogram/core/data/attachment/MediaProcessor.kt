@@ -127,8 +127,12 @@ internal data class VideoInfo(
  * [MediaProcessor] on `BitmapFactory`, `ExifInterface` and `MediaMetadataRetriever`. A photo is decoded at the
  * plan's sample size (at most twice the target in each direction), then turned, mirrored and scaled in one pass, and
  * drawn on white when it has transparency, which JPEG does not keep.
+ *
+ * @param readOrientation reads the EXIF orientation of the file at a path, and may throw for a damaged one.
  */
-internal class AndroidMediaProcessor : MediaProcessor {
+internal class AndroidMediaProcessor(
+    private val readOrientation: (path: String) -> Int = ::readExifOrientation,
+) : MediaProcessor {
     override fun imageInfo(file: File): ImageInfo? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
@@ -270,18 +274,17 @@ internal class AndroidMediaProcessor : MediaProcessor {
         }
 
     /**
-     * EXIF's orientation tag of [file]; upright when it has none or cannot be read.
-     *
-     * The platform's `ExifInterface` rather than androidx's: the androidx library is not a dependency of this module
-     * (the app gets it only at run time, through Coil), and from Android 7 the platform's is the same implementation.
-     * Named in full here, so that Lint's suppression below covers every use.
+     * EXIF's orientation tag of [file]; upright when it has none or cannot be read: a reader of a damaged file may
+     * throw any [RuntimeException].
      */
-    @Suppress("ExifInterface") // Lint's warning is about the platform class before Android 7; minSdk is 26.
+    @Suppress("ExifInterface", "TooGenericExceptionCaught") // As at readExifOrientation, and as said above.
     private fun exifOrientation(file: File): Int {
         val upright = android.media.ExifInterface.ORIENTATION_NORMAL
         return try {
-            android.media.ExifInterface(file.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, upright)
+            readOrientation(file.path)
         } catch (_: IOException) {
+            upright
+        } catch (_: RuntimeException) {
             upright
         }
     }
@@ -399,3 +402,16 @@ private fun Bitmap.pixels(): IntArray = IntArray(width * height).also { getPixel
 
 private const val ALPHA_SHIFT = 24
 private const val OPAQUE_ALPHA = 0xFF
+
+/**
+ * EXIF's orientation tag of the file at [path], upright when it has none; throws when it cannot be read.
+ *
+ * The platform's `ExifInterface` rather than androidx's: the androidx library is not a dependency of this module
+ * (the app gets it only at run time, through Coil), and from Android 7 the platform's is the same implementation.
+ * Named in full here, so that Lint's suppression below covers every use.
+ */
+@Suppress("ExifInterface") // Lint's warning is about the platform class before Android 7; minSdk is 26.
+private fun readExifOrientation(path: String): Int =
+    android.media
+        .ExifInterface(path)
+        .getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)
