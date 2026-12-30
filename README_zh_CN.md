@@ -281,6 +281,10 @@ TDLib AAR 文件从此仓库的 `tdlib-*` 发布版本下载，并使用固定�
 请参阅 [CONTRIBUTING.md](CONTRIBUTING.md) 和[行为准则](CODE_OF_CONDUCT.md)。提交的 commit 必须附带签署声明（DCO）。
 安全问题请按照 [SECURITY.md](SECURITY.md) 中的说明进行报告。
 
+## 支持 Pingogram
+
+Pingogram 完全免费，也没有自己的广告。如果你喜欢它，可以[请我喝杯咖啡](https://buymeacoffee.com/kyralabs)。这不会解锁任何功能：每个人用到的都是同一个应用。如果你希望自己的名字出现在这里，请在留言中说明。
+
 ## 致谢
 
 Pingogram 建立在许多优秀项目的成果之上，谨向以下项目和贡献者致谢：
