@@ -65,7 +65,7 @@ class GitHubAppUpdateRepositoryTest {
         val io = StandardTestDispatcher(testScheduler)
         return GitHubAppUpdateRepository(
             InstalledBuild(installed, "foss", sdk = 36, abis = listOf("arm64-v8a")),
-            UpdateConditions(AppInfo("2.9.1", installed, installer = installer), demo, network) { proxies },
+            UpdateConditions(AppInfo("2.9.1", installed, installer = installer), demo, { network }) { proxies },
             UpdateFeed(addresses, UpdateHttp(addresses, github::open), io),
             store(),
             clock,

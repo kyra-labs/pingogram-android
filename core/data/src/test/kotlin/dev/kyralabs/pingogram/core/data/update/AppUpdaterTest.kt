@@ -38,12 +38,15 @@ class AppUpdaterTest {
 
     private val context: Application = RuntimeEnvironment.getApplication()
 
+    /** Watching it costs time, so nothing may ask for it while the app starts. */
+    private var asksForNetwork = false
+
     private fun updater(installer: String?) =
         AppUpdater(
             context,
             AppInfo("2.9.1", versionCode = 2_090_100, flavor = "foss", installer = installer),
-            FakeNetworkRepository(),
-            Dispatchers.Unconfined,
+            network = { FakeNetworkRepository().also { asksForNetwork = true } },
+            io = Dispatchers.Unconfined,
             feed = "",
         )
 
@@ -69,6 +72,19 @@ class AppUpdaterTest {
 
     @Test
     fun `updates an app installed by hand`() = runTest { assertTrue(repository(installer = null).isActive.first()) }
+
+    @Test
+    fun `asks for the network only once a check is due`() =
+        runTest {
+            val updates = repository(installer = null)
+            updates.isActive.first()
+            updates.status.first()
+            assertFalse(asksForNetwork)
+
+            updates.checkIfDue()
+
+            assertTrue(asksForNetwork)
+        }
 
     @Test
     fun `leaves an app from a store alone`() =

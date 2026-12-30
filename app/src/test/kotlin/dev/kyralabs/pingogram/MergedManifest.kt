@@ -15,14 +15,16 @@ internal fun mergedManifest(): Element {
         .contextClassLoader!!
         .getResourceAsStream("com/android/tools/test_config.properties")
         .use(config::load)
-    val file = File(config.getProperty("android_merged_manifest"))
-    return DocumentBuilderFactory
+    return parseManifest(File(config.getProperty("android_merged_manifest")))
+}
+
+internal fun parseManifest(file: File): Element =
+    DocumentBuilderFactory
         .newInstance()
         .apply { isNamespaceAware = true }
         .newDocumentBuilder()
         .parse(file)
         .documentElement
-}
 
 internal fun Element.elements(tag: String): List<Element> {
     val nodes = getElementsByTagName(tag)
