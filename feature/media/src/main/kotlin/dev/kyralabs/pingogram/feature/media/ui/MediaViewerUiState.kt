@@ -151,12 +151,14 @@ sealed interface ViewerMedia {
 
     /**
      * [photo] at its [full] size, the largest one; Telegram sends no larger one than about 2560 px. A live photo's
-     * [motion] plays over it, muted, while the photo is held (board 25), once on the device.
+     * [motion] plays over it, muted, while the photo is held (board 25), once on the device. A picture sent as a file
+     * has the MIME type its sender gave it ([fileType]).
      */
     data class Image(
         val photo: Photo,
         val full: PhotoSize,
         val motion: Video? = null,
+        val fileType: String? = null,
     ) : ViewerMedia {
         override val width get() = full.width
         override val height get() = full.height
@@ -325,6 +327,11 @@ sealed interface MediaViewerEvent {
         val fileId: Int,
     ) : MediaViewerEvent
 
+    /** "Open in another app" was tapped on the picture sent as a file of message [messageId], which can't be shown. */
+    data class OpenElsewhere(
+        val messageId: Long,
+    ) : MediaViewerEvent
+
     /**
      * The screen checked, after [MediaViewerEffect.CheckStoragePermission], whether the system wants the reason for
      * the storage permission shown first ([showRationale]).
@@ -367,6 +374,18 @@ sealed interface MediaViewerEffect {
     ) : MediaViewerEffect {
         // The path ends in the file's name.
         override fun toString() = "ShareFile(mimeType=$mimeType, …)"
+    }
+
+    /**
+     * Open the downloaded file at [path] in another app, as [mimeType] if that names a type, else as the one its
+     * extension names.
+     */
+    data class OpenFile(
+        val path: String,
+        val mimeType: String?,
+    ) : MediaViewerEffect {
+        // The path ends in the file's name.
+        override fun toString() = "OpenFile(mimeType=$mimeType, …)"
     }
 
     /** The file could not be shared (TDLib cannot download it): a snackbar says so. */
