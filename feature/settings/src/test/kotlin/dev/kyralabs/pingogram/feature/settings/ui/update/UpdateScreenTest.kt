@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -158,6 +159,21 @@ class UpdateScreenTest {
 
         header("2.10.0").assertSaidPolitely()
         composeRule.onNodeWithContentDescription("Ready to install", substring = true).assertExists()
+    }
+
+    @Test
+    fun `it says politely that Android wants its permission first, and nothing while it downloads`() {
+        state = previewState(UpdateStep.Downloading(PREVIEW_BYTES))
+        setScreen()
+        composeRule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).assertCountEquals(0)
+
+        show(previewState(UpdateStep.NotAllowed))
+
+        composeRule
+            .onNodeWithText("Allow updates once")
+            .assert(hasText("Android asks you to let Pingogram install apps", substring = true))
+            .assertSaidPolitely()
+        header("2.10.0").assertSilent()
     }
 
     @Test

@@ -135,8 +135,8 @@ internal fun SettingsBannerCard(
 
 /**
  * Something the user should know or do before a page's one action: an [icon] on a `Flower` badge and the [title] over
- * the [summary], on `primaryContainer` with `extraLarge` corners. As an error it is `errorContainer`, and screen
- * readers hear it as it appears. One item for them.
+ * the [summary], on `primaryContainer` with `extraLarge` corners, or on `errorContainer` as an error. One item for
+ * screen readers, which hear it politely as it appears when it [isAnnounced]; by default only an error is.
  */
 @Composable
 internal fun SettingsMessageCard(
@@ -145,6 +145,7 @@ internal fun SettingsMessageCard(
     summary: String,
     modifier: Modifier = Modifier,
     isError: Boolean = false,
+    isAnnounced: Boolean = isError,
 ) {
     val colors = MaterialTheme.colorScheme
     val container = if (isError) colors.errorContainer else colors.primaryContainer
@@ -163,7 +164,7 @@ internal fun SettingsMessageCard(
             onBadge = container,
             modifier =
                 Modifier
-                    .semantics { if (isError) liveRegion = LiveRegionMode.Polite }
+                    .semantics { if (isAnnounced) liveRegion = LiveRegionMode.Polite }
                     .padding(MaterialTheme.spacing.large),
         )
     }
