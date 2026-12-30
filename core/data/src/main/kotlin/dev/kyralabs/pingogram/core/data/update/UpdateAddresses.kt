@@ -4,20 +4,17 @@ import dev.kyralabs.pingogram.core.domain.model.AppUpdate
 import java.net.URL
 
 /**
- * Where the updater may go: the releases of Pingogram's repository on GitHub, or, in a test build, [feed], a folder on
- * this phone's own `localhost` that holds the same files. The addresses are made here, never read from a file.
+ * Where the updater may go: the releases of Pingogram's repository on GitHub, or, in a test build, [feed], the address
+ * of an `update.json` with the APKs beside it, which the build has checked (`docs/RELEASE.md`, "In-app updates"). The
+ * addresses are made here, never read from a file.
  */
 internal class UpdateAddresses(
     feed: String = "",
 ) {
-    private val testFeed: URL? = feed.takeIf(String::isNotEmpty)?.let { URL(it.trimEnd('/') + "/") }
-
-    init {
-        require(testFeed == null || testFeed.host in LOCAL_HOSTS) { "The test feed has to be on localhost" }
-    }
+    private val testFeed: URL? = feed.takeIf(String::isNotEmpty)?.let(::URL)
 
     /** The newest release's `update.json`; GitHub never counts a pre-release as the latest. */
-    val manifest: URL = testFeed?.let { URL(it, MANIFEST) } ?: URL("$RELEASES/latest/download/$MANIFEST")
+    val manifest: URL = testFeed ?: URL("$RELEASES/latest/download/update.json")
 
     /** The APK of [update]. */
     fun apk(update: AppUpdate): URL =
@@ -45,10 +42,8 @@ internal class UpdateAddresses(
         /** GitHub redirects a release's files to a host of this domain. */
         const val FILE_SERVERS = ".githubusercontent.com"
         const val RELEASES = "https://$GITHUB/kyra-labs/pingogram-android/releases"
-        const val MANIFEST = "update.json"
 
         /** The port left out, or HTTPS's own. */
         val USUAL_PORTS = setOf(-1, 443)
-        val LOCAL_HOSTS = setOf("localhost", "127.0.0.1")
     }
 }

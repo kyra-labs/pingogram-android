@@ -1940,11 +1940,12 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   draws the photo with its buttons and progress for Edit profile and the chat info's edit page; uploads with progress
   share `uploadPhoto` (`core:data`, the file's `updateFile`s).
 - Files leave the app only on the user's request and only through `:app`'s `FileProvider`
-  (`${applicationId}.files`, `res/xml/file_paths.xml`), which serves TDLib's files directories and
-  never its database; `core:ui`'s `TdlibFiles.kt` builds the URIs and the share and view intents.
+  (`${applicationId}.files`, `res/xml/file_paths.xml`), which serves three folders and never TDLib's database: TDLib's
+  files, the camera's (`cacheDir/camera`, which the camera app writes a picture or video for the attach menu into) and
+  the in-app updater's (`noBackupFilesDir/update`, below). `core:ui`'s `TdlibFiles.kt`, `CameraFiles.kt` and
+  `UpdateFiles.kt` build the URIs and refuse every other path first; the first also has the share and view intents.
   An app file (APK) opens in Android's package installer through the same view intent, which `REQUEST_INSTALL_PACKAGES`
   (both flavors, owner approval 2026-11-08) lets it accept; the installer asks the user before anything installs.
-  `core:ui`'s `UpdateFiles.kt` does the same for one more folder, the in-app updater's (below).
   The media viewer saves into the gallery through `MediaStore` (Android 10+) or the public
   directories with `WRITE_EXTERNAL_STORAGE` (Android 8–9 only), and the conversation saves files into Downloads the
   same way, both behind `SharedStorageRepository` (`core:domain`; `AndroidSharedStorageRepository` in `core:data`).

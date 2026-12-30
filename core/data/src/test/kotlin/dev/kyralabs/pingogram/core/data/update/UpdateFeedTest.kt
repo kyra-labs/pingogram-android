@@ -128,36 +128,39 @@ class UpdateFeedTest {
             UpdateAddresses().apk(update).toString(),
         )
         assertEquals(
-            "http://localhost:8080/pingogram-2.10.0-arm64-v8a.apk",
-            UpdateAddresses("http://localhost:8080/").apk(update).toString(),
+            "http://localhost:8000/pingogram-2.10.0-arm64-v8a.apk",
+            UpdateAddresses(TEST_FEED).apk(update).toString(),
         )
     }
 
     @Test
-    fun `a test feed is on localhost and stays there`() =
+    fun `a test build asks for the address it was given, and stays on that server`() =
         runTest {
-            val addresses = UpdateAddresses("http://localhost:8080")
+            val addresses = UpdateAddresses(TEST_FEED)
 
             assertTrue(feed(addresses).newestRelease() is UpdateFeedAnswer.Release)
-            assertEquals(
-                "http://localhost:8080/update.json",
-                fake.requests
-                    .single()
-                    .url
-                    .toString(),
-            )
+            assertEquals(listOf(TEST_FEED), fake.requests.map { it.url.toString() })
             assertFalse(addresses.allows(URL("http://localhost:9090/update.json")))
+            assertFalse(addresses.allows(URL("https://localhost:8000/update.json")))
             assertFalse(addresses.allows(URL(MANIFEST)))
-            assertFalse(UpdateAddresses().allows(URL("http://localhost:8080/update.json")))
-            listOf("http://example.org/", "https://github.com/").forEach { feed ->
-                assertTrue(feed, runCatching { UpdateAddresses(feed) }.exceptionOrNull() is IllegalArgumentException)
-            }
+            assertFalse(UpdateAddresses().allows(URL(TEST_FEED)))
         }
+
+    @Test
+    fun `a test address may be a computer's own HTTPS server`() {
+        val addresses = UpdateAddresses("https://example.org/pingogram/update.json")
+
+        assertEquals("https://example.org/pingogram/update.json", addresses.manifest.toString())
+        assertTrue(addresses.allows(URL("https://example.org/pingogram/pingogram-2.10.0-arm64-v8a.apk")))
+        assertFalse(addresses.allows(URL("http://example.org/pingogram/update.json")))
+        assertFalse(addresses.allows(URL(MANIFEST)))
+    }
 
     private companion object {
         const val RELEASES = "https://github.com/kyra-labs/pingogram-android/releases"
         const val MANIFEST = "$RELEASES/latest/download/update.json"
         const val TAGGED = "$RELEASES/download/v2.10.0/update.json"
+        const val TEST_FEED = "http://localhost:8000/update.json"
         const val FILE_SERVER = "https://release-assets.githubusercontent.com/github-production-release-asset/1?sp=r"
     }
 }
