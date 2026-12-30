@@ -4,7 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.domain.model.Document
+import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.FileState
+import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.SharedFile
 import dev.kyralabs.pingogram.feature.media.ui.MediaFixtures.CHAT
 import dev.kyralabs.pingogram.feature.media.ui.MediaFixtures.chat
@@ -237,6 +240,44 @@ class MediaViewerSharingTest : MediaViewerViewModelHarness() {
                     assertEquals(MediaViewerEffect.ShowError(DomainError.Network), awaitItem())
                 }
                 assertNull(viewModel.actions.pending)
+            }
+    }
+
+    @Nested
+    inner class OpenElsewhere {
+        private val file = "/data/files/tdlib/files/documents/long"
+
+        @BeforeEach
+        fun serveFile() {
+            val document = Document("long", "image/png", null, null, FileRef(9, 4_000_000))
+            media.serve(listOf(message(50, MessageContent.Document(document, MediaFixtures.text("")))))
+        }
+
+        @Test
+        fun `a picture sent as a file opens elsewhere as its sender's type, also from a protected chat`() =
+            runViewModelTest {
+                chats.chats.value = mapOf(CHAT to chat(CHAT, "Engines").copy(hasProtectedContent = true))
+                files.setFile(9, FileState.Downloaded(file, 4_000_000))
+                val viewModel = viewModel(messageId = 50)
+
+                viewModel.effects.test {
+                    send(viewModel, MediaViewerEvent.OpenElsewhere(50))
+
+                    assertEquals(MediaViewerEffect.OpenFile(file, "image/png"), awaitItem())
+                }
+            }
+
+        @Test
+        fun `a file that is not on the device opens nowhere`() =
+            runViewModelTest {
+                files.setFile(9, FileState.Downloading(downloadedSize = 400, size = 4_000_000, isActive = true))
+                val viewModel = viewModel(messageId = 50)
+
+                viewModel.effects.test {
+                    send(viewModel, MediaViewerEvent.OpenElsewhere(50))
+
+                    expectNoEvents()
+                }
             }
     }
 

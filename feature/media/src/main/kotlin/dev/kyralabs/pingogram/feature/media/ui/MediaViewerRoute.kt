@@ -8,6 +8,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Resources
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
@@ -42,6 +43,7 @@ import dev.kyralabs.pingogram.core.ui.file.ExternalFileResult
 import dev.kyralabs.pingogram.core.ui.file.mimeTypeOfFile
 import dev.kyralabs.pingogram.core.ui.file.shareTdlibFile
 import dev.kyralabs.pingogram.core.ui.file.tdlibFileUri
+import dev.kyralabs.pingogram.core.ui.file.viewTdlibFile
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
@@ -203,8 +205,8 @@ internal fun MediaViewerEffects(
                     )
                 }
 
-                is MediaViewerEffect.ShareFile -> {
-                    context.share(effect, resources.getString(R.string.media_share))?.let { failure ->
+                is MediaViewerEffect.ShareFile, is MediaViewerEffect.OpenFile -> {
+                    context.handOver(effect, resources)?.let { failure ->
                         snackbars.show(resources.getString(failure))
                     }
                 }
@@ -304,6 +306,33 @@ private fun Context.share(
         ExternalFileResult.Started -> null
         ExternalFileResult.NoApp -> R.string.media_no_share_app
         ExternalFileResult.Unavailable -> R.string.media_share_failed
+    }
+
+/** Hands the file of [effect] to another app ([share], [openElsewhere]); what a snackbar says if that fails. */
+@StringRes
+private fun Context.handOver(
+    effect: MediaViewerEffect,
+    resources: Resources,
+): Int? =
+    when (effect) {
+        is MediaViewerEffect.ShareFile -> share(effect, resources.getString(R.string.media_share))
+        is MediaViewerEffect.OpenFile -> openElsewhere(effect, resources.getString(R.string.media_open_with))
+        else -> null
+    }
+
+/**
+ * Opens the file of [effect] in another app, in a chooser titled [chooserTitle] where its type is unknown; what a
+ * snackbar says if that fails, null if it did not.
+ */
+@StringRes
+private fun Context.openElsewhere(
+    effect: MediaViewerEffect.OpenFile,
+    chooserTitle: String,
+): Int? =
+    when (viewTdlibFile(effect.path, effect.mimeType, chooserTitle)) {
+        ExternalFileResult.Started -> null
+        ExternalFileResult.NoApp -> R.string.media_no_open_app
+        ExternalFileResult.Unavailable -> R.string.media_open_failed
     }
 
 /** What a snackbar says for an effect that only shows one; null for the others. */
