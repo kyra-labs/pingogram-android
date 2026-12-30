@@ -24,8 +24,8 @@ stay on an old one, with its bugs.
 4. **Asked rarely, and plainly.** By itself at most once in 24 hours, when the chat list shows, never from the
    background; by hand always. The request carries no cookie, no id and no version: `User-Agent: Pingogram`. GitHub
    sees the IP address, as every website does.
-5. **Not by itself behind a proxy.** The proxies of Pingogram carry Telegram's protocol only, so this connection would
-   go past them and show the address the user hides. A check by hand still works, and the page says so.
+5. **Not by itself behind a proxy.** Pingogram hands its proxies to TDLib alone, so the updater's own connection does
+   not use them and shows the address the user hides. A check by hand still works, and the page says so.
 6. **Nothing downloads before a tap**, and nothing installs before Android has asked, where Android wants to ask.
 7. **What protects against a wrong file**, each enough by itself against most mistakes:
    - Only HTTPS, and redirects only to `github.com` and `*.githubusercontent.com`.

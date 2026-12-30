@@ -21,5 +21,9 @@ issue involves TDLib or Pingogram's own code. We aim to acknowledge within 72 ho
   bug bounty program.
 - Pingogram connects only to Telegram (through a proxy if you set one), straight to the other
   person's device in some one-to-one calls, and to the few other servers that
-  [`PRIVACY.md`](PRIVACY.md) names, such as those of a Mini App you open. If you see it contact
-  anything else, that is a critical bug: please report it.
+  [`PRIVACY.md`](PRIVACY.md) names, such as GitHub for updates or those of a Mini App you open. If you
+  see it contact anything else, that is a critical bug: please report it.
+- A Pingogram from GitHub can update itself. It installs only a file that has the size and SHA-256 its
+  release names, Pingogram's package name, a higher version and the signing certificate of the app
+  that is running ([ADR 0056](docs/adr/0056-in-app-updater.md)). A way around one of these checks is
+  a critical bug, too.

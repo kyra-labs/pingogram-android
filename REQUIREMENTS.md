@@ -555,6 +555,20 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   with the settings, and counts at once in an open chat; a swipe the other way does nothing. Off, messages are not
   swiped at all. "Reply" in a message's menu and for screen readers, and a double tap set to Reply (FR-X15), work
   whatever is chosen.
+- FR-X34 Should: **Updates in the app** for who installed Pingogram from GitHub (owner decision 2026-12-29,
+  `docs/adr/0056-in-app-updater.md`). Never in the Google Play build, the demo, or where an app store or another app
+  such as Obtainium or F-Droid looks after updates: there "Check for updates" opens GitHub's latest release.
+  - Settings → About → "Check for updates" opens the Update page: the newest version, what changed in it, and the one
+    action that counts now: Download, then its progress with Cancel, then Install. "Update Pingogram" below a message
+    this version cannot show opens it too. Nothing downloads before a tap, and Android asks before it installs, where it
+    wants to.
+  - The download goes on in the background, with a notification in "Transfers", waits for a connection and resumes where
+    it stopped. Before Install shows, its size, SHA-256, package name, version and signing certificate are checked; a
+    file that fails is deleted. When Android refuses to install it, Android's own installer is offered.
+  - By itself Pingogram checks at most once in 24 hours, when the chat list shows, online, and never while a proxy is on;
+    a switch on the page turns that off (on by default, backed up with the settings). By hand it always checks.
+  - Installing waits while the user is in a call, as it closes the app. No connection, too little space, a file that
+    fails the checks and a refused installation each say what to do next.
 
 ## 6. Non-functional requirements
 
@@ -585,10 +599,16 @@ Binding budgets and techniques are in `docs/PERFORMANCE.md`; headline targets:
 - Optional app passcode with biometric prompt; screen obscured in recents when enabled.
 - Network only to Telegram data centers (via TDLib) and user-requested links; no third-party
   network calls (the `gms` flavor's push service, FR-N3, is the one exception; with UnifiedPush on in `foss`, the
-  distributor app talks to its own server). The one call Pingogram itself makes to a server that isn't Telegram's is
-  "Send test notification" (FR-N3, owner 2026-12-01): only when the user taps it, only to the push address the user's
-  distributor gave, HTTPS only, off the main thread with a 10 s timeout, and nothing sent but the encrypted test push.
+  distributor app talks to its own server). Besides updates (below), the one call Pingogram itself makes to a server
+  that isn't Telegram's is "Send test notification" (FR-N3, owner 2026-12-01): only when the user taps it, only to the
+  push address the user's distributor gave, HTTPS only, off the main thread with a 10 s timeout, and nothing sent but
+  the encrypted test push.
   `networkSecurityConfig` with cleartext disabled.
+- Updates (FR-X34, `docs/adr/0056-in-app-updater.md`), only in the builds on GitHub: Pingogram asks `github.com` for a
+  small file that names the newest version, and downloads the update from there after a tap. HTTPS only, redirects only
+  to `github.com` and `*.githubusercontent.com`, no cookies, no identifiers, `User-Agent: Pingogram` alone: GitHub sees
+  the IP address and nothing about the account. This connection doesn't use the user's proxy, so nothing is asked by
+  itself while one is on. `PRIVACY.md` says so.
 - Mini Apps (FR-X30, `docs/adr/0044-mini-apps.md` point 8), off by default: a Mini App the user opens is the bot's
   website, loaded in a WebView from the bot's servers and whatever they load (HTTPS only); it gets the profile data
   Telegram passes and sees what the user types into it; Pingogram sends it nothing else and sees nothing of it. Each
