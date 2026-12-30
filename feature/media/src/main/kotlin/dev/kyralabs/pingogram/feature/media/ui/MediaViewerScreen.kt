@@ -434,6 +434,7 @@ private fun MediaPager(
             onHold = live?.hold,
             onDragOut = dragOut.forPage(content.files, item, isShown) { content.actions.value.canSave },
             leaving = rememberPageLeaving(pagerState, page, isShown).takeIf { MEDIA_FLIGHT_ENABLED },
+            onOpenElsewhere = { onEvent(MediaViewerEvent.OpenElsewhere(item.messageId)) },
             barHeight = { chrome.barHeight },
         )
     }
