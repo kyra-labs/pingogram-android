@@ -70,6 +70,9 @@ internal class AppUpdateNotificationBuilder(
         NotificationManagerCompat.from(context).notify(FINISHED_TAG, NOTIFICATION_ID, notification)
     }
 
+    /** Takes back what [finished] said. */
+    fun clearFinished() = NotificationManagerCompat.from(context).cancel(FINISHED_TAG, NOTIFICATION_ID)
+
     private fun base(): NotificationCompat.Builder =
         NotificationCompat
             .Builder(context, PingogramChannel.Transfers.id)

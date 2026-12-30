@@ -116,6 +116,23 @@ class AppUpdateWorkerTest {
         }
 
     @Test
+    fun `how the last download ended is gone while the next one runs`() =
+        runTest {
+            val downloader = downloader()
+            downloader.onDownload = { AppUpdateDownloadResult.NoRoom }
+            worker(downloader).doWork()
+            assertEquals("Couldn't download Pingogram 2.10.0", finished())
+
+            downloader.onDownload = {
+                assertNull(finished())
+                AppUpdateDownloadResult.Ready
+            }
+            worker(downloader).doWork()
+
+            assertEquals("Pingogram 2.10.0 is ready to install", finished())
+        }
+
+    @Test
     fun `shows how far it is at most once a second, and the end at once`() =
         runTest {
             val downloader = downloader()

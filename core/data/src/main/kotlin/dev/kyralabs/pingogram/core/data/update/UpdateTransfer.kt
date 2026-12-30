@@ -16,10 +16,12 @@ internal class UpdateTransfer(
     private val files: UpdateFiles,
 ) {
     /**
-     * Downloads what is missing of [update]'s part: only the rest, if GitHub still has the file the part is of
-     * (`Range` and `If-Range`), else the whole file from its start.
+     * Downloads what is missing of [update]'s part: only the rest, if GitHub still has the file the part is of, else
+     * the whole file from its start. GitHub's file servers ignore `If-Range` and send the rest of whatever file they
+     * have today, so the tag of the answer itself has to be the part's.
      *
-     * @throws IOException when the connection is lost, or GitHub answers with anything but the file.
+     * @throws IOException when the connection is lost, or GitHub answers with anything but the file, such as the rest
+     *   of another one; the next try then starts over.
      */
     suspend fun resume(
         update: AppUpdate,
@@ -36,9 +38,9 @@ internal class UpdateTransfer(
         val start = if (tag.isEmpty()) 0 else part.length()
         val headers = if (start > 0) mapOf("Range" to "bytes=$start-", "If-Range" to tag) else emptyMap()
         http.get(addresses.apk(update), headers) { connection ->
-            val isRest = start > 0 && connection.sendsFrom(start, update.file.size)
+            val isRest = start > 0 && connection.sendsFrom(start, update.file.size, tag)
             if (!isRest && connection.responseCode != HttpURLConnection.HTTP_OK) {
-                // Such as 416, when the part is longer than the file: the next try starts over.
+                // Such as 416, when the part is longer than the file, or a file with another tag.
                 if (start > 0) files.tag(update).delete()
                 throw IOException("GitHub answered ${connection.responseCode}")
             }
@@ -50,12 +52,14 @@ internal class UpdateTransfer(
         }
     }
 
-    /** Whether the answer is the rest of the file from byte [start] on, of a file of [size] bytes. */
+    /** Whether the answer is the rest from byte [start] on, of the file of [size] bytes that has this [tag]. */
     private fun HttpURLConnection.sendsFrom(
         start: Long,
         size: Long,
+        tag: String,
     ): Boolean =
         responseCode == HttpURLConnection.HTTP_PARTIAL &&
+            getHeaderField("ETag") == tag &&
             getHeaderField("Content-Range") == "bytes $start-${size - 1}/$size"
 
     private suspend fun InputStream.copyTo(
