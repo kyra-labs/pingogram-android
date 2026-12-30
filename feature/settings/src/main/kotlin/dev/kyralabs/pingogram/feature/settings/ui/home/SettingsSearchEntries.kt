@@ -248,6 +248,7 @@ private fun subPageTitle(subPage: SettingsSubPage): Int =
         SettingsSubPage.Proxies -> R.string.settings_proxy
         SettingsSubPage.NetworkUsage -> R.string.settings_network_usage
         SettingsSubPage.Licenses -> R.string.settings_about_licenses
+        SettingsSubPage.Update -> R.string.settings_about_check_updates
         SettingsSubPage.LastSeen -> R.string.settings_privacy_last_seen
         SettingsSubPage.PhoneNumberPrivacy -> R.string.settings_privacy_phone_number
         SettingsSubPage.ProfilePhotoPrivacy -> R.string.settings_privacy_profile_photo
