@@ -303,7 +303,7 @@ Pingogram 建立在许多优秀项目的成果之上，谨向以下项目和贡�
 
 ## 许可证
 
-GPL-3.0-or-later——详见 [LICENSE](LICENSE)。此外，项目还附带一项额外许可，允许 Pingogram 与 Google Play 服务及 Firebase 库组合使用；`gms` 构建版本使用这些库提供推送通知功能（参见 [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md)）。上文列出的各组件仍保留其各自的许可证。
+GPL-3.0-or-later——详见 [LICENSE](LICENSE)。此外，项目还附带一项额外许可，允许 Pingogram 与 Google 和华为的部分库组合使用；`gms` 构建版本使用其中的 Google 库提供推送通知功能（参见 [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md)）。上文列出的各组件仍保留其各自的许可证。
 
 “Telegram”是 Telegram FZ-LLC 的商标；Pingogram 是独立项目，与 Telegram 没有隶属关系。
 Google Play 和 Google Play 徽标是 Google LLC 的商标。HUAWEI 和 AppGallery 是 Huawei Technologies Co., Ltd. 的商标；GitHub 是 GitHub, Inc. 的商标；Google Sans Flex 和 Material Symbols 是 Google 的商标。

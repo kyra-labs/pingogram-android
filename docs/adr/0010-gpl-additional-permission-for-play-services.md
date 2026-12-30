@@ -31,3 +31,26 @@ Contributions are accepted under the GPL with this permission (`CONTRIBUTING.md`
 - The permission names its libraries. Another proprietary library would need its own permission, or not to be used.
 - This is the owner's decision as copyright holder, not legal advice; code from other contributors needs their consent,
   which the contribution terms now state.
+
+## Amendment (2026-12-30): Google Play, Google Play Billing and Huawei
+
+The owner wants the version on Google Play to offer updates inside the app. That needs `com.google.android.play:app-update`,
+which is under the Play Core Software Development Kit Terms of Service and which the permission did not name. The
+permission now lists its libraries, and names three more groups of them:
+
+- **Google Play** (`com.google.android.play`): in-app updates, needed now.
+- **Google Play Billing** (`com.android.billingclient`): not planned. It would let people support Pingogram from the
+  version on Google Play, which must not link to a donation page.
+- **Huawei Mobile Services** (`com.huawei.hms`, `com.huawei.agconnect`): Push Kit, once Telegram lets other apps use it
+  (`docs/adr/0033-hms-push-for-huawei-phones.md`). Its Maven files name no license, so Huawei's terms have to be read
+  before it is used.
+
+The last two are named now so that contributors are asked once. Naming a library adds nothing to the app: each one still
+needs the owner's decision, and `foss` stays without them. The build refuses Google Play's libraries there already
+(`GoogleFree`); the other two groups join that list when one of them is first used.
+
+Not named: ML Kit (`com.google.mlkit`), which sends usage data to Google, against `CLAUDE.md` rule 10. Google Maps, Cast
+and Wear OS libraries are in `com.google.android.gms` and were covered already.
+
+Everyone whose work is in the app has to agree before this takes effect. The pull request that adds this amendment
+collects the answers.
