@@ -21,6 +21,9 @@ import javax.inject.Inject
 /** What the chat list offers about restoring a backup (`docs/adr/0039-local-backup-and-restore.md`). */
 @Immutable
 sealed interface RestorePromptUiState {
+    /** Not known yet, as the kept folder is still read: nothing, and the next card waits. */
+    data object Unknown : RestorePromptUiState
+
     /** Nothing: the demo, a backup hidden, a folder without backups, or no folder and no sign-in to offer it for. */
     data object Hidden : RestorePromptUiState
 
@@ -106,7 +109,7 @@ class RestorePromptViewModel
                         RestorePromptUiState.Hidden
                     }
                 }
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), RestorePromptUiState.Hidden)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), RestorePromptUiState.Unknown)
 
         fun onEvent(event: RestorePromptEvent) {
             val state = uiState.value
@@ -139,7 +142,7 @@ class RestorePromptViewModel
                 when (state) {
                     is RestorePromptUiState.FromFolder -> settings.dismissRestore(state.document)
                     RestorePromptUiState.FromFile -> settings.dismissRestorePrompt()
-                    RestorePromptUiState.Hidden -> Unit
+                    RestorePromptUiState.Unknown, RestorePromptUiState.Hidden -> Unit
                 }
             }
         }

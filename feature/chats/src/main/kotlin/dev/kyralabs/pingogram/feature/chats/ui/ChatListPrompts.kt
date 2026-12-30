@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
+import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -11,11 +12,13 @@ import dev.kyralabs.pingogram.feature.chats.ui.restore.RestorePromptHost
 import dev.kyralabs.pingogram.feature.chats.ui.restore.RestorePromptUiState
 import dev.kyralabs.pingogram.feature.chats.ui.restore.RestorePromptViewModel
 import dev.kyralabs.pingogram.feature.chats.ui.update.UpdatePromptHost
+import dev.kyralabs.pingogram.feature.chats.ui.update.UpdatePromptViewModel
 
 /**
  * The cards above the chat list, at most one at a time: the request to allow notifications, then the offer to restore a
  * backup, which opens through [onOpenBackup], then a newer Pingogram, only where it updates itself
- * ([LocalUpdateLauncher]).
+ * ([LocalUpdateLauncher]). Each waits until it is known that none before it shows, so that no card comes only to make
+ * way for another. Before Android 13 there is no request to wait for.
  */
 @Composable
 internal fun ChatListPrompts(
@@ -23,16 +26,19 @@ internal fun ChatListPrompts(
     modifier: Modifier = Modifier,
     notifications: NotificationPromptViewModel = hiltViewModel(),
     restore: RestorePromptViewModel = hiltViewModel(),
+    update: UpdatePromptViewModel? = LocalUpdateLauncher.current?.let { hiltViewModel() },
 ) {
     val notificationState by notifications.uiState.collectAsStateWithLifecycle()
     val restoreState by restore.uiState.collectAsStateWithLifecycle()
-    val asksForNotifications = notificationState != NotificationPromptUiState.Hidden
-    val offersRestore = restoreState != RestorePromptUiState.Hidden
+    val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    val mayAskForNotifications = needsPermission && notificationState != NotificationPromptUiState.Hidden
+    val mayOfferRestore = restoreState != RestorePromptUiState.Hidden
     Column(modifier) {
         NotificationPromptHost(viewModel = notifications)
-        RestorePromptHost(onOpenBackup = onOpenBackup, isHeldBack = asksForNotifications, viewModel = restore)
-        LocalUpdateLauncher.current?.let { openUpdate ->
-            UpdatePromptHost(onOpenUpdate = openUpdate, isHeldBack = asksForNotifications || offersRestore)
+        RestorePromptHost(onOpenBackup = onOpenBackup, isHeldBack = mayAskForNotifications, viewModel = restore)
+        val openUpdate = LocalUpdateLauncher.current
+        if (openUpdate != null && update != null) {
+            UpdatePromptHost(openUpdate, isHeldBack = mayAskForNotifications || mayOfferRestore, viewModel = update)
         }
     }
 }

@@ -21,7 +21,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * The card that tells of a newer Pingogram ([UpdatePromptViewModel]) and opens the Update page through [onOpenUpdate].
- * It waits while another card shows ([isHeldBack]). Whenever the list shows, it lets the daily check run.
+ * It waits while another card shows or may still come ([isHeldBack]). Whenever the list shows, it lets the daily check
+ * run.
  */
 @Composable
 internal fun UpdatePromptHost(

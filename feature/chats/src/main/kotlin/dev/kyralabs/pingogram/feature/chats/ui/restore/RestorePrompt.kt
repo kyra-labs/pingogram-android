@@ -29,7 +29,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * The restore card above the chat list ([RestorePromptViewModel], `docs/DESIGN_SYSTEM.md` §6 "Backup & restore"): it
  * opens Android's file picker for "Choose file" (`ACTION_OPEN_DOCUMENT`), and Backup & restore with the backup through
- * [onOpenBackup]. It waits while another card shows ([isHeldBack]).
+ * [onOpenBackup]. It waits while another card shows or may still come ([isHeldBack]).
  */
 @Composable
 internal fun RestorePromptHost(
@@ -54,11 +54,14 @@ internal fun RestorePromptHost(
     }
     // The card as last shown, kept while it shrinks away, so it does not change as it goes.
     var shown by remember { mutableStateOf(state) }
-    if (state != RestorePromptUiState.Hidden) shown = state
-    PromptVisibility(visible = state != RestorePromptUiState.Hidden && !isHeldBack, modifier = modifier) {
-        if (shown != RestorePromptUiState.Hidden) RestorePromptCard(shown, viewModel::onEvent)
+    if (state.isOffer) shown = state
+    PromptVisibility(visible = state.isOffer && !isHeldBack, modifier = modifier) {
+        if (shown.isOffer) RestorePromptCard(shown, viewModel::onEvent)
     }
 }
+
+private val RestorePromptUiState.isOffer: Boolean
+    get() = this is RestorePromptUiState.FromFolder || this == RestorePromptUiState.FromFile
 
 /**
  * "Restore from your backup of 12 Nov?" with "Not now" and "Restore", or "Restore settings from a backup?" with "Not
