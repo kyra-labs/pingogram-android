@@ -49,6 +49,14 @@ class PingogramColorsTest {
     }
 
     @Test
+    fun `the checks behind a transparent picture are the same in both themes`() {
+        val light = pingogramColors(brandColorScheme(dark = false, Contrast.Standard), dark = false)
+        val dark = pingogramColors(brandColorScheme(dark = true, Contrast.Standard), dark = true)
+
+        assertEquals(light.checkLight to light.checkDark, dark.checkLight to dark.checkDark)
+    }
+
+    @Test
     fun `online follows a dynamic primary`() {
         val pink = pingogramColors(lightColorScheme(primary = "FF8D4A5B".toColor()), dark = false)
         val blue = pingogramColors(lightColorScheme(primary = "FF0061A4".toColor()), dark = false)

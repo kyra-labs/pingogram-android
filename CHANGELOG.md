@@ -104,6 +104,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   to read: a double tap fills the width. Before, it was blurred at any zoom.
 - A picture sent as a file opens with its thumbnail while the large picture is still being prepared. Before, only a
   blur showed until then.
+- A picture with a transparent background shows on light checks in full screen, so that dark drawings and text can be
+  seen. Before, the background was black.
 - A photo whose file is damaged says so in full screen, instead of staying blurred or black. One sent as a file can be
   opened in another app from there.
 - A very long screenshot sent as a file opens in Pingogram's own viewer. Before, a tap on it asked for another app
