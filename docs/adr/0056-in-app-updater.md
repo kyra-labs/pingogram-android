@@ -48,4 +48,5 @@ stay on an old one, with its bugs.
 - `update.json` is a promise to every version that was ever released. Keys may be added; a change to the meaning of one
   needs a new `format`, which older versions answer with "couldn't check".
 - An older format has to stay published until nobody needs it, or its users have to update by hand.
-- Android closes the app to replace it and forbids it to open itself again. A notification says that it is updated.
+- Android closes the app to replace it and forbids it to open itself again. A notification says that it is updated,
+  but only after an installation that Pingogram did itself: who updated by hand or with another app knows already.

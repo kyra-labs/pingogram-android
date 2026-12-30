@@ -260,6 +260,9 @@ sealed interface PageToOpen {
     /** The Downloads page, from the transfers notification while files download. */
     data object Downloads : PageToOpen
 
+    /** The Update page, from the notification of an update's download. */
+    data object Update : PageToOpen
+
     /** The Chats tab with its Focus switcher, from the Focus tile's long press. */
     data object FocusSwitcher : PageToOpen
 

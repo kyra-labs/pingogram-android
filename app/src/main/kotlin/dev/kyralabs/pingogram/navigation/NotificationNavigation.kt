@@ -16,6 +16,7 @@ import dev.kyralabs.pingogram.core.navigation.LockedChatsRoute
 import dev.kyralabs.pingogram.core.navigation.PrivacyScreenRoute
 import dev.kyralabs.pingogram.core.navigation.PrivacySecurityRoute
 import dev.kyralabs.pingogram.core.navigation.SettingsRoute
+import dev.kyralabs.pingogram.core.navigation.UpdateRoute
 import dev.kyralabs.pingogram.core.navigation.WidgetChatPickerRoute
 import dev.kyralabs.pingogram.core.navigation.WidgetReplyRoute
 
@@ -52,6 +53,7 @@ internal fun OpenChatEffect(
  *   above the chat list; the page asks for the passcode first.
  * - Catch-up, which the Daily digest's notification asks for (`REQUIREMENTS.md` FR-X23), above the chat list.
  * - The Downloads page, which the transfers notification asks for while files download, above the chat list.
+ * - The Update page, which an update's notification asks for (`docs/adr/0056-in-app-updater.md`), above the chat list.
  * - The Chats tab, whose Focus switcher the Focus tile's long press opened through `FocusSwitcherRequests` (board 31).
  * - Settings → Focus, which the Focus tile opens while there is no profile to turn on.
  * - Settings → Privacy and security → Privacy screen, which that tile's long press asks for, in place of what was open
@@ -77,6 +79,7 @@ internal fun OpenPageEffect(
                 PageToOpen.LockedChats -> navController.navigateAboveChats(LockedChatsRoute)
                 PageToOpen.CatchUp -> navController.navigateAboveChats(CatchUpRoute)
                 PageToOpen.Downloads -> navController.navigateAboveChats(DownloadsRoute)
+                PageToOpen.Update -> navController.navigateAboveChats(UpdateRoute)
                 PageToOpen.Focus -> navController.navigateAboveChats(FocusRoute)
                 PageToOpen.PrivacyScreen -> navController.navigateToPrivacyScreen()
                 PageToOpen.FocusSwitcher -> navController.navigateToTopLevelDestination(TopLevelDestination.Chats)
