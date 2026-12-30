@@ -130,6 +130,11 @@
     <string name="app_update_notification_downloading">Downloading Pingogram %1$s</string>
     <string name="app_update_notification_ready">Pingogram %1$s is ready to install</string>
     <string name="app_update_notification_failed">Couldn\'t download Pingogram %1$s</string>
+    <!-- Once Pingogram has updated itself, in a notification channel of its own. %1$s is the version. -->
+    <string name="notification_channel_app_updates">App updates</string>
+    <string name="notification_channel_app_updates_description">Says when Pingogram has updated itself</string>
+    <string name="app_updated_notification_title">Pingogram is updated</string>
+    <string name="app_updated_notification_text">You now have version %1$s</string>
 
     <!-- The words of an exported chat's HTML page (messages.html), in the app's language. -->
     <!-- %1$s is the date and time. -->
