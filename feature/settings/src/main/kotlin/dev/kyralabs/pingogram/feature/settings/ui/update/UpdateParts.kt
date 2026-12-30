@@ -41,6 +41,7 @@ internal fun UpdateMessage(content: UpdateContent) {
             icon = UiR.drawable.ic_lock_open,
             title = stringResource(R.string.settings_update_allow_title),
             summary = stringResource(R.string.settings_update_allow_text),
+            isAnnounced = true,
         )
     }
 }
