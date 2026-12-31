@@ -136,6 +136,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - The send button no longer blinks as you start typing or send a message.
 - When the photos of a new album come one after the other, the messages above it no longer cover it for a moment.
 - Voice messages can be transcribed on Android 17 too, where Pingogram said that the phone can't transcribe.
+- Holding a download, a comment in a voice chat or a GIF from a bot no longer vibrates twice. On Android 13 and older, the
+  phone now also vibrates when a message can't be sent or a login code is wrong.
 
 ## [2.9.1] - 2026-12-26
 

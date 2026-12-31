@@ -473,13 +473,16 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   `onSurfaceVariant`, announced once, politely) over "Try again" (a `FilledTonalButton`), growing in on the motion
   scheme's springs; a tap takes them away for 10 s more (`ChatLoading`).
 - Micro-interactions with haptics (`LocalHapticFeedback`):
-  - `LongPress`: selection, the message menu, starting a voice recording
+  - `LongPress`: selection, the message menu, starting a voice recording. Compose's `combinedClickable`, and every list
+    item with an `onLongClick`, plays it by itself: never play another one there
   - `TextHandleMove`: swipe threshold (chat rows, swipe to reply, a voice recording's slide to cancel or lock)
   - `Confirm`: sent, a code or password accepted
-  - `Reject`: failed send, wrong code or password, a voice recording too short to send (`Confirm` and `Reject` on API
-    34+; auth gets them as view model effects once Telegram answers, never from guesses in the UI)
+  - `Reject`: failed send, wrong code or password, a voice recording too short to send. `Confirm` and `Reject` exist
+    from Android 11, and AndroidX plays a substitute below it, so no version check. Auth gets them as view model effects
+    once Telegram answers, never from guesses in the UI
   - `ToggleOn` / `ToggleOff`: switches and reactions
-  - `SegmentTick`: slider steps, choices in a connected button group, each message a finger slides over to select it
+  - `SegmentTick`: slider steps, choices in a connected button group, each message a finger slides over to select it.
+    Nothing when the option already chosen is tapped again
 
   No raw `Vibrator` patterns.
 - Reduced motion: if animator duration scale is 0, replace springs with snaps and skip shape

@@ -32,7 +32,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -104,11 +103,11 @@ fun AuthRoute(
                 }
 
                 AuthEffect.InputAccepted -> {
-                    haptics.performFeedbackFromApi34(HapticFeedbackType.Confirm)
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 }
 
                 AuthEffect.InputRejected -> {
-                    haptics.performFeedbackFromApi34(HapticFeedbackType.Reject)
+                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
                 }
 
                 is AuthEffect.GetPasskey -> {
@@ -175,14 +174,6 @@ private val PasskeyProblem.message: Int
             PasskeyProblem.Unavailable -> R.string.auth_passkey_unavailable
             PasskeyProblem.Failed -> R.string.auth_passkey_failed
         }
-
-/**
- * `Confirm` and `Reject` haptics exist from Android 14 (`docs/DESIGN_SYSTEM.md` §5); earlier versions get none rather
- * than a substitute.
- */
-private fun HapticFeedback.performFeedbackFromApi34(type: HapticFeedbackType) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) performHapticFeedback(type)
-}
 
 /**
  * Every login step in one edge-to-edge [Scaffold]: back navigation and the connection status in the top bar, offline
