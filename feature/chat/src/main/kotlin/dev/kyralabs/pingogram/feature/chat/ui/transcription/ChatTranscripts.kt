@@ -103,7 +103,7 @@ internal class ChatTranscripts(
     /** The messages automatic transcription asked for already, once each per view model. */
     private val attempted = mutableSetOf<Long>()
 
-    /** One recognizer at a time: the device's recognizer works on one audio stream. */
+    /** One recognizer at a time: the device's works on one audio stream, and closing one can end another's work. */
     private val recognizer = Mutex()
 
     /** The message to transcribe once the microphone permission is granted. */
@@ -169,12 +169,14 @@ internal class ChatTranscripts(
      * whether one is now: they then stop saying so, and the one that led to the languages' page is transcribed.
      */
     fun onStarted() {
-        if (withoutLanguage().isEmpty()) return
+        if (failures.value.withoutLanguage.isEmpty()) return
         languageCheck?.cancel()
         languageCheck =
             scope.launch {
-                if (transcriber.languages()?.ready.isNullOrEmpty()) return@launch
-                val waiting = withoutLanguage()
+                // After a transcription under way: asking beside it could end it.
+                val languages = recognizer.withLock { transcriber.languages() }
+                if (languages?.ready.isNullOrEmpty()) return@launch
+                val waiting = failures.value.withoutLanguage
                 failures.update { failed -> waiting.fold(failed) { rest, id -> rest.removing(id) } }
                 awaitingLanguage?.takeIf { it in waiting }?.let(::transcribe)
                 awaitingLanguage = null
@@ -183,10 +185,6 @@ internal class ChatTranscripts(
                 onVisible(visible)
             }
     }
-
-    /** The messages that found no speech language ready. */
-    private fun withoutLanguage(): Set<Long> =
-        failures.value.filterValues { it == BubbleTranscript.LanguageUnavailable }.keys
 
     private fun openLanguages(messageId: Long) {
         awaitingLanguage = messageId
@@ -334,6 +332,10 @@ internal class ChatTranscripts(
 /** Whether the message is a voice or round video message, which can be transcribed. */
 internal val Message.isTranscribable: Boolean
     get() = content is MessageContent.VoiceNote || content is MessageContent.VideoNote
+
+/** The messages among these failures that found no speech language ready. */
+private val Map<Long, BubbleTranscript>.withoutLanguage: Set<Long>
+    get() = filterValues { it == BubbleTranscript.LanguageUnavailable }.keys
 
 /** The audio's file and length in seconds; null for other content. */
 private val Message.audio: Pair<Int, Int>?

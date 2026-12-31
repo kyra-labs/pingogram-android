@@ -204,6 +204,24 @@ class ChatTranscriptsTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `the languages are asked for after a transcription under way, never beside it`() =
+        runViewModelTest {
+            val viewModel = withoutLanguage(1)
+            leaveForLanguages(viewModel, messageId = 1)
+            languageIsReady()
+            val gate = CompletableDeferred<Unit>()
+            transcriber.gate = gate
+
+            send(viewModel, TranscriptionEvent.Transcribe(2), ChatEvent.Started)
+            assertEquals(0, transcriber.languagesAsked)
+
+            gate.complete(Unit)
+            runCurrent()
+            assertEquals(1, transcriber.languagesAsked)
+            assertTrue(viewModel.bubble(1).transcript is BubbleTranscript.Shown)
+        }
+
+    @Test
     fun `a message whose text was hidden meanwhile is not transcribed`() =
         runViewModelTest {
             val viewModel = withoutLanguage(1, 2)
