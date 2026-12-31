@@ -224,7 +224,8 @@ private fun List<ChatItem>.sponsoredCardIds(): Map<Any, Long> =
  *
  * The entries that came below all others, where the list was at its end, are [rising]. Above a pinned sponsored
  * message, which they would cross, new entries fade in at their place, and so they do in a list that was not quite at
- * its end, whose entries the scroll there puts at their new places at once.
+ * its end, whose entries the scroll there puts at their new places at once. An album at the end that changes its
+ * height moves with those above it on the same conditions.
  */
 @Composable
 internal fun FollowNewestMessage(
@@ -243,15 +244,14 @@ internal fun FollowNewestMessage(
         shown.items = items
         shown.reachedEnd = reachedEnd
         val changed = items.firstOrNull()?.key != previousKey || items.newestMessageKey() != previousMessageKey
-        val follows = previousReachedEnd && reachedEnd && !held()
-        if (!changed || !follows) return@SideEffect
+        if (!previousReachedEnd || !reachedEnd || held()) return@SideEffect
         // Entries may have come with it (a date separator), so the previous newest ones are looked up by key, in the
         // layout the list last measured, the one on screen.
         val visible = listState.layoutInfo.visibleItemsInfo
         if (visible.none { it.key == previousKey || it.key == previousMessageKey }) return@SideEffect
         val atEnd = !listState.canScrollBackward && visible.first().key == previousKey
         if (atEnd) rising.expect(items, previous)
-        listState.requestScrollToItem(0)
+        if (changed) listState.requestScrollToItem(0)
     }
 }
 

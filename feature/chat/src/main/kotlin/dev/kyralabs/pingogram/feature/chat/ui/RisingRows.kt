@@ -31,6 +31,8 @@ import kotlinx.coroutines.launch
  * there has no glide: it starts as far below its place as they have to move, on the same spring and in the same frame,
  * so all move as one and the gaps between them never change.
  *
+ * An album at the end that gets taller or lower, as more of its photos come, goes the same way with its upper edge.
+ *
  * [FollowNewestMessage] says when entries arrive ([expect]). How far they rise is known once the list has measured them
  * ([onList]), before it places any, so no frame shows one at its place already.
  *
@@ -49,20 +51,31 @@ internal class RisingRows(
 
     // Not observed: what reads them is composed or placed after they change, in the same frame.
     private var arriving = emptySet<Any>()
+    private var albumChanges = false
     private val rises = HashMap<Any, RowRise>()
 
     /**
      * The list measures [items] next, where it had [previous]: the ones below all of those rise, but for one that only
-     * moved there. While the entries above do not glide, as a bubble's size moves, they do not rise either.
+     * moved there. An album that stays the newest entry but has more photos now, or fewer, moves with its new height.
+     * While the entries above do not glide, as a bubble's size moves, neither happens.
      */
     fun expect(
         items: List<ChatItem>,
         previous: List<ChatItem>,
     ) {
         if (!moves || changes?.areRunning == true) return
-        val keys = items.map { it.key }.takeWhile { it != previous.first().key }.toSet()
-        if (keys.size == items.size || previous.any { it.key in keys }) return
-        arriving += keys
+        val newest = previous.first()
+        val keys =
+            items
+                .asSequence()
+                .map { it.key }
+                .takeWhile { it != newest.key }
+                .toSet()
+        if (keys.isEmpty()) {
+            albumChanges = albumChanges || items.firstOrNull()?.photoCount != newest.photoCount
+        } else if (keys.size != items.size && previous.none { it.key in keys }) {
+            arriving += keys
+        }
     }
 
     private fun isRising(key: Any) = key in arriving || rises[key]?.glide === way
@@ -75,13 +88,18 @@ internal class RisingRows(
 
     fun riseOf(key: Any): RowRise? = rises[key]
 
-    /** On the list: the entries that arrive start their way as it measures them. */
+    /** On the list: the entries that arrive, and an album that changes, start their way as it measures them. */
     val onList: Modifier =
         Modifier.layout { measurable, constraints ->
-            val newest = if (arriving.isEmpty()) null else entries().firstOrNull()
+            val before = if (arriving.isEmpty() && !albumChanges) emptyList() else entries()
             val placeable = measurable.measure(constraints)
-            newest?.let(::start)
+            when {
+                before.isEmpty() -> Unit
+                arriving.isEmpty() -> move(before)
+                else -> start(before.first())
+            }
             arriving = emptySet()
+            albumChanges = false
             layout(placeable.width, placeable.height) { placeable.place(0, 0) }
         }
 
@@ -103,6 +121,22 @@ internal class RisingRows(
         }
     }
 
+    /**
+     * The album that is the newest entry, the first of those the list had [before], changed its height. The list glides
+     * the entries above it but keeps its lower edge in place, so it starts as much lower as it grew, or higher as it
+     * shrank: its upper edge stays with them. So do the entries that come into view above as it shrinks.
+     */
+    private fun move(before: List<LazyListItemInfo>) {
+        val album = before.first()
+        val entries = entries()
+        val taller = entries.find { it.key == album.key }?.let { it.size - album.size } ?: 0
+        if (taller == 0) return
+        val rise = RowRise(way, alpha = Animatable(1f))
+        val others = before.drop(1).mapTo(HashSet()) { it.key }
+        entries.forEach { if (it.key !in others) rises.getOrPut(it.key) { rise } }
+        way.lengthen(taller)
+    }
+
     private fun RowGlide.lengthen(by: Int) {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             lengthen(by, motionScheme.defaultSpatialSpec())
@@ -116,6 +150,9 @@ internal class RisingRows(
     /** The upper edge: the reverse layout counts from the bottom. */
     private val LazyListItemInfo.top: Int get() = offset + size
 }
+
+/** How many photos and videos an album has; null for any other entry. */
+private val ChatItem.photoCount: Int? get() = (this as? ChatItem.Bubble)?.album?.items?.size
 
 /** On the entry of [rows]' list with [key]: moves it while it is on its way, in a layer of its own only as long. */
 internal fun Modifier.rises(

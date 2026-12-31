@@ -206,6 +206,29 @@ class ChatRecompositionTest {
     }
 
     @Test
+    fun `an album that gets more photos composes only its own bubble, once, while it moves with those above it`() {
+        fun album(count: Int): ChatItem.Bubble {
+            val photos = ContentPreviewData.album(count, minithumbnail = null)
+            val ids = List(count) { MESSAGES + 1L + it }.toImmutableList()
+            val bubble = bubble(ids.first(), outgoing = true)
+            return bubble.copy(content = photos.first(), album = MessageAlbum(1, ids, photos))
+        }
+        val before = messages(MESSAGES).withNewest(album(1))
+        setScreen(before)
+
+        state = before.replacing(album(4))
+        val composed =
+            List(SETTLE_FRAMES) {
+                val earlier = counter.recomposedOwnFunctions.size
+                frame()
+                counter.recomposedOwnFunctions.drop(earlier).count { it.isItemFunction() }
+            }
+
+        assertEquals(composed.toString(), 1, composed.count { it > 0 })
+        assertEquals(1, counter.recomposedOwnFunctions.count { it.endsWith(".MessageBubbleRow") })
+    }
+
+    @Test
     fun `a new message above a sponsored message composes neither it nor the bubbles on screen`() {
         val ad = ChatItem.Sponsored(SponsoredPreviewData.text, UiText.Plain("Today"))
         val before = messages(MESSAGES).withNewest(ad)

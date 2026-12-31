@@ -134,6 +134,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - With large text or in languages with long words, the fingerprint button below the passcode is no longer squeezed, and
   "Unlock" stands above "Forgot passcode?" where they don't fit side by side.
 - The send button no longer blinks as you start typing or send a message.
+- When the photos of a new album come one after the other, the messages above it no longer cover it for a moment.
 
 ## [2.9.1] - 2026-12-26
 
