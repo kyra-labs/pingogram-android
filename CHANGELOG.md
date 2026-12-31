@@ -51,7 +51,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 - Private chats, groups, reminders and keyword alerts now also vibrate while your phone's sound is on. What you've set
   for their notifications in Android's settings stays as it is. To turn the vibration off, open Settings →
-  Notifications → "Sound and vibration".
+  Notifications → "Sound and vibration". There you can also turn it on where it stays off after the update, for example
+  because you picked a sound file of your own.
 - After you sign in, Pingogram asks one thing at a time above your chats: first whether it may notify you, then whether to
   restore a backup.
 - The folder tabs' settings moved to a page of their own: Settings → Chat folders → Folder tabs.

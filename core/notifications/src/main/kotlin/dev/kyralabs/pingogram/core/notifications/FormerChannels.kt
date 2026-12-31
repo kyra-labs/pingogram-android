@@ -7,6 +7,8 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.service.notification.StatusBarNotification
+import androidx.core.app.NotificationCompat
 
 /**
  * Moves the channels of earlier versions ([PingogramChannel.formerId]) to the ones that took their place
@@ -40,11 +42,12 @@ internal class FormerChannels(
         // The new channel exists already where an earlier move was cut short, before the old one went.
         if (id !in existing) {
             if ((conversations + former).any { it.isFixed }) return false
-            create(former.copy(id))
+            manager.createNotificationChannel(former.copy(id))
         }
         conversations.forEach { moveConversation(it, id, existing.keys) }
-        postAgain(former.id, id)
+        val showing = manager.activeNotifications.filter { it.notification.channelId == former.id }
         (conversations + former).forEach { manager.deleteNotificationChannel(it.id) }
+        showing.forEach { postAgain(it, id) }
         return true
     }
 
@@ -57,33 +60,31 @@ internal class FormerChannels(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         val conversationId = conversation.conversationId ?: return
         val id = "$parentId : $conversationId"
-        if (id !in existing) create(conversation.copy(id).apply { setConversationId(parentId, conversationId) })
-    }
-
-    /** Creates [channel], with the phone's notification sound where Android refuses one that Pingogram cannot read. */
-    private fun create(channel: NotificationChannel) {
-        try {
-            manager.createNotificationChannel(channel)
-        } catch (_: SecurityException) {
-            channel.setSound(Settings.System.DEFAULT_NOTIFICATION_URI, channel.audioAttributes)
-            manager.createNotificationChannel(channel)
+        if (id !in existing) {
+            val moved = conversation.copy(id).apply { setConversationId(parentId, conversationId) }
+            manager.createNotificationChannel(moved)
         }
     }
 
-    /** What shows in channel [from] shows on in channel [to], silently: Android takes a deleted channel's away. */
+    /**
+     * Posts [shown] in channel [id], after its old channel took it away. To Android it is a new notification, so it is
+     * silent as [NotificationCompat.Builder.setSilent] makes one: by its group, which it keeps, or one made up for it.
+     */
     private fun postAgain(
-        from: String,
-        to: String,
+        shown: StatusBarNotification,
+        id: String,
     ) {
-        for (shown in manager.activeNotifications.filter { it.notification.channelId == from }) {
-            val moved =
-                Notification.Builder
-                    .recoverBuilder(context, shown.notification)
-                    .setChannelId(to)
-                    .setOnlyAlertOnce(true)
-                    .build()
-            manager.notify(shown.tag, shown.id, moved)
-        }
+        val notification = shown.notification
+        val isSummary = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0
+        val moved =
+            Notification.Builder
+                .recoverBuilder(context, notification)
+                .setChannelId(id)
+                .setGroup(notification.group ?: NotificationCompat.GROUP_KEY_SILENT)
+                .setGroupAlertBehavior(
+                    if (isSummary) Notification.GROUP_ALERT_CHILDREN else Notification.GROUP_ALERT_SUMMARY,
+                ).build()
+        manager.notify(shown.tag, shown.id, moved)
     }
 
     /**
@@ -106,14 +107,26 @@ internal class FormerChannels(
 
     /**
      * Whether the user made a setting here that Android drops from a channel an app creates: what shows on the lock
-     * screen, "Override Do Not Disturb", and a chat's "Priority" or "Not a conversation".
+     * screen, "Override Do Not Disturb", a chat's "Priority" or "Not a conversation", and a sound of the user's own.
      */
     private val NotificationChannel.isFixed: Boolean
         get() =
             lockscreenVisibility != LOCK_SCREEN_AS_THE_PHONE ||
                 canBypassDnd() ||
                 (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && isImportantConversation) ||
-                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isDemoted)
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isDemoted) ||
+                !hasReadableSound
+
+    /**
+     * Whether Pingogram can open this channel's sound, if it has one: Android puts the phone's notification sound in
+     * place of one that the app cannot read, such as a file the user picked.
+     */
+    private val NotificationChannel.hasReadableSound: Boolean
+        get() {
+            val sound = sound ?: return true
+            if (sound == Uri.EMPTY || sound == Settings.System.DEFAULT_NOTIFICATION_URI) return true
+            return runCatching { context.contentResolver.openInputStream(sound)?.use { true } }.getOrNull() == true
+        }
 
     private val NotificationChannel.parentId: String?
         get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) parentChannelId else null

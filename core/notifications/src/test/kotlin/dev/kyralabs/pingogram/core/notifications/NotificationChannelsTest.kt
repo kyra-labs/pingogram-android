@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.core.notifications
 
 import android.app.Notification
+import android.app.Notification.EXTRA_TITLE
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.NotificationManager.IMPORTANCE_DEFAULT
@@ -8,7 +9,7 @@ import android.app.NotificationManager.IMPORTANCE_HIGH
 import android.app.NotificationManager.IMPORTANCE_LOW
 import android.app.NotificationManager.IMPORTANCE_NONE
 import android.net.Uri
-import android.provider.Settings
+import android.provider.Settings.System.DEFAULT_NOTIFICATION_URI
 import dev.kyralabs.pingogram.core.notifications.AndroidChannelRules.Companion.UNREADABLE
 import dev.kyralabs.pingogram.core.notifications.AndroidChannelRules.Companion.setOnlyByUser
 import org.junit.Assert.assertEquals
@@ -16,11 +17,16 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
+import java.io.ByteArrayInputStream
+import java.io.FileNotFoundException
 
 /**
  * The channels of a new install and of an update from a version whose message channels did not vibrate
@@ -31,7 +37,18 @@ import org.robolectric.annotation.Config
 class NotificationChannelsTest {
     private val context = RuntimeEnvironment.getApplication()
     private val manager = context.getSystemService(NotificationManager::class.java)
+    private val rules = Shadow.extract<AndroidChannelRules>(manager)
     private val names = mapOf(0 to "Ada Lovelace", 1 to "Grace Hopper")
+
+    @Before
+    fun setUp() {
+        shadowOf(context.contentResolver).run {
+            registerInputStreamSupplier(CHIME) { ByteArrayInputStream(ByteArray(1)) }
+            registerInputStreamSupplier(UNREADABLE) { throw SecurityException("No permission to read the sound") }
+            // Where the user set the phone's own notification sound to none, there is nothing to open.
+            registerInputStreamSupplier(DEFAULT_NOTIFICATION_URI) { throw FileNotFoundException() }
+        }
+    }
 
     /** What the renderer does at each start with two accounts: the first account's channels, then everyone's. */
     private fun start() {
@@ -48,6 +65,25 @@ class NotificationChannelsTest {
     ) {
         manager.createNotificationChannel(NotificationChannel(id, id, IMPORTANCE_HIGH))
         channel(id).change()
+    }
+
+    /** A notification, titled as its [tag], that shows in [channel]. */
+    private fun show(
+        tag: String,
+        channel: String,
+        group: String? = null,
+        change: Notification.Builder.() -> Unit = {},
+    ) {
+        val notification =
+            Notification
+                .Builder(context, channel)
+                .setContentTitle(tag)
+                .setSmallIcon(1)
+                .setGroup(group)
+                .apply(change)
+                .build()
+        manager.notify(tag, 5, notification)
+        rules.showWaiting()
     }
 
     private fun allFormer() = FORMER.keys.forEach { former(it) }
@@ -79,7 +115,7 @@ class NotificationChannelsTest {
         FORMER.values.map(::channel).forEach {
             assertTrue(it.id, it.shouldVibrate())
             assertEquals(it.id, IMPORTANCE_HIGH, it.importance)
-            assertEquals(it.id, Settings.System.DEFAULT_NOTIFICATION_URI, it.sound)
+            assertEquals(it.id, DEFAULT_NOTIFICATION_URI, it.sound)
         }
         assertEquals("account_1", channel("private_messages_1").group)
     }
@@ -134,17 +170,29 @@ class NotificationChannelsTest {
     }
 
     @Test
-    fun `a sound Android refuses gives way to the phone's own, the rest is kept`() {
-        former("private_chats") {
+    fun `a channel with a sound that Pingogram cannot read stays in use with it, also where only one chat has it`() {
+        former("private_chats") { setSound(UNREADABLE, audioAttributes) }
+        former("groups")
+        former("groups : chat_100") {
+            setConversationId("groups", "chat_100")
             setSound(UNREADABLE, audioAttributes)
-            setShowBadge(false)
         }
 
         start()
 
-        assertEquals(Settings.System.DEFAULT_NOTIFICATION_URI, channel("private_messages").sound)
-        assertFalse(channel("private_messages").canShowBadge())
-        assertNull(manager.getNotificationChannel("private_chats"))
+        assertEquals("private_chats", PingogramChannel.PrivateChats.idInUse(context))
+        assertEquals(UNREADABLE, channel("private_chats").sound)
+        assertEquals("groups", PingogramChannel.Groups.idInUse(context))
+        assertEquals(UNREADABLE, channel("groups : chat_100").sound)
+        assertTrue(ids().none { it == "private_messages" || it.startsWith("group_messages :") })
+
+        // The user picks one of the phone's sounds.
+        channel("private_chats").apply { setSound(CHIME, audioAttributes) }
+        start()
+
+        assertEquals("private_messages", PingogramChannel.PrivateChats.idInUse(context))
+        assertEquals(CHIME, channel("private_messages").sound)
+        assertTrue(channel("private_messages").shouldVibrate())
     }
 
     @Test
@@ -180,23 +228,60 @@ class NotificationChannelsTest {
     }
 
     @Test
-    fun `a notification that shows during the update stays, silently, in the new channel`() {
+    fun `what shows during the update stays in the new channels and does not alert again`() {
         allFormer()
-        val shown =
-            Notification
-                .Builder(context, "reminders")
-                .setContentTitle("Reminder")
-                .setSmallIcon(1)
-                .build()
-        manager.notify("reminder", 5, shown)
+        show("message", "private_chats", group = "account_0")
+        show("reminder", "reminders")
+        show("reminder 2", "reminders")
+        assertEquals(listOf("message", "reminder", "reminder 2"), rules.alerted)
+        rules.alerted.clear()
 
         start()
+        rules.showWaiting()
 
-        val moved = manager.activeNotifications.single()
-        assertEquals("reminder" to 5, moved.tag to moved.id)
-        assertEquals("reminder_alerts", moved.notification.channelId)
-        assertEquals("Reminder", moved.notification.extras.getString(Notification.EXTRA_TITLE))
-        assertTrue(moved.notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
+        assertEquals(emptyList<String>(), rules.alerted)
+        val shown = manager.activeNotifications.associate { it.tag to it.notification }
+        assertEquals(
+            mapOf(
+                "message" to "private_messages",
+                "reminder" to "reminder_alerts",
+                "reminder 2" to "reminder_alerts",
+            ),
+            shown.mapValues { it.value.channelId },
+        )
+        assertTrue(shown.all { (tag, notification) -> notification.extras.getString(EXTRA_TITLE) == tag })
+        assertEquals("account_0", shown.getValue("message").group)
+    }
+
+    @Test
+    fun `a bundle whose summary is in the same channel stays whole and does not alert again`() {
+        allFormer()
+        show("alert", "keyword_alerts", group = "keywords")
+        show("alert 2", "keyword_alerts", group = "keywords")
+        show("summary", "keyword_alerts", group = "keywords") { setGroupSummary(true) }
+        rules.alerted.clear()
+
+        start()
+        rules.showWaiting()
+
+        assertEquals(emptyList<String>(), rules.alerted)
+        val shown = manager.activeNotifications.associate { it.tag to it.notification }
+        assertEquals(setOf("alert", "alert 2", "summary"), shown.keys)
+        assertTrue(shown.values.all { it.channelId == "keyword_matches" && it.group == "keywords" })
+        assertTrue(shown.getValue("summary").flags and Notification.FLAG_GROUP_SUMMARY != 0)
+    }
+
+    @Test
+    fun `the next message of a chat that showed during the update alerts`() {
+        allFormer()
+        show("message", "private_chats", group = "account_0")
+        start()
+        rules.showWaiting()
+        rules.alerted.clear()
+
+        show("message", "private_messages", group = "account_0")
+
+        assertEquals(listOf("message"), rules.alerted)
     }
 
     @Test
