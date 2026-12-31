@@ -398,7 +398,7 @@
     <string name="bookmarks_open_in_chat">அரட்டையில் திற</string>
     <string name="bookmarks_undo">செயல்தவிர்</string>
     <string name="bookmarks_empty_title">இன்னும் புக்மார்க் செய்தவை இல்லை</string>
-    <string name="bookmarks_empty_body">ஒரு செய்தியை அழுத்திப் பிடித்து “புக்மார்க்” என்பதைத் தேர்ந்தெடுத்தால், குறிச்சொற்கள் மற்றும் குறிப்புடன் இங்கே வைத்துக்கொள்ளலாம். புக்மார்க்குகள் இந்த ஃபோனிலேயே இருக்கும்.</string>
+    <string name="bookmarks_empty_body">ஒரு செய்தியைத் தட்டி “புக்மார்க்” என்பதைத் தேர்ந்தெடுத்தால், குறிச்சொற்கள் மற்றும் குறிப்புடன் இங்கே வைத்துக்கொள்ளலாம். புக்மார்க்குகள் இந்த ஃபோனிலேயே இருக்கும்.</string>
     <plurals name="saved_bookmarks_card">
         <item quantity="one">புக்மார்க்குகள் · %d</item>
         <item quantity="other">புக்மார்க்குகள் · %d</item>
@@ -431,8 +431,8 @@
         <item quantity="other">%d புக்மார்க்குகள் தங்கள் மற்ற குறிச்சொற்களை வைத்திருக்கும்.</item>
     </plurals>
     <plurals name="bookmark_tag_delete_alone">
-        <item quantity="one">\'இந்தக் குறிச்சொல் மட்டுமே உள்ள %d புக்மார்க்குக்குக் குறிச்சொல் இருக்காது.\'</item>
-        <item quantity="other">\'இந்தக் குறிச்சொல் மட்டுமே உள்ள %d புக்மார்க்குகளுக்குக் குறிச்சொல் இருக்காது.\'</item>
+        <item quantity="one">இந்தக் குறிச்சொல் மட்டுமே உள்ள %d புக்மார்க்குக்குக் குறிச்சொல் இருக்காது.</item>
+        <item quantity="other">இந்தக் குறிச்சொல் மட்டுமே உள்ள %d புக்மார்க்குகளுக்குக் குறிச்சொல் இருக்காது.</item>
     </plurals>
     <string name="bookmark_tag_delete_kept">எந்தப் புக்மார்க்கும் அகற்றப்படாது.</string>
     <string name="bookmark_tag_delete_unused">எந்தப் புக்மார்க்கிலும் இந்தக் குறிச்சொல் இல்லை.</string>

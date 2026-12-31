@@ -1277,7 +1277,8 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
 - **Unsupported messages**: `MessageContent.Unsupported` shows `feature:chat`'s `MessageUnsupported`, with "Update
   Pingogram" (`ChatEvent.OpenUpdatePage` → `ChatEffect.OpenUrl` of the latest GitHub release) in a build that holds the
   in-app updater and that no app store installed: `ChatViewModel` takes `AppInfo` and puts `offersUpdates` into
-  `ChatUiState.showsUpdateLink`, which the bubbles read through `BubbleResources`.
+  `ChatUiState.showsUpdateLink`, which the bubbles read through `BubbleResources`; so do the pinned and the scheduled
+  messages pages.
 - **Dates in messages** (td_api.tl `textEntityTypeDateTime`, `TextEntityType.DateTime`): `feature:chat`'s bubble
   mapping words each date for its reader before anything else marks the text (`withReaderDates`, `dates/`):
   `ChatTimeFormatter.dateTimeText` in the reader's zone, language and clock, relative ones through `core:ui`'s
