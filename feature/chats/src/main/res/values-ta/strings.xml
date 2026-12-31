@@ -168,8 +168,8 @@
     <string name="search_posts_exhausted_title_one">இன்றைய இலவசத் தேடலைப் பயன்படுத்திவிட்டீர்கள்</string>
     <string name="search_posts_exhausted_body">உங்கள் அடுத்த இலவசத் தேடல் %1$s அன்று. Telegram Stars-க்கு மேலும் தேடல்களை Telegram வழங்குகிறது; Pingogram-ஆல் அவற்றுக்குப் பணம் செலுத்த முடியாது.</string>
     <plurals name="search_posts_left">
-        <item quantity="one">\'இன்று %2$d இலவசத் தேடல்களில் %1$d மீதமுள்ளது\'</item>
-        <item quantity="other">\'இன்று %2$d இலவசத் தேடல்களில் %1$d மீதமுள்ளன\'</item>
+        <item quantity="one">இன்று %2$d இலவசத் தேடல்களில் %1$d மீதமுள்ளது</item>
+        <item quantity="other">இன்று %2$d இலவசத் தேடல்களில் %1$d மீதமுள்ளன</item>
     </plurals>
     <string name="search_clear_recents">அனைத்தையும் அழி</string>
     <string name="search_remove_recent">சமீபத்திய தேடல்களிலிருந்து %1$s-ஐ அகற்று</string>

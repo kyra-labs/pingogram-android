@@ -96,8 +96,8 @@
     <string name="contacts_invite_person">%1$s-ஐ Telegram-க்கு அழை</string>
     <string name="contacts_recent_calls">சமீபத்திய அழைப்புகள்</string>
     <plurals name="contacts_count">
-        <item quantity="one">\'Telegram-இல் %1$d\'</item>
-        <item quantity="other">\'Telegram-இல் %1$d\'</item>
+        <item quantity="one">Telegram-இல் %1$d</item>
+        <item quantity="other">Telegram-இல் %1$d</item>
     </plurals>
     <plurals name="contacts_online_count">
         <item quantity="one">%1$d ஆன்லைனில்</item>
