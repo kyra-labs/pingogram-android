@@ -28,6 +28,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.theme.verificationCode
 import dev.kyralabs.pingogram.feature.auth.R
@@ -140,9 +142,13 @@ private fun PasswordVisibilityToggle(
     isVisible: Boolean,
     onVisibleChange: (Boolean) -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     IconToggleButton(
         checked = isVisible,
-        onCheckedChange = onVisibleChange,
+        onCheckedChange = {
+            haptics.performToggle(it)
+            onVisibleChange(it)
+        },
         shapes = IconButtonDefaults.toggleableShapes(),
         colors = IconButtonDefaults.iconToggleButtonColors(),
     ) {
