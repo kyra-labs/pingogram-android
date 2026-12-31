@@ -20,6 +20,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.IntSize
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.ui.text.UiText
@@ -28,13 +29,18 @@ import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
 import dev.kyralabs.pingogram.feature.chat.ui.GroupPosition
+import dev.kyralabs.pingogram.feature.chat.ui.MessageAlbum
 import dev.kyralabs.pingogram.feature.chat.ui.MessageBubbleRow
 import dev.kyralabs.pingogram.feature.chat.ui.MessageShortcuts
+import dev.kyralabs.pingogram.feature.chat.ui.OutgoingStatus
+import dev.kyralabs.pingogram.feature.chat.ui.albumKey
+import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
 import dev.kyralabs.pingogram.feature.chat.ui.rememberBubbleResources
 import dev.kyralabs.pingogram.feature.chat.ui.rememberMessageJumpState
 import dev.kyralabs.pingogram.feature.chat.ui.voice.ValueAnimatorDirect
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -308,11 +314,52 @@ class BubbleFadeTest {
         assertEquals("it jumped", widths.last(), bubbleSize().width)
     }
 
+    @Test
+    fun `it goes on from where it is as its message gets another id`() {
+        setBubble()
+        val message = bubble.copy(itemKey = 7L, isOutgoing = true, status = OutgoingStatus.Pending)
+        val album = message.copy(itemKey = albumKey(ALBUM)).withPhotos(1)
+        val cases =
+            mapOf(
+                "sent, as its time fades out" to listOf(message, message.joined(), message.joined()),
+                "sent, on its way to its translation" to listOf(message, message.inEnglish(), message.inEnglish()),
+                "an album with more photos" to listOf(album, album.inEnglish(), album.inEnglish().withPhotos(4)),
+            )
+        cases.forEach { (name, steps) ->
+            val (before, changing, later) = steps
+
+            fun sizes(id: Long): List<IntSize> {
+                show(before)
+                composeRule.mainClock.advanceTimeBy(SETTLE_MILLIS)
+                show(changing)
+                val sizes = framesOf(PART_WAY) { bubbleSize() }
+                show(later.copy(id = id))
+                return sizes + bubbleSize() + framesOf(MAX_FRAMES / 4) { bubbleSize() }
+            }
+            val sizes = sizes(id = 1)
+
+            assertTrue("$name: it does not move: $sizes", sizes.distinct().size > PART_WAY)
+            assertEquals(name, sizes, sizes(id = 2))
+        }
+    }
+
+    private fun ChatItem.Bubble.inEnglish() = translated().let { copy(translation = it.translation, text = it.text) }
+
+    /** This bubble's text as the caption of the first [count] photos of an album. */
+    private fun ChatItem.Bubble.withPhotos(count: Int): ChatItem.Bubble {
+        val photos = ContentPreviewData.album(count, minithumbnail = null)
+        val ids = List(count) { id + it }.toImmutableList()
+        return copy(content = photos.first(), album = MessageAlbum(ALBUM, ids, photos))
+    }
+
     /** This bubble, first of the group that a message below it starts with it. */
     private fun ChatItem.Bubble.joined() = copy(position = GroupPosition.First, showsTime = translation != null)
 
     /** The size of the bubble around the text. */
-    private fun bubbleSize() = checkNotNull(node("Hola").layoutInfo.coordinates.parentLayoutCoordinates).size
+    private fun bubbleSize(): IntSize {
+        val text = node(if (isShown("Hola")) "Hola" else TRANSLATION)
+        return checkNotNull(text.layoutInfo.coordinates.parentLayoutCoordinates).size
+    }
 
     private fun isShown(text: String) =
         composeRule.onAllNodesWithText(text, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
@@ -434,5 +481,7 @@ class BubbleFadeTest {
         val PART = 0.02f..0.98f
         const val PART_WAY = 5
         const val MAX_FRAMES = 200
+        const val SETTLE_MILLIS = 2_000L
+        const val ALBUM = 9L
     }
 }
