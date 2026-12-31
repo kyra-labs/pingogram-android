@@ -130,7 +130,8 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
     the demo. Files a function names (photos, voice and video messages) are copied into `filesDir/demo/files/sent`
     first and the copies named instead, so they outlive the upload cache; nothing leaves the phone.
   - **Pictures and the voice message** are made on the phone at their first download (`DemoFile`), never stock or
-    Telegram's.
+    Telegram's. Each is written under another name and renamed once complete, one at a time, so a file that is there
+    is whole, whoever else asks for it meanwhile.
   - **The graph**: `Accounts` keeps the demo's graph beside the accounts, under `AccountSlot.Demo`, made with the demo's
     client (`DemoClients`, through `AccountFactory.demoClient`), never one of `TdlibClientFactory`'s.
   - **Calls**: `feature:calls` runs the demo's calls with the real call screens, Telecom and service: while the demo shows,
