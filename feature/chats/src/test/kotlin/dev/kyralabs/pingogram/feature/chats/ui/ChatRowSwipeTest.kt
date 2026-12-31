@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import dev.kyralabs.pingogram.core.testing.RecordingHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewData
 import kotlinx.collections.immutable.toImmutableList
@@ -72,6 +73,16 @@ class ChatRowSwipeTest {
         composeRule.waitForIdle()
 
         assertEquals(1, haptics.played.count { it == HapticFeedbackType.Confirm })
+    }
+
+    @Test
+    fun `the finger feels the line and the release, and the row springs back in silence`() {
+        setScreen()
+
+        row(ADA).performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(AppHapticEffect.Threshold, HapticFeedbackType.Confirm), haptics.played)
     }
 
     @Test

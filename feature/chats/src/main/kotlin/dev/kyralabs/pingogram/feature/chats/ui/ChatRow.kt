@@ -480,8 +480,9 @@ private class SwipeThresholdFeedbackNode(
                 snapshotFlow { pastThreshold() }.collect { past ->
                     if (past == isPastThreshold) return@collect
                     isPastThreshold = past
-                    // Dragged across by the user, not springing back after the action ran.
-                    if (state.currentValue == SwipeToDismissBoxValue.Settled) {
+                    // Dragged across by the user, not springing back after the action ran: a row that acted has settled
+                    // away, and is settled again only once it is back.
+                    if (state.settledValue == SwipeToDismissBoxValue.Settled) {
                         currentValueOf(LocalAppHaptics).perform(AppHapticEffect.Threshold)
                     }
                     launch { iconScale.animateTo(if (past) 1f else SWIPE_ICON_RESTING_SCALE, animationSpec) }
