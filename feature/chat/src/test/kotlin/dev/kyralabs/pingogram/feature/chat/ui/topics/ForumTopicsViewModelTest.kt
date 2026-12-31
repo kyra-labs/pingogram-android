@@ -266,6 +266,7 @@ class ForumTopicsViewModelTest {
             runCurrent()
 
             assertEquals(listOf(3), viewModel.rows.map { it.id })
+            assertEquals(1, topics.retries)
         }
 
     @Test
