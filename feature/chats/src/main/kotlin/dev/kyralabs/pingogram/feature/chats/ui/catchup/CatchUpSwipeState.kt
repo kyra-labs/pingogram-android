@@ -34,7 +34,8 @@ import kotlin.math.sign
  * right-to-left layouts) marks the chat as read, toward the start skips it. [offset] is how far the card is from its
  * place, toward the end, in pixels, read in the draw phase only, so following the finger recomposes nothing.
  *
- * - Past a third of the card's width the swipe is armed, with a `Threshold` haptic (and again as it comes back).
+ * - Past a third of the card's width the swipe is armed, with a `Threshold` haptic (and again as the finger brings it
+ *   back). Letting go is silent.
  * - Released armed, or flung so it would land there, the card flies off on the default spatial spring from the
  *   finger's speed and then marks or skips ([onRead], [onSkip]); otherwise it springs back. With reduced motion it does
  *   not fly: the action happens at once, and the stage's crossfade shows the next card.
@@ -75,7 +76,7 @@ internal class CatchUpSwipeState(
         // Where a fling would land, as a card's settle would carry it.
         val landing = offset + velocity * FLING_SECONDS
         val toward = if (abs(landing) >= threshold && threshold > 0f) sign(landing) else 0f
-        arm(false)
+        armed = false
         if (toward == 0f) {
             animateTo(0f, velocity) {}
             return
