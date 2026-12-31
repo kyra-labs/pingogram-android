@@ -66,7 +66,7 @@ import kotlinx.collections.immutable.persistentSetOf
  * @property scheduledBar "3 scheduled messages" over the messages (`REQUIREMENTS.md` FR-C5), below the translate bar;
  *   null while the chat has none.
  * @property showsUpdateLink whether a message Pingogram cannot show offers "Update Pingogram", a link to the latest
- *   release; false in builds an app store installed (`AppInfo.isFromAppStore`).
+ *   release; false in builds without the in-app updater and those an app store installed (`AppInfo.offersUpdates`).
  */
 @Immutable
 data class ChatUiState(

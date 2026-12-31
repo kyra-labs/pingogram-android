@@ -16,8 +16,8 @@ import javax.inject.Inject
  * What the About page shows (`REQUIREMENTS.md` FR-S1).
  *
  * @property versionName the app's version, e.g. `0.3.0`.
- * @property showsCheckForUpdates whether "Check for updates" shows: not when an app store installed Pingogram
- *   ([AppInfo.isFromAppStore]), as the store updates it and GitHub's releases would be another build.
+ * @property showsCheckForUpdates whether "Check for updates" shows ([AppInfo.offersUpdates]): not in a build without
+ *   the in-app updater, and not when an app store installed Pingogram.
  */
 @Immutable
 data class AboutUiState(
@@ -36,7 +36,7 @@ sealed interface AboutEvent {
     /** "What's new": this version's release notes on GitHub, in the browser. */
     data object OpenReleaseNotes : AboutEvent
 
-    /** "Check for updates" where Pingogram doesn't update itself: the latest release on GitHub, in the browser. */
+    /** "Check for updates" where another app updates Pingogram: the latest release on GitHub, in the browser. */
     data object OpenLatestRelease : AboutEvent
 }
 
@@ -57,7 +57,7 @@ class AboutViewModel
     ) : ViewModel() {
         val uiState: StateFlow<AboutUiState> =
             MutableStateFlow(
-                AboutUiState(appInfo.versionName, showsCheckForUpdates = !appInfo.isFromAppStore),
+                AboutUiState(appInfo.versionName, showsCheckForUpdates = appInfo.offersUpdates),
             ).asStateFlow()
 
         private val releaseNotesUrl = releaseNotesUrl(appInfo.versionName)

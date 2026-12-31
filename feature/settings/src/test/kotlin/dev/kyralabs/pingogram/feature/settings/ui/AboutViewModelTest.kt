@@ -13,7 +13,7 @@ class AboutViewModelTest {
 
     @Test
     fun `shows the app's version`() {
-        assertEquals(AboutUiState(versionName = "1.2.3"), viewModel.uiState.value)
+        assertEquals("1.2.3", viewModel.uiState.value.versionName)
     }
 
     @Test
@@ -55,20 +55,32 @@ class AboutViewModelTest {
         }
 
     @Test
-    fun `check for updates shows for a build installed from a file or GitHub`() {
-        val fromFile = AboutViewModel(AppInfo(versionName = "1.2.3", installer = null))
-        val fromBrowser = AboutViewModel(AppInfo(versionName = "1.2.3", installer = "com.android.chrome"))
-
-        assertTrue(fromFile.uiState.value.showsCheckForUpdates)
-        assertTrue(fromBrowser.uiState.value.showsCheckForUpdates)
+    fun `check for updates shows for a build with the updater, installed by hand or by Obtainium`() {
+        for (installer in listOf(null, "com.android.chrome", "dev.imranr.obtainium")) {
+            assertTrue(showsCheckForUpdates(installer, holdsUpdater = true), "$installer")
+        }
     }
 
     @Test
     fun `check for updates hides for a build installed from Google Play, AppGallery or Galaxy Store`() {
-        for (store in listOf("com.android.vending", "com.huawei.appmarket", "com.sec.android.app.samsungapps")) {
-            val viewModel = AboutViewModel(AppInfo(versionName = "1.2.3", installer = store))
+        for (store in STORES) assertFalse(showsCheckForUpdates(store, holdsUpdater = true), store)
+    }
 
-            assertFalse(viewModel.uiState.value.showsCheckForUpdates, store)
+    @Test
+    fun `check for updates hides for a build without the updater, installed by hand, by adb or by a store`() {
+        for (installer in listOf(null, "com.google.android.packageinstaller", "com.android.shell") + STORES) {
+            assertFalse(showsCheckForUpdates(installer, holdsUpdater = false), "$installer")
         }
+    }
+
+    private fun showsCheckForUpdates(
+        installer: String?,
+        holdsUpdater: Boolean,
+    ): Boolean =
+        AboutViewModel(AppInfo(versionName = "1.2.3", installer = installer, holdsUpdater = holdsUpdater))
+            .uiState.value.showsCheckForUpdates
+
+    private companion object {
+        val STORES = listOf("com.android.vending", "com.huawei.appmarket", "com.sec.android.app.samsungapps")
     }
 }
