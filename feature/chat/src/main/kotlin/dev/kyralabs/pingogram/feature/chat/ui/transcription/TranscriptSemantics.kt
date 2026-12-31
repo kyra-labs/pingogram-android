@@ -57,7 +57,8 @@ internal fun transcriptActions(
     val more =
         when (transcript) {
             BubbleTranscript.LanguageUnavailable -> {
-                resources.getString(R.string.transcription_download_language) to TranscriptionEvent.OpenLanguages
+                resources.getString(R.string.transcription_download_language) to
+                    TranscriptionEvent.OpenLanguages(bubble.id)
             }
 
             BubbleTranscript.Failed -> {

@@ -25,6 +25,10 @@ class FakeVoiceTranscriber(
 
     var gate: CompletableDeferred<Unit>? = null
 
+    /** How often [languages] was asked for. */
+    var languagesAsked = 0
+        private set
+
     val requested = mutableListOf<String>()
 
     var downloads: (language: String) -> Flow<LanguageDownload> = { emptyFlow() }
@@ -38,7 +42,10 @@ class FakeVoiceTranscriber(
         return result
     }
 
-    override suspend fun languages(): TranscriptionLanguages? = languages
+    override suspend fun languages(): TranscriptionLanguages? {
+        languagesAsked++
+        return languages
+    }
 
     override fun download(language: String): Flow<LanguageDownload> =
         flow {

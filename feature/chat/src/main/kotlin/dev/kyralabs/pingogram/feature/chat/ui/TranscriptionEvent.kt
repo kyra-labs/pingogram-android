@@ -17,8 +17,13 @@ sealed interface TranscriptionEvent : ChatEvent {
         val messageId: Long,
     ) : TranscriptionEvent
 
-    /** "Download a language": the settings page of voice message transcription opens. */
-    data object OpenLanguages : TranscriptionEvent
+    /**
+     * "Download a language" on a message: the settings page of voice message transcription opens, and the message is
+     * transcribed once the chat is in front again with a language ready.
+     */
+    data class OpenLanguages(
+        val messageId: Long,
+    ) : TranscriptionEvent
 
     /** Android answered the request for the microphone permission that its recognizer needs. */
     data class PermissionAnswered(

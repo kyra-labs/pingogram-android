@@ -55,6 +55,8 @@ import kotlinx.coroutines.sync.withLock
  * - **Automatically** (`TranscriptionSettings.automatic`): other people's voice and round video messages on screen
  *   ([onVisible]) are transcribed as they show, once each, never asking for the permission; the user's own keep the
  *   button. "Hide text" hides an automatic transcript until the button shows it again.
+ * - **No language ready**: once the chat is in front again ([onStarted]) and a language is, the message whose
+ *   "Download a language" was tapped is transcribed, and the others that said so have their button again.
  * - **Kept**: transcripts in [repositories]' `TranscriptRepository`, on the device; which bubbles show their text,
  *   hid it or show it whole survive process death in [savedState]; failures only while the view model lives.
  *
@@ -107,6 +109,15 @@ internal class ChatTranscripts(
     /** The message to transcribe once the microphone permission is granted. */
     private var awaitingPermission: Long? = null
 
+    /** The message whose "Download a language" was tapped, to transcribe once one is ready. */
+    private var awaitingLanguage: Long? = null
+
+    /** Asks whether a language is ready, after [onStarted]. */
+    private var languageCheck: Job? = null
+
+    /** The messages on screen. */
+    private var visible: Collection<Long> = emptyList()
+
     /** What the bubbles show, by message id: only the bubbles with something to show. */
     val bubbles: Flow<ImmutableMap<Long, BubbleTranscript>> =
         combine(
@@ -148,9 +159,38 @@ internal class ChatTranscripts(
             is TranscriptionEvent.Transcribe -> transcribe(event.messageId)
             is TranscriptionEvent.Hide -> hide(event.messageId)
             is TranscriptionEvent.ShowMore -> setIds(KEY_EXPANDED, expanded.value.toSet() + event.messageId)
-            TranscriptionEvent.OpenLanguages -> onEffect(TranscriptionEffect.OpenLanguages)
+            is TranscriptionEvent.OpenLanguages -> openLanguages(event.messageId)
             is TranscriptionEvent.PermissionAnswered -> onPermission(event.granted)
         }
+    }
+
+    /**
+     * The chat is in front again. Where messages say that no speech language is ready, the recognizer is asked once
+     * whether one is now: they then stop saying so, and the one that led to the languages' page is transcribed.
+     */
+    fun onStarted() {
+        if (withoutLanguage().isEmpty()) return
+        languageCheck?.cancel()
+        languageCheck =
+            scope.launch {
+                if (transcriber.languages()?.ready.isNullOrEmpty()) return@launch
+                val waiting = withoutLanguage()
+                failures.update { failed -> waiting.fold(failed) { rest, id -> rest.removing(id) } }
+                awaitingLanguage?.takeIf { it in waiting }?.let(::transcribe)
+                awaitingLanguage = null
+                // Automatic transcription found no language for these either: it may ask for them again.
+                attempted -= waiting
+                onVisible(visible)
+            }
+    }
+
+    /** The messages that found no speech language ready. */
+    private fun withoutLanguage(): Set<Long> =
+        failures.value.filterValues { it == BubbleTranscript.LanguageUnavailable }.keys
+
+    private fun openLanguages(messageId: Long) {
+        awaitingLanguage = messageId
+        onEffect(TranscriptionEffect.OpenLanguages)
     }
 
     /**
@@ -158,6 +198,7 @@ internal class ChatTranscripts(
      * among them that have no transcript are transcribed, once each.
      */
     fun onVisible(ids: Collection<Long>) {
+        visible = ids
         if (!isAvailable || ids.isEmpty()) return
         scope.launch {
             if (!repositories.settings.settings

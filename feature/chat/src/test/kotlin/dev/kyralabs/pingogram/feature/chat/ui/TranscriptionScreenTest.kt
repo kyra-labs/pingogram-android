@@ -80,7 +80,7 @@ class TranscriptionScreenTest {
             listOf(
                 TranscriptionEvent.ShowMore(5),
                 TranscriptionEvent.Transcribe(7),
-                TranscriptionEvent.OpenLanguages,
+                TranscriptionEvent.OpenLanguages(6),
             ),
             events,
         )

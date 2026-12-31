@@ -110,7 +110,7 @@ internal fun TranscribeButton(
 /**
  * The transcript under a voice message's waveform, after a divider in the bubble's block color: tonal lines and
  * "Transcribing on this phone…" while the recognizer works; the text ([TranscriptText]); that no speech language is
- * ready, with a link to Android's settings; or that it failed, with "Try again" (an assertive live region).
+ * ready, with a link to the page that downloads one; or that it failed, with "Try again" (an assertive live region).
  */
 @Composable
 internal fun TranscriptBlock(
@@ -138,7 +138,7 @@ private fun TranscriptContent(
     when (transcript) {
         BubbleTranscript.Transcribing -> Transcribing(colors)
         is BubbleTranscript.Shown -> TranscriptText(messageId, transcript, colors, onEvent)
-        BubbleTranscript.LanguageUnavailable -> LanguageUnavailable(colors, onEvent)
+        BubbleTranscript.LanguageUnavailable -> LanguageUnavailable(messageId, colors, onEvent)
         BubbleTranscript.Failed -> TranscriptionFailed(messageId, colors, onEvent)
     }
 }
@@ -278,6 +278,7 @@ private fun TranscriptActions(
 /** No speech language is ready: that, and a link to the page that downloads one. */
 @Composable
 private fun LanguageUnavailable(
+    messageId: Long,
     colors: BubbleColors,
     onEvent: (ChatEvent) -> Unit,
 ) {
@@ -299,7 +300,7 @@ private fun LanguageUnavailable(
                 style = MaterialTheme.typography.bodyMedium,
             )
             TextButton(
-                onClick = { onEvent(TranscriptionEvent.OpenLanguages) },
+                onClick = { onEvent(TranscriptionEvent.OpenLanguages(messageId)) },
                 shapes = ButtonDefaults.shapes(),
                 colors = ButtonDefaults.textButtonColors(contentColor = colors.accent),
             ) {
