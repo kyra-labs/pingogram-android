@@ -37,8 +37,8 @@ import dev.kyralabs.pingogram.feature.settings.ui.SwitchItem
 import kotlinx.coroutines.launch
 
 /**
- * The transcription page: hoists [TranscriptionSettingsViewModel], tells it each time the page comes to the front, and
- * shows a setting that could not be saved in a snackbar.
+ * The transcription page: hoists [TranscriptionSettingsViewModel], tells it when the page comes to the front and leaves
+ * it, and shows a setting that could not be saved in a snackbar.
  */
 @Composable
 internal fun TranscriptionSettingsRoute(
@@ -52,7 +52,7 @@ internal fun TranscriptionSettingsRoute(
     val showErrorDetails = isDebuggable()
     LifecycleResumeEffect(viewModel) {
         viewModel.onEvent(TranscriptionSettingsEvent.CameToFront)
-        onPauseOrDispose {}
+        onPauseOrDispose { viewModel.onEvent(TranscriptionSettingsEvent.LeftFront) }
     }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
@@ -180,6 +180,7 @@ private fun Languages(
             item(key = language.tag) { shapes ->
                 LanguageRow(
                     language = language,
+                    isOffline = state.isOffline,
                     locale = locale,
                     shapes = shapes,
                     onDownload = { onEvent(TranscriptionSettingsEvent.Download(language.tag)) },
@@ -205,6 +206,14 @@ private fun TranscriptionSettingsPreview() {
 private fun TranscriptionSettingsDownloadsPreview() {
     PingogramPreview {
         TranscriptionSettingsScreen(TranscriptionSettingsPreviewData.downloads, onEvent = {}, onBack = {})
+    }
+}
+
+@PingogramPreviews
+@Composable
+private fun TranscriptionSettingsOfflinePreview() {
+    PingogramPreview {
+        TranscriptionSettingsScreen(TranscriptionSettingsPreviewData.offline, onEvent = {}, onBack = {})
     }
 }
 

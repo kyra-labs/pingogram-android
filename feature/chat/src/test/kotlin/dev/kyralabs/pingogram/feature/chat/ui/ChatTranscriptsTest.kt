@@ -187,6 +187,26 @@ class ChatTranscriptsTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `a language Android only scheduled gives the message its text once it is there and the chat in front again`() =
+        runViewModelTest {
+            val viewModel = withoutLanguage(1, 2)
+
+            leaveForLanguages(viewModel, messageId = 2)
+            transcriber.languages = TranscriptionLanguages(pending = persistentListOf("hi-IN"))
+            transcriber.transcribed.clear()
+            send(viewModel, ChatEvent.Started)
+            assertEquals(BubbleTranscript.LanguageUnavailable, viewModel.bubble(2).transcript)
+            assertTrue(transcriber.transcribed.isEmpty())
+
+            send(viewModel, ChatEvent.Stopped)
+            languageIsReady()
+            send(viewModel, ChatEvent.Started)
+            assertEquals(BubbleTranscript.Shown(TEXT, showsNotice = true), viewModel.bubble(2).transcript)
+            assertNull(viewModel.bubble(1).transcript)
+            assertEquals(listOf("/files/voice2.ogg"), transcriber.transcribed)
+        }
+
+    @Test
     fun `the languages are asked for only as the chat comes to the front, and only where a message needs one`() =
         runViewModelTest {
             val viewModel = conversation()

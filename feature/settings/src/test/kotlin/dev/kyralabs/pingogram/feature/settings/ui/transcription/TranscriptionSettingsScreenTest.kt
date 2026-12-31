@@ -2,7 +2,11 @@ package dev.kyralabs.pingogram.feature.settings.ui.transcription
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -15,8 +19,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
+import dev.kyralabs.pingogram.core.domain.model.NetworkStatus
 import dev.kyralabs.pingogram.core.domain.model.TranscriptionLanguages
 import dev.kyralabs.pingogram.core.testing.FakeDeviceLanguageDetector
+import dev.kyralabs.pingogram.core.testing.FakeNetworkRepository
 import dev.kyralabs.pingogram.core.testing.FakeTranscriptionSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeVoiceTranscriber
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -81,7 +87,7 @@ class TranscriptionSettingsScreenTest {
     }
 
     @Test
-    fun `only a download that has not begun or failed can be asked for again`() {
+    fun `every download can be asked for again but one being asked for or under way`() {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 TranscriptionSettingsScreen(TranscriptionSettingsPreviewData.downloads, onEvent = {}, onBack = {})
@@ -90,25 +96,77 @@ class TranscriptionSettingsScreenTest {
 
         row("Hindi (India)").assertIsNotEnabled()
         row("German (Germany)").assertIsNotEnabled()
+        row("Japanese (Japan)")
+            .assert(hasText(string(R.string.settings_transcription_language_waiting)))
+            .assertTapIsCalled(string(R.string.settings_transcription_language_check))
         row("Tamil (India)").assertTapIsCalled(string(R.string.settings_retry))
         row("French (France)").assertTapIsCalled(string(R.string.settings_retry))
     }
 
     @Test
-    fun `the languages are asked for again when the page comes back to the front`() {
-        val downloading = TranscriptionLanguages(downloading = persistentListOf("hi-IN"))
-        val transcriber = FakeVoiceTranscriber(languages = downloading)
-        val settings = FakeTranscriptionSettingsRepository()
-        val viewModel = TranscriptionSettingsViewModel(settings, transcriber, FakeDeviceLanguageDetector())
+    fun `screen readers hear that a download begins, not each percentage`() {
+        var state by mutableStateOf<LanguageState>(LanguageState.Asking)
         composeRule.setContent {
-            PingogramTheme(dynamicColor = false) { TranscriptionSettingsRoute(onBack = {}, viewModel = viewModel) }
+            PingogramTheme(dynamicColor = false) {
+                val languages = persistentListOf(TranscriptionLanguage("hi-IN", state))
+                TranscriptionSettingsScreen(
+                    TranscriptionSettingsUiState.Content(automatic = false, languages = languages),
+                    onEvent = {},
+                    onBack = {},
+                )
+            }
         }
-        row("Hindi (India)").assert(hasText(string(R.string.settings_transcription_language_downloading)))
+        val isHeard = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+        row("Hindi (India)").assert(isHeard)
+
+        state = LanguageState.Downloading(percent = 1)
+        row("Hindi (India)").assert(isHeard)
+
+        state = LanguageState.Downloading(percent = 2)
+        row("Hindi (India)").assert(isHeard.not())
+
+        state = LanguageState.Ready
+        row("Hindi (India)").assert(isHeard)
+    }
+
+    @Test
+    fun `without a connection a waiting download says so, until it is back`() {
+        val network = FakeNetworkRepository()
+        val online = network.networkStatus.value
+        val transcriber = FakeVoiceTranscriber(languages = TranscriptionLanguages(pending = persistentListOf("hi-IN")))
+        setPage(transcriber, network)
+
+        network.networkStatus.value = NetworkStatus.Offline
+        row("Hindi (India)")
+            .assert(hasText(string(R.string.settings_transcription_language_offline)))
+            .assertTapIsCalled(string(R.string.settings_retry))
+
+        network.networkStatus.value = online
+        row("Hindi (India)").assert(hasText(string(R.string.settings_transcription_language_waiting)))
+        assertEquals(2, transcriber.languagesAsked)
+    }
+
+    @Test
+    fun `the languages are asked for again when the page comes back to the front`() {
+        val transcriber = FakeVoiceTranscriber(languages = TranscriptionLanguages(pending = persistentListOf("hi-IN")))
+        setPage(transcriber, FakeNetworkRepository())
+        row("Hindi (India)").assert(hasText(string(R.string.settings_transcription_language_waiting)))
 
         transcriber.languages = TranscriptionLanguages(ready = persistentListOf("hi-IN"))
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
 
         row("Hindi (India)").assert(hasText(string(R.string.settings_transcription_language_ready)))
+    }
+
+    private fun setPage(
+        transcriber: FakeVoiceTranscriber,
+        network: FakeNetworkRepository,
+    ) {
+        val settings = FakeTranscriptionSettingsRepository()
+        val viewModel = TranscriptionSettingsViewModel(settings, transcriber, FakeDeviceLanguageDetector(), network)
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) { TranscriptionSettingsRoute(onBack = {}, viewModel = viewModel) }
+        }
     }
 }

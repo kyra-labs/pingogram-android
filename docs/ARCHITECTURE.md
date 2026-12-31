@@ -895,11 +895,13 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   downloads and keeps the speech languages (`languages()`, from `checkRecognitionSupport`), also those the user asks for
   (`download()`, from `triggerModelDownload`; `SpeechLanguages`). Android 14 may tell how a download goes, Android 13 does
   not, and a recognizer that answers `ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS` has not begun it either, so it is asked again
-  without a listener. The languages are asked for right after the request, on the same recognizer: the answer says where
-  the language stands and shows that the request got there, and none within 10 seconds is a failure (a recognizer that
-  could not be bound tells the listener nothing). The recognizer is kept until the download listened to ends or its page
-  closes, which leaves the download itself to Android. Android's recognition service checks that its caller holds
-  `RECORD_AUDIO` also for audio it is handed, so without the grant the transcriber answers
+  without a listener. After `onScheduled` a listener hears nothing more, not even a failure, so the language only waits
+  (`LanguageDownload.Scheduled`), as does every one Android lists as pending. The languages are asked for right after
+  the request, on the same recognizer: the answer says where the language stands and shows that the request got there,
+  and none within 10 seconds is a failure (a recognizer that could not be bound tells the listener nothing). The
+  recognizer is kept until the download listened to ends or its page closes, which leaves the download itself to
+  Android. Android's recognition service checks that its caller holds `RECORD_AUDIO` also for audio it is handed, so
+  without the grant the transcriber answers
   `TranscriptionResult.NeedsMicrophonePermission` and asks nothing of the recognizer. The transcripts are an account's,
   kept on the device only: `TranscriptRepository` (`FileTranscriptRepository`, account-scoped, `transcripts.txt` in the
   account's TDLib directory, which `AccountStorage` deletes with it; a `TdlibUpdateCache` only to delete them at logout;

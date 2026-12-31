@@ -14,7 +14,7 @@ internal fun TranscriptionLanguages.inPageOrder(
     userLanguages: List<String>,
     locale: Locale,
 ): TranscriptionLanguages {
-    val listed = ready + downloading + notDownloaded
+    val listed = ready + pending + notDownloaded
     val wanted =
         userLanguages.flatMap { tag ->
             listed.filter { it.equals(tag, ignoreCase = true) }.ifEmpty {
@@ -27,7 +27,7 @@ internal fun TranscriptionLanguages.inPageOrder(
             .thenBy(Collator.getInstance(locale)) { names.getValue(it) }
     return TranscriptionLanguages(
         ready = ready.sortedWith(order).toImmutableList(),
-        downloading = downloading.sortedWith(order).toImmutableList(),
+        pending = pending.sortedWith(order).toImmutableList(),
         notDownloaded = notDownloaded.sortedWith(order).toImmutableList(),
     )
 }

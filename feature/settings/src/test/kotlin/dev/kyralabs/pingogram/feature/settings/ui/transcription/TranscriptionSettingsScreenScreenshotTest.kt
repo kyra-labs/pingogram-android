@@ -15,8 +15,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The page of voice message transcription (board 28d): the switch with the languages, each state of a download, the
- * languages being asked for, a device that cannot transcribe, and the audit's variants.
+ * The page of voice message transcription (board 28d): the switch with the languages, each state of a download, those
+ * without a connection, the languages being asked for, a device that cannot transcribe, and the audit's variants.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -43,6 +43,12 @@ class TranscriptionSettingsScreenScreenshotTest {
     @Config(qualifiers = "w411dp-h1600dp-xxhdpi", fontScale = FONT_SCALE_200)
     fun downloadsFontScale200() =
         capture("downloadsFontScale200", ThemeMode.Light, TranscriptionSettingsPreviewData.downloads)
+
+    @Test
+    fun offlineLight() = capture("offlineLight", ThemeMode.Light, TranscriptionSettingsPreviewData.offline)
+
+    @Test
+    fun offlineDark() = capture("offlineDark", ThemeMode.Dark, TranscriptionSettingsPreviewData.offline)
 
     @Test
     fun languagesLoading() =

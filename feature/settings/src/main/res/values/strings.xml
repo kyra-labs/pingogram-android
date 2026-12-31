@@ -1960,7 +1960,6 @@
     <string name="settings_transcription_privacy">Pingogram bundles no model, asks for no new permission and sends nothing anywhere. Works offline.</string>
     <string name="settings_transcription_section_languages">Languages on this phone</string>
     <string name="settings_transcription_language_ready">Ready</string>
-    <string name="settings_transcription_language_downloading">Downloading</string>
     <!-- How much of a language is downloaded; %1$s is a percentage, such as 40%. -->
     <string name="settings_transcription_language_downloading_percent">Downloading, %1$s</string>
     <string name="settings_transcription_language_not_downloaded">Not downloaded. Tap to download.</string>
@@ -1970,7 +1969,13 @@
     <string name="settings_transcription_language_asking">Asking Android to download it…</string>
     <!-- Android was asked and has not begun: it may be asking the user first, or may have ignored it. -->
     <string name="settings_transcription_language_requested">Android hasn’t started the download. Tap to ask again.</string>
+    <!-- Android will download the language at a time of its own, and does not tell when it has. A tap checks. -->
+    <string name="settings_transcription_language_waiting">Waiting for Android to download it. Tap to check.</string>
+    <!-- What a tap on such a language does, for screen readers. -->
+    <string name="settings_transcription_language_check">Check</string>
     <string name="settings_transcription_language_failed">Android couldn’t download it. Tap to try again.</string>
+    <!-- Instead of “Waiting for Android…” and “Android couldn’t…” while the phone is offline. -->
+    <string name="settings_transcription_language_offline">No internet connection. Tap to try again.</string>
     <!-- Below the list of speech languages: why one the user looks for may be missing from it. -->
     <string name="settings_transcription_languages_offered">Only the languages Android offers to apps on this phone can be downloaded.</string>
     <string name="settings_transcription_no_languages">Android lists no speech languages yet</string>

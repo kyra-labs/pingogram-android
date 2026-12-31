@@ -58,14 +58,14 @@ class LanguageOrderTest {
         val languages =
             TranscriptionLanguages(
                 ready = persistentListOf("hi-IN", "en-IN"),
-                downloading = persistentListOf("sv-SE", "de-DE"),
+                pending = persistentListOf("sv-SE", "de-DE"),
                 notDownloaded = persistentListOf("ja-JP", "cs-CZ"),
             )
 
         assertEquals(
             TranscriptionLanguages(
                 ready = persistentListOf("en-IN", "hi-IN"),
-                downloading = persistentListOf("de-DE", "sv-SE"),
+                pending = persistentListOf("de-DE", "sv-SE"),
                 notDownloaded = persistentListOf("cs-CZ", "ja-JP"),
             ),
             languages.inPageOrder(emptyList(), Locale.ENGLISH),

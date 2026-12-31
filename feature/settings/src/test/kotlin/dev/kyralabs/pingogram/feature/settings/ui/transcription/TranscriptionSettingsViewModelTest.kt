@@ -3,8 +3,10 @@ package dev.kyralabs.pingogram.feature.settings.ui.transcription
 import app.cash.turbine.test
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.LanguageDownload
+import dev.kyralabs.pingogram.core.domain.model.NetworkStatus
 import dev.kyralabs.pingogram.core.domain.model.TranscriptionLanguages
 import dev.kyralabs.pingogram.core.testing.FakeDeviceLanguageDetector
+import dev.kyralabs.pingogram.core.testing.FakeNetworkRepository
 import dev.kyralabs.pingogram.core.testing.FakeTranscriptionSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeVoiceTranscriber
 import kotlinx.collections.immutable.persistentListOf
@@ -39,12 +41,14 @@ class TranscriptionSettingsViewModelTest {
             languages =
                 TranscriptionLanguages(
                     ready = persistentListOf("en-IN", "hi-IN"),
-                    downloading = persistentListOf("de-DE"),
+                    pending = persistentListOf("de-DE"),
                     notDownloaded = persistentListOf("ta-IN", "en-IN"),
                 ),
         )
 
     private val phone = FakeDeviceLanguageDetector()
+    private val network = FakeNetworkRepository()
+    private val online = network.networkStatus.value
 
     @BeforeEach
     fun setUp() {
@@ -57,7 +61,7 @@ class TranscriptionSettingsViewModelTest {
     }
 
     private fun TestScope.viewModel(): TranscriptionSettingsViewModel {
-        val viewModel = TranscriptionSettingsViewModel(settings, transcriber, phone)
+        val viewModel = TranscriptionSettingsViewModel(settings, transcriber, phone, network)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         comeToFront(viewModel)
         return viewModel
@@ -65,6 +69,11 @@ class TranscriptionSettingsViewModelTest {
 
     private fun TestScope.comeToFront(viewModel: TranscriptionSettingsViewModel) {
         viewModel.onEvent(TranscriptionSettingsEvent.CameToFront)
+        runCurrent()
+    }
+
+    private fun TestScope.connection(status: NetworkStatus) {
+        network.networkStatus.value = status
         runCurrent()
     }
 
@@ -100,7 +109,7 @@ class TranscriptionSettingsViewModelTest {
                         persistentListOf(
                             TranscriptionLanguage("en-IN", LanguageState.Ready),
                             TranscriptionLanguage("hi-IN", LanguageState.Ready),
-                            TranscriptionLanguage("de-DE", LanguageState.Downloading()),
+                            TranscriptionLanguage("de-DE", LanguageState.Waiting),
                             TranscriptionLanguage("ta-IN", LanguageState.NotDownloaded),
                         ),
                 ),
@@ -175,24 +184,24 @@ class TranscriptionSettingsViewModelTest {
 
             assertEquals(LanguageState.Failed, viewModel.stateOf(TAMIL))
 
-            transcriber.downloads = { flowOf(LanguageDownload.Downloading()) }
+            transcriber.downloads = { flowOf(LanguageDownload.Scheduled) }
             viewModel.onEvent(TranscriptionSettingsEvent.Download(TAMIL))
             runCurrent()
 
             assertEquals(listOf(TAMIL, TAMIL), transcriber.requested)
-            assertEquals(LanguageState.Downloading(), viewModel.stateOf(TAMIL))
+            assertEquals(LanguageState.Waiting, viewModel.stateOf(TAMIL))
         }
 
     @Test
     fun `without news of a download, the languages are asked for when the page comes back`() =
         runTest {
             val viewModel = downloading()
-            tell(LanguageDownload.Downloading())
+            tell(LanguageDownload.Scheduled)
             news.close()
             transcriber.languages = TranscriptionLanguages(ready = persistentListOf(TAMIL))
             runCurrent()
 
-            assertEquals(LanguageState.Downloading(), viewModel.stateOf(TAMIL))
+            assertEquals(LanguageState.Waiting, viewModel.stateOf(TAMIL))
 
             comeToFront(viewModel)
 
@@ -203,7 +212,7 @@ class TranscriptionSettingsViewModelTest {
     fun `a download Android no longer lists can be asked for again`() =
         runTest {
             val viewModel = downloading()
-            tell(LanguageDownload.Downloading())
+            tell(LanguageDownload.Scheduled)
             news.close()
 
             comeToFront(viewModel)
@@ -236,13 +245,71 @@ class TranscriptionSettingsViewModelTest {
         }
 
     @Test
-    fun `the page opened again shows a download under way`() =
+    fun `the page opened again shows a download Android still means to do, without asking for it`() =
         runTest {
             downloading()
-            transcriber.languages = TranscriptionLanguages(downloading = persistentListOf(TAMIL))
+            transcriber.languages = TranscriptionLanguages(pending = persistentListOf(TAMIL))
 
-            assertEquals(LanguageState.Downloading(), viewModel().stateOf(TAMIL))
+            assertEquals(LanguageState.Waiting, viewModel().stateOf(TAMIL))
             assertEquals(listOf(TAMIL), transcriber.requested)
+        }
+
+    @Test
+    fun `a download put off in the middle waits`() =
+        runTest {
+            val viewModel = downloading()
+            tell(LanguageDownload.Downloading(percent = 40))
+            tell(LanguageDownload.Scheduled)
+
+            assertEquals(LanguageState.Waiting, viewModel.stateOf(TAMIL))
+        }
+
+    @Test
+    fun `a tap on a language that waits asks Android again, and it is ready where it arrived meanwhile`() =
+        runTest {
+            transcriber.languages = TranscriptionLanguages(pending = persistentListOf(TAMIL))
+            val viewModel = downloading()
+            assertEquals(LanguageState.Asking, viewModel.stateOf(TAMIL))
+            // Android's own question covered the page.
+            comeToFront(viewModel)
+            assertEquals(LanguageState.Asking, viewModel.stateOf(TAMIL))
+
+            tell(LanguageDownload.Ready)
+
+            assertEquals(LanguageState.Ready, viewModel.stateOf(TAMIL))
+            assertEquals(listOf(TAMIL), transcriber.requested)
+        }
+
+    @Test
+    fun `the languages are asked for once when the connection comes back, and no download is`() =
+        runTest {
+            network.networkStatus.value = NetworkStatus.Offline
+            transcriber.languages = TranscriptionLanguages(pending = persistentListOf(TAMIL))
+            val viewModel = viewModel()
+            assertEquals(true, (viewModel.uiState.value as TranscriptionSettingsUiState.Content).isOffline)
+            assertEquals(1, transcriber.languagesAsked)
+
+            transcriber.languages = TranscriptionLanguages(ready = persistentListOf(TAMIL))
+            connection(online)
+            connection(online.copy(isMetered = true))
+
+            assertEquals(false, (viewModel.uiState.value as TranscriptionSettingsUiState.Content).isOffline)
+            assertEquals(LanguageState.Ready, viewModel.stateOf(TAMIL))
+            assertEquals(2, transcriber.languagesAsked)
+            assertEquals(emptyList<String>(), transcriber.requested)
+        }
+
+    @Test
+    fun `a connection that comes back while the page is covered asks for nothing`() =
+        runTest {
+            val viewModel = viewModel()
+            viewModel.onEvent(TranscriptionSettingsEvent.LeftFront)
+            connection(NetworkStatus.Offline)
+            connection(online)
+            assertEquals(1, transcriber.languagesAsked)
+
+            comeToFront(viewModel)
+            assertEquals(2, transcriber.languagesAsked)
         }
 
     @Test

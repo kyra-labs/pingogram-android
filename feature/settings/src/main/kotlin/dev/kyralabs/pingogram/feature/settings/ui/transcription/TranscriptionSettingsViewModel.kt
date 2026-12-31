@@ -7,8 +7,10 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.LanguageDownload
+import dev.kyralabs.pingogram.core.domain.model.NetworkType
 import dev.kyralabs.pingogram.core.domain.model.TranscriptionLanguages
 import dev.kyralabs.pingogram.core.domain.repository.DeviceLanguageDetector
+import dev.kyralabs.pingogram.core.domain.repository.NetworkRepository
 import dev.kyralabs.pingogram.core.domain.repository.TranscriptionSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.VoiceTranscriber
 import kotlinx.collections.immutable.ImmutableList
@@ -20,7 +22,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -32,7 +38,8 @@ import javax.inject.Inject
  * The page of voice message transcription (`docs/DESIGN_SYSTEM.md` §6 "Voice message transcription", the owner's board
  * 28d): whether the device can transcribe, "Transcribe voice messages automatically", and the speech languages of the
  * device's recognizer, which Android downloads when a tap asks for it. Android does not always tell how a download
- * goes, so the languages are asked for each time the page comes to the front, never in between.
+ * goes, so the languages are asked for each time the page comes to the front, and when the connection comes back while
+ * it is there. A download itself is only ever asked for by a tap: Android may show its own question each time.
  */
 @HiltViewModel
 class TranscriptionSettingsViewModel
@@ -41,6 +48,7 @@ class TranscriptionSettingsViewModel
         private val settings: TranscriptionSettingsRepository,
         private val transcriber: VoiceTranscriber,
         private val phone: DeviceLanguageDetector,
+        network: NetworkRepository,
     ) : ViewModel() {
         private val effectChannel = Channel<TranscriptionSettingsEffect>(Channel.BUFFERED)
         val effects: Flow<TranscriptionSettingsEffect> = effectChannel.receiveAsFlow()
@@ -53,14 +61,18 @@ class TranscriptionSettingsViewModel
         private val news = MutableStateFlow(emptyMap<String, LanguageState>())
         private val downloads = mutableMapOf<String, Job>()
 
+        private val isInFront = MutableStateFlow(false)
+        private val isOffline = network.networkStatus.map { it.type == NetworkType.None }.distinctUntilChanged()
+
         val uiState: StateFlow<TranscriptionSettingsUiState> =
-            combine(settings.settings, listed, news) { settings, languages, news ->
+            combine(settings.settings, listed, news, isOffline) { settings, languages, news, isOffline ->
                 if (!transcriber.isAvailable) {
                     TranscriptionSettingsUiState.Unavailable
                 } else {
                     TranscriptionSettingsUiState.Content(
                         automatic = settings.automatic,
                         languages = languages?.let { languageRows(it, news) },
+                        isOffline = isOffline,
                     )
                 }
             }.stateIn(
@@ -68,6 +80,14 @@ class TranscriptionSettingsViewModel
                 SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
                 TranscriptionSettingsUiState.Loading,
             )
+
+        init {
+            viewModelScope.launch {
+                isInFront.collectLatest { inFront ->
+                    if (inFront) isOffline.drop(1).collect { isOffline -> if (!isOffline) listLanguages() }
+                }
+            }
+        }
 
         fun onEvent(event: TranscriptionSettingsEvent) {
             when (event) {
@@ -83,7 +103,12 @@ class TranscriptionSettingsViewModel
                 }
 
                 TranscriptionSettingsEvent.CameToFront -> {
+                    isInFront.value = true
                     listLanguages()
+                }
+
+                TranscriptionSettingsEvent.LeftFront -> {
+                    isInFront.value = false
                 }
 
                 is TranscriptionSettingsEvent.Download -> {
@@ -131,8 +156,8 @@ class TranscriptionSettingsViewModel
     }
 
 /**
- * The languages as rows, each with its [news] where there is some: ready first, then those Android is downloading, then
- * those it can download.
+ * The languages as rows, each with its [news] where there is some: ready first, then those Android means to download,
+ * then those it can download.
  */
 private fun languageRows(
     languages: TranscriptionLanguages,
@@ -140,7 +165,7 @@ private fun languageRows(
 ): ImmutableList<TranscriptionLanguage> =
     (
         languages.ready.map { TranscriptionLanguage(it, LanguageState.Ready) } +
-            languages.downloading.map { TranscriptionLanguage(it, LanguageState.Downloading()) } +
+            languages.pending.map { TranscriptionLanguage(it, LanguageState.Waiting) } +
             languages.notDownloaded.map { TranscriptionLanguage(it, LanguageState.NotDownloaded) }
     ).distinctBy { it.tag }
         .map { it.copy(state = news[it.tag] ?: it.state) }
@@ -153,13 +178,19 @@ private fun TranscriptionLanguages.agreesWith(
 ): Boolean =
     when (state) {
         LanguageState.Ready -> tag in ready
-        is LanguageState.Downloading -> tag in downloading
+
+        is LanguageState.Downloading, LanguageState.Waiting -> tag in pending
+
+        // Android is being asked, wherever the language stood before.
+        LanguageState.Asking -> tag !in ready
+
         else -> tag in notDownloaded && tag !in ready
     }
 
 private fun LanguageDownload.toState(): LanguageState =
     when (this) {
         LanguageDownload.Requested -> LanguageState.Requested
+        LanguageDownload.Scheduled -> LanguageState.Waiting
         is LanguageDownload.Downloading -> LanguageState.Downloading(percent)
         LanguageDownload.Ready -> LanguageState.Ready
         LanguageDownload.Failed -> LanguageState.Failed
@@ -174,10 +205,11 @@ sealed interface TranscriptionSettingsUiState {
     /** Android before 13, or no on-device recognizer: the page says why, and offers nothing. */
     data object Unavailable : TranscriptionSettingsUiState
 
-    /** The switch, and the recognizer's [languages] (null while it is asked). */
+    /** The switch, and the recognizer's [languages] (null while it is asked), which [isOffline] keeps from coming. */
     data class Content(
         val automatic: Boolean,
         val languages: ImmutableList<TranscriptionLanguage>? = persistentListOf(),
+        val isOffline: Boolean = false,
     ) : TranscriptionSettingsUiState
 }
 
@@ -202,9 +234,12 @@ sealed interface LanguageState {
     /** Android was asked, but has not begun, as far as it tells: a tap asks again. */
     data object Requested : LanguageState
 
-    /** Android downloads it: [percent] of it is there, null where Android does not say. */
+    /** Android means to download it at a time of its own, and does not tell when it has: a tap asks how it stands. */
+    data object Waiting : LanguageState
+
+    /** Android is downloading it: [percent] of it is there. */
     data class Downloading(
-        val percent: Int? = null,
+        val percent: Int,
     ) : LanguageState
 
     /** Android refused or could not download it: a tap tries again. */
@@ -220,6 +255,9 @@ sealed interface TranscriptionSettingsEvent {
 
     /** The page shows, also again after another page or app: the languages may have changed. */
     data object CameToFront : TranscriptionSettingsEvent
+
+    /** Another page or app covers the page, or it closed. */
+    data object LeftFront : TranscriptionSettingsEvent
 
     /** A language that is not on the device was tapped: Android is asked to download it. */
     data class Download(

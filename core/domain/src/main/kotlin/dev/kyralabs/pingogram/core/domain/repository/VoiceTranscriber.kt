@@ -27,9 +27,10 @@ interface VoiceTranscriber {
     suspend fun languages(): TranscriptionLanguages?
 
     /**
-     * Asks Android to download the speech [language], one of [TranscriptionLanguages.notDownloaded], and tells how it
-     * goes. Android may ask the user first. The flow ends with [LanguageDownload.Ready] or [LanguageDownload.Failed],
-     * or with what was last known where Android tells no more; [languages] then knows. Each collection asks again;
+     * Asks Android to download the speech [language], one of [TranscriptionLanguages.notDownloaded] or
+     * [TranscriptionLanguages.pending], and tells how it goes. Android may ask the user first. The flow ends with
+     * [LanguageDownload.Ready] or [LanguageDownload.Failed], or with [LanguageDownload.Scheduled] or
+     * [LanguageDownload.Requested] where Android tells no more; [languages] then knows. Each collection asks again;
      * cancelling it ends the news, not the download, which is Android's.
      */
     fun download(language: String): Flow<LanguageDownload>
