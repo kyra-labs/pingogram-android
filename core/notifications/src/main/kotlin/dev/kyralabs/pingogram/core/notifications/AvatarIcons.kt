@@ -232,7 +232,7 @@ private data class AvatarOutline(
     val size: Int,
     val cornerRadiusPx: Float?,
 ) {
-/** Tells cached bitmaps of other sizes and outlines apart. */
+    /** Tells cached bitmaps of other sizes and outlines apart. */
     val key: String get() = if (cornerRadiusPx == null) "$size" else "$size:r$cornerRadiusPx"
 
     fun draw(
