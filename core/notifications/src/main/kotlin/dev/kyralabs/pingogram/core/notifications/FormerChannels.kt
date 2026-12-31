@@ -7,7 +7,6 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.service.notification.NotificationListenerService.Ranking.VISIBILITY_NO_OVERRIDE
 
 /**
  * Moves the channels of earlier versions ([PingogramChannel.formerId]) to the ones that took their place
@@ -111,11 +110,16 @@ internal class FormerChannels(
      */
     private val NotificationChannel.isFixed: Boolean
         get() =
-            lockscreenVisibility != VISIBILITY_NO_OVERRIDE ||
+            lockscreenVisibility != LOCK_SCREEN_AS_THE_PHONE ||
                 canBypassDnd() ||
                 (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && isImportantConversation) ||
                 (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isDemoted)
 
     private val NotificationChannel.parentId: String?
         get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) parentChannelId else null
+
+    private companion object {
+        /** The user set nothing here: `Ranking.VISIBILITY_NO_OVERRIDE`, whose name is public only from Android 12. */
+        const val LOCK_SCREEN_AS_THE_PHONE = -1000
+    }
 }
