@@ -491,7 +491,8 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
       slides over to select it)
     - `Threshold`: a swipe or pull passes the line where letting go does something, or no longer does (every swipe on a
       row, a card, a message or between folders, the answer slider of a call, a recording's slide to cancel or lock, the
-      pull to the next channel); at most one in 100 ms, so a finger that trembles there does not rattle
+      pull to the next channel); at most one in 100 ms, so a finger that trembles there does not rattle. A chat's
+      row that flies across the line by itself, after a flick, gives its `Confirm` alone
     - `Pull`: the grain of a pull on its way to its line, stronger the nearer it is; at most one in 60 ms
     - `Landing`: a row that was moved is put down
   - Silent on purpose: play and pause, jump to bottom, opening a chat, "New chat", copy, undo, a tap that opens the
