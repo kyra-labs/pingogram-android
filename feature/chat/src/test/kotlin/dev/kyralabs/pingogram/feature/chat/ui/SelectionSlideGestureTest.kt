@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -21,6 +20,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.component.scrollingListState
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
@@ -282,7 +282,7 @@ class SelectionSlideGestureTest {
 
         slideTo(row(54).center)
         slideTo(row(53).center)
-        assertEquals(2, haptics.played.count { it == HapticFeedbackType.SegmentTick })
+        assertEquals(2, haptics.played.count { it == AppHapticEffect.Step })
 
         slideTo(middle(0.dp))
         val played = haptics.played

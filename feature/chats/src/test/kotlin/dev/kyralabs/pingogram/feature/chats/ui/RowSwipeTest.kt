@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.testing.RecordingHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chats.R
 import kotlinx.coroutines.CoroutineScope
@@ -129,7 +130,7 @@ class RowSwipeTest {
         composeRule.onNodeWithTag(ROW).performTouchInput { swipeLeft() }
         composeRule.waitForIdle()
 
-        assertEquals(1, haptics.played.count { it == HapticFeedbackType.Confirm })
+        assertEquals(listOf(AppHapticEffect.Threshold, HapticFeedbackType.Confirm), haptics.played)
     }
 
     private fun setRow(onDismiss: () -> Unit = {}) {

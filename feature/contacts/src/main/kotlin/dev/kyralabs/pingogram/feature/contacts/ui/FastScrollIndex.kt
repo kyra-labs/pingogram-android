@@ -21,12 +21,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -35,6 +33,8 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -51,7 +51,7 @@ import kotlin.math.roundToInt
  * as Material has no fast scroller: a column of text at least 48 dp wide (`minimumInteractiveComponentSize`).
  *
  * - **Touch**: pressing or dragging along it jumps the list ([listState]) to the header of the section under the
- *   finger ([headerIndices]), that letter in `primary` meanwhile, with a `SegmentTick` haptic at each new section, as
+ *   finger ([headerIndices]), that letter in `primary` meanwhile, with a `Step` haptic at each new section, as
  *   a slider's steps have. The whole height counts, above and below the letters too, so the first and last sections
  *   are easy to reach.
  * - **Little room** (a short window, a large font): only every second, third… letter shows, spread over the height;
@@ -67,14 +67,14 @@ internal fun FastScrollIndex(
     listState: LazyListState,
     modifier: Modifier = Modifier,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     // The section under the finger; none while the index is not touched.
     var touched by remember { mutableIntStateOf(NONE) }
     val currentHeaders by rememberUpdatedState(headerIndices)
     val jumpTo = { section: Int ->
         if (section != touched) {
             touched = section
-            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            haptics.perform(AppHapticEffect.Step)
             listState.requestScrollToItem(currentHeaders[section])
         }
     }

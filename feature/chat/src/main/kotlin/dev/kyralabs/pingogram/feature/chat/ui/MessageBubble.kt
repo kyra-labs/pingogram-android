@@ -134,7 +134,7 @@ import kotlin.math.max
  * - **Swipe to reply** ([swipeToReply]): where the user can reply ([canBeRepliedTo]) and outside selection mode, the
  *   bubble follows a horizontal swipe toward the end, or toward the start where the user chose that, in the layout
  *   phase, revealing a reply icon drawn behind it; released past `sizes.swipeReplyDistance`, it replies
- *   ([ChatEvent.Reply]) with a `TextHandleMove` haptic at the threshold, then springs back.
+ *   ([ChatEvent.Reply]) with a `Threshold` haptic at the threshold, then springs back.
  * - **Selection mode** ([selection], `docs/DESIGN_SYSTEM.md` §2.2, §6): a check at the row's start, filled in
  *   `primary` once [RowSelection.isSelected], when the bubble takes `secondaryContainer`; a tap or a long press
  *   anywhere on the row selects or deselects it ([SelectionEvent.Toggle]) with a toggle haptic, and nothing inside

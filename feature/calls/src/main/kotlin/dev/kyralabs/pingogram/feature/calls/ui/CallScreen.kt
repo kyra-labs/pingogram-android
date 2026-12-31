@@ -84,7 +84,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.InfiniteAnimationPolicy
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -106,6 +105,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.gesture.SettlingOffset
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.effectsEnter
@@ -902,7 +903,7 @@ private fun IncomingControls(
     onEvent: (CallEvent) -> Unit,
     onMessage: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val answer = {
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         onEvent(CallEvent.Answer)
@@ -942,7 +943,7 @@ private fun IncomingControls(
 /**
  * A pill with "Decline" at its start and "Answer" at its end and a handle between them, which the user slides toward
  * either (mirrored right to left), on the gesture in the layout phase. Past [COMMIT_FRACTION] of the way a
- * `TextHandleMove` haptic says it will take; releasing there, or flinging so the handle would land there, answers or
+ * `Threshold` haptic says it will take; releasing there, or flinging so the handle would land there, answers or
  * declines at once, with its haptic, while the handle finishes the way on the fast spatial spring. Anywhere else it
  * springs back on the default spatial spring from the release's velocity, and a new drag takes the handle from the
  * spring wherever it is; while power saving holds the call screens still, the handle takes its place at once. Its
@@ -954,7 +955,7 @@ private fun AnswerSlider(
     onAnswer: () -> Unit,
     onDecline: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val scope = rememberCoroutineScope()
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     val handleWidth = with(LocalDensity.current) { SliderHandleSize.width.toPx() }
@@ -966,7 +967,7 @@ private fun AnswerSlider(
     val slider = remember(direction) { SliderState(direction) }
     val dragState =
         rememberDraggableState { delta ->
-            if (slider.drag(delta)) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            if (slider.drag(delta)) haptics.perform(AppHapticEffect.Threshold)
         }
     Box(
         modifier =

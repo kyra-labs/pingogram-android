@@ -20,8 +20,9 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.findNearestAncestor
 import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.node.requireLayoutCoordinates
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -101,7 +102,7 @@ internal class SelectionSlideNode(
     /** Starts with the message at [windowPosition], where a finger was held on its row. */
     fun start(windowPosition: Offset) {
         val entry = entryAt(requireLayoutCoordinates().windowToLocal(windowPosition).y) ?: return
-        currentValueOf(LocalHapticFeedback).performHapticFeedback(HapticFeedbackType.LongPress)
+        currentValueOf(LocalAppHaptics).performHapticFeedback(HapticFeedbackType.LongPress)
         slide = Slide(from = entry.key, startedAt = finger)
         slideTo(entry.key)
         scrollAtEdge()
@@ -130,7 +131,7 @@ internal class SelectionSlideNode(
         slide.direction = (end - start).toFloat().sign
         if (passed != slide.passed) {
             slide.passed = passed
-            if (ticks) currentValueOf(LocalHapticFeedback).performHapticFeedback(HapticFeedbackType.SegmentTick)
+            if (ticks) currentValueOf(LocalAppHaptics).perform(AppHapticEffect.Step)
             onEvent(SelectionEvent.Slide(passed))
         }
     }
