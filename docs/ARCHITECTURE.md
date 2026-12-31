@@ -130,7 +130,8 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
     the demo. Files a function names (photos, voice and video messages) are copied into `filesDir/demo/files/sent`
     first and the copies named instead, so they outlive the upload cache; nothing leaves the phone.
   - **Pictures and the voice message** are made on the phone at their first download (`DemoFile`), never stock or
-    Telegram's.
+    Telegram's. Each is written under another name and renamed once complete, one at a time, so a file that is there
+    is whole, whoever else asks for it meanwhile.
   - **The graph**: `Accounts` keeps the demo's graph beside the accounts, under `AccountSlot.Demo`, made with the demo's
     client (`DemoClients`, through `AccountFactory.demoClient`), never one of `TdlibClientFactory`'s.
   - **Calls**: `feature:calls` runs the demo's calls with the real call screens, Telecom and service: while the demo shows,
@@ -142,7 +143,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   - **On and off**: while the demo is on (`noBackupFilesDir/demo`, `Accounts.isDemo`), `Accounts.active` is its graph,
     so `ActiveAccountModule` hands its repositories to the screens. `registry`, `all()` and `AccountGraphs` never list
     it, so notifications, push, widgets, shortcuts, Direct Share, the storage clean-up, the call managers and the
-    accounts limit never see it.
+    accounts limit never see it. The app-wide loaders of the screens' pictures and stickers outlive the change, so
+    they ask `:app`'s `ShownAccount` whose files to read, the demo's while it is on, and empty their caches as it turns
+    on or off: its file ids are its own.
   - **Entering and leaving**: `core:domain`'s `DemoRepository` (`DefaultDemoRepository`) enters and leaves. Leaving
     cancels the graph's scope and deletes the demo's folder and marker.
   - **On screen**: `feature:auth`'s Welcome opens the question (`DemoDialog`, `AuthViewModel.demoDialog` in the saved
@@ -897,8 +900,14 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   on the IO dispatcher (`SpeechAudioDecoder`: `MediaExtractor` and `MediaCodec`, Ogg Opus and the AAC of round videos) into
   16-bit mono PCM at 16 kHz (`SpeechPcm`) and written into a pipe the recognizer reads (`RecognizerIntent.EXTRA_AUDIO_SOURCE`,
   a segmented session), so the microphone is never opened. Pingogram bundles no model and sends nothing anywhere; Android
-  downloads and manages the speech languages (`languages()`, from `checkRecognitionSupport`). Android's recognition service
-  checks that its caller holds `RECORD_AUDIO` also for audio it is handed, so without the grant the transcriber answers
+  downloads and keeps the speech languages (`languages()`, from `checkRecognitionSupport`), also those the user asks for
+  (`download()`, from `triggerModelDownload`; `SpeechLanguages`). Android 14 may tell how a download goes, Android 13 does
+  not, and a recognizer that answers `ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS` has not begun it either, so it is asked again
+  without a listener. The languages are asked for right after the request, on the same recognizer: the answer says where
+  the language stands and shows that the request got there, and none within 10 seconds is a failure (a recognizer that
+  could not be bound tells the listener nothing). The recognizer is kept until the download listened to ends or its page
+  closes, which leaves the download itself to Android. Android's recognition service checks that its caller holds
+  `RECORD_AUDIO` also for audio it is handed, so without the grant the transcriber answers
   `TranscriptionResult.NeedsMicrophonePermission` and asks nothing of the recognizer. The transcripts are an account's,
   kept on the device only: `TranscriptRepository` (`FileTranscriptRepository`, account-scoped, `transcripts.txt` in the
   account's TDLib directory, which `AccountStorage` deletes with it; a `TdlibUpdateCache` only to delete them at logout;
@@ -1273,7 +1282,8 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
 - **Unsupported messages**: `MessageContent.Unsupported` shows `feature:chat`'s `MessageUnsupported`, with "Update
   Pingogram" (`ChatEvent.OpenUpdatePage` → `ChatEffect.OpenUrl` of the latest GitHub release) in a build that holds the
   in-app updater and that no app store installed: `ChatViewModel` takes `AppInfo` and puts `offersUpdates` into
-  `ChatUiState.showsUpdateLink`, which the bubbles read through `BubbleResources`.
+  `ChatUiState.showsUpdateLink`, which the bubbles read through `BubbleResources`; so do the pinned and the scheduled
+  messages pages.
 - **Dates in messages** (td_api.tl `textEntityTypeDateTime`, `TextEntityType.DateTime`): `feature:chat`'s bubble
   mapping words each date for its reader before anything else marks the text (`withReaderDates`, `dates/`):
   `ChatTimeFormatter.dateTimeText` in the reader's zone, language and clock, relative ones through `core:ui`'s

@@ -115,6 +115,25 @@ class PinnedPageListTest {
     }
 
     @Test
+    fun `Update Pingogram below a pin it cannot show reaches the page, and is left out where it offers no updates`() {
+        val events = mutableListOf<PinnedPageEvent>()
+        val pin = PinnedPagePreviewData.items.first() as ChatItem.Bubble
+        val content = PinnedPageContent.Content(persistentListOf(pin.copy(content = MessageContent.Unsupported)))
+        var state by mutableStateOf(PinnedPagePreviewData.content.copy(content = content, showsUpdateLink = true))
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                PinnedMessagesScreen(state = state, onEvent = events::add, onBack = {})
+            }
+        }
+
+        composeRule.onNodeWithText("Update Pingogram", useUnmergedTree = true).performClick()
+        assertEquals(listOf(PinnedPageEvent.OpenUpdatePage), events.filterIsInstance<PinnedPageEvent.OpenUpdatePage>())
+
+        state = state.copy(showsUpdateLink = false)
+        composeRule.onNodeWithText("Update Pingogram", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
     fun `a pinned document's download button asks the page to download its file`() {
         val events = mutableListOf<PinnedPageEvent>()
         val document =
