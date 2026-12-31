@@ -445,7 +445,7 @@
     <string name="chat_info_owner_leave_text_channel">இந்தச் சேனல் உங்களுடையது. உங்களுக்குப் பிறகு இதன் உரிமையாளராக ஒரு நிர்வாகியைத் தேர்ந்தெடுக்கவும், அல்லது Telegram தேர்ந்தெடுக்கட்டும்.</string>
     <string name="chat_info_owner_leave_next">அடுத்த உரிமையாளர்</string>
     <string name="chat_info_owner_leave_auto">Telegram தேர்ந்தெடுக்கட்டும்</string>
-    <string name="chat_info_owner_leave_auto_later">\'7 நாட்களில் %1$s உரிமையாளராவார்; அதற்குள் நீங்கள் திரும்பி வராவிட்டால்.\'</string>
+    <string name="chat_info_owner_leave_auto_later">7 நாட்களில் %1$s உரிமையாளராவார்; அதற்குள் நீங்கள் திரும்பி வராவிட்டால்.</string>
     <string name="chat_info_owner_leave_auto_now">\'நீங்கள் வெளியேறியதும் %1$s உரிமையாளராவார்.\'</string>
     <string name="chat_info_owner_leave_auto_later_unknown">7 நாட்களில் Telegram ஓர் உறுப்பினரை உரிமையாளராகத் தேர்ந்தெடுக்கும்; அதற்குள் நீங்கள் திரும்பி வராவிட்டால்.</string>
     <string name="chat_info_owner_leave_auto_now_unknown">நீங்கள் வெளியேறியதும் Telegram ஓர் உறுப்பினரை உரிமையாளராகத் தேர்ந்தெடுக்கும்.</string>
@@ -485,8 +485,8 @@
         <item quantity="other">%1$s பூஸ்ட்கள்</item>
     </plurals>
     <plurals name="boost_to_next_level">
-        <item quantity="one">\'நிலை %2$s-க்கு இன்னும் %1$s பூஸ்ட்\'</item>
-        <item quantity="other">\'நிலை %2$s-க்கு இன்னும் %1$s பூஸ்ட்கள்\'</item>
+        <item quantity="one">நிலை %2$s-க்கு இன்னும் %1$s பூஸ்ட்</item>
+        <item quantity="other">நிலை %2$s-க்கு இன்னும் %1$s பூஸ்ட்கள்</item>
     </plurals>
     <string name="boost_max_level">மிக உயர்ந்த நிலை எட்டப்பட்டுள்ளது</string>
     <string name="boost_row_boosts">பூஸ்ட்கள்</string>
