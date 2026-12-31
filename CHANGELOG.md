@@ -140,6 +140,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Voice messages can be transcribed on Android 17 too, where Pingogram said that the phone can't transcribe.
 - Holding a download, a comment in a voice chat or a GIF from a bot no longer vibrates twice. On Android 13 and older, the
   phone now also vibrates when a message can't be sent or a login code is wrong.
+- Swiping a reminder, or a session under Settings → Devices, now shows and vibrates right where letting go does
+  something, not only halfway across.
 
 ## [2.9.1] - 2026-12-26
 
