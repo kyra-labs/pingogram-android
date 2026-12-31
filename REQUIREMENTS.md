@@ -682,7 +682,8 @@ Every screen must satisfy this list before merge:
       Photo Picker instead of storage permission
 - [ ] Foreground services declare `foregroundServiceType`
 - [ ] Per-app language, large-screen keyboard/mouse support, state restoration (rotation, process death)
-- [ ] Accessibility (§6.3), haptics via `HapticFeedbackType`, no custom vibration patterns > 50 ms
+- [ ] Accessibility (§6.3); touch vibration through `LocalAppHaptics` alone, as `docs/DESIGN_SYSTEM.md` §5 lists it
+      (`docs/adr/0057-touch-vibration.md`): no pattern, strength or `Vibrator` in a feature
 - [ ] No deprecated APIs; lint `NewApi`, `UnusedResources`, `ExtraTranslation` fatal (`MissingTranslation`
       informational: a language ships at 80% translated, `docs/adr/0020-translations-on-weblate.md`)
 - [ ] Performance budgets in `docs/PERFORMANCE.md` met for the screen
