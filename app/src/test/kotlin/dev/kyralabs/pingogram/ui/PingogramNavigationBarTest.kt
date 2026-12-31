@@ -6,6 +6,8 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -44,7 +46,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import dev.kyralabs.pingogram.R
+import dev.kyralabs.pingogram.core.navigation.ChatsRoute
+import dev.kyralabs.pingogram.core.navigation.ContactsRoute
+import dev.kyralabs.pingogram.core.navigation.SettingsRoute
+import dev.kyralabs.pingogram.core.ui.component.TabReselection
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.navigation.TopLevelDestination
@@ -174,42 +183,6 @@ class PingogramNavigationBarTest {
     }
 
     @Test
-    fun `the New chat and Add contact buttons tick as they open their screen`() {
-        val performed = mutableListOf<HapticFeedbackType>()
-        val haptics =
-            object : HapticFeedback {
-                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                    performed += hapticFeedbackType
-                }
-            }
-        var tab by mutableStateOf<TopLevelDestination?>(TopLevelDestination.Chats)
-        var opened = 0
-        composeRule.setContent {
-            PingogramTheme(dynamicColor = false) {
-                CompositionLocalProvider(LocalHapticFeedback provides haptics) {
-                    BarPrimaryActions(
-                        tab = tab,
-                        newChatOpen = false,
-                        onNewChat = { opened++ },
-                        onNewContact = { opened++ },
-                    )
-                }
-            }
-        }
-
-        composeRule.onNode(hasContentDescription(string(ChatsR.string.new_chat)) and hasClickAction()).performClick()
-        tab = TopLevelDestination.Contacts
-        composeRule.waitForIdle()
-        composeRule
-            .onNode(
-                hasContentDescription(string(ContactsR.string.contacts_add)) and hasClickAction(),
-            ).performClick()
-
-        assertEquals(2, opened)
-        assertEquals(List(2) { HapticFeedbackType.SegmentTick }, performed)
-    }
-
-    @Test
     fun `the Add contact button opens Add contact while shown, and is gone otherwise`() {
         var shown by mutableStateOf(true)
         var clicks = 0
@@ -282,6 +255,48 @@ class PingogramNavigationBarTest {
         assertEquals(emptyList<HapticFeedbackType>(), performed)
 
         labeledTab(R.string.nav_settings).performClick()
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), performed)
+    }
+
+    @Test
+    fun `a rail item that changes the tab ticks once and a tap on the selected one stays silent`() {
+        val performed = mutableListOf<HapticFeedbackType>()
+        val haptics =
+            object : HapticFeedback {
+                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                    performed += hapticFeedbackType
+                }
+            }
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                    val navController = rememberNavController()
+                    NavigationSuiteScaffold(
+                        navigationItems = {
+                            PingogramNavigationItems(
+                                navController,
+                                NavigationSuiteType.NavigationRail,
+                                TabReselection(),
+                                null,
+                            )
+                        },
+                        navigationSuiteType = NavigationSuiteType.NavigationRail,
+                    ) {
+                        NavHost(navController, startDestination = ChatsRoute) {
+                            composable<ChatsRoute> {}
+                            composable<ContactsRoute> {}
+                            composable<SettingsRoute> {}
+                        }
+                    }
+                }
+            }
+        }
+
+        labeledTab(R.string.nav_chats).performClick()
+        assertEquals(emptyList<HapticFeedbackType>(), performed)
+
+        labeledTab(R.string.nav_settings).performClick()
+        composeRule.waitForIdle()
         assertEquals(listOf(HapticFeedbackType.SegmentTick), performed)
     }
 

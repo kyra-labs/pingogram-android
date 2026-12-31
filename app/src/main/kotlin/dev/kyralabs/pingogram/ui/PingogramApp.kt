@@ -32,7 +32,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
@@ -461,7 +463,7 @@ internal fun pingogramNavigationSuiteType(windowSizeClass: WindowSizeClass): Nav
  * Settings item opens it ([rememberAccountMenuTrigger], [AccountMenuPopup]).
  */
 @Composable
-private fun PingogramNavigationItems(
+internal fun PingogramNavigationItems(
     navController: NavController,
     navigationSuiteType: NavigationSuiteType,
     tabReselection: TabReselection,
@@ -469,6 +471,7 @@ private fun PingogramNavigationItems(
 ) {
     val currentEntry by navController.currentBackStackEntryAsState()
     val currentDestination = currentEntry?.destination
+    val haptics = LocalHapticFeedback.current
     TopLevelDestination.entries.forEach { destination ->
         val selected = currentDestination.isInHierarchy(destination)
         // Not wrapped, which would change the rail's layout: the trigger goes on the item, the menu into its icon.
@@ -477,6 +480,7 @@ private fun PingogramNavigationItems(
         NavigationSuiteItem(
             selected = selected,
             onClick = {
+                if (!selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 navController.selectTab(destination, currentDestination.topLevelDestination(), tabReselection)
             },
             icon = {

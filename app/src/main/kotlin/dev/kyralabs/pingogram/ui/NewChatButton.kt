@@ -24,10 +24,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -131,25 +129,14 @@ internal fun BarPrimaryActions(
     onNewChat: () -> Unit,
     onNewContact: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
     Box {
         val tabKnown = tab != null
         BarNewChatButton(
             shown = tab == TopLevelDestination.Chats && !newChatOpen,
-            onClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                onNewChat()
-            },
+            onClick = onNewChat,
             startKey = tabKnown,
         )
-        BarAddContactButton(
-            shown = tab == TopLevelDestination.Contacts,
-            onClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                onNewContact()
-            },
-            startKey = tabKnown,
-        )
+        BarAddContactButton(shown = tab == TopLevelDestination.Contacts, onClick = onNewContact, startKey = tabKnown)
     }
 }
 

@@ -11,7 +11,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Added
 
-- The navigation bar gives a light tick when you switch to another tab, and so do the New chat and Add contact buttons
+- The navigation bar and the tablet rail give a light tick when you switch to another tab
   beside it.
 - If you got Pingogram from GitHub, it now tells you when there is a new version, shows what changed, and downloads and
   installs it in the app. It looks once a day; Settings → About → "Check for updates" checks by hand and turns that off.

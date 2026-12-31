@@ -479,7 +479,7 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   - `Reject`: failed send, wrong code or password, a voice recording too short to send (`Confirm` and `Reject` on API
     34+; auth gets them as view model effects once Telegram answers, never from guesses in the UI)
   - `ToggleOn` / `ToggleOff`: switches and reactions
-  - `SegmentTick`: slider steps, choices in a connected button group, each message a finger slides over to select it
+  - `SegmentTick`: slider steps, the navigation bar's and the rail's tabs when another one is selected, choices in a connected button group, each message a finger slides over to select it
 
   No raw `Vibrator` patterns.
 - Reduced motion: if animator duration scale is 0, replace springs with snaps and skip shape
