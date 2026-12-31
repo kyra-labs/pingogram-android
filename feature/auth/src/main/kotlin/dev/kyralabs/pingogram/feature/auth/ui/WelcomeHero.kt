@@ -9,9 +9,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.testTag
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.illustration.Illustration
 import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import kotlinx.coroutines.withTimeoutOrNull
@@ -28,7 +28,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 @Composable
 internal fun WelcomeHero(onHold: () -> Unit) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val currentOnHold by rememberUpdatedState(onHold)
     Illustration(
         scene = Illustrations.s09,

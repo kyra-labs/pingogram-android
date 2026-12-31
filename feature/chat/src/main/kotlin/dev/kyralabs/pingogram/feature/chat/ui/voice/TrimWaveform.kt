@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -29,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.VoiceEvent
@@ -51,7 +51,7 @@ internal fun TrimWaveform(
 ) {
     val sizes = MaterialTheme.sizes
     val colors = MaterialTheme.colorScheme
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val draft = remember(trim) { TrimDraft(trim.startMillis, trim.endMillis) }
     val currentOnEvent by rememberUpdatedState(onEvent)

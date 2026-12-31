@@ -37,13 +37,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
@@ -234,7 +234,7 @@ private fun ShareFooter(
     onShare: () -> Unit,
 ) {
     val spacing = MaterialTheme.spacing
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.large, vertical = spacing.medium),
         verticalArrangement = Arrangement.spacedBy(spacing.small),

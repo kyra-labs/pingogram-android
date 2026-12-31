@@ -19,8 +19,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker1D
-import androidx.compose.ui.platform.LocalHapticFeedback
 import dev.kyralabs.pingogram.core.ui.gesture.SettlingOffset
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import kotlinx.coroutines.CoroutineScope
 
 // Dragging the rows of a lazy list into a new order (chat folders, sticker sets, a forum's pinned topics): the row
@@ -150,7 +150,7 @@ fun <K : Any> rememberListReorderState(
     rowKey: (K) -> Any,
     onDrop: (List<K>) -> Unit,
 ): ListReorderState<K> {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val scope = rememberCoroutineScope()
     val settleSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val currentOnDrop by rememberUpdatedState(onDrop)

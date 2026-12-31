@@ -28,11 +28,11 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.findNearestAncestor
 import androidx.compose.ui.node.requireLayoutCoordinates
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.unit.toSize
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.privacy.PrivacyHiding
 
@@ -325,7 +325,7 @@ internal fun rememberActionsOpener(
     lift: MessageLiftState,
     privacy: PrivacyHiding = PrivacyHiding.None,
 ): ActionsOpener {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val pressSpec = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     // Read as the row's changes: the lifted copy follows a tap that shows the message.
     val current = rememberUpdatedState(privacy)

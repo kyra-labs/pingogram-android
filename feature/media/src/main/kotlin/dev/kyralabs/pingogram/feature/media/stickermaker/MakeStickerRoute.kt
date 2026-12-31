@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,6 +26,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
@@ -54,7 +54,7 @@ internal fun MakeStickerRoute(
     val capture = rememberGraphicsLayer()
     val snackbarHostState = remember { SnackbarHostState() }
     StickerEffects(viewModel, capture, snackbarHostState, onClose)
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val done = state.sheet?.step == AddToSetStep.Done
     LaunchedEffect(done) { if (done) haptics.performHapticFeedback(HapticFeedbackType.Confirm) }
     MakeStickerScreen(
