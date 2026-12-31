@@ -155,7 +155,7 @@ class ChatTranscriptsTest : ChatViewModelHarness() {
         }
 
     @Test
-    fun `back from the languages with one ready, the message that led there is transcribed, the others have the button`() =
+    fun `back from the languages with one ready, the message that led there is transcribed, others have the button`() =
         runViewModelTest {
             val viewModel = withoutLanguage(1, 2)
 
