@@ -85,6 +85,9 @@ internal class AttachMenuState(
         growth.settle(scope, 0f, spec, velocity)
     }
 
+    /** Closes the menu from its grip's drag, released at [pixelsPerSecond] (down is positive), with that speed. */
+    fun closeFlung(pixelsPerSecond: Float) = close(if (height == 0) 0f else -pixelsPerSecond / height)
+
     /** Follows a back gesture at [progress], down to 90% of the menu's height, as the emoji panel does. */
     fun previewBack(progress: Float) = growth.snapTo(predictiveBackScale(progress))
 

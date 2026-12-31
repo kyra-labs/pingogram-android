@@ -474,12 +474,14 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   scheme's springs; a tap takes them away for 10 s more (`ChatLoading`).
 - Micro-interactions with haptics (`LocalHapticFeedback`):
   - `LongPress`: selection, the message menu, starting a voice recording
-  - `TextHandleMove`: swipe threshold (chat rows, swipe to reply, a voice recording's slide to cancel or lock)
+  - `TextHandleMove`: swipe threshold (chat rows, swipe to reply, a voice recording's slide to cancel or lock, the attach
+    menu's grip pulled up or down), on crossing it and on crossing back
   - `Confirm`: sent, a code or password accepted
   - `Reject`: failed send, wrong code or password, a voice recording too short to send (`Confirm` and `Reject` on API
     34+; auth gets them as view model effects once Telegram answers, never from guesses in the UI)
   - `ToggleOn` / `ToggleOff`: switches and reactions
-  - `SegmentTick`: slider steps, choices in a connected button group, each message a finger slides over to select it
+  - `SegmentTick`: slider steps, choices in a connected button group, each message a finger slides over to select it,
+    each step of the attach menu grip's pull
 
   No raw `Vibrator` patterns.
 - Reduced motion: if animator duration scale is 0, replace springs with snaps and skip shape

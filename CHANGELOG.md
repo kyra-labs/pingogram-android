@@ -11,6 +11,10 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Added
 
+- On Android 14 and later phones that support it, the attach menu now opens with your photos and videos, from the
+  system's Photo Picker, and a row of Camera, Video, File and the other options below. Pull the grip above the photos
+  up to open the whole picker, or down to close the menu; the pull gives a tick as it goes. Other phones keep the menu
+  they had.
 - If you got Pingogram from GitHub, it now tells you when there is a new version, shows what changed, and downloads and
   installs it in the app. It looks once a day; Settings → About → "Check for updates" checks by hand and turns that off.
 - The attach menu has a Video option next to Camera: it opens the camera app to record a video, which joins the
@@ -49,6 +53,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- Libraries: the Photo Picker's embedded view (`androidx.photopicker:photopicker-embedded-compose`) at `1.0.0-beta01`
+  (allowed by CLAUDE.md rule 7: no stable release has it), which needs compileSdk 37.1.
 - After you sign in, Pingogram asks one thing at a time above your chats: first whether it may notify you, then whether to
   restore a backup.
 - The folder tabs' settings moved to a page of their own: Settings → Chat folders → Folder tabs.

@@ -414,6 +414,12 @@
     <!-- Snackbars when no app on the device opens for an attach option. -->
     <string name="attach_no_camera_app">No camera app found</string>
     <string name="attach_no_picker_app">No app found to pick that</string>
+    <string name="attach_gallery_expand">Show all photos</string>
+    <!-- The button over the gallery in the attach menu that takes the picked photos and videos to their preview. -->
+    <plurals name="attach_gallery_add">
+        <item quantity="one">Add %d</item>
+        <item quantity="other">Add %d</item>
+    </plurals>
     <!-- The title of the preview of picked items before they are sent. -->
     <plurals name="attach_preview_photos">
         <item quantity="one">%d photo</item>
