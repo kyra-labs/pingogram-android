@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.core.net.toUri
@@ -543,6 +544,11 @@ internal fun ChatEffects(
                 when (effect) {
                     is ChatEffect.ShowError, is TranslationEffect -> {
                         failureNotice(resources, effect, showErrorDetails)
+                    }
+
+                    VideoNoteEffect.LimitReached -> {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        ""
                     }
 
                     is ChatEffect.OpenFile -> {

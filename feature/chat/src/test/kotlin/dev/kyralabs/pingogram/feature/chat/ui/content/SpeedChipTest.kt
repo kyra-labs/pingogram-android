@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -31,6 +33,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSpeed
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
@@ -60,6 +63,8 @@ class SpeedChipTest {
 
     private var changes = 0
 
+    private val haptics = RecordingHaptics()
+
     private var neighbourTaps = 0
 
     @Test
@@ -79,12 +84,13 @@ class SpeedChipTest {
     }
 
     @Test
-    fun `a tap changes the speed once`() {
+    fun `a tap changes the speed once, with one tick`() {
         setChip()
 
         composeRule.onNodeWithContentDescription(normalSpeed()).performClick()
 
         assertEquals(1, changes)
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), haptics.played)
     }
 
     @Test
@@ -112,13 +118,15 @@ class SpeedChipTest {
                             .semantics { contentDescription = NEIGHBOUR },
                     )
                     Box(Modifier.testTag(CHIP)) {
-                        SpeedChip(
-                            visible = true,
-                            speed = PlaybackSpeed.Normal,
-                            onChange = { changes++ },
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                        )
+                        CompositionLocalProvider(*haptics.provided()) {
+                            SpeedChip(
+                                visible = true,
+                                speed = PlaybackSpeed.Normal,
+                                onChange = { changes++ },
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
                     }
                 }
             }

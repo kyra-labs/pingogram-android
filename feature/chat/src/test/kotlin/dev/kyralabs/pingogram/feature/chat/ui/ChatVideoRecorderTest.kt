@@ -179,7 +179,13 @@ class ChatVideoRecorderTest : ChatViewModelHarness() {
             val viewModel = privateChat()
             send(viewModel, VoiceEvent.Start(), VoiceEvent.Lock)
 
-            record(60_000)
+            viewModel.effects.test {
+                record(59_000)
+                expectNoEvents()
+                record(1_000)
+                // Felt, as the finger may still hold it.
+                assertEquals(VideoNoteEffect.LimitReached, awaitItem())
+            }
 
             assertEquals(
                 60,

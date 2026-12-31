@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.StickerInk
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -51,6 +52,7 @@ import dev.kyralabs.pingogram.feature.media.editing.aspect
 import dev.kyralabs.pingogram.feature.media.editing.isSpecified
 import dev.kyralabs.pingogram.feature.media.editing.pinchPanGestures
 import dev.kyralabs.pingogram.feature.media.editing.zoomActions
+import dev.kyralabs.pingogram.feature.media.ui.zoom.PinchLimits
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -73,6 +75,7 @@ internal fun StickerCanvas(
     modifier: Modifier = Modifier,
 ) {
     val currentOnEvent by rememberUpdatedState(onEvent)
+    val haptics = LocalAppHaptics.current
     var crop by remember(state.crop) { mutableStateOf(state.crop) }
     val photoDescription = stringResource(R.string.make_sticker_photo)
     val zoomIn = stringResource(R.string.make_sticker_zoom_in)
@@ -83,9 +86,10 @@ internal fun StickerCanvas(
             Modifier
                 .fillMaxSize()
                 .then(if (capture != null) Modifier.recordInto(capture) else Modifier)
-                .pointerInput(photo) {
+                .pointerInput(photo, haptics) {
                     cropGestures(
                         photoAspect = photo.aspect(),
+                        limits = PinchLimits(haptics),
                         crop = { crop },
                         onCrop = { crop = it },
                         onEnd = { changed ->
@@ -164,26 +168,30 @@ private fun Modifier.drawPhoto(
 
 /**
  * Moves and zooms the photo while the fingers are down: [onCrop] with each change, kept within the photo's edges
- * ([photoAspect]); [onEnd] once they lift, whether anything changed. A gesture a layer took (consumed) does nothing.
+ * ([photoAspect]) and felt at its [limits]; [onEnd] once they lift, whether anything changed. A gesture a layer took
+ * (consumed) does nothing.
  */
 private suspend fun PointerInputScope.cropGestures(
     photoAspect: Float,
+    limits: PinchLimits,
     crop: () -> StickerCrop,
     onCrop: (StickerCrop) -> Unit,
     onEnd: (changed: Boolean) -> Unit,
 ) {
     pinchPanGestures(
         oneFingerPans = true,
+        limits = limits,
         onChange = { zoom, pan ->
             val current = crop()
-            onCrop(
+            val next =
                 current
                     .copy(
                         zoom = current.zoom * zoom,
                         panX = current.panX + pan.x / size.width,
                         panY = current.panY + pan.y / size.height,
-                    ).within(photoAspect),
-            )
+                    ).within(photoAspect)
+            limits.zoomed(current.zoom, next.zoom, 1f..StickerMakerLimits.ZOOM_MAX)
+            onCrop(next)
         },
         onEnd = onEnd,
     )

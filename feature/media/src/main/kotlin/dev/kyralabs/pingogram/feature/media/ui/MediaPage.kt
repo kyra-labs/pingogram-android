@@ -52,12 +52,14 @@ import coil3.memory.MemoryCache
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.PhotoSize
 import dev.kyralabs.pingogram.core.domain.model.Thumbnail
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.LocalMediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.feature.media.R
+import dev.kyralabs.pingogram.feature.media.ui.zoom.PinchLimits
 import dev.kyralabs.pingogram.feature.media.ui.zoom.ZoomState
 import dev.kyralabs.pingogram.feature.media.ui.zoom.detectZoomGestures
 import kotlinx.collections.immutable.ImmutableMap
@@ -201,7 +203,13 @@ private fun Modifier.pageGestures(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val sideZone = MaterialTheme.sizes.sideTapZone
     val holds = onHold != null
-    val pinches = if (zoom != null) Modifier.pointerInput(zoom) { detectZoomGestures(zoom, scope) } else Modifier
+    val haptics = LocalAppHaptics.current
+    val pinches =
+        if (zoom != null) {
+            Modifier.pointerInput(zoom, haptics) { detectZoomGestures(zoom, scope, PinchLimits(haptics)) }
+        } else {
+            Modifier
+        }
     // It consumes on the initial pass, before the taps and pinches see the move, wherever it sits in the chain.
     val drags =
         if (onDragOut == null) {

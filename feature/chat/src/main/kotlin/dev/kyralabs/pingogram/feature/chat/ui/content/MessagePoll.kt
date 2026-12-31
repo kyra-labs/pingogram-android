@@ -365,6 +365,7 @@ private fun PollFooter(
     colors: BubbleColors,
     onAction: (PollAction) -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     Row(
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
         verticalAlignment = Alignment.CenterVertically,
@@ -378,7 +379,10 @@ private fun PollFooter(
         when {
             poll.canVote && poll.allowsMultipleAnswers -> {
                 Button(
-                    onClick = { onAction(PollAction.Submit) },
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onAction(PollAction.Submit)
+                    },
                     enabled = choices.isNotEmpty(),
                     shapes = ButtonDefaults.shapes(),
                     colors =

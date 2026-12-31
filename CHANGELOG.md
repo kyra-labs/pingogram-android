@@ -85,6 +85,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A tap on another tab gives a light tick: folders, search, shared media, saved chats and the emoji panel.
 - Pulling a photo, a video or a story away, opening a profile picture by pulling, and putting a moved row down vibrate
   lightly.
+- The time picker, the playback speed and "Vote" in a poll vibrate lightly, as do a pinch at its limit and a video
+  message at its minute.
 
 ### Fixed
 
