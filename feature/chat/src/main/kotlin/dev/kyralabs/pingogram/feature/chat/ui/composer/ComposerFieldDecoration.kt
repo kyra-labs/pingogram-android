@@ -12,6 +12,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
@@ -67,9 +68,9 @@ internal fun fieldDecorator(
                     // In the bar beside the buttons' touch targets; else 16 dp from the pill's sides, with the padding
                     // around everything.
                     start = if (scrollInBar != null) spacing.small else spacing.medium,
-                    top = spacing.medium,
+                    top = spacing.small,
                     end = if (scrollInBar != null) spacing.extraSmall else spacing.medium,
-                    bottom = spacing.medium,
+                    bottom = spacing.small,
                 ),
             // Drawn below, behind the padding around everything too.
             container = {},
@@ -88,7 +89,8 @@ internal fun fieldDecorator(
             }
             Box(
                 modifier = if (scrollInBar == null) Modifier.padding(spacing.extraSmall) else Modifier,
-                propagateMinConstraints = true,
+                contentAlignment = Alignment.CenterStart,
+                propagateMinConstraints = scrollInBar == null,
             ) {
                 material.Decoration {
                     val emojiModifier =

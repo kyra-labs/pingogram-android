@@ -79,6 +79,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 - A message you send no longer flickers when it goes from sending to sent.
 - Swiping back from a conversation now rounds the corners of the shrinking screen.
+- The box you type a message in no longer has extra empty space above and below the text once it grows past one line.
 - The privacy screen now also hides contacts, places, file names, song titles, voice transcripts, round videos and
   giveaway names. Voice messages and songs can still be played and paused while their words are hidden.
 - The privacy screen also hides a message's words in the pinned message bar, above the message field while you reply
