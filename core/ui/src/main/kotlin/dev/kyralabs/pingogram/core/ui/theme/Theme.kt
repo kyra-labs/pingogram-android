@@ -25,6 +25,7 @@ import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.model.ThemePalette
 import dev.kyralabs.pingogram.core.ui.component.LocalScreenTopInset
 import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.haptics.rememberAppHaptics
 
 /**
@@ -124,7 +125,8 @@ fun PingogramTheme(
             LocalScriptTypographies provides typographies,
             LocalScreenTopInset provides screenTopInset,
             LocalAppHaptics provides rememberAppHaptics(),
-            content = content,
+            // Compose's own vibrations, a long press and the selection of text, go through the same place.
+            content = { WindowHaptics(content) },
         )
     }
 }

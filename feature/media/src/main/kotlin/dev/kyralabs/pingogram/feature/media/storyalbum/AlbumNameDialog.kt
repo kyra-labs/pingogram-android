@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.media.R
@@ -56,7 +57,7 @@ internal fun AlbumNameDialog(
 ) {
     val focus = remember { FocusRequester() }
     BasicAlertDialog(onDismissRequest = onDismiss) {
-        AlbumNameContent(title, confirm, onConfirm, onDismiss, initial, focus)
+        WindowHaptics { AlbumNameContent(title, confirm, onConfirm, onDismiss, initial, focus) }
     }
     LaunchedEffect(focus) { focus.requestFocus() }
 }

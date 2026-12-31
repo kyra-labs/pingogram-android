@@ -33,6 +33,7 @@ import dev.kyralabs.pingogram.core.ui.R
 import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
 import dev.kyralabs.pingogram.core.ui.component.performToggle
 import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import java.time.Instant
 import java.time.LocalDate
@@ -87,23 +88,25 @@ fun BirthdateDialog(
             BirthdateDismissButtons(onRemove = onRemove?.takeIf { birthdate != null }, onDismiss)
         },
     ) {
-        DatePicker(
-            state = state,
-            title = { BirthdateTitle(title, showsYear = showsYear, onShowYearChange = { showsYear = it }) },
-            headline =
-                if (showsYear || selected == null) {
-                    {
-                        DatePickerDefaults.DatePickerHeadline(
-                            selectedDateMillis = state.selectedDateMillis,
-                            displayMode = state.displayMode,
-                            dateFormatter = remember { DatePickerDefaults.dateFormatter() },
-                            modifier = Modifier.padding(headlinePadding()),
-                        )
-                    }
-                } else {
-                    { YearlessHeadline(selected) }
-                },
-        )
+        WindowHaptics {
+            DatePicker(
+                state = state,
+                title = { BirthdateTitle(title, showsYear = showsYear, onShowYearChange = { showsYear = it }) },
+                headline =
+                    if (showsYear || selected == null) {
+                        {
+                            DatePickerDefaults.DatePickerHeadline(
+                                selectedDateMillis = state.selectedDateMillis,
+                                displayMode = state.displayMode,
+                                dateFormatter = remember { DatePickerDefaults.dateFormatter() },
+                                modifier = Modifier.padding(headlinePadding()),
+                            )
+                        }
+                    } else {
+                        { YearlessHeadline(selected) }
+                    },
+            )
+        }
     }
 }
 

@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.core.ui.haptics
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.Stable
@@ -59,6 +60,17 @@ internal fun rememberAppHaptics(): AppHaptics {
         if (enclosing !== SilentHaptics) enclosing else PhoneHaptics(standard, TouchMotor(context))
     }
 }
+
+/**
+ * [content] in a window of its own, whose Compose components (a long press, the selection of text) vibrate through
+ * [LocalAppHaptics] too. The theme does the same for the app's window, and
+ * [PingogramBottomSheet][dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet] for every sheet; a dialog or
+ * menu with a text field or a long press calls it itself, as each window sets Compose's feedback back to the
+ * platform's.
+ */
+@Composable
+fun WindowHaptics(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalHapticFeedback provides LocalAppHaptics.current, content = content)
 
 private object SilentHaptics : AppHaptics {
     override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit

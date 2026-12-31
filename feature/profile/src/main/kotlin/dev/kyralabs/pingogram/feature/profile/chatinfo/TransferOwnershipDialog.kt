@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import dev.kyralabs.pingogram.core.domain.model.OwnershipTransferCheck
 import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.durationText
 import dev.kyralabs.pingogram.core.ui.text.errorText
@@ -66,23 +67,20 @@ internal fun TransferOwnershipDialog(
                 val text =
                     if (dialog.isChannel) R.string.chat_info_transfer_text_channel else R.string.chat_info_transfer_text
                 Text(stringResource(text, name))
-                SecureTextField(
-                    state = password,
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                    enabled = !dialog.isTransferring,
-                    label = { Text(stringResource(R.string.chat_info_transfer_password)) },
-                    isError = dialog.error != null,
-                    supportingText =
-                        dialog.error?.let { error ->
-                            {
-                                Text(
-                                    errorText(error),
-                                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                )
-                            }
-                        },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                )
+                WindowHaptics {
+                    SecureTextField(
+                        state = password,
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                        enabled = !dialog.isTransferring,
+                        label = { Text(stringResource(R.string.chat_info_transfer_password)) },
+                        isError = dialog.error != null,
+                        supportingText =
+                            dialog.error?.let { error ->
+                                { Text(errorText(error), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                            },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    )
+                }
                 SavingIndicator(dialog.isTransferring)
             }
         },

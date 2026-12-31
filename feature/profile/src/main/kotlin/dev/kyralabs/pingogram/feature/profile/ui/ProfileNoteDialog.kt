@@ -55,6 +55,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.ProfileLimits
 import dev.kyralabs.pingogram.core.ui.component.ReservedProgressLine
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
@@ -113,7 +114,7 @@ internal fun ContactNoteDialog(
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                NoteField(editor, onEvent)
+                WindowHaptics { NoteField(editor, onEvent) }
                 ReservedProgressLine(editor.isSaving)
                 NoteButtons(editor, onEvent)
             }
