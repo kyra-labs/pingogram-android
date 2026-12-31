@@ -54,8 +54,10 @@ import androidx.compose.ui.zIndex
 import dev.kyralabs.pingogram.core.domain.model.NewPoll
 import dev.kyralabs.pingogram.core.ui.component.GrowingVisibility
 import dev.kyralabs.pingogram.core.ui.component.animateItem
+import dev.kyralabs.pingogram.core.ui.component.performToggle
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
 import dev.kyralabs.pingogram.core.ui.gesture.SettlingOffset
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.numericContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
@@ -183,6 +185,7 @@ private fun OptionRow(
     val spacing = MaterialTheme.spacing
     val number = index + 1
     val duplicate = editor.isDuplicate(option.key)
+    val haptics = LocalAppHaptics.current
     Column(
         modifier = modifier.fillMaxWidth().padding(start = spacing.small, end = spacing.small),
         verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
@@ -193,7 +196,10 @@ private fun OptionRow(
                 val correctLabel = stringResource(R.string.poll_correct_option, number)
                 Checkbox(
                     checked = option.key in editor.correctOptions,
-                    onCheckedChange = { editor.setCorrect(option.key, it) },
+                    onCheckedChange = {
+                        haptics.performToggle(it)
+                        editor.setCorrect(option.key, it)
+                    },
                     modifier = Modifier.semantics { contentDescription = correctLabel },
                 )
             }

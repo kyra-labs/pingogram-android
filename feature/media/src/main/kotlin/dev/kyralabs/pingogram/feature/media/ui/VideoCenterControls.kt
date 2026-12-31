@@ -23,6 +23,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.domain.model.FileState
+import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.media.R
@@ -107,7 +109,15 @@ internal fun MuteButton(
     muted: Boolean,
     onClick: () -> Unit,
 ) {
-    IconToggleButton(checked = muted, onCheckedChange = { onClick() }, shapes = IconButtonDefaults.toggleableShapes()) {
+    val haptics = LocalAppHaptics.current
+    IconToggleButton(
+        checked = muted,
+        onCheckedChange = {
+            haptics.performToggle(it)
+            onClick()
+        },
+        shapes = IconButtonDefaults.toggleableShapes(),
+    ) {
         Icon(
             painter = painterResource(if (muted) R.drawable.ic_volume_off_filled else UiR.drawable.ic_volume_up_filled),
             contentDescription = stringResource(R.string.media_mute),

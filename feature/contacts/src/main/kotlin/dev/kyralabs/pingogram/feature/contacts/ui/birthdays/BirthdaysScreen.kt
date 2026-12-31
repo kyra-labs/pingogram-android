@@ -45,6 +45,8 @@ import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.ContentSheet
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
+import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
@@ -207,10 +209,14 @@ private fun BirthdayActions(
 ) {
     val remind = stringResource(R.string.birthdays_remind_me, name)
     val calendar = stringResource(R.string.birthdays_add_to_calendar, name)
+    val haptics = LocalAppHaptics.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconToggleButton(
             checked = item.remind,
-            onCheckedChange = { onEvent(BirthdaysEvent.SetReminder(item.userId, it)) },
+            onCheckedChange = {
+                haptics.performToggle(it)
+                onEvent(BirthdaysEvent.SetReminder(item.userId, it))
+            },
             shapes = IconButtonDefaults.toggleableShapes(),
             modifier = Modifier.semantics { contentDescription = remind },
         ) {
