@@ -28,6 +28,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.ui.component.Avatar
+import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -69,6 +71,7 @@ private fun FolderInviteChatRow(
     enabled: Boolean,
 ) {
     val picked = onToggle != null && chat.picked
+    val haptics = LocalAppHaptics.current
     val shape = if (picked) MaterialTheme.shapes.large else MaterialTheme.shapes.extraSmall
     val container = if (picked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent
     val row =
@@ -80,7 +83,10 @@ private fun FolderInviteChatRow(
     ListItem(
         modifier =
             if (onToggle != null) {
-                row.toggleable(value = chat.picked, enabled = enabled, role = Role.Checkbox) { onToggle(chat.chatId) }
+                row.toggleable(value = chat.picked, enabled = enabled, role = Role.Checkbox) {
+                    haptics.performToggle(it)
+                    onToggle(chat.chatId)
+                }
             } else {
                 row
             },
