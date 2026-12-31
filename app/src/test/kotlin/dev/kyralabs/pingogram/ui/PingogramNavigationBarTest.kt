@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,8 +17,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
@@ -219,6 +223,30 @@ class PingogramNavigationBarTest {
         labeledTab(R.string.nav_settings).performClick()
 
         assertEquals(listOf(TopLevelDestination.Settings), selections)
+    }
+
+    @Test
+    fun `a tab that changes ticks once and a tap on the selected tab stays silent`() {
+        val performed = mutableListOf<HapticFeedbackType>()
+        val haptics =
+            object : HapticFeedback {
+                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                    performed += hapticFeedbackType
+                }
+            }
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                    PingogramNavigationBar(selected = TopLevelDestination.Chats, onSelect = { selections += it })
+                }
+            }
+        }
+
+        labeledTab(R.string.nav_chats).performClick()
+        assertEquals(emptyList<HapticFeedbackType>(), performed)
+
+        labeledTab(R.string.nav_settings).performClick()
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), performed)
     }
 
     @Test

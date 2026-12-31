@@ -45,9 +45,11 @@ import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -233,6 +235,7 @@ private fun NavigationTabs(
 ) {
     val spacing = MaterialTheme.spacing
     val height = floatingNavigationBarHeight()
+    val haptics = LocalHapticFeedback.current
     Row(
         Modifier
             .height(height)
@@ -265,7 +268,10 @@ private fun NavigationTabs(
                         selected = isSelected,
                         showLabel = showLabels || isSelected,
                         rippleRadius = rippleRadius,
-                        onClick = { onSelect(destination) },
+                        onClick = {
+                            if (!isSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            onSelect(destination)
+                        },
                         modifier = Modifier.fillMaxHeight().then(trigger),
                     )
                 }

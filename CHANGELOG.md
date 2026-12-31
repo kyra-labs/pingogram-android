@@ -11,6 +11,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Added
 
+- The navigation bar gives a light tick when you switch to another tab.
 - If you got Pingogram from GitHub, it now tells you when there is a new version, shows what changed, and downloads and
   installs it in the app. It looks once a day; Settings → About → "Check for updates" checks by hand and turns that off.
 - The attach menu has a Video option next to Camera: it opens the camera app to record a video, which joins the
