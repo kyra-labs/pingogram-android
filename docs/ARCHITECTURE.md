@@ -130,7 +130,8 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
     the demo. Files a function names (photos, voice and video messages) are copied into `filesDir/demo/files/sent`
     first and the copies named instead, so they outlive the upload cache; nothing leaves the phone.
   - **Pictures and the voice message** are made on the phone at their first download (`DemoFile`), never stock or
-    Telegram's.
+    Telegram's. Each is written under another name and renamed once complete, one at a time, so a file that is there
+    is whole, whoever else asks for it meanwhile.
   - **The graph**: `Accounts` keeps the demo's graph beside the accounts, under `AccountSlot.Demo`, made with the demo's
     client (`DemoClients`, through `AccountFactory.demoClient`), never one of `TdlibClientFactory`'s.
   - **Calls**: `feature:calls` runs the demo's calls with the real call screens, Telecom and service: while the demo shows,
@@ -142,7 +143,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   - **On and off**: while the demo is on (`noBackupFilesDir/demo`, `Accounts.isDemo`), `Accounts.active` is its graph,
     so `ActiveAccountModule` hands its repositories to the screens. `registry`, `all()` and `AccountGraphs` never list
     it, so notifications, push, widgets, shortcuts, Direct Share, the storage clean-up, the call managers and the
-    accounts limit never see it.
+    accounts limit never see it. The app-wide loaders of the screens' pictures and stickers outlive the change, so
+    they ask `:app`'s `ShownAccount` whose files to read, the demo's while it is on, and empty their caches as it turns
+    on or off: its file ids are its own.
   - **Entering and leaving**: `core:domain`'s `DemoRepository` (`DefaultDemoRepository`) enters and leaves. Leaving
     cancels the graph's scope and deletes the demo's folder and marker.
   - **On screen**: `feature:auth`'s Welcome opens the question (`DemoDialog`, `AuthViewModel.demoDialog` in the saved
@@ -898,8 +901,14 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   on the IO dispatcher (`SpeechAudioDecoder`: `MediaExtractor` and `MediaCodec`, Ogg Opus and the AAC of round videos) into
   16-bit mono PCM at 16 kHz (`SpeechPcm`) and written into a pipe the recognizer reads (`RecognizerIntent.EXTRA_AUDIO_SOURCE`,
   a segmented session), so the microphone is never opened. Pingogram bundles no model and sends nothing anywhere; Android
-  downloads and manages the speech languages (`languages()`, from `checkRecognitionSupport`). Android's recognition service
-  checks that its caller holds `RECORD_AUDIO` also for audio it is handed, so without the grant the transcriber answers
+  downloads and keeps the speech languages (`languages()`, from `checkRecognitionSupport`), also those the user asks for
+  (`download()`, from `triggerModelDownload`; `SpeechLanguages`). Android 14 may tell how a download goes, Android 13 does
+  not, and a recognizer that answers `ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS` has not begun it either, so it is asked again
+  without a listener. The languages are asked for right after the request, on the same recognizer: the answer says where
+  the language stands and shows that the request got there, and none within 10 seconds is a failure (a recognizer that
+  could not be bound tells the listener nothing). The recognizer is kept until the download listened to ends or its page
+  closes, which leaves the download itself to Android. Android's recognition service checks that its caller holds
+  `RECORD_AUDIO` also for audio it is handed, so without the grant the transcriber answers
   `TranscriptionResult.NeedsMicrophonePermission` and asks nothing of the recognizer. The transcripts are an account's,
   kept on the device only: `TranscriptRepository` (`FileTranscriptRepository`, account-scoped, `transcripts.txt` in the
   account's TDLib directory, which `AccountStorage` deletes with it; a `TdlibUpdateCache` only to delete them at logout;
@@ -1274,7 +1283,8 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
 - **Unsupported messages**: `MessageContent.Unsupported` shows `feature:chat`'s `MessageUnsupported`, with "Update
   Pingogram" (`ChatEvent.OpenUpdatePage` → `ChatEffect.OpenUrl` of the latest GitHub release) in a build that holds the
   in-app updater and that no app store installed: `ChatViewModel` takes `AppInfo` and puts `offersUpdates` into
-  `ChatUiState.showsUpdateLink`, which the bubbles read through `BubbleResources`.
+  `ChatUiState.showsUpdateLink`, which the bubbles read through `BubbleResources`; so do the pinned and the scheduled
+  messages pages.
 - **Dates in messages** (td_api.tl `textEntityTypeDateTime`, `TextEntityType.DateTime`): `feature:chat`'s bubble
   mapping words each date for its reader before anything else marks the text (`withReaderDates`, `dates/`):
   `ChatTimeFormatter.dateTimeText` in the reader's zone, language and clock, relative ones through `core:ui`'s
@@ -1997,16 +2007,18 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   `LocusId`, so notifications show in the conversation section. Every one is a Direct Share target: it carries
   `NotificationIntents.SHARE_TARGET_CATEGORY`, which `:app`'s `res/xml/shortcuts.xml` `<share-target>` names for
   `MainActivity`, and `ShareTargetShortcuts` (started by `PingogramApplication`) publishes the 8 most recent chats of
-  the main chat list where the user can write, Saved Messages left out, 5 s after they last changed (Direct share,
-  below), leaving the targets Android already has unchanged (their key and rank in the shortcut's extras, read once
-  per process), so a start does not push them all again. Privacy and security's "Chats in the share sheet" turns that
-  off (`core:domain`'s `DirectShareRepository`, `DataStoreDirectShareRepository`, the settings file, on by default):
-  `ConversationShortcuts` then pushes shortcuts without the category, reading the setting at each push, and
-  `ShareTargetShortcuts` publishes nothing and withdraws the shortcuts that carry it, of every account, dynamic and
-  cached (`withdrawShareTargets`), as it turns off and at each start while off; a notification's chat gets its shortcut
-  again, without the category, with its next update. `MainActivity`'s share filters stay, so the share sheet still
-  lists Pingogram, whose own chat picker takes the share. No bubbles yet (they need a resizable chat activity of their
-  own).
+  the shown account's main chat list where the user can write, Saved Messages left out, 5 s after they last changed
+  (Direct share, below), leaving the targets Android already has unchanged (their key and rank in the shortcut's
+  extras, read once per process), so a start does not push them all again. A switch of accounts keeps the process, so
+  it follows `AccountGraphs.activeSlot`: the account left loses its targets. Avatars are each account's own
+  (`AccountAvatars`, one `AvatarIcons` per account over its files; none is injected). Privacy and security's "Chats in
+  the share sheet" turns that off (`core:domain`'s `DirectShareRepository`, `DataStoreDirectShareRepository`, the
+  settings file, on by default): `ConversationShortcuts` then pushes shortcuts without the category, reading the
+  setting at each push, and `ShareTargetShortcuts` publishes nothing and withdraws the shortcuts that carry it, of
+  every account, dynamic and cached (`withdrawShareTargets`), as it turns off and at each start while off; a
+  notification's chat gets its shortcut again, without the category, with its next update. `MainActivity`'s share
+  filters stay, so the share sheet still lists Pingogram, whose own chat picker takes the share. No bubbles yet (they
+  need a resizable chat activity of their own).
 - Wear OS takes these notifications as they are (`docs/ANDROID_AUTO.md`): the `MessagingStyle`, Reply and Mark as read
   follow Android Auto's rules for messaging apps (`AndroidAutoNotificationTest`). Android Auto itself is not declared
   since 2.5.1 (owner, 2026-12-02: Play's Android Auto review asks for two accounts a Telegram client cannot give). No
