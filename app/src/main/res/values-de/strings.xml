@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_chats">Chats</string>
+    <string name="nav_contacts">Kontakte</string>
+    <string name="nav_settings">Einstellungen</string>
+    <string name="account_menu_switch">Wechsel zu %1$s</string>
+    <string name="account_menu_add">Konto hinzufügen</string>
+    <string name="account_menu_current">Aktuelles Konto</string>
+    <plurals name="account_menu_unread_chats">
+        <item quantity="one">%1$d ungelesener Chat</item>
+        <item quantity="other">%1$d ungelesene Chats</item>
+    </plurals>
+    <string name="shortcut_new_chat">Neuer Chat</string>
+    <string name="shortcut_new_chat_long">Beginne ein neuen Chat</string>
+    <string name="shortcut_search">Suchen</string>
+    <string name="shortcut_search_long">Suche Chats und Nachrichten</string>
+    <string name="shortcut_saved_messages">Gespeichert</string>
+    <string name="shortcut_saved_messages_long">Gespeicherte Nachrichten</string>
+    <string name="widget_unread_unread">ungelesen</string>
+    <plurals name="widget_unread_mentions">
+        <item quantity="one">%d Erwähnung</item>
+        <item quantity="other">%d Erwähnungen</item>
+    </plurals>
+    <string name="widget_unread_signed_out">Bei Pingogram anmelden</string>
+    <string name="widget_unread_locked">Pingogram ist gesperrt</string>
+    <string name="widget_compose_new">Neu</string>
+    <string name="widget_compose_message">Nachricht</string>
+    <string name="widget_compose_new_description">Neue Nachricht</string>
+    <string name="widget_conversation_label">Unterhaltung</string>
+    <string name="widget_conversation_picker_search">Suche Chats</string>
+    <string name="link_open_in_browser">Im Browser öffnen</string>
+    <string name="link_not_found_phone_number">Kein Treffer auf Telegram mit dieser Telefonnummer</string>
+    <string name="link_not_found_message">Diese Nachricht ist nicht verfügbar</string>
+    <string name="widget_unread_mention">Ungelesene Erwähnung</string>
+    <string name="widget_new_chat">Neuer Chat</string>
+    <string name="widget_title">Chats</string>
+    <string name="link_not_found_username">Niemand nutzt diesen Nutzername</string>
+    <string name="widget_muted">Stummgeschaltet</string>
+    <string name="widget_no_chats">Noch keine Chats</string>
+    <string name="widget_reply_placeholder">Nachricht</string>
+</resources>

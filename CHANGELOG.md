@@ -11,6 +11,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Changed
 
+- A pinned or scheduled message this version of Pingogram can't show now offers "Update Pingogram" on its page too, if
+  you got Pingogram from GitHub.
 - Private chats, groups, reminders and keyword alerts now also vibrate while your phone's sound is on. What you've set
   for their notifications in Android's settings stays as it is. To turn the vibration off, open Settings →
   Notifications → "Sound and vibration". There you can also turn it on where it stays off after the update, for example
