@@ -76,6 +76,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   gets narrower smoothly as its time fades out.
 - Swipes on chats, messages, folders and cards, and the slider that answers a call, now give a clear, short vibration at
   the point where letting go does something. Before, many phones stayed silent there.
+- Choosing one of several options now gives a light tick everywhere, not only on some pages.
 
 ### Fixed
 

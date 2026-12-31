@@ -27,8 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -38,6 +36,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.domain.model.AccentColorOption
 import dev.kyralabs.pingogram.core.ui.component.Avatar
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.SenderHue
 import dev.kyralabs.pingogram.core.ui.theme.SenderHues
@@ -207,14 +207,14 @@ private fun ColorChip(
 ) {
     val hue = hueOf(option.builtInId, userId)
     val shape = rememberMorphShape(MaterialShapes.Circle, MaterialShapes.Cookie9Sided, morphed = selected)
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val name = stringResource(colorName(option.builtInId))
     Box(
         modifier =
             Modifier
                 .size(MaterialTheme.sizes.themeChip)
                 .selectable(selected = selected, enabled = enabled, role = Role.RadioButton) {
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    haptics.performChoice(isChosen = selected)
                     onClick()
                 }.semantics { contentDescription = name }
                 .clip(shape)

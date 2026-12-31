@@ -26,6 +26,8 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
 import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.theme.isAmoledBlack
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 
@@ -140,9 +142,13 @@ internal fun ExportRadioRow(
     shapes: ListItemShapes,
     supporting: String? = null,
 ) {
+    val haptics = LocalAppHaptics.current
     SegmentedListItem(
         selected = selected,
-        onClick = onClick,
+        onClick = {
+            haptics.performChoice(isChosen = selected)
+            onClick()
+        },
         shapes = shapes,
         colors = exportRowColors(),
         leadingContent = { RadioButton(selected = selected, onClick = null) },
