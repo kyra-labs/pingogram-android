@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 
 // The tabs made of a button group in a horizontal scroll (docs/DESIGN_SYSTEM.md §6 "Folder tabs"), where every button
 // is only as wide as its content and padding, so what a press takes from its neighbours has to come from the padding.
@@ -28,7 +30,8 @@ import androidx.compose.ui.unit.dp
 /**
  * A tab in a scrolling button group: a [ToggleButton] whose [content] keeps its full width while a press beside it
  * takes some of the button's ([growWhenPressed]). The padding gives way instead, where Material's own button keeps its
- * padding and cuts or wraps the content. At rest it looks the same as Material's.
+ * padding and cuts or wraps the content. At rest it looks the same as Material's. A tap on another tab gives a light
+ * tick ([performChoice]), one on the tab that shows nothing.
  */
 @Composable
 fun TabButton(
@@ -41,9 +44,13 @@ fun TabButton(
     interactionSource: MutableInteractionSource? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     ToggleButton(
         checked = checked,
-        onCheckedChange = onCheckedChange,
+        onCheckedChange = {
+            haptics.performChoice(isChosen = checked)
+            onCheckedChange(it)
+        },
         modifier = modifier,
         enabled = enabled,
         shapes = shapes,

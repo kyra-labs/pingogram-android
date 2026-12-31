@@ -474,7 +474,8 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   scheme's springs; a tap takes them away for 10 s more (`ChatLoading`).
 - Touch vibration (`core:ui`'s `LocalAppHaptics`, `docs/adr/0057-touch-vibration.md`; owner decisions 2026-12-31).
   **The rule**: vibrate when the finger chooses, confirms, holds or crosses a line; stay silent when a tap only opens a
-  page.
+  page. Tabs are the one exception: a light tick when a tap changes the tab, nothing on the current one and nothing more
+  for a swipe between pages.
   - Android's standard effects, so the app feels like the rest of the phone:
     - `LongPress`: selection, the message menu, starting a voice recording. Compose's `combinedClickable`, and every
       list item with an `onLongClick`, plays it by itself: never play another one there
@@ -485,7 +486,7 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
     - `ToggleOn` / `ToggleOff`: switches, check boxes, icon toggles, reactions, and people, chats or messages picked in
       a list (`performToggle`)
     - `KeyboardTap`: the keys of the emoji panel and of the passcode
-    - `SegmentTick`: slider steps, one of several options (radio rows, connected buttons, colors, stars;
+    - `SegmentTick`: slider steps, one of several options (radio rows, connected buttons, tabs, colors, stars;
       `performChoice`), a voice message's trim handle taken. Nothing when the option already chosen is tapped again
   - The app's own (`AppHapticEffect`), where those say too little. A phone whose motor can't play them gets the standard
     effect that comes closest, and `Pull` nothing:

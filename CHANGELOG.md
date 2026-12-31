@@ -80,6 +80,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Every switch, check box and on/off button now vibrates lightly, also the scanner's torch and a chat's bell.
 - Picking people or chats in a list vibrates lightly for each one, as it already did for messages.
 - Declining a call with its button, deleting in the emoji panel and sending a reply to a story vibrate lightly too.
+- A tap on another tab gives a light tick: folders, search, shared media, saved chats and the emoji panel.
 
 ### Fixed
 
