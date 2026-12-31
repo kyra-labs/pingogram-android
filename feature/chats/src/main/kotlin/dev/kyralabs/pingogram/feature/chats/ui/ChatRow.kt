@@ -20,7 +20,6 @@ import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -47,7 +46,6 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -108,9 +106,7 @@ internal fun ChatRow(
     val state = swipe.state
     val resources = LocalResources.current
     val iconSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-    val viewConfiguration = LocalViewConfiguration.current
-    val swipeConfiguration = remember(viewConfiguration, swipe) { RowSwipeViewConfiguration(viewConfiguration, swipe) }
-    CompositionLocalProvider(LocalViewConfiguration provides swipeConfiguration) {
+    GuardTouchCaughtByList(swipe) {
         SwipeToDismissBox(
             state = state,
             backgroundContent = {
