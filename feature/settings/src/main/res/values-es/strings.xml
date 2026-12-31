@@ -1417,14 +1417,10 @@
     <string name="settings_transcription_section_languages">Idiomas en este teléfono</string>
     <string name="settings_transcription_language_ready">Listo</string>
     <string name="settings_transcription_language_downloading">Descargando</string>
-    <string name="settings_transcription_language_not_on_device">No disponible en este dispositivo</string>
     <string name="settings_transcription_no_languages">Android aún no lista ningún idioma de voz</string>
-    <string name="settings_transcription_language_settings">Ajustes de idioma de Android</string>
-    <string name="settings_transcription_language_settings_summary">Android descarga y gestiona los idiomas de voz</string>
     <string name="settings_transcription_footer">Requiere Android 13 o posterior; en versiones anteriores no se muestra el botón Transcribir. Telegram también ofrece transcripción en sus servidores para las cuentas de Telegram Premium. Es algo aparte.</string>
     <string name="settings_transcription_unavailable">Este teléfono no puede transcribir</string>
     <string name="settings_transcription_unavailable_summary">La transcripción requiere Android 13 o posterior con el reconocimiento de voz propio de Android.</string>
-    <string name="settings_transcription_no_page">Este teléfono no tiene una página para los idiomas de voz</string>
     <string name="settings_focus">Concentración</string>
     <string name="settings_focus_summary">Silencia los chats que pueden esperar</string>
     <string name="settings_focus_profiles">Perfiles</string>

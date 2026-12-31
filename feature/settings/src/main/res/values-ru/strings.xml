@@ -1456,14 +1456,10 @@
     <string name="settings_transcription_section_languages">Языки на этом телефоне</string>
     <string name="settings_transcription_language_ready">Готов</string>
     <string name="settings_transcription_language_downloading">Загрузка</string>
-    <string name="settings_transcription_language_not_on_device">Недоступен на этом устройстве</string>
     <string name="settings_transcription_no_languages">Android пока не показывает языков речи</string>
-    <string name="settings_transcription_language_settings">Настройки языка Android</string>
-    <string name="settings_transcription_language_settings_summary">Android загружает языки речи и управляет ими</string>
     <string name="settings_transcription_footer">Нужен Android 13 или новее; в более старых версиях кнопка «Расшифровать» не показывается. Telegram также предлагает расшифровку на своих серверах для аккаунтов Telegram Premium. Это отдельная функция.</string>
     <string name="settings_transcription_unavailable">Этот телефон не может расшифровывать</string>
     <string name="settings_transcription_unavailable_summary">Для расшифровки нужен Android 13 или новее с собственным распознаванием речи Android.</string>
-    <string name="settings_transcription_no_page">На этом телефоне нет страницы с языками речи</string>
     <string name="settings_focus">Фокусировка</string>
     <string name="settings_focus_summary">Приглушите чаты, которые могут подождать</string>
     <string name="settings_focus_profiles">Профили</string>

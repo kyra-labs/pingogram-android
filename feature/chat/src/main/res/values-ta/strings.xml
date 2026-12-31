@@ -256,8 +256,6 @@
     <string name="transcription_automatic">தானாக எழுத்தாக்கப்பட்டது</string>
     <string name="transcription_show_more">மேலும் காட்டு</string>
     <string name="transcription_no_words">சொற்கள் எதுவும் கேட்கவில்லை</string>
-    <string name="transcription_unavailable">இந்தச் சாதனத்தில் கிடைக்கவில்லை.</string>
-    <string name="transcription_language_settings">Android மொழி அமைப்புகள்</string>
     <string name="transcription_failed">இந்தச் செய்தியை எழுத்தாக்க முடியவில்லை.</string>
     <string name="transcription_try_again">மீண்டும் முயற்சிக்கவும்</string>
     <string name="transcription_a11y_text">உரை, இந்த ஃபோனில் எழுத்தாக்கப்பட்டது: %1$s</string>
@@ -265,7 +263,6 @@
     <string name="transcription_permission_allow">அனுமதி</string>
     <string name="transcription_permission_denied">குரல் செய்திகளை எழுத்தாக்க, அமைப்புகளில் மைக்ரோஃபோனை அனுமதிக்கவும்</string>
     <string name="transcription_permission_settings">அமைப்புகள்</string>
-    <string name="transcription_no_settings">இந்த ஃபோனில் பேச்சு மொழிகளுக்கான பக்கம் இல்லை</string>
     <string name="voice_permission_rationale">குரல் செய்திகளுக்கு உங்கள் மைக்ரோஃபோன் அணுகல் தேவை</string>
     <string name="voice_permission_allow">அனுமதி</string>
     <string name="voice_permission_denied">குரல் செய்திகளைப் பதிவுசெய்ய, அமைப்புகளில் மைக்ரோஃபோனை அனுமதிக்கவும்</string>

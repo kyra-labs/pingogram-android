@@ -1378,14 +1378,10 @@
     <string name="settings_transcription_section_languages">இந்த ஃபோனில் உள்ள மொழிகள்</string>
     <string name="settings_transcription_language_ready">தயார்</string>
     <string name="settings_transcription_language_downloading">பதிவிறக்கப்படுகிறது</string>
-    <string name="settings_transcription_language_not_on_device">இந்தச் சாதனத்தில் கிடைக்கவில்லை</string>
     <string name="settings_transcription_no_languages">Android இன்னும் பேச்சு மொழிகள் எதையும் பட்டியலிடவில்லை</string>
-    <string name="settings_transcription_language_settings">Android மொழி அமைப்புகள்</string>
-    <string name="settings_transcription_language_settings_summary">பேச்சு மொழிகளை Android பதிவிறக்கி நிர்வகிக்கிறது</string>
     <string name="settings_transcription_footer">Android 13 அல்லது புதியது தேவை; பழைய பதிப்புகளில் எழுத்தாக்கு பொத்தான் காட்டப்படாது. Telegram Premium கணக்குகளுக்கு Telegram தன் சர்வர்களிலும் எழுத்தாக்கத்தை வழங்குகிறது. அது தனி.</string>
     <string name="settings_transcription_unavailable">இந்த ஃபோனால் எழுத்தாக்க முடியாது</string>
     <string name="settings_transcription_unavailable_summary">எழுத்தாக்கத்துக்கு Android-இன் சொந்தப் பேச்சு அங்கீகாரத்துடன் Android 13 அல்லது புதியது தேவை.</string>
-    <string name="settings_transcription_no_page">இந்த ஃபோனில் பேச்சு மொழிகளுக்கான பக்கம் இல்லை</string>
     <string name="settings_focus">ஃபோகஸ்</string>
     <string name="settings_focus_summary">காத்திருக்கக்கூடிய அரட்டைகளை அமைதிப்படுத்து</string>
     <string name="settings_focus_profiles">ப்ரொஃபைல்கள்</string>
