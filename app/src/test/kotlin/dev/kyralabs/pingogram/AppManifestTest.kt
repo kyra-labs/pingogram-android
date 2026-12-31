@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.pm.PackageManager
 import android.content.res.XmlResourceParser
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.speech.RecognitionService
 import dev.kyralabs.pingogram.core.notifications.NotificationIntents
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -390,6 +391,13 @@ class AppManifestTest {
 
         assertEquals("false", service.androidAttribute("exported"))
         assertEquals("mediaPlayback", service.androidAttribute("foregroundServiceType"))
+    }
+
+    @Test
+    fun `sees the phone's speech recognizers, which Android 17 hides from an app that does not declare them`() {
+        val queried = mergedManifest().elements("queries").flatMap { it.elements("action") }
+
+        assertTrue(queried.any { it.androidAttribute("name") == RecognitionService.SERVICE_INTERFACE })
     }
 
     private companion object {
