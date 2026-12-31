@@ -1,0 +1,65 @@
+package dev.kyralabs.pingogram.core.ui.haptics
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+
+/**
+ * Every vibration under the finger (`docs/DESIGN_SYSTEM.md` §5): Android's standard effects as a
+ * [HapticFeedback], so they feel as in the rest of the phone, and the app's own ([perform]), which features name by
+ * what they mean.
+ * [PingogramTheme][dev.kyralabs.pingogram.core.ui.theme.PingogramTheme] provides it as [LocalAppHaptics].
+ *
+ * Called on the main thread only, as gestures and effects are.
+ */
+@Stable
+interface AppHaptics : HapticFeedback {
+    /** Plays [effect] as the standard effect that comes closest; nothing where it comes too soon after the last one. */
+    fun perform(effect: AppHapticEffect)
+}
+
+/** What a vibration of the app's own tells the finger. */
+@Immutable
+sealed interface AppHapticEffect {
+    /** One of many small steps under a finger: a letter of an index, a message slid over, a minute. */
+    data object Step : AppHapticEffect
+
+    /** A swipe or pull passed its line: letting go now does something, or no longer does. */
+    data object Threshold : AppHapticEffect
+
+    /** A pull on its way to its line, [progress] of it done, 0 to 1: a grain that gets stronger. */
+    data class Pull(
+        val progress: Float,
+    ) : AppHapticEffect
+
+    /** A row the finger moved was put down. */
+    data object Landing : AppHapticEffect
+}
+
+/**
+ * The app's [AppHaptics]. Unlike `LocalHapticFeedback`, which each dialog, menu and sheet sets back to its own
+ * window's, it reaches them all. Without the theme (a component's own preview or test) nothing vibrates.
+ */
+val LocalAppHaptics: ProvidableCompositionLocal<AppHaptics> = staticCompositionLocalOf { SilentHaptics }
+
+/** The enclosing theme's [AppHaptics] in a theme inside another; one of its own else. */
+@Composable
+internal fun rememberAppHaptics(): AppHaptics {
+    val enclosing = LocalAppHaptics.current
+    val standard = LocalHapticFeedback.current
+    return remember(enclosing, standard) {
+        if (enclosing !== SilentHaptics) enclosing else PhoneHaptics(standard)
+    }
+}
+
+private object SilentHaptics : AppHaptics {
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
+
+    override fun perform(effect: AppHapticEffect) = Unit
+}

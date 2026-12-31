@@ -198,6 +198,10 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `tools/theme` generates into `core:ui` (`themeColorScheme`) and whose splash screens into `:app`
   (`SplashPaletteThemes.kt`); `feature:settings`' Theme page (`ColorThemeRoute`, `ColorThemeViewModel`) picks one,
   saving it and dynamic color in one write (`AppearanceRepository.setPalette`).
+- **Touch vibration** (`docs/DESIGN_SYSTEM.md` §5): `PingogramTheme` provides `core:ui`'s `AppHaptics` as
+  `LocalAppHaptics`, one for all windows, which Compose's `LocalHapticFeedback` is not: each dialog, menu and sheet sets
+  that one back to its own window's. It is Compose's `HapticFeedback` for Android's standard effects, and
+  `perform(AppHapticEffect)` for the app's own, for which `PhoneHaptics` plays the standard effect that comes closest.
 - **Pingogram's look** (FR-S2a, `docs/adr/0035-experimental-ui.md`): first an opt-in "Experimental UI", the only look
   since the owner's decision of 2026-11-08, without a switch or a composition local: the other look's code is gone
   (`docs/DESIGN_SYSTEM.md` §13). What it shows comes through the view models as data: the conversation's
