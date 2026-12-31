@@ -10,6 +10,7 @@ dependencies {
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.savedstate)
+    implementation(libs.androidx.photopicker.embedded.compose)
     // Plays voice messages and music from TDLib's local files (ui/player); see the catalog entry.
     implementation(libs.media3.exoplayer)
     // Their media session and notification while they play on in the background (NA-01); see the catalog entry.
