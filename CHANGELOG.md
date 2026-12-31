@@ -9,6 +9,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
 
+### Changed
+
+- A pinned or scheduled message this version of Pingogram can't show now offers "Update Pingogram" on its page too, if
+  you got Pingogram from GitHub.
+
 ## [2.10.0] - 2026-12-31
 
 ### Added
