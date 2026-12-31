@@ -3,7 +3,6 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -13,6 +12,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.testing.assertAccessible
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
@@ -80,7 +80,7 @@ class NextChannelScreenTest {
             listOf(ChatEvent.OpenNextChannel(next)),
             events.filterIsInstance<ChatEvent.OpenNextChannel>(),
         )
-        assertEquals(listOf(HapticFeedbackType.GestureThresholdActivate), haptics.played)
+        assertEquals(listOf(AppHapticEffect.Threshold), haptics.played)
     }
 
     @Test

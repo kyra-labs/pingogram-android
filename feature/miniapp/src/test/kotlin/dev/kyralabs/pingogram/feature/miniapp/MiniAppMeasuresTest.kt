@@ -41,6 +41,6 @@ class MiniAppMeasuresTest {
         assertEquals(HapticFeedbackType.Confirm, success.type())
         val warning = HapticFeedback.Notification(HapticFeedback.NotificationType.Warning)
         assertEquals(HapticFeedbackType.Reject, warning.type())
-        assertEquals(HapticFeedbackType.TextHandleMove, HapticFeedback.SelectionChange.type())
+        assertEquals(HapticFeedbackType.SegmentTick, HapticFeedback.SelectionChange.type())
     }
 }

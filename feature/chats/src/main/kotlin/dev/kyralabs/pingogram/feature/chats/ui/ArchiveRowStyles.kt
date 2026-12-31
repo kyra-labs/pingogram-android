@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -46,6 +45,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.domain.model.ArchiveRowStyle
 import dev.kyralabs.pingogram.core.ui.component.Avatar
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.userContent
@@ -105,7 +105,7 @@ internal fun ArchiveRowMenu(
 /**
  * The archive row's swipe: a [SwipeToDismissBox] that hides the row ([onHide]) when swiped away either way (mirrored
  * in right-to-left layouts), revealing "Hide" on `secondaryContainer` as the chats' swipes reveal their actions
- * ([SwipeBackground]), with a `TextHandleMove` haptic at the threshold and a `Confirm` haptic as it hides. The row then
+ * ([SwipeBackground]), with a `Threshold` haptic at the threshold and a `Confirm` haptic as it hides. The row then
  * leaves the list, and "Undo" on the snackbar brings it back at rest: its swipe state is not saved. Without [onHide]
  * (selection mode), or while swiping changes the folder ([ChatSwipes.changesFolder]), it does not move. [content] is
  * told while the row is away from its place, to show its container.
@@ -119,7 +119,7 @@ internal fun ArchiveRowSwipe(
     val swipe = rememberRowSwipe()
     val state = swipe.state
     val iconSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-    val haptics by rememberUpdatedState(LocalHapticFeedback.current)
+    val haptics by rememberUpdatedState(LocalAppHaptics.current)
     val currentOnHide by rememberUpdatedState(onHide)
     // One instance for the row's life, so one swipe hides it once (see ChatRow's rememberOnSwiped).
     val onDismiss =

@@ -74,6 +74,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   while they play.
 - New messages rise into the chat together with the ones above them, instead of fading in under them. The bubble above
   gets narrower smoothly as its time fades out.
+- Swipes on chats, messages, folders and cards, and the slider that answers a call, now give a clear, short vibration at
+  the point where letting go does something. Before, many phones stayed silent there.
 
 ### Fixed
 

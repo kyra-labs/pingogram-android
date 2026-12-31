@@ -34,7 +34,7 @@ internal fun HapticFeedback.type(): HapticFeedbackType =
     when (this) {
         is HapticFeedback.Impact -> impactType(style)
         is HapticFeedback.Notification -> notificationType(type)
-        HapticFeedback.SelectionChange -> HapticFeedbackType.TextHandleMove
+        HapticFeedback.SelectionChange -> HapticFeedbackType.SegmentTick
     }
 
 private fun notificationType(type: HapticFeedback.NotificationType) =

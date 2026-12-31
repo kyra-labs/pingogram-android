@@ -43,7 +43,6 @@ import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.LayoutAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -56,6 +55,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.IntSize
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chats.R
 import kotlinx.coroutines.Job
@@ -78,7 +79,7 @@ import kotlin.math.abs
  * - **Behind the row**: the action's icon and label on its tonal container ([swipeColors]), drawn only while the row
  *   is away from its place. The row itself takes its `large` container meanwhile, as when pressed, so it never slides
  *   with a square edge past the action's rounded one. The icon grows to full size on the motion scheme's fast spatial
- *   spring as the swipe crosses the threshold, and back when it returns, with a `TextHandleMove` haptic each way
+ *   spring as the swipe crosses the threshold, and back when it returns, with a `Threshold` haptic each way
  *   ([swipeThresholdFeedback]). Everything moving is read in the draw phase, so a swipe never recomposes.
  * - **Selection**: in selection mode ([selectionMode]) swipes are off and a tap selects; a long press starts selection
  *   (the list item's long click gives the `LongPress` haptic). Screen readers hear the row as a check box then.
@@ -221,7 +222,7 @@ private fun rememberOnSwiped(
  */
 @Composable
 private fun Modifier.confirmOnCommit(state: SwipeToDismissBoxState): Modifier {
-    val haptics by rememberUpdatedState(LocalHapticFeedback.current)
+    val haptics by rememberUpdatedState(LocalAppHaptics.current)
     return pointerInput(state) {
         while (true) {
             awaitPointerEventScope {
@@ -409,7 +410,7 @@ private val ChatRowAction.swipeLabel: Int
 
 /**
  * Follows a swipe of [state] across its [positionalThreshold] (the row's width being the swipe's distance): a
- * `TextHandleMove` haptic each time the user drags it across, and [iconScale] springs to full size past the threshold
+ * `Threshold` haptic each time the user drags it across, and [iconScale] springs to full size past the threshold
  * on [animationSpec], back to its resting size before it.
  *
  * A modifier node rather than an effect in every row (`docs/PERFORMANCE.md` §4): it watches the offset in its own
@@ -481,7 +482,7 @@ private class SwipeThresholdFeedbackNode(
                     isPastThreshold = past
                     // Dragged across by the user, not springing back after the action ran.
                     if (state.currentValue == SwipeToDismissBoxValue.Settled) {
-                        currentValueOf(LocalHapticFeedback).performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        currentValueOf(LocalAppHaptics).perform(AppHapticEffect.Threshold)
                     }
                     launch { iconScale.animateTo(if (past) 1f else SWIPE_ICON_RESTING_SCALE, animationSpec) }
                 }
