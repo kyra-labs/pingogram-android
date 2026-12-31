@@ -3,7 +3,6 @@ package dev.kyralabs.pingogram.feature.chats.ui.downloads
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -48,7 +47,7 @@ class DownloadsSelectionScreenTest {
     private fun setPage(state: DownloadsUiState) =
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                CompositionLocalProvider(*haptics.provided()) {
                     DownloadsScreen(state = state, onEvent = { events += it }, onBack = {})
                 }
             }

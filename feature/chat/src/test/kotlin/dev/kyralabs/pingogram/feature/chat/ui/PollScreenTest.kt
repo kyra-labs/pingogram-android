@@ -3,9 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -22,6 +20,7 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.PollVoteRestriction
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
@@ -62,13 +61,7 @@ class PollScreenTest {
 
     private val actions = mutableListOf<PollAction>()
     private val events = mutableListOf<ChatEvent>()
-    private val performedHaptics = mutableListOf<HapticFeedbackType>()
-    private val haptics =
-        object : HapticFeedback {
-            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                performedHaptics += hapticFeedbackType
-            }
-        }
+    private val haptics = RecordingHaptics()
 
     private fun setPoll(
         content: MessageContent.Poll,
@@ -76,7 +69,7 @@ class PollScreenTest {
     ) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                CompositionLocalProvider(*haptics.provided()) {
                     MessagePoll(
                         content,
                         ui = PollUi(choices = persistentSetOf(*choices.toTypedArray())),
@@ -100,7 +93,7 @@ class PollScreenTest {
         composeRule.onNodeWithText("Summer").performClick()
 
         assertEquals(listOf(PollAction.Vote(1)), actions)
-        assertEquals(listOf(HapticFeedbackType.ToggleOn), performedHaptics)
+        assertEquals(listOf(HapticFeedbackType.ToggleOn), haptics.played)
     }
 
     @Test
@@ -112,7 +105,7 @@ class PollScreenTest {
         composeRule.onNodeWithText(string(R.string.poll_vote)).performClick()
 
         assertEquals(listOf(PollAction.Toggle(1), PollAction.Toggle(2), PollAction.Submit), actions)
-        assertEquals(listOf(HapticFeedbackType.ToggleOn, HapticFeedbackType.ToggleOff), performedHaptics)
+        assertEquals(listOf(HapticFeedbackType.ToggleOn, HapticFeedbackType.ToggleOff), haptics.played)
     }
 
     @Test

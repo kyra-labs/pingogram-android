@@ -8,9 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -21,6 +19,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.component.scrollingListState
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -64,13 +63,7 @@ class SelectionSlideGestureTest {
     private var limit = Int.MAX_VALUE
     private var isFull by mutableStateOf(false)
 
-    private val haptics = mutableListOf<HapticFeedbackType>()
-    private val haptic =
-        object : HapticFeedback {
-            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                haptics += hapticFeedbackType
-            }
-        }
+    private val haptics = RecordingHaptics()
 
     @Test
     fun `holding beside a message selects it, and sliding on and back the ones passed over`() {
@@ -289,14 +282,14 @@ class SelectionSlideGestureTest {
 
         slideTo(row(54).center)
         slideTo(row(53).center)
-        assertEquals(2, haptics.count { it == HapticFeedbackType.SegmentTick })
+        assertEquals(2, haptics.played.count { it == HapticFeedbackType.SegmentTick })
 
         slideTo(middle(0.dp))
-        haptics.clear()
+        val played = haptics.played
         composeRule.mainClock.advanceTimeBy(SCROLL_MILLIS)
 
         assertTrue(passed.size > MESSAGES_ON_SCREEN)
-        assertEquals(emptyList<HapticFeedbackType>(), haptics)
+        assertEquals(played, haptics.played)
     }
 
     /** In the middle of the list's width, beside its short messages, [y] down it. */
@@ -316,7 +309,7 @@ class SelectionSlideGestureTest {
         composeRule.setContent {
             CompositionLocalProvider(
                 LocalLayoutDirection provides direction,
-                LocalHapticFeedback provides haptic,
+                *haptics.provided(),
             ) {
                 PingogramTheme(dynamicColor = false) {
                     val selection = MessageSelection(passed.toImmutableSet(), persistentListOf(), isFull)

@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -85,7 +84,7 @@ class InlineResultsUiTest {
         val text = ComposerText(FormattedText(typed, persistentListOf()))
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                CompositionLocalProvider(LocalInspectionMode provides true, LocalHapticFeedback provides haptics) {
+                CompositionLocalProvider(LocalInspectionMode provides true, *haptics.provided()) {
                     PreviewImages {
                         ChatBottomBar(
                             composer = ComposerUiState.Available(canSchedule = true),
