@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.ext.SdkExtensions
 import android.widget.photopicker.EmbeddedPhotoPickerFeatureInfo
 import androidx.annotation.ChecksSdkIntAtLeast
+import androidx.annotation.RequiresApi
 import androidx.annotation.RequiresExtension
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animate
@@ -91,6 +92,7 @@ internal val embeddedGallerySupported: Boolean
  * [menu]. The picker is taken out as soon as the [menu] starts closing, as its surface would lag behind the panel.
  * [onMediaPicked] gets the picked photos and videos, at most [MAX_PICKED_MEDIA].
  */
+@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 @RequiresExtension(extension = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, version = EMBEDDED_PICKER_EXTENSION)
 @Composable
 internal fun AttachGalleryMenu(
@@ -231,10 +233,12 @@ private fun galleryFeatureInfo(): EmbeddedPhotoPickerFeatureInfo =
 private fun AttachOptionsRow(
     options: ImmutableList<AttachOption>,
     onPick: (AttachOption) -> Unit,
-    firstOption: Modifier,
+    modifier: Modifier = Modifier,
+    firstOption: Modifier = Modifier,
 ) {
     val chips = options.filter { it != AttachOption.Gallery }
     LazyRow(
+        modifier = modifier,
         contentPadding = PaddingValues(horizontal = MaterialTheme.spacing.small),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
     ) {
@@ -267,6 +271,7 @@ internal const val EMBEDDED_PICKER_EXTENSION = 23
 private const val HANDLE_DRAG_SLOPS = 3
 
 @RequiresExtension(extension = Build.VERSION_CODES.UPSIDE_DOWN_CAKE, version = EMBEDDED_PICKER_EXTENSION)
+@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 @Composable
 private fun GalleryPicker(
     open: Boolean,

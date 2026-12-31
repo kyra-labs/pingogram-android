@@ -1,6 +1,8 @@
 package dev.kyralabs.pingogram.feature.chat.ui.attach
 
 import android.net.Uri
+import android.os.Build
+import android.os.ext.SdkExtensions
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
@@ -114,7 +116,9 @@ internal fun ColumnScope.AttachMenuArea(
         Modifier
             .focusRequester(menu.optionFocus)
             .focusProperties { if (menu.takesFocus) canFocus = true }
-    if (embeddedGallery) {
+    if (embeddedGallery &&
+        SdkExtensions.getExtensionVersion(Build.VERSION_CODES.UPSIDE_DOWN_CAKE) >= EMBEDDED_PICKER_EXTENSION
+    ) {
         AttachGalleryMenu(
             menu = menu,
             options = options,
