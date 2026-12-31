@@ -2,7 +2,6 @@ package dev.kyralabs.pingogram.feature.chats.ui
 
 import android.content.res.Resources
 import android.icu.text.ListFormatter
-import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
@@ -106,10 +105,10 @@ internal fun ArchiveRowMenu(
 /**
  * The archive row's swipe: a [SwipeToDismissBox] that hides the row ([onHide]) when swiped away either way (mirrored
  * in right-to-left layouts), revealing "Hide" on `secondaryContainer` as the chats' swipes reveal their actions
- * ([SwipeBackground]), with a `TextHandleMove` haptic at the threshold and a `Confirm` haptic on Android 14 and later
- * as it hides. The row then leaves the list, and "Undo" on the snackbar brings it back at rest: its swipe state is
- * not saved. Without [onHide] (selection mode), or while swiping changes the folder ([ChatSwipes.changesFolder]), it
- * does not move. [content] is told while the row is away from its place, to show its container.
+ * ([SwipeBackground]), with a `TextHandleMove` haptic at the threshold and a `Confirm` haptic as it hides. The row then
+ * leaves the list, and "Undo" on the snackbar brings it back at rest: its swipe state is not saved. Without [onHide]
+ * (selection mode), or while swiping changes the folder ([ChatSwipes.changesFolder]), it does not move. [content] is
+ * told while the row is away from its place, to show its container.
  */
 @Composable
 internal fun ArchiveRowSwipe(
@@ -127,9 +126,7 @@ internal fun ArchiveRowSwipe(
         remember(state) {
             { direction: SwipeToDismissBoxValue ->
                 if (direction != SwipeToDismissBoxValue.Settled) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    }
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     currentOnHide?.invoke()
                 }
             }

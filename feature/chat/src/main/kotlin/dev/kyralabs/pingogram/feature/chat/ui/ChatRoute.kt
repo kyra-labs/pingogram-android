@@ -489,8 +489,8 @@ internal fun ConversationRoute(
  * opens through [onPickReplacement], or a snackbar says that no app can. The sheet of who saw a group message and who
  * reacted to it opens through [onOpenInteractions], the photo editor on a photo of the attach preview through
  * `core:ui`'s `LocalPhotoEditorLauncher`. A message that failed to send while the screen is shown gets a `Reject`
- * haptic on Android 14 and later (`docs/DESIGN_SYSTEM.md` §5), and a quiz's answer once Telegram took it a `Confirm`
- * (right) or `Reject` (wrong).
+ * haptic (`docs/DESIGN_SYSTEM.md` §5), and a quiz's answer once Telegram took it a `Confirm` (right) or `Reject`
+ * (wrong).
  */
 @Suppress(
     // One branch per effect, all in one place: the compiler sees none is missed.

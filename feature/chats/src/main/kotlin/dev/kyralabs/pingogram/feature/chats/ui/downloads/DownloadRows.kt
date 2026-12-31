@@ -86,9 +86,11 @@ internal fun DownloadFileRow(
     val showInChat = stringResource(R.string.downloads_show_in_chat)
     val toggle = stringResource(if (row.entry.isPaused) R.string.downloads_resume else R.string.downloads_pause)
     val setPaused = { onEvent(DownloadsEvent.SetPaused(row.fileId, !row.entry.isPaused)) }
+    // Silent, for the long press: Compose plays `LongPress` after it by itself.
+    val toggleSelected = { onEvent(DownloadsEvent.ToggleSelected(row)) }
     val select = {
         haptics.performHapticFeedback(if (selected) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
-        onEvent(DownloadsEvent.ToggleSelected(row))
+        toggleSelected()
     }
     val actions = rowActions(row, toggle, select, onEvent)
     val tap = if (selectionMode) select else ({ onEvent(DownloadsEvent.Open(row)) })
@@ -103,7 +105,7 @@ internal fun DownloadFileRow(
                 onTap = tap,
                 actions = actions,
             ),
-        onLongClick = select,
+        onLongClick = toggleSelected,
         colors = selectedColors(selected),
         leadingContent = { DownloadPreview(row, selected) },
         supportingContent = {

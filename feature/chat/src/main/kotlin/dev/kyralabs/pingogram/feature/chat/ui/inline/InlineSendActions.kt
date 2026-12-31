@@ -132,10 +132,7 @@ private fun SendableResult(
         modifier
             .combinedClickable(
                 onClickLabel = sendLabel,
-                onLongClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    menuOpen = true
-                },
+                onLongClick = { menuOpen = true },
                 onClick = send,
             ).clearAndSetSemantics {
                 role = Role.Button
