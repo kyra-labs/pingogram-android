@@ -14,6 +14,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A pinned or scheduled message this version of Pingogram can't show now offers "Update Pingogram" on its page too, if
   you got Pingogram from GitHub.
 
+### Fixed
+
+- A sticker or photo in the demo for the app stores' reviewers no longer shows only its upper part the first time it
+  is opened.
+
 ## [2.10.0] - 2026-12-31
 
 ### Added
