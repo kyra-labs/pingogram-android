@@ -4,6 +4,7 @@ import app.cash.turbine.test
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.LanguageDownload
 import dev.kyralabs.pingogram.core.domain.model.TranscriptionLanguages
+import dev.kyralabs.pingogram.core.testing.FakeDeviceLanguageDetector
 import dev.kyralabs.pingogram.core.testing.FakeTranscriptionSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeVoiceTranscriber
 import kotlinx.collections.immutable.persistentListOf
@@ -43,6 +44,8 @@ class TranscriptionSettingsViewModelTest {
                 ),
         )
 
+    private val phone = FakeDeviceLanguageDetector()
+
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(StandardTestDispatcher())
@@ -54,7 +57,7 @@ class TranscriptionSettingsViewModelTest {
     }
 
     private fun TestScope.viewModel(): TranscriptionSettingsViewModel {
-        val viewModel = TranscriptionSettingsViewModel(settings, transcriber)
+        val viewModel = TranscriptionSettingsViewModel(settings, transcriber, phone)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         comeToFront(viewModel)
         return viewModel
@@ -103,6 +106,21 @@ class TranscriptionSettingsViewModelTest {
                 ),
                 state,
             )
+        }
+
+    @Test
+    fun `the phone's languages come first among those to download, then the others by name`() =
+        runTest {
+            phone.preferred = listOf("en-IN", TAMIL)
+            transcriber.languages =
+                TranscriptionLanguages(
+                    ready = persistentListOf("en-IN"),
+                    notDownloaded = persistentListOf("sv-SE", "hi-IN", TAMIL, "de-DE"),
+                )
+
+            val state = viewModel().uiState.value as TranscriptionSettingsUiState.Content
+
+            assertEquals(listOf("en-IN", TAMIL, "de-DE", "hi-IN", "sv-SE"), state.languages?.map { it.tag })
         }
 
     @Test

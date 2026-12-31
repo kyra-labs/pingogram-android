@@ -8,6 +8,7 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.LanguageDownload
 import dev.kyralabs.pingogram.core.domain.model.TranscriptionLanguages
+import dev.kyralabs.pingogram.core.domain.repository.DeviceLanguageDetector
 import dev.kyralabs.pingogram.core.domain.repository.TranscriptionSettingsRepository
 import dev.kyralabs.pingogram.core.domain.repository.VoiceTranscriber
 import kotlinx.collections.immutable.ImmutableList
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 
 /**
@@ -38,11 +40,12 @@ class TranscriptionSettingsViewModel
     constructor(
         private val settings: TranscriptionSettingsRepository,
         private val transcriber: VoiceTranscriber,
+        private val phone: DeviceLanguageDetector,
     ) : ViewModel() {
         private val effectChannel = Channel<TranscriptionSettingsEffect>(Channel.BUFFERED)
         val effects: Flow<TranscriptionSettingsEffect> = effectChannel.receiveAsFlow()
 
-        /** The languages as Android last listed them, null before it did. */
+        /** The languages as Android last listed them, in the page's order; null before it did. */
         private val listed = MutableStateFlow<TranscriptionLanguages?>(null)
         private var listing: Job? = null
 
@@ -102,9 +105,14 @@ class TranscriptionSettingsViewModel
                             now.filter { (tag, state) -> state != before[tag] || languages.agreesWith(tag, state) }
                         }
                     }
-                    listed.update { languages ?: it ?: TranscriptionLanguages() }
+                    val inOrder = languages?.inPageOrder(userLanguages(), Locale.getDefault())
+                    listed.update { inOrder ?: it ?: TranscriptionLanguages() }
                 }
         }
+
+        /** The languages Pingogram and the phone are set to. */
+        private fun userLanguages(): List<String> =
+            listOf(Locale.getDefault().toLanguageTag()) + phone.preferredLanguages()
 
         private fun download(tag: String) {
             downloads.remove(tag)?.cancel()

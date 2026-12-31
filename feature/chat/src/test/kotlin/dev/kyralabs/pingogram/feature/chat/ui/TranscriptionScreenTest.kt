@@ -24,7 +24,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Voice message transcription on screen (`docs/DESIGN_SYSTEM.md` §6, board 28): the button, "Show more", "Hide text",
- * "Try again" and the link to Android's language settings send their events; screen readers hear the transcript in the
+ * "Try again" and the link to the page of speech languages send their events; screen readers hear the transcript in the
  * bubble's description and transcribe through its custom actions; every control has a name and a touch target.
  */
 @RunWith(RobolectricTestRunner::class)

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.Lifecycle
 import dev.kyralabs.pingogram.core.domain.model.TranscriptionLanguages
+import dev.kyralabs.pingogram.core.testing.FakeDeviceLanguageDetector
 import dev.kyralabs.pingogram.core.testing.FakeTranscriptionSettingsRepository
 import dev.kyralabs.pingogram.core.testing.FakeVoiceTranscriber
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -97,7 +98,8 @@ class TranscriptionSettingsScreenTest {
     fun `the languages are asked for again when the page comes back to the front`() {
         val downloading = TranscriptionLanguages(downloading = persistentListOf("hi-IN"))
         val transcriber = FakeVoiceTranscriber(languages = downloading)
-        val viewModel = TranscriptionSettingsViewModel(FakeTranscriptionSettingsRepository(), transcriber)
+        val settings = FakeTranscriptionSettingsRepository()
+        val viewModel = TranscriptionSettingsViewModel(settings, transcriber, FakeDeviceLanguageDetector())
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) { TranscriptionSettingsRoute(onBack = {}, viewModel = viewModel) }
         }

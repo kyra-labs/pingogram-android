@@ -153,8 +153,12 @@ private fun Languages(
     onEvent: (TranscriptionSettingsEvent) -> Unit,
 ) {
     val locale = LocalConfiguration.current.locales[0]
-    SettingsGroup(title = stringResource(R.string.settings_transcription_section_languages)) {
-        val languages = state.languages
+    val languages = state.languages
+    SettingsGroup(
+        title = stringResource(R.string.settings_transcription_section_languages),
+        footer =
+            if (languages.isNullOrEmpty()) null else stringResource(R.string.settings_transcription_languages_offered),
+    ) {
         if (languages == null) {
             item(key = LOADING) { shapes ->
                 SettingsSegment(shapes) {
