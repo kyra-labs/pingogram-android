@@ -12,6 +12,7 @@ import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.common.time.WallClock
+import dev.kyralabs.pingogram.core.domain.model.AppInfo
 import dev.kyralabs.pingogram.core.domain.model.Chat
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
@@ -128,6 +129,7 @@ class ScheduledMessagesViewModel internal constructor(
     private val timePatterns: TimePatterns,
     private val dispatcher: CoroutineDispatcher,
     private val locale: () -> Locale,
+    private val appInfo: AppInfo = AppInfo(versionName = ""),
 ) : ViewModel() {
     @Inject
     constructor(
@@ -140,6 +142,7 @@ class ScheduledMessagesViewModel internal constructor(
         clock: WallClock,
         timePatterns: TimePatterns,
         @Dispatcher(Default) dispatcher: CoroutineDispatcher,
+        appInfo: AppInfo,
     ) : this(
         savedStateHandle.toRoute<ScheduledMessagesRoute>().chatId,
         savedStateHandle,
@@ -152,6 +155,7 @@ class ScheduledMessagesViewModel internal constructor(
         timePatterns,
         dispatcher,
         Locale::getDefault,
+        appInfo,
     )
 
     /** Each retry loads the list again. */
@@ -500,6 +504,7 @@ class ScheduledMessagesViewModel internal constructor(
             reschedule = overlays.reschedule?.takeIf { it.messageId in ids },
             composer = editing?.let { composerOf(it, chat, people) } ?: ComposerUiState.Hidden,
             canCopy = !chat.hasProtectedContent,
+            showsUpdateLink = appInfo.offersUpdates,
         )
     }
 

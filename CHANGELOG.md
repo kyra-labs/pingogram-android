@@ -74,6 +74,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   while they play.
 - New messages rise into the chat together with the ones above them, instead of fading in under them. The bubble above
   gets narrower smoothly as its time fades out.
+- A pinned or scheduled message this version of Pingogram can't show now offers "Update Pingogram" on its page too, if
+  you got Pingogram from GitHub.
 
 ### Fixed
 
