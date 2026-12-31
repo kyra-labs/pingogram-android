@@ -556,8 +556,10 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   swiped at all. "Reply" in a message's menu and for screen readers, and a double tap set to Reply (FR-X15), work
   whatever is chosen.
 - FR-X34 Should: **Updates in the app** for who installed Pingogram from GitHub (owner decision 2026-12-29,
-  `docs/adr/0056-in-app-updater.md`). Never in the Google Play build, the demo, or where an app store or another app
-  such as Obtainium or F-Droid looks after updates: there "Check for updates" opens GitHub's latest release.
+  `docs/adr/0056-in-app-updater.md`). Never in an app store's build, the demo, or where an app store or another app
+  such as Obtainium or F-Droid looks after updates.
+  - "Check for updates" and "Update Pingogram" (below) are only in the APKs on GitHub, and not where an app store
+    installed one. Where another app looks after the updates of such an APK, both open GitHub's latest release.
   - Settings → About → "Check for updates" opens the Update page: the newest version, what changed in it, and the one
     action that counts now: Download, then its progress with Cancel, then Install. "Update Pingogram" below a message
     this version cannot show opens it too. Nothing downloads before a tap, and Android asks before it installs, where it

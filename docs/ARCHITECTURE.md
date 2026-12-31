@@ -1264,9 +1264,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   chat whose administrators do not take part; a channel's chip is `ChatEvent.OpenChat` → `ChatEffect.OpenChat`, a
   winner's tile `ChatEvent.OpenProfile`. Nothing enters or buys.
 - **Unsupported messages**: `MessageContent.Unsupported` shows `feature:chat`'s `MessageUnsupported`, with "Update
-  Pingogram" (`ChatEvent.OpenUpdatePage` → `ChatEffect.OpenUrl` of the latest GitHub release) unless the build came
-  from an app store: `ChatViewModel` takes `AppInfo` and puts `!isFromAppStore` into `ChatUiState.showsUpdateLink`,
-  which the bubbles read through `BubbleResources`.
+  Pingogram" (`ChatEvent.OpenUpdatePage` → `ChatEffect.OpenUrl` of the latest GitHub release) in a build that holds the
+  in-app updater and that no app store installed: `ChatViewModel` takes `AppInfo` and puts `offersUpdates` into
+  `ChatUiState.showsUpdateLink`, which the bubbles read through `BubbleResources`.
 - **Dates in messages** (td_api.tl `textEntityTypeDateTime`, `TextEntityType.DateTime`): `feature:chat`'s bubble
   mapping words each date for its reader before anything else marks the text (`withReaderDates`, `dates/`):
   `ChatTimeFormatter.dateTimeText` in the reader's zone, language and clock, relative ones through `core:ui`'s

@@ -35,6 +35,10 @@ which both stores forbid. It stays off where a store installed the app, but the 
 So `release.yml` makes the two files above from the app bundles, which never hold the updater. Each is one APK for every
 phone, with all languages and ABIs, and the release fails when one of them holds the updater.
 
+Nor do they send anyone to GitHub for an update: "Check for updates" in About and "Update Pingogram" below a message
+that Pingogram can't show yet are only in builds that hold the updater. So who installs a store's APK by hand, as a
+reviewer may, sees neither. "What's new" and "Source code" in About open GitHub in the browser in every build.
+
 **Every build carries the owner's release key** (`docs/OWNER_SETUP.md` §3), so a phone moves between the stores and
 GitHub, and between `foss` and `gms`, without losing its data (`docs/RELEASE.md`):
 - **Upload APKs, not bundles.** Both stores re-sign a bundle with a key they hold:

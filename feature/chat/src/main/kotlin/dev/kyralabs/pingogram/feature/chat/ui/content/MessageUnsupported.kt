@@ -20,9 +20,9 @@ import dev.kyralabs.pingogram.feature.chat.R
 /**
  * A message of a kind this version of Pingogram cannot show (`docs/DESIGN_SYSTEM.md` §6 "Unsupported messages"),
  * padded in its bubble: that it cannot be shown yet, and, where [showsUpdateLink], "Update Pingogram", which opens the
- * Update page ([LocalUpdateLauncher]), or the latest release's page where Pingogram doesn't update itself ([onUpdate]);
- * builds an app store installed leave the link out, as the store updates them (`AppInfo.isFromAppStore`, as About
- * does).
+ * Update page ([LocalUpdateLauncher]), or the latest release's page where another app updates Pingogram ([onUpdate]);
+ * builds without the in-app updater and those an app store installed leave the link out (`AppInfo.offersUpdates`, as
+ * About does).
  */
 @Composable
 internal fun MessageUnsupported(

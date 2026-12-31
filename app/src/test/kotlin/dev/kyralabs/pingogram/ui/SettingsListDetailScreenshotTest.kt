@@ -18,6 +18,7 @@ import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import dev.kyralabs.pingogram.MainActivityUiState
 import dev.kyralabs.pingogram.R
+import dev.kyralabs.pingogram.core.domain.model.AppInfo
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.tdlib.AuthState
 import dev.kyralabs.pingogram.core.tdlib.ConnectionState
@@ -25,6 +26,7 @@ import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import dev.kyralabs.pingogram.core.tdlib.di.TdlibModule
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.di.AppInfoModule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,7 +42,7 @@ import dev.kyralabs.pingogram.feature.settings.R as SettingsR
  * The screens run their real view models on a [FakeTdlibClient] bound with Hilt.
  */
 @HiltAndroidTest
-@UninstallModules(TdlibModule::class)
+@UninstallModules(TdlibModule::class, AppInfoModule::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class, qualifiers = "w840dp-h891dp-xxhdpi")
 class SettingsListDetailScreenshotTest {
@@ -61,6 +63,11 @@ class SettingsListDetailScreenshotTest {
     val tdlibClient: TdlibClient =
         FakeTdlibClient(authState = AuthState.Ready, connectionState = ConnectionState.Ready)
             .also(ChatsScript::install)
+
+    // As the APKs on GitHub, which alone hold the updater: About shows "Check for updates".
+    @BindValue
+    @JvmField
+    val appInfo = AppInfo(versionName = "0.0.0-dev", holdsUpdater = true)
 
     @Test
     fun noPageOpenLight() = capture(ThemeMode.Light, Page.None)

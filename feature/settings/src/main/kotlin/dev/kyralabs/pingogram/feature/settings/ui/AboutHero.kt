@@ -39,8 +39,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * About's header (`docs/DESIGN_SYSTEM.md` §13.10): Pingogram's mark on a `Sunny` badge in
  * `primary`, the name in `displaySmallWide` `primary` over the version on a tonal pill (one heading for screen
  * readers), then "What's new", which opens GitHub's release notes in the browser, and "Check for updates" ([onEvent]),
- * the latter only where [showsCheckForUpdates] (not when an app store installed Pingogram); on the rows' container with
- * `extraLarge` corners.
+ * the latter only where [showsCheckForUpdates] ([AboutUiState]); on the rows' container with `extraLarge` corners.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
