@@ -51,6 +51,7 @@ import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.BubbleResources
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
+import dev.kyralabs.pingogram.feature.chat.ui.ChatViewModel.Companion.LATEST_RELEASE_URL
 import dev.kyralabs.pingogram.feature.chat.ui.DateSeparatorRow
 import dev.kyralabs.pingogram.feature.chat.ui.MessageBubbleRow
 import dev.kyralabs.pingogram.feature.chat.ui.MessageLiftState
@@ -126,6 +127,7 @@ internal fun ScheduledMessagesScreen(
             rememberMessageJumpState(),
             remember(canCopy) { MessageShortcuts(canCopy = canCopy) },
             lift = lift,
+            showsUpdateLink = state.showsUpdateLink,
         )
     Box(modifier) {
         Scaffold(
@@ -283,8 +285,8 @@ private fun ScheduledList(
 /**
  * The bubbles' events as the list of scheduled messages takes them: a long press, a tap and screen readers' actions
  * open the message's actions; tapped spoilers show; a screen reader's "Copy" copies, and holding a code block copies
- * it; a link's "Open link" and "Copy link" open or copy it. The rest (playing, opening media, replying) is not offered
- * here.
+ * it; a link's "Open link" and "Copy link" open or copy it, and "Update Pingogram" opens the latest release. The rest
+ * (playing, opening media, replying) is not offered here.
  */
 private fun ChatEvent.toScheduledEvent(): ScheduledEvent? =
     when (this) {
@@ -292,6 +294,7 @@ private fun ChatEvent.toScheduledEvent(): ScheduledEvent? =
         is ChatEvent.RevealSpoilers -> ScheduledEvent.RevealSpoilers(messageId)
         is ChatEvent.Copy -> ScheduledEvent.Act(messageId, ScheduledAction.Copy)
         is ReplyEvent.OpenUrl -> ScheduledEvent.OpenUrl(url)
+        ChatEvent.OpenUpdatePage -> ScheduledEvent.OpenUrl(LATEST_RELEASE_URL)
         is ReplyEvent.CopyUrl -> ScheduledEvent.CopyUrl(url)
         is ReplyEvent.CopyCode -> ScheduledEvent.CopyCode(code)
         else -> null

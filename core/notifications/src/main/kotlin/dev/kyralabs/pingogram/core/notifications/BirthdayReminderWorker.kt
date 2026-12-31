@@ -49,7 +49,7 @@ class BirthdayReminderWorker
             graphs: AccountGraphs,
             notifications: BirthdayReminderNotificationBuilder,
             clock: WallClock,
-            avatars: AvatarIcons,
+            avatars: AccountAvatars,
         ) : this(
             context = context,
             parameters = parameters,
@@ -63,10 +63,8 @@ class BirthdayReminderWorker
             notifications = notifications,
             clock = clock,
             schedule = { slot, reminder, at -> WorkManagerBirthdayReminderWork(context).enqueue(slot, reminder, at) },
-            // Another account's photos are not the shown account's files: its avatars are initials.
             iconOf = { slot, user ->
-                val name = user.fullName().resolve(context.resources)
-                avatars.icon(user.profilePhoto.takeIf { slot == graphs.activeSlot.value }, user.id, name)
+                avatars.of(slot)?.icon(user.profilePhoto, user.id, user.fullName().resolve(context.resources))
             },
         )
 
