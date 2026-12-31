@@ -9,7 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -163,7 +162,7 @@ class ChatInfoPagesTest {
     fun `a choice of a link's settings ticks, tapping the chosen one again does not`() {
         val haptics = RecordingHaptics()
         setContent {
-            CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+            CompositionLocalProvider(*haptics.provided()) {
                 EditInviteLinkScreen(EditInviteLinkUiState.Content(isNew = true), onEvent = {}, onBack = {})
             }
         }
@@ -179,7 +178,7 @@ class ChatInfoPagesTest {
     fun `a choice of a group's reactions ticks, tapping the chosen one again does not`() {
         val haptics = RecordingHaptics()
         setContent {
-            CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+            CompositionLocalProvider(*haptics.provided()) {
                 ChatSettingsScreen(ChatSettingsPreviewData.supergroup, onEvent = {}, onBack = {})
             }
         }

@@ -3,9 +3,7 @@ package dev.kyralabs.pingogram.feature.settings.ui
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
@@ -36,6 +34,7 @@ import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.model.ThemePalette
 import dev.kyralabs.pingogram.core.domain.model.Wallpaper
 import dev.kyralabs.pingogram.core.domain.model.WallpaperImage
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.themeColorScheme
 import dev.kyralabs.pingogram.feature.settings.R
@@ -66,13 +65,7 @@ class AppearanceScreenTest {
     private var themeOpened = 0
     private var chatAppearanceOpened = 0
     private var wallpaperOpened = 0
-    private val performedHaptics = mutableListOf<HapticFeedbackType>()
-    private val haptics =
-        object : HapticFeedback {
-            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                performedHaptics += hapticFeedbackType
-            }
-        }
+    private val haptics = RecordingHaptics()
 
     /** A stand-in for the wallpaper's colors, which Robolectric has none of. */
     private val wallpaper =
@@ -89,7 +82,7 @@ class AppearanceScreenTest {
     ) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                CompositionLocalProvider(*haptics.provided()) {
                     AppearanceScreen(
                         state = AppearanceUiState.Content(settings, wallpapers = wallpapers),
                         onEvent = { events += it },
@@ -158,7 +151,7 @@ class AppearanceScreenTest {
         node(R.string.settings_theme_light).performClick()
 
         assertEquals(listOf(AppearanceEvent.SetThemeMode(ThemeMode.Light)), events)
-        assertEquals(listOf(HapticFeedbackType.SegmentTick), performedHaptics)
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), haptics.played)
     }
 
     @Test
@@ -168,7 +161,7 @@ class AppearanceScreenTest {
         switchRow(R.string.settings_amoled).assertIsOff().performClick()
 
         assertEquals(listOf(AppearanceEvent.SetAmoled(true)), events)
-        assertEquals(listOf(HapticFeedbackType.ToggleOn), performedHaptics)
+        assertEquals(listOf(HapticFeedbackType.ToggleOn), haptics.played)
     }
 
     @Test

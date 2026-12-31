@@ -15,13 +15,12 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.feature.chat.ui.TallMessage.Span
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -199,10 +198,7 @@ class BlurBehindMenuTest {
         const val ONE_LEVEL = 1.5f / 255
         val RADIUS = 6.dp
 
-        val NoHaptics =
-            object : HapticFeedback {
-                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
-            }
+        val NoHaptics = RecordingHaptics()
 
         /** How far the menu shows in some frames of its fade. */
         val FADE = listOf(0.25f, 0.5f, 0.75f, 1f)
