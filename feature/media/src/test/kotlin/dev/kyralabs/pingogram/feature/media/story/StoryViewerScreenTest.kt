@@ -289,6 +289,7 @@ class StoryViewerScreenTest {
         composeRule.onNode(hasContentDescription(string(R.string.story_send))).performClick()
 
         assertTrue(StoryViewerEvent.SendReply in events)
+        assertEquals(listOf(HapticFeedbackType.Confirm), haptics.played)
     }
 
     @Test
