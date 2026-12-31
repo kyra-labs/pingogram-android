@@ -1,6 +1,9 @@
 package dev.kyralabs.pingogram.feature.chats.ui.downloads
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -10,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chats.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chats.ui.ComponentActivityRegistration
@@ -37,12 +41,16 @@ class DownloadsSelectionScreenTest {
 
     private val events = mutableListOf<DownloadsEvent>()
 
+    private val haptics = RecordingHaptics()
+
     private val rows = (DownloadsPreviewStates.downloading.list as DownloadsList.Content).rows
 
     private fun setPage(state: DownloadsUiState) =
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                DownloadsScreen(state = state, onEvent = { events += it }, onBack = {})
+                CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                    DownloadsScreen(state = state, onEvent = { events += it }, onBack = {})
+                }
             }
         }
 
@@ -56,6 +64,25 @@ class DownloadsSelectionScreenTest {
         row("Lecture 3").performClick()
 
         assertEquals(listOf(DownloadsEvent.ToggleSelected(rows[0]), DownloadsEvent.Open(rows[2])), events)
+    }
+
+    @Test
+    fun `a long press vibrates once`() {
+        setPage(DownloadsPreviewStates.downloading)
+
+        row("Engine notes").performTouchInput { longClick() }
+
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics.played)
+    }
+
+    @Test
+    fun `in selection mode a tap vibrates as a toggle, on and off`() {
+        setPage(DownloadsPreviewStates.selecting)
+
+        row("Analytical Society").performClick()
+        row("Engine notes").performClick()
+
+        assertEquals(listOf(HapticFeedbackType.ToggleOn, HapticFeedbackType.ToggleOff), haptics.played)
     }
 
     @Test

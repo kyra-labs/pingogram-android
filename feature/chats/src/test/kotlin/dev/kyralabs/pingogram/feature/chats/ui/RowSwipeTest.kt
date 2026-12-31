@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
@@ -8,15 +9,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chats.R
 import kotlinx.coroutines.CoroutineScope
@@ -105,6 +110,27 @@ class RowSwipeTest {
         composeRule.waitForIdle()
 
         assertEquals(listOf(false, true, false), told.distinctUntilChanged())
+    }
+
+    /** `Confirm` exists from Android 11, and AndroidX has a substitute below it. */
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.R])
+    fun `hiding the archive row confirms on Android 11 too`() {
+        val haptics = RecordingHaptics()
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                    ArchiveRowSwipe(onHide = {}) {
+                        Box(Modifier.testTag(ROW).fillMaxWidth().height(72.dp)) { Text("Archive") }
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag(ROW).performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+
+        assertEquals(1, haptics.played.count { it == HapticFeedbackType.Confirm })
     }
 
     private fun setRow(onDismiss: () -> Unit = {}) {

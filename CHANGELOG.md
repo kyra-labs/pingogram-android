@@ -14,6 +14,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A pinned or scheduled message this version of Pingogram can't show now offers "Update Pingogram" on its page too, if
   you got Pingogram from GitHub.
 
+### Fixed
+
+- Holding a download, a comment in a voice chat or a GIF from a bot no longer vibrates twice. On Android 13 and older, the
+  phone now also vibrates when a message can't be sent or a login code is wrong.
+
 ## [2.10.0] - 2026-12-31
 
 ### Added

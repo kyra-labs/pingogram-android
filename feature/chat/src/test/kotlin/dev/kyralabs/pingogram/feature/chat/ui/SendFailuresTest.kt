@@ -1,8 +1,10 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import app.cash.turbine.test
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.domain.model.SendingState
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.NOW
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.PRIVATE_CHAT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
@@ -31,6 +33,21 @@ class SendFailuresTest : ChatViewModelHarness() {
         assertFalse(failures.failedSince(history(message(1), outgoing(2, sendingState = SendingState.Pending))))
         // TDLib gives the failed message a new id.
         assertTrue(failures.failedSince(history(message(1), outgoing(3, sendingState = failed))))
+    }
+
+    /** Without a check of the Android version: these tests run without one, where such a check says "older". */
+    @Test
+    fun `a failed message and a quiz's answer vibrate on every Android version`() {
+        val haptics = RecordingHaptics()
+
+        haptics.rejectSend()
+        haptics.quizAnswered(correct = true)
+        haptics.quizAnswered(correct = false)
+
+        assertEquals(
+            listOf(HapticFeedbackType.Reject, HapticFeedbackType.Confirm, HapticFeedbackType.Reject),
+            haptics.played,
+        )
     }
 
     @Test
