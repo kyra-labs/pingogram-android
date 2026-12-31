@@ -48,6 +48,7 @@ sealed interface BubbleSchedule {
  * @property composer the composer while a message is edited ([ComposerUiState.Available] with its edit bar); hidden
  *   otherwise, as the screen sends nothing new.
  * @property canCopy the chat lets its content be saved: screen readers get "Copy" on every bubble with a text.
+ * @property showsUpdateLink a message Pingogram cannot show offers "Update Pingogram", as in the conversation.
  */
 @Immutable
 data class ScheduledMessagesUiState(
@@ -57,6 +58,7 @@ data class ScheduledMessagesUiState(
     val reschedule: RescheduleDialog? = null,
     val composer: ComposerUiState = ComposerUiState.Hidden,
     val canCopy: Boolean = false,
+    val showsUpdateLink: Boolean = false,
 )
 
 /** What the list of scheduled messages shows. */
