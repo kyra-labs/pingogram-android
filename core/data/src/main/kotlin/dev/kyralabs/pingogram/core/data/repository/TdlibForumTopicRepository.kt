@@ -6,6 +6,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.common.result.map
 import dev.kyralabs.pingogram.core.data.di.AccountScoped
+import dev.kyralabs.pingogram.core.data.error.toOutcome
 import dev.kyralabs.pingogram.core.data.mapper.toForumTopic
 import dev.kyralabs.pingogram.core.data.mapper.toMessage
 import dev.kyralabs.pingogram.core.data.mapper.toMessageContent
@@ -29,17 +30,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import org.drinkless.tdlib.TdApi
-import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlin.reflect.KClass
 
@@ -49,7 +49,7 @@ import kotlin.reflect.KClass
  * on a slow network shows its cached topics at once. Once evicted, a fresh observation loads from page one again.
  *
  * - **Pages** (`getForumTopics`, [PAGE_SIZE] topics from the offsets the page before gave) load one at a time per
- *   forum, shared by the callers that ask meanwhile.
+ *   forum, shared by the callers that ask meanwhile, for as long as TDLib takes ([TopicPageLoads]).
  * - **Updates** of loaded topics: `updateForumTopicInfo` (name, icon, closed, hidden), `updateForumTopic` (pinned,
  *   read, mentions), a new message (`updateNewMessage`: the topic's last message, one more unread if incoming), a sent
  *   one getting its final id (`updateMessageSendSucceeded`) and an edited last message (`updateMessageContent`).
@@ -73,9 +73,12 @@ class TdlibForumTopicRepository
     ) : ForumTopicRepository {
         private val store = UpdateStore(client, scope, TOPIC_UPDATES, TopicCache(), TopicCache::reduce)
 
-        private val pageLocks = ConcurrentHashMap<Long, Mutex>()
+        private val pageLoads = TopicPageLoads(scope)
 
         init {
+            client.updateRouter(scope).onUpdates(setOf(TdApi.UpdateAuthorizationState::class)) { update ->
+                if (update.closesTdlib()) pageLoads.stop()
+            }
             client.updateRouter(scope).onUpdates(REFETCH_UPDATES) { update ->
                 refetchesFor(update).forEach(::refetchLater)
             }
@@ -92,9 +95,7 @@ class TdlibForumTopicRepository
         ): Flow<List<ForumTopic>?> =
             observing(
                 chatId,
-                whileObserved = {
-                    unreadMessages.distinctUntilChanged().collectLatest { count -> loadUnreadPages(chatId, count) }
-                },
+                whileObserved = { followUnread(chatId, unreadMessages) },
             ) { cache, _ -> cache.forums[chatId]?.takeIf { it.next != null }?.recent() }
 
         override fun topic(
@@ -123,30 +124,45 @@ class TdlibForumTopicRepository
         private suspend fun tellWhenRead(chatId: Long) =
             reads.follow(chatId, store.state.map { it.forums[chatId]?.readUpTo() }.distinctUntilChanged())
 
-        override suspend fun loadMore(chatId: Long): Outcome<Unit> = loadPage(chatId, PAGE_SIZE)
+        override suspend fun loadMore(
+            chatId: Long,
+            isRetry: Boolean,
+        ): Outcome<Unit> = loadPage(chatId, PAGE_SIZE, isRetry)
 
-        /** The next page of forum [chatId]'s topics, [limit] of them, one page at a time per forum. */
+        /** The next page of forum [chatId]'s topics, [limit] of them unless it is on its way already. */
         private suspend fun loadPage(
             chatId: Long,
             limit: Int,
-        ): Outcome<Unit> =
-            pageLocks.computeIfAbsent(chatId) { Mutex() }.withLock {
-                val next =
+            isRetry: Boolean = false,
+        ): Outcome<Unit> {
+            val next = nextPage(chatId)
+            if (next == PageOffsets.END) return Outcome.Success(Unit)
+            return pageLoads.load(TopicPage(chatId, next), isRetry) { requestPage(chatId, next, limit) }
+        }
+
+        private fun nextPage(chatId: Long): PageOffsets =
+            store.state.value.forums[chatId]
+                ?.next ?: PageOffsets.FIRST
+
+        /** Asks TDLib for the page [from], with no time limit ([TopicPageLoads]), unless it has come meanwhile. */
+        private suspend fun requestPage(
+            chatId: Long,
+            from: PageOffsets,
+            limit: Int,
+        ): Outcome<Unit> {
+            if (nextPage(chatId) != from) return Outcome.Success(Unit)
+            val request = TdApi.GetForumTopics(chatId, "", from.date, from.messageId, from.topicId, limit)
+            return client.send(request).toOutcome().map { page ->
+                store.update { cache -> cache.withPage(chatId, page, from) }
+                // Every forum has General; TDLib may leave a hidden one out of the pages (it shows above the list).
+                val topics =
                     store.state.value.forums[chatId]
-                        ?.next ?: PageOffsets.FIRST
-                if (next == PageOffsets.END) return@withLock Outcome.Success(Unit)
-                val request = TdApi.GetForumTopics(chatId, "", next.date, next.messageId, next.topicId, limit)
-                client.request(request).map { page ->
-                    store.update { cache -> cache.withPage(chatId, page, from = next) }
-                    // Every forum has General; TDLib may leave a hidden one out of the pages (it shows above the list).
-                    val topics =
-                        store.state.value.forums[chatId]
-                            ?.topics
-                    if (next == PageOffsets.FIRST && topics != null && topics.values.none { it.isGeneral }) {
-                        refetch(chatId, MessageTopic.GENERAL_TOPIC_ID)
-                    }
+                        ?.topics
+                if (from == PageOffsets.FIRST && topics != null && topics.values.none { it.isGeneral }) {
+                    refetch(chatId, MessageTopic.GENERAL_TOPIC_ID)
                 }
             }
+        }
 
         override suspend fun createTopic(
             chatId: Long,
@@ -240,24 +256,43 @@ class TdlibForumTopicRepository
             }
 
         /**
+         * Loads what the chat list needs of forum [chatId] ([loadUnreadPages]), and again on each new count of its
+         * [unreadMessages] after that. One that comes meanwhile stops no page on its way, and repeats none that failed.
+         */
+        private suspend fun followUnread(
+            chatId: Long,
+            unreadMessages: Flow<Int>,
+        ) = coroutineScope {
+            val unread = unreadMessages.stateIn(this)
+            while (true) {
+                val seen = loadUnreadPages(chatId, unread)
+                unread.first { it != seen }
+            }
+        }
+
+        /**
          * Loads forum [chatId]'s first page of topics if none is loaded, then the next ones until the loaded topics
          * hold the forum's [unreadMessages], up to [UNREAD_COUNT_PAGES] more pages of [UNREAD_COUNT_PAGE_SIZE]: topics
          * come by their newest message, and a read one can come before unread ones, so only the forum's own count says
-         * when every unread topic is loaded. Stops at a failure, and once nobody observes the forum.
+         * when every unread topic is loaded. Stops at a failure, and once nobody observes the forum. Returns the count
+         * it went by last.
          */
         private suspend fun loadUnreadPages(
             chatId: Long,
-            unreadMessages: Int,
-        ) {
-            val first =
+            unreadMessages: StateFlow<Int>,
+        ): Int {
+            val isFirst =
                 store.state.value.forums[chatId]
                     ?.next == null
-            if (first && loadMore(chatId) is Outcome.Failure) return
+            var page = if (isFirst) loadMore(chatId) else Outcome.Success(Unit)
             var pages = 0
-            while (pages < UNREAD_COUNT_PAGES && moreUnread(chatId, unreadMessages)) {
-                if (loadPage(chatId, UNREAD_COUNT_PAGE_SIZE) is Outcome.Failure) break
+            var count = unreadMessages.value
+            while (page is Outcome.Success && pages < UNREAD_COUNT_PAGES && moreUnread(chatId, count)) {
+                page = loadPage(chatId, UNREAD_COUNT_PAGE_SIZE)
                 pages++
+                count = unreadMessages.value
             }
+            return count
         }
 
         /** Forum [chatId] is observed, has topics to load, and the loaded ones hold fewer than [unreadMessages]. */

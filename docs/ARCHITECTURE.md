@@ -1070,7 +1070,8 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `ForumTopicRepository` holds it, else from `getForumTopic`, and a new message joins the windows of the topics it is in
   (`HistoryKey.holds`; General also takes messages without a topic).
   `ForumTopicRepository` (`TdlibForumTopicRepository`, `core:data`: an `UpdateStore` of the forums someone observes,
-  dropped with their last observer, so no `TdlibUpdateCache`) pages `getForumTopics`, follows `updateForumTopicInfo`,
+  dropped with their last observer, so no `TdlibUpdateCache`) pages `getForumTopics`, one request per page for everyone
+  who waits (`TopicPageLoads`, `docs/PERFORMANCE.md` §3), follows `updateForumTopicInfo`,
   `updateForumTopic` and new messages, and fetches a topic again (`getForumTopic`) where no update says all (its unread
   count). `topicOrError` also says why a topic could not be fetched: without an answer its conversation offers "Try
   again", and only one that is gone is not found. `recentTopics` gives a forum's loaded topics, the newest message
