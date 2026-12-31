@@ -1992,9 +1992,11 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   `LocusId`, so notifications show in the conversation section. Every one is a Direct Share target: it carries
   `NotificationIntents.SHARE_TARGET_CATEGORY`, which `:app`'s `res/xml/shortcuts.xml` `<share-target>` names for
   `MainActivity`, and `ShareTargetShortcuts` (started by `PingogramApplication`) publishes the 8 most recent chats of
-  the main chat list where the user can write, Saved Messages left out, 5 s after they last changed (Direct share,
-  below), leaving the targets Android already has unchanged (their key and rank in the shortcut's extras, read once
-  per process), so a start does not push them all again. Privacy and security's "Chats in the share sheet" turns that
+  the shown account's main chat list where the user can write, Saved Messages left out, 5 s after they last changed
+  (Direct share, below), leaving the targets Android already has unchanged (their key and rank in the shortcut's
+  extras, read once per process), so a start does not push them all again. A switch of accounts keeps the process, so
+  it follows `AccountGraphs.activeSlot`: the account left loses its targets. Avatars are each account's own
+  (`AccountAvatars`, one `AvatarIcons` per account over its files; none is injected). Privacy and security's "Chats in the share sheet" turns that
   off (`core:domain`'s `DirectShareRepository`, `DataStoreDirectShareRepository`, the settings file, on by default):
   `ConversationShortcuts` then pushes shortcuts without the category, reading the setting at each push, and
   `ShareTargetShortcuts` publishes nothing and withdraws the shortcuts that carry it, of every account, dynamic and

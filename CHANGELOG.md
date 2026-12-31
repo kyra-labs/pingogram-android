@@ -18,6 +18,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 - Holding a download, a comment in a voice chat or a GIF from a bot no longer vibrates twice. On Android 13 and older, the
   phone now also vibrates when a message can't be sent or a login code is wrong.
+- After switching accounts, a message reminder, a birthday reminder or a keyword alert could show another person's
+  picture, or only initials. Each now shows the picture from its own account, also for an account that isn't on screen.
+- After switching accounts, the share sheet now offers the chats of the account you switched to.
 
 ## [2.10.0] - 2026-12-31
 
