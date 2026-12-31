@@ -290,6 +290,7 @@ class CallManager
             mutex.withLock {
                 val call = live ?: return
                 if (call.phase is CallPhase.Ended) return
+                call.hungUpHere = true
                 if (call.callId == null) {
                     // Telegram has not created it yet: it is dropped when TDLib answers (startCall sees it ended).
                     finish(call, CallEndReason.Missed)
@@ -881,6 +882,7 @@ class CallManager
             var answered = false
             var connecting = false
             var discarding = false
+            var hungUpHere = false
 
             /** Both sides can turn the call into a conference call (TDLib's `is_group_call_supported`). */
             var groupCallSupported = false
@@ -935,6 +937,7 @@ class CallManager
                     connectedAtMillis = connectedAt,
                     videoOffered = videoOffered,
                     canUpgrade = groupCallSupported && phase == CallPhase.Connected && !discarding,
+                    isHungUpHere = hungUpHere,
                     video =
                         CallVideo(
                             camera =
