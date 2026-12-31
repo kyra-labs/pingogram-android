@@ -8,10 +8,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -21,6 +23,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,6 +57,38 @@ class ChatRowSwipeTest {
         composeRule.waitForIdle()
 
         assertEquals(listOf(ChatListEvent.RowAction(ADA_ID, ChatRowAction.Archive)), actions)
+    }
+
+    @Test
+    fun `a touch that stops the scrolling list does not swipe the chat it drifts over`() {
+        state = state.copy(content = ChatListContent.Content(rowsWithManyMore()))
+        val listState = LazyListState()
+        composeRule.setContent { Screen(applyActions = true, listState = listState) }
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onRoot().performTouchInput {
+            down(Offset(center.x, height * FLING_FROM))
+            repeat(FLING_STEPS) {
+                moveBy(Offset(0f, -height * FLING_STEP))
+                advanceEventTime(FLING_STEP_MILLIS)
+            }
+            up()
+        }
+        repeat(FLING_FRAMES) { composeRule.mainClock.advanceTimeByFrame() }
+        assertTrue("the list is still moving", listState.isScrollInProgress)
+
+        composeRule.onRoot().performTouchInput { down(Offset(center.x, height * CATCH_AT)) }
+        repeat(DRIFT_STEPS) {
+            composeRule.onRoot().performTouchInput {
+                moveBy(Offset(-viewConfiguration.touchSlop * DRIFT, viewConfiguration.touchSlop * DRIFT))
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+        }
+        composeRule.onRoot().performTouchInput { up() }
+        repeat(FLING_FRAMES) { composeRule.mainClock.advanceTimeByFrame() }
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+
+        assertEquals(emptyList<ChatListEvent.RowAction>(), actions)
     }
 
     @Test
@@ -147,6 +182,14 @@ class ChatRowSwipeTest {
         const val ADA_ID = 2L
         const val EXTRA_ROWS = 40
         const val LAST_ROW = 50
+        const val FLING_FROM = 0.8f
+        const val FLING_STEP = 0.05f
+        const val FLING_STEPS = 6
+        const val FLING_STEP_MILLIS = 8L
+        const val FLING_FRAMES = 4
+        const val CATCH_AT = 0.6f
+        const val DRIFT = 1.5f
+        const val DRIFT_STEPS = 6
     }
 }
 
