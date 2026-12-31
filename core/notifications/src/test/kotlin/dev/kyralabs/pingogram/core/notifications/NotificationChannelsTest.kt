@@ -30,7 +30,7 @@ import java.io.FileNotFoundException
 
 /**
  * The channels of a new install and of an update from a version whose message channels did not vibrate
- * (`docs/adr/0057-notifications-that-vibrate.md`), with one account and two.
+ * (`docs/adr/0058-notifications-that-vibrate.md`), with one account and two.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(shadows = [AndroidChannelRules::class])

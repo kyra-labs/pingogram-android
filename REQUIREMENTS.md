@@ -278,7 +278,7 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   connection); on Android 13+ request `POST_NOTIFICATIONS` with rationale.
 - FR-N2 Must: Notification channels: Private chats, Groups, Channels, Calls, Other. Private chats, groups,
   reminders and keyword alerts also vibrate while the phone's sound is on, with the phone's own pattern, and an update
-  keeps what the user had set for them (`docs/adr/0057-notifications-that-vibrate.md`). Conversation
+  keeps what the user had set for them (`docs/adr/0058-notifications-that-vibrate.md`). Conversation
   style (`MessagingStyle`), shortcuts for top chats (direct share: [M4], owner 2026-10-21), reply/mark-read actions,
   bubbles opt-in, grouped per chat, respect mute/exceptions from TDLib.
 - FR-N3 Should: FCM push support (TDLib `registerDevice` with `deviceTokenFirebaseCloudMessaging`)

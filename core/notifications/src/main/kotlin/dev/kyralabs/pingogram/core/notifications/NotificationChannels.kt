@@ -40,7 +40,7 @@ enum class PingogramChannel(
     val perAccount: Boolean = false,
     /** Vibrates with the phone's own pattern; without it Android vibrates only in vibrate mode. */
     val vibrates: Boolean = false,
-    /** The channel this one took the place of, which never vibrated (`docs/adr/0057-notifications-that-vibrate.md`). */
+    /** The channel this one took the place of, which never vibrated (`docs/adr/0058-notifications-that-vibrate.md`). */
     val formerId: String? = null,
 ) {
     PrivateChats(

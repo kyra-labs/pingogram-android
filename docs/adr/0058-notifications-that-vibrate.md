@@ -1,4 +1,4 @@
-# 0057. Messages vibrate while the phone's sound is on
+# 0058. Messages vibrate while the phone's sound is on
 
 - Status: accepted (2026-12-31, owner decision)
 - Concerns `core:notifications` (`PingogramChannel`, `NotificationChannels`, `FormerChannels`) and `feature:settings`

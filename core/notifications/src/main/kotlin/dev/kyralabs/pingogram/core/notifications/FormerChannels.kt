@@ -12,7 +12,7 @@ import androidx.core.app.NotificationCompat
 
 /**
  * Moves the channels of earlier versions ([PingogramChannel.formerId]) to the ones that took their place
- * (`docs/adr/0057-notifications-that-vibrate.md`): Android never changes a channel's vibration once it exists, so a new
+ * (`docs/adr/0058-notifications-that-vibrate.md`): Android never changes a channel's vibration once it exists, so a new
  * channel gets what the user had set on the old one, and the old one goes. That happens once, as an old channel is gone
  * after it; one with a setting that only the user can make ([isFixed]) stays in use as it is.
  */

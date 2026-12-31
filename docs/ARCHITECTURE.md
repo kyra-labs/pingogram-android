@@ -1989,7 +1989,7 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   of "Keep connected", which only that flavor creates, with its service. Private chats, Groups, Reminders and Keyword
   alerts vibrate while the phone's sound is on. Their ids are new for that, and `FormerChannels` moves what the user set
   on the earlier ones; one that cannot move stays in use, so whoever posts to these four or opens them in Android's
-  settings asks `PingogramChannel.idInUse` (`docs/adr/0057-notifications-that-vibrate.md`).
+  settings asks `PingogramChannel.idInUse` (`docs/adr/0058-notifications-that-vibrate.md`).
 - Android 11+: a long-lived conversation shortcut per chat (`ConversationShortcuts`), linked by `setShortcutId` and
   `LocusId`, so notifications show in the conversation section. Every one is a Direct Share target: it carries
   `NotificationIntents.SHARE_TARGET_CATEGORY`, which `:app`'s `res/xml/shortcuts.xml` `<share-target>` names for
