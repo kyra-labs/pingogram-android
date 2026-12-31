@@ -923,8 +923,10 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `TranscriptionResult.NeedsMicrophonePermission` and asks nothing of the recognizer. The transcripts are an account's,
   kept on the device only: `TranscriptRepository` (`FileTranscriptRepository`, account-scoped, `transcripts.txt` in the
   account's TDLib directory, which `AccountStorage` deletes with it; a `TdlibUpdateCache` only to delete them at logout;
-  the demo's in memory). Whether others' messages are transcribed as they show, and whether a transcript said "On this
-  phone" yet, are `TranscriptionSettingsRepository` (`DataStoreTranscriptionSettingsRepository`, the settings file).
+  the demo's in memory). The file also keeps the language of each transcript and the one chosen for a chat; the
+  transcriber uses the language it is asked for where it is ready, else one that fits the user. Whether others'
+  messages are transcribed as they show, and whether a transcript said "On this phone" yet, are
+  `TranscriptionSettingsRepository` (`DataStoreTranscriptionSettingsRepository`, the settings file).
   `feature:chat`'s `ChatTranscripts` (a part of `ChatViewModel`, `transcription/`, given them through
   `TranscriptionRepositories`) copies each bubble's `BubbleTranscript` into it (`withTranscripts`, as translations are)
   and `ChatUiState.canTranscribe` into the bubbles' resources: a tap downloads the file at visible priority and

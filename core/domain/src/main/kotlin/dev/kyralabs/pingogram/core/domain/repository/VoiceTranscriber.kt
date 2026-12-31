@@ -16,11 +16,14 @@ interface VoiceTranscriber {
 
     /**
      * The text of the audio file at [path] (Ogg Opus voice messages, MP4 round videos), about [durationSeconds] long.
-     * Runs off the main thread and may take about as long as the audio; never throws. Cancelling stops it.
+     * In [language] (a BCP 47 tag) where it is ready, else in one that fits Pingogram's and the system's languages,
+     * else in the first one ready. Runs off the main thread and may take about as long as the audio; never throws.
+     * Cancelling stops it.
      */
     suspend fun transcribe(
         path: String,
         durationSeconds: Int,
+        language: String? = null,
     ): TranscriptionResult
 
     /** The recognizer's languages; null where it cannot tell (or [isAvailable] is false). */

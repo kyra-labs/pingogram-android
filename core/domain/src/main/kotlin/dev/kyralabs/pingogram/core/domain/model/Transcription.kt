@@ -10,18 +10,21 @@ import kotlinx.collections.immutable.persistentListOf
  * @property text what the recognizer heard, as it wrote it; may be empty where it heard no words.
  * @property isAutomatic whether it was made by "Transcribe voice messages automatically", not by the user's tap.
  * @property isFirst whether it was the first transcript made on this device, which says "On this phone".
+ * @property language the speech language it was made in, as a BCP 47 tag; null for one from before it was kept.
  */
 data class Transcript(
     val text: String,
     val isAutomatic: Boolean = false,
     val isFirst: Boolean = false,
+    val language: String? = null,
 )
 
 /** What came of transcribing a message on the device. */
 sealed interface TranscriptionResult {
-    /** The recognizer wrote [text]. */
+    /** The recognizer wrote [text], in the speech [language] (a BCP 47 tag). */
     data class Recognized(
         val text: String,
+        val language: String,
     ) : TranscriptionResult
 
     /** The device has no speech language ready for it: one has to be downloaded first ([LanguageDownload]). */
