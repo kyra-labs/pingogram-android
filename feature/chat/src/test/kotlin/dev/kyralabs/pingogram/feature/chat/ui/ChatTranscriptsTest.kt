@@ -138,7 +138,7 @@ class ChatTranscriptsTest : ChatViewModelHarness() {
         }
 
     @Test
-    fun `a language the device has no speech language for links to Android's settings`() =
+    fun `a language the device has no speech language for links to the page that downloads one`() =
         runViewModelTest {
             transcriber.result = TranscriptionResult.LanguageUnavailable
             val viewModel = conversation()
@@ -147,8 +147,8 @@ class ChatTranscriptsTest : ChatViewModelHarness() {
             assertEquals(BubbleTranscript.LanguageUnavailable, viewModel.bubble(1).transcript)
 
             viewModel.effects.test {
-                send(viewModel, TranscriptionEvent.OpenLanguageSettings)
-                assertEquals(TranscriptionEffect.OpenLanguageSettings, awaitItem())
+                send(viewModel, TranscriptionEvent.OpenLanguages)
+                assertEquals(TranscriptionEffect.OpenLanguages, awaitItem())
             }
         }
 

@@ -910,7 +910,10 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   and `ChatUiState.canTranscribe` into the bubbles' resources: a tap downloads the file at visible priority and
   transcribes it, one message at a time; with the setting on, other people's voice and round video messages on screen
   (`ChatEvent.MessagesVisible`) are transcribed once each, never asking for the permission. Which bubbles show their
-  text, hid it or show it whole are in the saved state.
+  text, hid it or show it whole are in the saved state. Where no speech language is ready, the bubble's link opens
+  `feature:settings`' page of transcription (`TranscriptionSettingsRoute`) through `LocalTranscriptionSettingsLauncher`,
+  which `:app` provides; its view model asks for the languages each time the page comes to the front, and for a download
+  at a tap, listened to until the page closes.
 - **Search in a chat** (§5.9): `core:domain`'s `ChatSearchRepository` (`TdlibChatSearchRepository`, `core:data`, no
   cache) pages a chat's messages that a `ChatSearchQuery` finds (`searchChatMessages` with the words, the sender and
   the topic, by `next_from_message_id`; a secret chat's, which only the device has, with `searchSecretMessages`, by its

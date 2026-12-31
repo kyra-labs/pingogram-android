@@ -275,7 +275,7 @@ private fun TranscriptActions(
     }
 }
 
-/** No speech language for the message is ready: why, and a link to Android's speech language settings. */
+/** No speech language is ready: that, and a link to the page that downloads one. */
 @Composable
 private fun LanguageUnavailable(
     colors: BubbleColors,
@@ -294,16 +294,16 @@ private fun LanguageUnavailable(
         )
         Column {
             Text(
-                text = stringResource(R.string.transcription_unavailable),
+                text = stringResource(R.string.transcription_no_language_ready),
                 color = colors.content,
                 style = MaterialTheme.typography.bodyMedium,
             )
             TextButton(
-                onClick = { onEvent(TranscriptionEvent.OpenLanguageSettings) },
+                onClick = { onEvent(TranscriptionEvent.OpenLanguages) },
                 shapes = ButtonDefaults.shapes(),
                 colors = ButtonDefaults.textButtonColors(contentColor = colors.accent),
             ) {
-                Text(stringResource(R.string.transcription_language_settings))
+                Text(stringResource(R.string.transcription_download_language))
             }
         }
     }

@@ -17,8 +17,8 @@ sealed interface TranscriptionEvent : ChatEvent {
         val messageId: Long,
     ) : TranscriptionEvent
 
-    /** "Android language settings": Android's page of speech languages opens. */
-    data object OpenLanguageSettings : TranscriptionEvent
+    /** "Download a language": the settings page of voice message transcription opens. */
+    data object OpenLanguages : TranscriptionEvent
 
     /** Android answered the request for the microphone permission that its recognizer needs. */
     data class PermissionAnswered(
@@ -37,6 +37,6 @@ sealed interface TranscriptionEffect : ChatEffect {
     /** The permission was refused: a snackbar with "Settings", the app's page in Android's settings. */
     data object MicrophoneDenied : TranscriptionEffect
 
-    /** Opens Android's speech language settings. */
-    data object OpenLanguageSettings : TranscriptionEffect
+    /** Opens the settings page of voice message transcription, which downloads speech languages. */
+    data object OpenLanguages : TranscriptionEffect
 }

@@ -11,8 +11,22 @@ internal object TranscriptionSettingsPreviewData {
                 persistentListOf(
                     TranscriptionLanguage("en-IN", LanguageState.Ready),
                     TranscriptionLanguage("hi-IN", LanguageState.Ready),
-                    TranscriptionLanguage("de-DE", LanguageState.Downloading),
-                    TranscriptionLanguage("ta-IN", LanguageState.NotOnDevice),
+                    TranscriptionLanguage("de-DE", LanguageState.Downloading()),
+                    TranscriptionLanguage("ta-IN", LanguageState.NotDownloaded),
+                ),
+        )
+
+    /** Each state of a download asked for here. */
+    val downloads =
+        TranscriptionSettingsUiState.Content(
+            automatic = false,
+            languages =
+                persistentListOf(
+                    TranscriptionLanguage("en-IN", LanguageState.Ready),
+                    TranscriptionLanguage("hi-IN", LanguageState.Downloading(percent = 40)),
+                    TranscriptionLanguage("de-DE", LanguageState.Asking),
+                    TranscriptionLanguage("ta-IN", LanguageState.Requested),
+                    TranscriptionLanguage("fr-FR", LanguageState.Failed),
                 ),
         )
 

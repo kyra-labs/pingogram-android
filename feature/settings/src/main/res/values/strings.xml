@@ -1961,14 +1961,20 @@
     <string name="settings_transcription_section_languages">Languages on this phone</string>
     <string name="settings_transcription_language_ready">Ready</string>
     <string name="settings_transcription_language_downloading">Downloading</string>
-    <string name="settings_transcription_language_not_on_device">Not available on this device</string>
+    <!-- How much of a language is downloaded; %1$s is a percentage, such as 40%. -->
+    <string name="settings_transcription_language_downloading_percent">Downloading, %1$s</string>
+    <string name="settings_transcription_language_not_downloaded">Not downloaded. Tap to download.</string>
+    <!-- What a tap on a language that is not downloaded does, for screen readers. -->
+    <string name="settings_transcription_language_download">Download</string>
+    <!-- For a moment after that tap, before Android answers. -->
+    <string name="settings_transcription_language_asking">Asking Android to download it…</string>
+    <!-- Android was asked and has not begun: it may be asking the user first, or may have ignored it. -->
+    <string name="settings_transcription_language_requested">Android hasn’t started the download. Tap to ask again.</string>
+    <string name="settings_transcription_language_failed">Android couldn’t download it. Tap to try again.</string>
     <string name="settings_transcription_no_languages">Android lists no speech languages yet</string>
-    <string name="settings_transcription_language_settings">Android language settings</string>
-    <string name="settings_transcription_language_settings_summary">Android downloads and manages speech languages</string>
     <string name="settings_transcription_footer">Needs Android 13 or newer; on older versions the Transcribe button isn’t shown. Telegram also offers transcription on its servers for Telegram Premium accounts. That’s separate.</string>
     <string name="settings_transcription_unavailable">This phone can’t transcribe</string>
     <string name="settings_transcription_unavailable_summary">Transcription needs Android 13 or newer with Android’s own speech recognition.</string>
-    <string name="settings_transcription_no_page">This phone has no page for speech languages</string>
 
     <!-- Focus profiles (board 31), kept on this phone only. -->
     <string name="settings_focus">Focus</string>

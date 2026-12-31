@@ -148,7 +148,7 @@ internal class ChatTranscripts(
             is TranscriptionEvent.Transcribe -> transcribe(event.messageId)
             is TranscriptionEvent.Hide -> hide(event.messageId)
             is TranscriptionEvent.ShowMore -> setIds(KEY_EXPANDED, expanded.value.toSet() + event.messageId)
-            TranscriptionEvent.OpenLanguageSettings -> onEffect(TranscriptionEffect.OpenLanguageSettings)
+            TranscriptionEvent.OpenLanguages -> onEffect(TranscriptionEffect.OpenLanguages)
             is TranscriptionEvent.PermissionAnswered -> onPermission(event.granted)
         }
     }

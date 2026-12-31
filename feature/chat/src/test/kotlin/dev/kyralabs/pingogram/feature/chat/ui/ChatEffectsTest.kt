@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.ui.component.LocalMiniAppSettingsLauncher
+import dev.kyralabs.pingogram.core.ui.component.LocalTranscriptionSettingsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalWebViewUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.file.ExternalFileResult
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -67,6 +68,7 @@ class ChatEffectsTest {
 
     private var miniAppSettingsOpened = 0
     private var webViewUpdates = 0
+    private var transcriptionSettingsOpened = 0
 
     private fun setEffects(
         result: ExternalFileResult = ExternalFileResult.Started,
@@ -79,6 +81,7 @@ class ChatEffectsTest {
                     LocalHapticFeedback provides haptics,
                     LocalMiniAppSettingsLauncher provides { miniAppSettingsOpened++ },
                     LocalWebViewUpdateLauncher provides { webViewUpdates++ },
+                    LocalTranscriptionSettingsLauncher provides { transcriptionSettingsOpened++ },
                 ) {
                     ChatEffects(
                         effects = remember { effects.receiveAsFlow() },
@@ -300,6 +303,16 @@ class ChatEffectsTest {
         composeRule.waitForIdle()
 
         assertEquals(listOf(1, 0), listOf(webViewUpdates, miniAppSettingsOpened))
+    }
+
+    @Test
+    fun `without a ready speech language, the page of transcription opens`() {
+        setEffects()
+
+        effects.trySend(TranscriptionEffect.OpenLanguages)
+        composeRule.waitForIdle()
+
+        assertEquals(1, transcriptionSettingsOpened)
     }
 
     @Test

@@ -67,20 +67,20 @@ class TranscriptionScreenTest {
     }
 
     @Test
-    fun `a long transcript shows more, a failure tries again, a missing language opens the settings`() {
+    fun `a long transcript shows more, a failure tries again, a missing language opens the languages`() {
         setScreen(TranscriptionPreviewData.states)
 
         composeRule.onNodeWithText(string(R.string.transcription_show_more), useUnmergedTree = true).performClick()
         composeRule.onNodeWithText(string(R.string.transcription_try_again), useUnmergedTree = true).performClick()
         composeRule
-            .onNodeWithText(string(R.string.transcription_language_settings), useUnmergedTree = true)
+            .onNodeWithText(string(R.string.transcription_download_language), useUnmergedTree = true)
             .performClick()
 
         assertEquals(
             listOf(
                 TranscriptionEvent.ShowMore(5),
                 TranscriptionEvent.Transcribe(7),
-                TranscriptionEvent.OpenLanguageSettings,
+                TranscriptionEvent.OpenLanguages,
             ),
             events,
         )

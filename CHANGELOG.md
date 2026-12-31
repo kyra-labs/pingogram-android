@@ -46,6 +46,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   message. The page shows an example of both.
 - The "Message menu" page also lets you choose which actions a message's menu shows, and whether it has the emojis above
   the message. What you switch off moves to "More" at the end of the menu.
+- Settings → Chats → "Voice message transcription" now downloads a language for transcription at a tap, and shows how
+  far it is where your phone tells it. A voice message links there while no language is ready.
 
 ### Changed
 

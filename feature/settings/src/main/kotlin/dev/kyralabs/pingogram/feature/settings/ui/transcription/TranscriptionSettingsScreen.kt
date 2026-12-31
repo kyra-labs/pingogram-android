@@ -1,14 +1,8 @@
 package dev.kyralabs.pingogram.feature.settings.ui.transcription
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.provider.Settings
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -19,13 +13,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
@@ -41,14 +34,11 @@ import dev.kyralabs.pingogram.feature.settings.ui.SettingsPageScaffold
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsRow
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsSegment
 import dev.kyralabs.pingogram.feature.settings.ui.SwitchItem
-import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
-import java.util.Locale
-import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * The transcription page: hoists [TranscriptionSettingsViewModel], shows a setting that could not be saved in a
- * snackbar, and opens Android's speech language settings (its voice input settings, else its language settings).
+ * The transcription page: hoists [TranscriptionSettingsViewModel], tells it each time the page comes to the front, and
+ * shows a setting that could not be saved in a snackbar.
  */
 @Composable
 internal fun TranscriptionSettingsRoute(
@@ -59,22 +49,17 @@ internal fun TranscriptionSettingsRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
-    val context = LocalContext.current
     val showErrorDetails = isDebuggable()
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onEvent(TranscriptionSettingsEvent.CameToFront)
+        onPauseOrDispose {}
+    }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {
                 // Snackbars queue up; later effects must not wait for them.
                 is TranscriptionSettingsEffect.ShowError -> {
                     launch { snackbarHostState.showSnackbar(errorMessage(resources, effect.error, showErrorDetails)) }
-                }
-
-                TranscriptionSettingsEffect.OpenLanguageSettings -> {
-                    if (!context.openSpeechSettings()) {
-                        launch {
-                            snackbarHostState.showSnackbar(resources.getString(R.string.settings_transcription_no_page))
-                        }
-                    }
                 }
             }
         }
@@ -85,10 +70,9 @@ internal fun TranscriptionSettingsRoute(
 /**
  * Voice message transcription (`docs/DESIGN_SYSTEM.md` §6 "Voice message transcription", the owner's board 28d):
  * "Transcribe automatically" as the page's master switch (others' voice and round video messages; owner decision
- * 2026-11-19), what the recognizer is and keeps (a privacy note), "Languages on this phone" (ready,
- * downloading, or which Android can download, disabled) and "Android language settings", both of which matter whether
- * or not it is on, and an info footer on Android 13 and Telegram's own transcription. Where the device cannot
- * transcribe, it says why instead.
+ * 2026-11-19), what the recognizer is and keeps (a privacy note), "Languages on this phone" (ready, or downloaded with
+ * a tap, [LanguageRow]), which matter whether or not it is on, and an info footer on Android 13 and Telegram's own
+ * transcription. Where the device cannot transcribe, it says why instead.
  */
 @Composable
 internal fun TranscriptionSettingsScreen(
@@ -162,7 +146,7 @@ private fun Privacy() {
     }
 }
 
-/** "Languages on this phone", then "Android language settings". */
+/** "Languages on this phone". */
 @Composable
 private fun Languages(
     state: TranscriptionSettingsUiState.Content,
@@ -190,36 +174,33 @@ private fun Languages(
         }
         languages.orEmpty().forEach { language ->
             item(key = language.tag) { shapes ->
-                SettingsRow(
-                    title = Locale.forLanguageTag(language.tag).getDisplayName(locale),
+                LanguageRow(
+                    language = language,
+                    locale = locale,
                     shapes = shapes,
-                    icon = language.state.icon(),
-                    supportingContent = { Text(stringResource(language.state.label())) },
-                    enabled = language.state != LanguageState.NotOnDevice,
+                    onDownload = { onEvent(TranscriptionSettingsEvent.Download(language.tag)) },
                 )
             }
-        }
-        item(key = SETTINGS) { shapes ->
-            SettingsRow(
-                title = stringResource(R.string.settings_transcription_language_settings),
-                shapes = shapes,
-                supportingContent = { Text(stringResource(R.string.settings_transcription_language_settings_summary)) },
-                trailingContent = { Icon(painterResource(UiR.drawable.ic_open_in_new), contentDescription = null) },
-                onClick = { onEvent(TranscriptionSettingsEvent.OpenLanguageSettings) },
-            )
         }
     }
 }
 
 private const val LOADING = "loading"
 private const val NONE = "none"
-private const val SETTINGS = "settings"
 
 @PingogramPreviews
 @Composable
 private fun TranscriptionSettingsPreview() {
     PingogramPreview {
         TranscriptionSettingsScreen(TranscriptionSettingsPreviewData.content, onEvent = {}, onBack = {})
+    }
+}
+
+@PingogramPreviews
+@Composable
+private fun TranscriptionSettingsDownloadsPreview() {
+    PingogramPreview {
+        TranscriptionSettingsScreen(TranscriptionSettingsPreviewData.downloads, onEvent = {}, onBack = {})
     }
 }
 

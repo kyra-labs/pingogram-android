@@ -30,6 +30,7 @@ import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.navigation.MiniAppRoute
 import dev.kyralabs.pingogram.core.ui.component.LocalMiniAppSettingsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalPollStatisticsLauncher
+import dev.kyralabs.pingogram.core.ui.component.LocalTranscriptionSettingsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalWebViewUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.component.SecureWindow
 import dev.kyralabs.pingogram.core.ui.file.ExternalFileResult
@@ -536,6 +537,7 @@ internal fun ChatEffects(
     val openMiniAppSettings by rememberUpdatedState(LocalMiniAppSettingsLauncher.current)
     val updateWebView by rememberUpdatedState(LocalWebViewUpdateLauncher.current)
     val openPhotoEditor by rememberUpdatedState(LocalPhotoEditorLauncher.current)
+    val openTranscriptionSettings by rememberUpdatedState(LocalTranscriptionSettingsLauncher.current)
     LaunchedEffect(effects) {
         var snackbar: Job? = null
         effects.collect { effect ->
@@ -677,7 +679,7 @@ internal fun ChatEffects(
                     }
 
                     is TranscriptionEffect -> {
-                        context.transcriptionNotice(effect, resources)
+                        transcriptionNotice(effect, resources) { openTranscriptionSettings?.invoke() }
                     }
                 }
             if (message.isNotEmpty()) {
