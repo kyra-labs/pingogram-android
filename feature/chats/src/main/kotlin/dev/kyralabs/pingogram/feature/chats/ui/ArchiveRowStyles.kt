@@ -134,15 +134,17 @@ internal fun ArchiveRowSwipe(
                 }
             }
         }
-    SwipeToDismissBox(
-        state = state,
-        backgroundContent = {
-            SwipeBackground(swipe, HideReveal, HideReveal, SwipeFeedback(swipe.threshold, iconSpec))
-        },
-        modifier = modifier,
-        gesturesEnabled = onHide != null && !LocalChatSwipes.current.changesFolder,
-        onDismiss = onDismiss,
-    ) { content(swipe.swiping) }
+    GuardTouchCaughtByList(swipe) {
+        SwipeToDismissBox(
+            state = state,
+            backgroundContent = {
+                SwipeBackground(swipe, HideReveal, HideReveal, SwipeFeedback(swipe.threshold, iconSpec))
+            },
+            modifier = modifier.watchTouchCaughtByList(swipe),
+            gesturesEnabled = onHide != null && !LocalChatSwipes.current.changesFolder,
+            onDismiss = onDismiss,
+        ) { content(swipe.swiping) }
+    }
 }
 
 /** What swiping the archive row reveals on either side. */

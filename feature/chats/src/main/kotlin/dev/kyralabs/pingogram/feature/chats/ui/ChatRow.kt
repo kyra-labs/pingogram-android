@@ -106,51 +106,53 @@ internal fun ChatRow(
     val state = swipe.state
     val resources = LocalResources.current
     val iconSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-    SwipeToDismissBox(
-        state = state,
-        backgroundContent = {
-            SwipeBackground(swipe, start?.reveal, end?.reveal, SwipeFeedback(swipe.threshold, iconSpec))
-        },
-        modifier = modifier.confirmOnCommit(state),
-        enableDismissFromStartToEnd = start != null,
-        enableDismissFromEndToStart = end != null,
-        gesturesEnabled = !selectionMode && !swipes.changesFolder && (start != null || end != null),
-        onDismiss = rememberOnSwiped(state, item.id, start, end, onEvent),
-    ) {
-        ChatListItem(
-            item = item,
-            onClick = { onEvent(ChatListEvent.ChatClicked(item.id, savedMessages = item.isSavedMessages)) },
-            modifier =
-                Modifier.semantics {
-                    if (selectionMode) {
-                        role = Role.Checkbox
-                        toggleableState = ToggleableState(selected)
-                    } else {
-                        customActions =
-                            item.actions.map { action ->
-                                CustomAccessibilityAction(resources.getString(action.label)) {
-                                    onEvent(ChatListEvent.RowAction(item.id, action))
-                                    true
+    GuardTouchCaughtByList(swipe) {
+        SwipeToDismissBox(
+            state = state,
+            backgroundContent = {
+                SwipeBackground(swipe, start?.reveal, end?.reveal, SwipeFeedback(swipe.threshold, iconSpec))
+            },
+            modifier = modifier.confirmOnCommit(state).watchTouchCaughtByList(swipe),
+            enableDismissFromStartToEnd = start != null,
+            enableDismissFromEndToStart = end != null,
+            gesturesEnabled = !selectionMode && !swipes.changesFolder && (start != null || end != null),
+            onDismiss = rememberOnSwiped(state, item.id, start, end, onEvent),
+        ) {
+            ChatListItem(
+                item = item,
+                onClick = { onEvent(ChatListEvent.ChatClicked(item.id, savedMessages = item.isSavedMessages)) },
+                modifier =
+                    Modifier.semantics {
+                        if (selectionMode) {
+                            role = Role.Checkbox
+                            toggleableState = ToggleableState(selected)
+                        } else {
+                            customActions =
+                                item.actions.map { action ->
+                                    CustomAccessibilityAction(resources.getString(action.label)) {
+                                        onEvent(ChatListEvent.RowAction(item.id, action))
+                                        true
+                                    }
+                                } +
+                                item.topics.orEmpty().map { topic ->
+                                    CustomAccessibilityAction(
+                                        resources.getString(R.string.chat_list_open_topic, topic.name),
+                                    ) {
+                                        onEvent(ChatListEvent.ChatClicked(item.id, topic.id))
+                                        true
+                                    }
                                 }
-                            } +
-                            item.topics.orEmpty().map { topic ->
-                                CustomAccessibilityAction(
-                                    resources.getString(R.string.chat_list_open_topic, topic.name),
-                                ) {
-                                    onEvent(ChatListEvent.ChatClicked(item.id, topic.id))
-                                    true
-                                }
-                            }
-                    }
-                },
-            onLongClick = { onEvent(ChatListEvent.ChatLongClicked(item.id)) },
-            onLongClickLabel = if (selectionMode) null else stringResource(R.string.chat_list_select),
-            selected = selected,
-            open = open,
-            dragged = swipe.swiping,
-            segment = segment,
-            onTopicClick = { onEvent(ChatListEvent.ChatClicked(item.id, topicId = it)) },
-        )
+                        }
+                    },
+                onLongClick = { onEvent(ChatListEvent.ChatLongClicked(item.id)) },
+                onLongClickLabel = if (selectionMode) null else stringResource(R.string.chat_list_select),
+                selected = selected,
+                open = open,
+                dragged = swipe.swiping,
+                segment = segment,
+                onTopicClick = { onEvent(ChatListEvent.ChatClicked(item.id, topicId = it)) },
+            )
+        }
     }
 }
 
@@ -167,6 +169,9 @@ internal class RowSwipe(
 
     /** Changes only when a swipe starts or ends, not in every frame of it. */
     val swiping by derivedStateOf { state.dismissDirection != SwipeToDismissBoxValue.Settled }
+
+    /** Not state: read as the drag asks for its slop, never in composition ([watchTouchCaughtByList]). */
+    var caughtByList = false
 }
 
 /** A [RowSwipe] for the row's whole life, at rest, with the default threshold. */

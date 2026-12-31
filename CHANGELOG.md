@@ -77,6 +77,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- Stopping a scrolling chat list with a finger no longer swipes a chat sideways when the finger drifts.
 - A message you send no longer flickers when it goes from sending to sent.
 - Swiping back from a conversation now rounds the corners of the shrinking screen.
 - The privacy screen now also hides contacts, places, file names, song titles, voice transcripts, round videos and
