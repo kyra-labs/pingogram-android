@@ -472,7 +472,7 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   **10 s** says so below the indicator, which goes on: "This is taking longer than usual" (`bodyLarge`,
   `onSurfaceVariant`, announced once, politely) over "Try again" (a `FilledTonalButton`), growing in on the motion
   scheme's springs; a tap takes them away for 10 s more (`ChatLoading`).
-- Touch vibration (`core:ui`'s `LocalAppHaptics`; owner decisions 2026-12-31).
+- Touch vibration (`core:ui`'s `LocalAppHaptics`, `docs/adr/0057-touch-vibration.md`; owner decisions 2026-12-31).
   **The rule**: vibrate when the finger chooses, confirms, holds or crosses a line; stay silent when a tap only opens a
   page.
   - Android's standard effects, so the app feels like the rest of the phone:
@@ -486,8 +486,8 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
     - `ToggleOn` / `ToggleOff`: switches and reactions
     - `SegmentTick`: slider steps, choices in a connected button group, each message a finger slides over to select it.
       Nothing when the option already chosen is tapped again
-  - The app's own (`AppHapticEffect`), where those say too little; each plays the standard effect that comes closest,
-    and `Pull` nothing:
+  - The app's own (`AppHapticEffect`), where those say too little. A phone whose motor can't play them gets the standard
+    effect that comes closest, and `Pull` nothing:
     - `Step`: one of many small steps under a finger, fainter than a tick
     - `Threshold`: a swipe or pull passes the line where letting go does something, or no longer does; at most one in
       100 ms, so a finger that trembles there does not rattle
@@ -497,7 +497,7 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
     message menu, skipping 10 seconds, the next story, a filter above a list, messages arriving, the other person's
     effects, a finished update download, pausing a recording or turning its camera, deleting after the question.
 
-  No raw `Vibrator` patterns.
+  Features name an effect, never a pattern, a strength or `Vibrator`: those are in `core:ui`'s `haptics` alone.
 - Reduced motion: if animator duration scale is 0, replace springs with snaps and skip shape
   morphs; essential information is never conveyed by motion alone. Compose already ends every animation at once then;
   `isReducedMotion()` (`core:ui`) follows the scale while the app runs (Android 13+: `ValueAnimator`'s duration scale

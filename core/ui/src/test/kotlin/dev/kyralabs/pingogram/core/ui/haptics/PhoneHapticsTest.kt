@@ -4,8 +4,15 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 
-/** The standard effect for each of the app's own, never two thresholds or two grains of a pull too close. */
+/**
+ * On a phone whose motor can't play the app's own effects ([TouchMotorTest] for one that can): the standard effect for
+ * each, and never two thresholds too close.
+ */
+@RunWith(RobolectricTestRunner::class)
 class PhoneHapticsTest {
     private val played = mutableListOf<HapticFeedbackType>()
 
@@ -19,6 +26,7 @@ class PhoneHapticsTest {
                         played += hapticFeedbackType
                     }
                 },
+            motor = TouchMotor(RuntimeEnvironment.getApplication()),
             now = { now },
         )
 

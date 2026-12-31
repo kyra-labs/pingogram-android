@@ -103,6 +103,7 @@ types). The texts are ready to paste; each feature also explains itself in the a
 | `BLUETOOTH_CONNECT` | none | names of Bluetooth headsets to move a call to (Android 12+) | |
 | `POST_NOTIFICATIONS`, `POST_PROMOTED_NOTIFICATIONS` | none | message notifications; Live Updates of transfers on Android 16 | |
 | `RECEIVE_BOOT_COMPLETED` | none (normal permission) | after the phone restarts, the daily digest and birthday reminders the user turned on are scheduled again | |
+| `VIBRATE` | none (normal permission) | the app's own touch vibrations while the user swipes, holds or chooses (`docs/adr/0057-touch-vibration.md`); never in the background | |
 
 Not in the `gms` build: `FOREGROUND_SERVICE_SPECIAL_USE` ("Keep connected", `foss` only, which Play would question).
 

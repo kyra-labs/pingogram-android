@@ -8,19 +8,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 
 /**
- * Every vibration under the finger (`docs/DESIGN_SYSTEM.md` §5): Android's standard effects as a
- * [HapticFeedback], so they feel as in the rest of the phone, and the app's own ([perform]), which features name by
- * what they mean.
+ * Every vibration under the finger (`docs/DESIGN_SYSTEM.md` §5, `docs/adr/0057-touch-vibration.md`): Android's
+ * standard effects as a [HapticFeedback], so they feel as in the rest of the phone, and the app's own ([perform]),
+ * which features name by what they mean and never by a pattern.
  * [PingogramTheme][dev.kyralabs.pingogram.core.ui.theme.PingogramTheme] provides it as [LocalAppHaptics].
  *
  * Called on the main thread only, as gestures and effects are.
  */
 @Stable
 interface AppHaptics : HapticFeedback {
-    /** Plays [effect] as the standard effect that comes closest; nothing where it comes too soon after the last one. */
+    /** Plays [effect]: the phone's best version of it, or nothing where it comes too soon after the last one. */
     fun perform(effect: AppHapticEffect)
 }
 
@@ -48,13 +49,14 @@ sealed interface AppHapticEffect {
  */
 val LocalAppHaptics: ProvidableCompositionLocal<AppHaptics> = staticCompositionLocalOf { SilentHaptics }
 
-/** The enclosing theme's [AppHaptics] in a theme inside another; one of its own else. */
+/** The enclosing theme's [AppHaptics] in a theme inside another, so the phone is asked once; one of its own else. */
 @Composable
 internal fun rememberAppHaptics(): AppHaptics {
     val enclosing = LocalAppHaptics.current
     val standard = LocalHapticFeedback.current
-    return remember(enclosing, standard) {
-        if (enclosing !== SilentHaptics) enclosing else PhoneHaptics(standard)
+    val context = LocalContext.current
+    return remember(enclosing, standard, context) {
+        if (enclosing !== SilentHaptics) enclosing else PhoneHaptics(standard, TouchMotor(context))
     }
 }
 
