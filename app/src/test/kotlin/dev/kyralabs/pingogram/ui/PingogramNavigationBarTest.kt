@@ -174,6 +174,42 @@ class PingogramNavigationBarTest {
     }
 
     @Test
+    fun `the New chat and Add contact buttons tick as they open their screen`() {
+        val performed = mutableListOf<HapticFeedbackType>()
+        val haptics =
+            object : HapticFeedback {
+                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                    performed += hapticFeedbackType
+                }
+            }
+        var tab by mutableStateOf<TopLevelDestination?>(TopLevelDestination.Chats)
+        var opened = 0
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                    BarPrimaryActions(
+                        tab = tab,
+                        newChatOpen = false,
+                        onNewChat = { opened++ },
+                        onNewContact = { opened++ },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNode(hasContentDescription(string(ChatsR.string.new_chat)) and hasClickAction()).performClick()
+        tab = TopLevelDestination.Contacts
+        composeRule.waitForIdle()
+        composeRule
+            .onNode(
+                hasContentDescription(string(ContactsR.string.contacts_add)) and hasClickAction(),
+            ).performClick()
+
+        assertEquals(2, opened)
+        assertEquals(List(2) { HapticFeedbackType.SegmentTick }, performed)
+    }
+
+    @Test
     fun `the Add contact button opens Add contact while shown, and is gone otherwise`() {
         var shown by mutableStateOf(true)
         var clicks = 0
