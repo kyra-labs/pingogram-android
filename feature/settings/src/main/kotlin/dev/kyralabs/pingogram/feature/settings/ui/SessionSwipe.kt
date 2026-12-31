@@ -27,11 +27,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
-import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
 import kotlinx.coroutines.flow.drop
@@ -40,7 +40,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * A session row that a swipe toward the start ends (`docs/DESIGN_SYSTEM.md` §13.10, Active sessions): the row follows
- * the finger over "End session" on `errorContainer` in the row's [shape], with a `Threshold` haptic where letting
+ * the finger over "End session" on `errorContainer` in the row's [shape], with a `TextHandleMove` haptic where letting
  * go would end it. Letting go there springs the row back and calls [onSwiped], which asks first as a tap does. Screen
  * readers reach the same through the row's click, so the revealed label is left out of the semantics.
  */
@@ -70,19 +70,19 @@ internal fun SwipeToEndSession(
 }
 
 /**
- * A `Threshold` haptic each time the user's own swipe crosses the point where letting go ends the session, either
+ * A `TextHandleMove` haptic each time the user's own swipe crosses the point where letting go ends the session, either
  * way; not when the row springs back by itself after a swipe (`docs/DESIGN_SYSTEM.md` §5.1).
  */
 @Composable
 private fun ThresholdHaptic(state: SwipeToDismissBoxState) {
-    val haptics by rememberUpdatedState(LocalAppHaptics.current)
+    val haptics by rememberUpdatedState(LocalHapticFeedback.current)
     LaunchedEffect(state) {
         snapshotFlow { state.targetValue }
             .drop(1)
             .collect {
                 // Dragged across by the user: springing back after a swipe starts from the dismissed value.
                 if (state.currentValue == SwipeToDismissBoxValue.Settled) {
-                    haptics.perform(AppHapticEffect.Threshold)
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 }
             }
     }

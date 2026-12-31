@@ -30,10 +30,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
-import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -42,7 +42,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * A reminder row that swipes both ways (the owner's board 29e): toward the end marks it done ([onDone], "Mark done" or
  * "Mark not done" after the check on `secondaryContainer`), toward the start deletes it ([onDelete], "Delete" after the
- * delete symbol on `errorContainer`), each revealed in the row's [shape], with a `Threshold` haptic where letting
+ * delete symbol on `errorContainer`), each revealed in the row's [shape], with a `TextHandleMove` haptic where letting
  * go would act. The row springs back after each; screen readers reach both through the row's custom actions, so the
  * revealed labels are left out of the semantics. Mirrored right to left, as the swipe's directions are.
  */
@@ -92,17 +92,17 @@ internal fun ReminderSwipe(
     ) { content() }
 }
 
-/** A `Threshold` haptic each time the user's own swipe crosses the point where letting go acts, either way. */
+/** A `TextHandleMove` haptic each time the user's own swipe crosses the point where letting go acts, either way. */
 @Composable
 private fun ThresholdHaptic(state: SwipeToDismissBoxState) {
-    val haptics by rememberUpdatedState(LocalAppHaptics.current)
+    val haptics by rememberUpdatedState(LocalHapticFeedback.current)
     LaunchedEffect(state) {
         snapshotFlow { state.targetValue }
             .drop(1)
             .collect {
                 // Dragged across by the user: springing back after a swipe starts from the dismissed value.
                 if (state.currentValue == SwipeToDismissBoxValue.Settled) {
-                    haptics.perform(AppHapticEffect.Threshold)
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 }
             }
     }
