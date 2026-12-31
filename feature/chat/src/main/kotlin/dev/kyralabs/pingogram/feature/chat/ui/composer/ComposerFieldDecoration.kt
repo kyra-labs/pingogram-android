@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.composer
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldDecorator
@@ -90,14 +91,14 @@ internal fun fieldDecorator(
             Box(
                 modifier = if (scrollInBar == null) Modifier.padding(spacing.extraSmall) else Modifier,
                 contentAlignment = Alignment.CenterStart,
-                propagateMinConstraints = scrollInBar == null,
             ) {
-                material.Decoration {
-                    val emojiModifier =
-                        customEmoji?.let { Modifier.customEmoji(it.renderer, it.layout, it.tint, it.field) }
-                    Box(fade.then(emojiModifier ?: Modifier)) {
-                        innerTextField()
-                        hint?.let { InlineHint(it) }
+                Box(Modifier.fillMaxWidth(), propagateMinConstraints = true) {
+                    material.Decoration {
+                        val emoji = customEmoji?.let { Modifier.customEmoji(it.renderer, it.layout, it.tint, it.field) }
+                        Box(fade.then(emoji ?: Modifier)) {
+                            innerTextField()
+                            hint?.let { InlineHint(it) }
+                        }
                     }
                 }
             }
