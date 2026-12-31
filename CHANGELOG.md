@@ -83,6 +83,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Picking people or chats in a list vibrates lightly for each one, as it already did for messages.
 - Declining a call with its button, deleting in the emoji panel and sending a reply to a story vibrate lightly too.
 - A tap on another tab gives a light tick: folders, search, shared media, saved chats and the emoji panel.
+- Pulling a photo, a video or a story away, opening a profile picture by pulling, and putting a moved row down vibrate
+  lightly.
 
 ### Fixed
 

@@ -481,8 +481,8 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
       list item with an `onLongClick`, plays it by itself: never play another one there
     - `Confirm`: sent, a code or password accepted
     - `Reject`: failed send, wrong code or password, a voice recording too short to send, a call declined. `Confirm` and
-      `Reject` exist from Android 11, and AndroidX plays a substitute below it, so no version check. Auth gets them as view model
-      effects once Telegram answers, never from guesses in the UI
+      `Reject` exist from Android 11, and AndroidX plays a substitute below it, so no version check. Auth gets them as
+      view model effects once Telegram answers, never from guesses in the UI
     - `ToggleOn` / `ToggleOff`: switches, check boxes, icon toggles, reactions, and people, chats or messages picked in
       a list (`performToggle`)
     - `KeyboardTap`: the keys of the emoji panel and of the passcode
@@ -494,9 +494,11 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
       slides over to select it)
     - `Threshold`: a swipe or pull passes the line where letting go does something, or no longer does (every swipe on a
       row, a card, a message or between folders, the answer slider of a call, a recording's slide to cancel or lock, the
-      pull to the next channel); at most one in 100 ms, so a finger that trembles there does not rattle
-    - `Pull`: the grain of a pull on its way to its line, stronger the nearer it is; at most one in 60 ms
-    - `Landing`: a row that was moved is put down
+      pull to the next channel, the drag that closes a photo, a video or a story, the pull that opens a profile
+      picture); at most one in 100 ms, so a finger that trembles there does not rattle
+    - `Pull`: the grain of a pull on its way to its line, stronger the nearer it is; at most one in 60 ms and only 3 dp
+      further than the last (`rememberPullHaptics`: the profile picture's pull)
+    - `Landing`: a row or a story's tile that was moved is put down, not one that stays in its place
   - Silent on purpose: play and pause, jump to bottom, opening a chat, "New chat", copy, undo, a tap that opens the
     message menu, skipping 10 seconds, the next story, a filter above a list, messages arriving, the other person's
     effects, a finished update download, pausing a recording or turning its camera, deleting after the question.

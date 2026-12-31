@@ -58,6 +58,7 @@ import dev.kyralabs.pingogram.core.ui.component.EditFailedMark
 import dev.kyralabs.pingogram.core.ui.component.animateItem
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
 import dev.kyralabs.pingogram.core.ui.gesture.SettlingOffset
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.effectsEnter
 import dev.kyralabs.pingogram.core.ui.theme.effectsExit
@@ -143,10 +144,22 @@ private class StripDrag {
     var key by mutableStateOf<String?>(null)
     val offset = SettlingOffset()
 
-    /** A long press lifts the tile of [tileKey]: it takes over from a tile still settling. */
-    fun lift(tileKey: String) {
+    /** The places the finger took the tile from and has it at. */
+    private var from = 0
+    var at = 0
+
+    /** Whether the tile is in another place than it was taken from. */
+    val hasMoved: Boolean get() = at != from
+
+    /** A long press lifts the tile of [tileKey] at [index]: it takes over from a tile still settling. */
+    fun lift(
+        tileKey: String,
+        index: Int,
+    ) {
         if (key != tileKey) offset.snapTo(0f) else offset.dragBy(0f)
         key = tileKey
+        from = index
+        at = index
     }
 
     /** The finger let go: the tile settles into its place, then the list's placement takes it again. */
@@ -162,7 +175,7 @@ private class StripDrag {
 /**
  * Lifts the tile on a long press and drags it: past half a tile toward a neighbour it takes the neighbour's place
  * ([NewStoryEvent.Move]) and its offset is kept relative to the new place, so it stays under the finger. Dropped, it
- * settles into its place on the default spatial spring.
+ * settles into its place on the default spatial spring, felt if that is another place ([AppHapticEffect.Landing]).
  */
 @Composable
 private fun Modifier.dragToReorder(
@@ -176,12 +189,15 @@ private fun Modifier.dragToReorder(
     val haptics = LocalAppHaptics.current
     val scope = rememberCoroutineScope()
     val settle by rememberUpdatedState(MaterialTheme.motionScheme.defaultSpatialSpec<Float>())
-    val drop = { drag.drop(scope, settle) }
+    val drop = {
+        if (drag.hasMoved) haptics.perform(AppHapticEffect.Landing)
+        drag.drop(scope, settle)
+    }
     val sign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     return pointerInput(key, step, sign) {
         detectDragGesturesAfterLongPress(
             onDragStart = {
-                drag.lift(key)
+                drag.lift(key, current.index)
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
             },
             onDragEnd = { drop() },
@@ -190,6 +206,7 @@ private fun Modifier.dragToReorder(
                 change.consume()
                 drag.offset.dragBy(amount.x)
                 drag.passed(current, step * sign)?.let { to ->
+                    drag.at = to
                     onEvent(NewStoryEvent.Move(key, to))
                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                 }

@@ -15,11 +15,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker1D
 import dev.kyralabs.pingogram.core.ui.gesture.SettlingOffset
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
+import dev.kyralabs.pingogram.core.ui.haptics.AppHaptics
 import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import kotlinx.coroutines.CoroutineScope
 
@@ -37,13 +38,13 @@ import kotlinx.coroutines.CoroutineScope
  * Once dropped, the row stays [draggedId] while its [offset] settles to 0 on [settleSpec] in [scope], starting at the
  * finger's velocity, so it keeps its place above the others and its placement stays off until it is in its slot. A
  * new drag takes over from the settle: of the same row, from where it is; of another, with the settling row in its
- * place at once.
+ * place at once. A row put down in another place than it was taken from is felt ([AppHapticEffect.Landing]).
  */
 @Suppress("LongParameterList") // The list, its rows and their keys, haptics, and where and how a drop settles.
 @Stable
 class ListReorderState<K : Any>(
     private val listState: LazyListState,
-    private val haptics: HapticFeedback,
+    private val haptics: AppHaptics,
     ids: List<K>,
     private val rowKey: (K) -> Any,
     private val scope: CoroutineScope,
@@ -63,6 +64,9 @@ class ListReorderState<K : Any>(
 
     /** The ids the list last gave, which [order] follows whenever no finger holds a row. */
     private var source = ids
+
+    /** [order] as the finger took the row. */
+    private var orderAtStart = ids
 
     /** Whether a finger holds the row, rather than the row settling after a drop. */
     private var dragging = false
@@ -92,6 +96,7 @@ class ListReorderState<K : Any>(
             settling.snapTo(0f)
         }
         dragging = true
+        orderAtStart = order
         velocity.resetTracking()
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
     }
@@ -136,6 +141,7 @@ class ListReorderState<K : Any>(
         dragging = false
         val release = velocity.calculateVelocity()
         onDrop(order)
+        if (order != orderAtStart) haptics.perform(AppHapticEffect.Landing)
         settling.settle(scope, 0f, settleSpec, velocity = release) {
             if (draggedId == id) draggedId = null
         }
