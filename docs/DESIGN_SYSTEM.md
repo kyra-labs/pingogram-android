@@ -472,17 +472,30 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   **10 s** says so below the indicator, which goes on: "This is taking longer than usual" (`bodyLarge`,
   `onSurfaceVariant`, announced once, politely) over "Try again" (a `FilledTonalButton`), growing in on the motion
   scheme's springs; a tap takes them away for 10 s more (`ChatLoading`).
-- Micro-interactions with haptics (`LocalHapticFeedback`):
-  - `LongPress`: selection, the message menu, starting a voice recording. Compose's `combinedClickable`, and every list
-    item with an `onLongClick`, plays it by itself: never play another one there
-  - `TextHandleMove`: swipe threshold (chat rows, swipe to reply, a voice recording's slide to cancel or lock)
-  - `Confirm`: sent, a code or password accepted
-  - `Reject`: failed send, wrong code or password, a voice recording too short to send. `Confirm` and `Reject` exist
-    from Android 11, and AndroidX plays a substitute below it, so no version check. Auth gets them as view model effects
-    once Telegram answers, never from guesses in the UI
-  - `ToggleOn` / `ToggleOff`: switches and reactions
-  - `SegmentTick`: slider steps, choices in a connected button group, each message a finger slides over to select it.
-    Nothing when the option already chosen is tapped again
+- Touch vibration (`core:ui`'s `LocalAppHaptics`; owner decisions 2026-12-31).
+  **The rule**: vibrate when the finger chooses, confirms, holds or crosses a line; stay silent when a tap only opens a
+  page.
+  - Android's standard effects, so the app feels like the rest of the phone:
+    - `LongPress`: selection, the message menu, starting a voice recording. Compose's `combinedClickable`, and every
+      list item with an `onLongClick`, plays it by itself: never play another one there
+    - `TextHandleMove`: swipe threshold (chat rows, swipe to reply, a voice recording's slide to cancel or lock)
+    - `Confirm`: sent, a code or password accepted
+    - `Reject`: failed send, wrong code or password, a voice recording too short to send. `Confirm` and `Reject` exist
+      from Android 11, and AndroidX plays a substitute below it, so no version check. Auth gets them as view model
+      effects once Telegram answers, never from guesses in the UI
+    - `ToggleOn` / `ToggleOff`: switches and reactions
+    - `SegmentTick`: slider steps, choices in a connected button group, each message a finger slides over to select it.
+      Nothing when the option already chosen is tapped again
+  - The app's own (`AppHapticEffect`), where those say too little; each plays the standard effect that comes closest,
+    and `Pull` nothing:
+    - `Step`: one of many small steps under a finger, fainter than a tick
+    - `Threshold`: a swipe or pull passes the line where letting go does something, or no longer does; at most one in
+      100 ms, so a finger that trembles there does not rattle
+    - `Pull`: the grain of a pull on its way to its line, stronger the nearer it is; at most one in 60 ms
+    - `Landing`: a row that was moved is put down
+  - Silent on purpose: play and pause, jump to bottom, opening a chat, "New chat", copy, undo, a tap that opens the
+    message menu, skipping 10 seconds, the next story, a filter above a list, messages arriving, the other person's
+    effects, a finished update download, pausing a recording or turning its camera, deleting after the question.
 
   No raw `Vibrator` patterns.
 - Reduced motion: if animator duration scale is 0, replace springs with snaps and skip shape
