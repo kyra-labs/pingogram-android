@@ -892,8 +892,14 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   on the IO dispatcher (`SpeechAudioDecoder`: `MediaExtractor` and `MediaCodec`, Ogg Opus and the AAC of round videos) into
   16-bit mono PCM at 16 kHz (`SpeechPcm`) and written into a pipe the recognizer reads (`RecognizerIntent.EXTRA_AUDIO_SOURCE`,
   a segmented session), so the microphone is never opened. Pingogram bundles no model and sends nothing anywhere; Android
-  downloads and manages the speech languages (`languages()`, from `checkRecognitionSupport`). Android's recognition service
-  checks that its caller holds `RECORD_AUDIO` also for audio it is handed, so without the grant the transcriber answers
+  downloads and keeps the speech languages (`languages()`, from `checkRecognitionSupport`), also those the user asks for
+  (`download()`, from `triggerModelDownload`; `SpeechLanguages`). Android 14 may tell how a download goes, Android 13 does
+  not, and a recognizer that answers `ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS` has not begun it either, so it is asked again
+  without a listener. The languages are asked for right after the request, on the same recognizer: the answer says where
+  the language stands and shows that the request got there, and none within 10 seconds is a failure (a recognizer that
+  could not be bound tells the listener nothing). The recognizer is kept until the download listened to ends or its page
+  closes, which leaves the download itself to Android. Android's recognition service checks that its caller holds
+  `RECORD_AUDIO` also for audio it is handed, so without the grant the transcriber answers
   `TranscriptionResult.NeedsMicrophonePermission` and asks nothing of the recognizer. The transcripts are an account's,
   kept on the device only: `TranscriptRepository` (`FileTranscriptRepository`, account-scoped, `transcripts.txt` in the
   account's TDLib directory, which `AccountStorage` deletes with it; a `TdlibUpdateCache` only to delete them at logout;
