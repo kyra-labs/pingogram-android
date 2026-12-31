@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** New sticker set's tiles under the finger (`docs/DESIGN_SYSTEM.md` §5): a long press opens the menu and is felt once. */
+/** New sticker set's tiles under the finger (`docs/DESIGN_SYSTEM.md` §5): a long press opens a menu, felt once. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
 class StickerTilesHapticsTest {

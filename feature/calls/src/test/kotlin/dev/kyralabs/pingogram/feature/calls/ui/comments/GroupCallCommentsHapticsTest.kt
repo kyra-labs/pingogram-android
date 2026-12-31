@@ -48,10 +48,11 @@ class GroupCallCommentsHapticsTest {
     fun `a long press on a comment opens its menu and vibrates once`() {
         val haptics = RecordingHaptics()
         val state = mutableStateOf<GroupCallCommentsUiState>(GroupCallPreviewStates.comments)
+        val announcement = mutableStateOf<CommentAnnouncement?>(null)
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 CompositionLocalProvider(LocalHapticFeedback provides haptics) {
-                    GroupCallCommentsPane(state, announcement = mutableStateOf(null), onEvent = {})
+                    GroupCallCommentsPane(state, announcement, onEvent = {})
                 }
             }
         }
