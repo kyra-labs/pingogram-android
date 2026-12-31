@@ -43,7 +43,11 @@ The design system said "no raw `Vibrator` patterns", and the requirements "no cu
 6. **As touch feedback.** `VibrationAttributes.USAGE_TOUCH` from Android 13, `USAGE_ASSISTANCE_SONIFICATION` before, so
    the phone's own setting decides how strong it is, or that it is off.
 7. **No rattle.** Two `Threshold` are at least 100 ms apart and two `Pull` at least 60 ms.
-8. **The `VIBRATE` permission**, in `core:ui`'s manifest, approved by the owner. It is a normal permission: Android
+8. **One switch.** Settings → Appearance → "Touch vibration", on by default, on or off only: how strong is the phone's
+   setting. `AppHaptics` asks it as it plays. It also takes the place of Compose's `LocalHapticFeedback`, in the app's
+   window, in every sheet, and in each dialog or menu with a text field or a long press (`WindowHaptics`), so Compose's
+   own long press and text selection follow it.
+9. **The `VIBRATE` permission**, in `core:ui`'s manifest, approved by the owner. It is a normal permission: Android
    grants it at install and asks nobody.
 
 ## Consequences

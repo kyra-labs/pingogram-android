@@ -470,6 +470,7 @@ class MainActivity : ComponentActivity() {
             amoled = settings.amoled,
             chat = settings.chat,
             chatWallpaperSeeds = settings.themeWallpaperSeeds,
+            touchVibration = settings.touchVibration,
         ) {
             // The one full-screen layer behind the pages (docs/PERFORMANCE.md, "Overdraw"): the window in the theme's
             // background, where the navigation scaffold painted it over the launch theme's color before.

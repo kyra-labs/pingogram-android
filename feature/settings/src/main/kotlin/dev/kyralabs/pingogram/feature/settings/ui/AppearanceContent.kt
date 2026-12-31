@@ -53,14 +53,15 @@ import dev.kyralabs.pingogram.core.ui.theme.themeColorScheme
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
-// The Appearance page's groups (docs/DESIGN_SYSTEM.md §13.10, owner decision 2026-11-19): only how the app and its
-// chats look; how chats behave is on the Chats page.
+// The Appearance page's groups (docs/DESIGN_SYSTEM.md §13.10, owner decision 2026-11-19): how the app and its chats
+// look and feel under the finger; how chats behave is on the Chats page.
 
 /**
  * The page's groups: the sample conversation ([ChatPreview]), "Light and dark" with the three
  * modes as cards ([ThemeModeCards]) and AMOLED black, "Colors" with every color theme as a chip in a row that scrolls
- * sideways ([ColorThemeRow]) and the contrast, "Chat list" ([ChatListGroup]), and "Chats" with the rows of
- * the Chat appearance page and of the wallpaper's ([ChatAppearanceItem], [ChatWallpaperItem]).
+ * sideways ([ColorThemeRow]) and the contrast, "Chat list" ([ChatListGroup]), "Chats" with the rows of
+ * the Chat appearance page and of the wallpaper's ([ChatAppearanceItem], [ChatWallpaperItem]), and "Vibration" with
+ * the switch for every vibration under the finger.
  */
 @Composable
 internal fun AppearanceContent(
@@ -114,6 +115,17 @@ internal fun AppearanceContent(
         item { shapes -> ChatAppearanceItem(settings.chat, shapes, pages.onOpenChatAppearance) }
         item { shapes ->
             ChatWallpaperItem(settings.chat.wallpaper, state.wallpapers, shapes, pages.onOpenWallpaper)
+        }
+    }
+    SettingsGroup(title = stringResource(R.string.settings_section_vibration)) {
+        item { shapes ->
+            SwitchItem(
+                title = stringResource(R.string.settings_touch_vibration),
+                summary = stringResource(R.string.settings_touch_vibration_summary),
+                checked = settings.touchVibration,
+                shapes = shapes,
+                onCheckedChange = { onEvent(AppearanceEvent.SetTouchVibration(it)) },
+            )
         }
     }
 }

@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -28,8 +31,10 @@ import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
 import dev.kyralabs.pingogram.core.ui.theme.PingogramDarkTheme
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -91,6 +96,46 @@ class AppHapticsTest {
         listOf("window", "sheet", "dialog").forEach(::hold)
 
         assertEquals(List(3) { HapticFeedbackType.LongPress }, haptics.played)
+    }
+
+    @Test
+    fun `with Touch vibration off nothing vibrates, and turned on it does, also for a gesture that began before`() {
+        val phone = RecordingHaptics()
+        var isOn by mutableStateOf(false)
+        lateinit var haptics: AppHaptics
+        composeRule.setContent {
+            CompositionLocalProvider(LocalHapticFeedback provides phone) {
+                PingogramTheme(dynamicColor = false, touchVibration = isOn) {
+                    haptics = LocalAppHaptics.current
+                    ToHold("window")
+                }
+            }
+        }
+        val heldOnTo = haptics
+
+        playAll(heldOnTo)
+        assertFalse(heldOnTo.isOn)
+        assertEquals(emptyList<Any>(), phone.played)
+
+        isOn = true
+        composeRule.waitForIdle()
+        playAll(heldOnTo)
+        assertTrue(heldOnTo.isOn)
+        assertEquals(
+            listOf(
+                HapticFeedbackType.Confirm,
+                HapticFeedbackType.GestureThresholdActivate,
+                HapticFeedbackType.LongPress,
+            ),
+            phone.played,
+        )
+    }
+
+    /** One of Android's effects, one of the app's own (this phone's motor can't play it), and one of Compose's. */
+    private fun playAll(haptics: AppHaptics) {
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        haptics.perform(AppHapticEffect.Threshold)
+        hold("window")
     }
 
     @Composable

@@ -46,6 +46,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   message. The page shows an example of both.
 - The "Message menu" page also lets you choose which actions a message's menu shows, and whether it has the emojis above
   the message. What you switch off moves to "More" at the end of the menu.
+- Settings → Appearance has a new switch, "Touch vibration". Turn it off, and nothing vibrates under your finger any
+  more. Calls and notifications still do.
 
 ### Changed
 

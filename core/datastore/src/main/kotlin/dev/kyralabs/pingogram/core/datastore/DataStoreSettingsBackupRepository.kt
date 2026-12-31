@@ -94,6 +94,7 @@ internal val BackedUpSettings: Set<String> =
         "appearance.palette",
         "appearance.contrast",
         "appearance.amoled",
+        "appearance.touch_vibration",
         "appearance.chat.text_scale",
         "appearance.chat.bubble_corners",
         "appearance.chat.wallpaper",

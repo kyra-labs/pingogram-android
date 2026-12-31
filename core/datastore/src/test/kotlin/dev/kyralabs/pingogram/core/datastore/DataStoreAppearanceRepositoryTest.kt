@@ -67,6 +67,7 @@ class DataStoreAppearanceRepositoryTest {
             repository.setColorSource(ColorSource.Basic)
             repository.setContrast(Contrast.High)
             repository.setAmoled(true)
+            repository.setTouchVibration(false)
 
             assertEquals(
                 AppearanceSettings(
@@ -74,6 +75,7 @@ class DataStoreAppearanceRepositoryTest {
                     colorSource = ColorSource.Basic,
                     contrast = Contrast.High,
                     amoled = true,
+                    touchVibration = false,
                 ),
                 repository.appearance.first(),
             )
