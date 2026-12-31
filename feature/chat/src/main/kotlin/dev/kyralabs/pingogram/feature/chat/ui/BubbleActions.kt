@@ -19,6 +19,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.reminders.reminderActions
 import dev.kyralabs.pingogram.feature.chat.ui.rich.richActions
 import dev.kyralabs.pingogram.feature.chat.ui.rich.richTexts
 import dev.kyralabs.pingogram.feature.chat.ui.suggested.suggestedPostActions
+import dev.kyralabs.pingogram.feature.chat.ui.transcription.languageActions
 import dev.kyralabs.pingogram.feature.chat.ui.transcription.transcriptActions
 import dev.kyralabs.pingogram.feature.chat.ui.translation.originalTextAction
 import kotlinx.collections.immutable.ImmutableMap
@@ -155,11 +156,12 @@ private fun textLinkActions(
 }
 
 /**
- * The buttons [bubble]'s message brings itself, any number of them, as labels and events: voting in a poll
- * ([pollActions]), its checklist's tasks ([checklistActions]), a giveaway's chats and people ([giveawayActions]), a
- * rich message's sections and media ([richActions]), the buttons a bot attached ([botButtonActions]) and a toggle per
- * reaction but the paid one. While the privacy screen hides it ([hiding]), none where a tap only shows it, else only
- * the bot's buttons and the reactions, which a tap on them answers.
+ * The buttons [bubble]'s message brings itself, any number of them, as labels and events: the languages its transcript
+ * can be made in ([languageActions]), voting in a poll ([pollActions]), its checklist's tasks ([checklistActions]), a
+ * giveaway's chats and people ([giveawayActions]), a rich message's sections and media ([richActions]), the buttons a
+ * bot attached ([botButtonActions]) and a toggle per reaction but the paid one. While the privacy screen hides it
+ * ([hiding]), none where a tap only shows it, else only the languages, the bot's buttons and the reactions, which a tap
+ * on them answers.
  */
 private fun ownEvents(
     resources: Resources,
@@ -174,7 +176,7 @@ private fun ownEvents(
         }
     val keyboard = bubble.keyboard?.let { botButtonActions(resources, it) }.orEmpty()
     val content = if (hiding.hidden) emptyList() else contentEvents(resources, bubble)
-    return content + keyboard + reactions
+    return languageActions(resources, bubble) + content + keyboard + reactions
 }
 
 /** Those of [ownEvents] that [bubble]'s content brings: its poll, checklist, giveaway or rich message. */

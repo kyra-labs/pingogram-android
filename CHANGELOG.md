@@ -17,6 +17,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Hold a pinned chat and move it to change the order.
 - Settings → Chats → "Voice message transcription" now downloads a speech language at a tap. A voice message links there
   while no language is ready, and shows its text once you come back with one.
+- With two or more speech languages on your phone, the text of a voice or round video message names its language. Tap it
+  to choose another; the chat keeps your choice for its next messages.
 
 ### Changed
 

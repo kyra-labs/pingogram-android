@@ -7,6 +7,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.TranscriptionEffect
 import dev.kyralabs.pingogram.feature.chat.ui.TranscriptionEvent
+import dev.kyralabs.pingogram.feature.chat.ui.ai.languageName
 
 /** The text screen readers hear of [transcript], in the bubble's description. */
 internal fun transcriptDescription(
@@ -19,10 +20,7 @@ internal fun transcriptDescription(
         }
 
         is BubbleTranscript.Shown -> {
-            resources.getString(
-                R.string.transcription_a11y_text,
-                transcript.text.ifEmpty { resources.getString(R.string.transcription_no_words) },
-            )
+            shownDescription(resources, transcript)
         }
 
         BubbleTranscript.LanguageUnavailable -> {
@@ -33,6 +31,44 @@ internal fun transcriptDescription(
             resources.getString(R.string.transcription_failed)
         }
     }
+
+/** The text, with the language it was made in where another can be chosen, and how making it in another one goes. */
+private fun shownDescription(
+    resources: Resources,
+    transcript: BubbleTranscript.Shown,
+): String {
+    val locale = resources.configuration.locales[0]
+    val text = transcript.text.ifEmpty { resources.getString(R.string.transcription_no_words) }
+    val made = transcript.languages?.made
+    val retry =
+        transcript.languages?.run {
+            working?.let { resources.getString(R.string.transcription_a11y_transcribing_in, languageName(it, locale)) }
+                ?: failed?.let { resources.getString(R.string.transcription_failed_in, languageName(it, locale)) }
+        }
+    val spoken =
+        if (made == null) {
+            resources.getString(R.string.transcription_a11y_text, text)
+        } else {
+            resources.getString(R.string.transcription_a11y_text_in, languageName(made, locale), text)
+        }
+    return listOfNotNull(retry, spoken).joinToString(separator = "\n")
+}
+
+/**
+ * What the language of [bubble]'s transcript offers screen readers, any number of them: "Transcribe in Hindi (India)"
+ * for each language ready but the one it is in or is being made in.
+ */
+internal fun languageActions(
+    resources: Resources,
+    bubble: ChatItem.Bubble,
+): List<Pair<String, ChatEvent>> {
+    val languages = (bubble.transcript as? BubbleTranscript.Shown)?.languages ?: return emptyList()
+    val locale = resources.configuration.locales[0]
+    return languages.ready.filter { it != (languages.working ?: languages.made) }.map { language ->
+        resources.getString(R.string.transcription_transcribe_in, languageName(language, locale)) to
+            TranscriptionEvent.ChooseLanguage(bubble.id, language)
+    }
+}
 
 /**
  * The custom actions of a voice or round video [bubble] for screen readers, where the device can transcribe

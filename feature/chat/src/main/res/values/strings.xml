@@ -361,6 +361,16 @@
     <string name="voice_trim_start_earlier">Start one second earlier</string>
     <string name="voice_trim_end_earlier">End one second earlier</string>
     <string name="voice_trim_end_later">End one second later</string>
+    <!-- Voice message transcription: the button of a text whose language is not known, which opens the languages. -->
+    <string name="transcription_choose_language">Language</string>
+    <!-- %1$s: the language the text could not be made in, "Hindi (India)"; the text in the other language stays. -->
+    <string name="transcription_failed_in">Couldn’t transcribe in %1$s.</string>
+    <!-- For screen readers, making a message's text again in another language. %1$s: the language, "Hindi (India)". -->
+    <string name="transcription_transcribe_in">Transcribe in %1$s</string>
+    <!-- For screen readers, while the text is made again. %1$s: the language, "Hindi (India)". -->
+    <string name="transcription_a11y_transcribing_in">Transcribing in %1$s…</string>
+    <!-- For screen readers. %1$s: the language the text is in, "Hindi (India)"; %2$s: the text. -->
+    <string name="transcription_a11y_text_in">Text in %1$s, transcribed on this phone: %2$s</string>
     <!-- Voice message transcription (docs/DESIGN_SYSTEM.md §6, board 28): the bubble's button, for screen readers. -->
     <string name="transcription_transcribe">Transcribe voice message</string>
     <string name="transcription_transcribe_video">Transcribe video message</string>

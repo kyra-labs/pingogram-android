@@ -124,6 +124,48 @@ class TranscriptionScreenTest {
     }
 
     @Test
+    fun `the language opens those that are ready, and choosing one asks for the text in it`() {
+        setScreen(TranscriptionPreviewData.languages)
+
+        composeRule.onNodeWithText("Hindi (India)", useUnmergedTree = true).performClick()
+        composeRule.assertAccessible()
+        composeRule.onNodeWithText("German (Germany)").performClick()
+
+        assertEquals(listOf(TranscriptionEvent.ChooseLanguage(11, "de-DE")), events)
+    }
+
+    @Test
+    fun `screen readers hear the text's language and can ask for another`() {
+        setScreen(TranscriptionPreviewData.languages)
+
+        val message =
+            composeRule
+                .onNode(hasContentDescription(string(R.string.transcription_a11y_text_in, "Hindi (India)", ""), true))
+                .fetchSemanticsNode()
+        val actions = message.config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+        val others = listOf("English (India)", "German (Germany)")
+        assertEquals(
+            others.map { string(R.string.transcription_transcribe_in, it) },
+            actions.map { it.label }.filter { it.startsWith(string(R.string.transcription_transcribe_in, "")) },
+        )
+
+        actions.first { it.label == string(R.string.transcription_transcribe_in, "English (India)") }.action.invoke()
+        assertEquals(listOf(TranscriptionEvent.ChooseLanguage(11, "en-IN")), events)
+    }
+
+    @Test
+    fun `screen readers hear that the text is made again, and that it failed`() {
+        setScreen(TranscriptionPreviewData.languageStates)
+
+        listOf(
+            string(R.string.transcription_a11y_transcribing_in, "Hindi (India)"),
+            string(R.string.transcription_failed_in, "German (Germany)"),
+            string(R.string.transcription_a11y_text, "See you on Saturday then."),
+        ).forEach { composeRule.onNode(hasContentDescription(it, substring = true)).assertExists(it) }
+        composeRule.assertAccessible()
+    }
+
+    @Test
     fun `every control of the transcripts has a name and a touch target`() {
         setScreen(TranscriptionPreviewData.states)
         composeRule.assertAccessible()
