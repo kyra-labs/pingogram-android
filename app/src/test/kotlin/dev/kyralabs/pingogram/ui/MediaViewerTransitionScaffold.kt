@@ -27,6 +27,10 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.rememberNavController
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
+import coil3.fetch.Fetcher
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -64,6 +68,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import org.drinkless.tdlib.TdApi
 import org.junit.After
@@ -71,6 +76,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -92,6 +98,7 @@ import dev.kyralabs.pingogram.feature.media.R as MediaR
  * a photo's way between its bubble and the media viewer composes and draws. Each of them is a `@HiltAndroidTest`
  * that binds [tdlib], the main looper's dispatchers and [applicationScope].
  */
+@OptIn(DelicateCoilApi::class)
 abstract class MediaViewerTransitionScaffold {
     @get:Rule(order = 0)
     val hiltRule = HiltAndroidRule(this)
@@ -184,9 +191,25 @@ abstract class MediaViewerTransitionScaffold {
 
     protected lateinit var navController: NavHostController
 
+    /**
+     * The app's pictures never come. None of TDLib's files is on the device here, so Coil's own loader would fail each
+     * of them on a thread of its own, and the viewer's page would compose once more to say so, in whichever frame that
+     * reached it.
+     */
+    @Before
+    fun holdPictures() {
+        SingletonImageLoader.setUnsafe(
+            ImageLoader
+                .Builder(RuntimeEnvironment.getApplication())
+                .components { add(HeldPictures) }
+                .build(),
+        )
+    }
+
     @After
     fun cancelApplicationScope() {
         applicationScope.cancel()
+        SingletonImageLoader.reset()
     }
 
     /** The conversation, opened on Ada's chat with the test clock held, [flight] given to the shell. */
@@ -511,3 +534,6 @@ abstract class MediaViewerTransitionScaffold {
             )
     }
 }
+
+/** Takes every picture and never brings one. */
+private val HeldPictures = Fetcher.Factory<Any> { _, _, _ -> Fetcher { awaitCancellation() } }
