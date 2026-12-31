@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,10 +34,11 @@ import dev.kyralabs.pingogram.core.ui.theme.spacing
 /**
  * A page's master switch, the one that turns the page's feature on or off, as a card at the top of the page
  * (`docs/DESIGN_SYSTEM.md` §13.10, "Master switch"): [title] in `titleMedium` over [summary] in `bodyMedium`
- * where it has one, and a [CheckSwitch] at the end, on `primaryContainer` / `onPrimaryContainer` with full corners. As
- * Android's Settings draws its own, it is at least `sizes.masterSwitchMinHeight` tall, its text starts
- * `spacing.extraExtraLarge` in and its switch ends `spacing.large` from the end. The whole card toggles it, with a
- * `ToggleOn` or `ToggleOff` haptic, and screen readers hear it as one switch.
+ * where it has one, and a [CheckSwitch] at the end, on `primaryContainer` / `onPrimaryContainer`. As Android's Settings
+ * draws its own, it is at least `sizes.masterSwitchMinHeight` tall, its text starts `spacing.extraExtraLarge` in and its
+ * switch ends `spacing.large` from the end. Its corners are full up to `extraExtraLarge`: a card that large text makes
+ * tall would cut its letters with rounder ones. The whole card toggles it, with a `ToggleOn` or `ToggleOff` haptic, and
+ * screen readers hear it as one switch.
  */
 @Composable
 internal fun SettingsHeroSwitch(
@@ -55,7 +55,7 @@ internal fun SettingsHeroSwitch(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clip(CircleShape)
+                .clip(MaterialTheme.shapes.extraExtraLarge)
                 .background(colors.primaryContainer)
                 .toggleable(value = checked, role = Role.Switch) { on ->
                     haptics.performToggle(on)

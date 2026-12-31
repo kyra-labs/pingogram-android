@@ -27,6 +27,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - After switching accounts, the share sheet now offers the chats of the account you switched to.
 - A group's topics now show in the group and in the chat list even when Telegram takes long to answer, as it can in a
   busy group on a slow connection. Before, the group could stay without them until you restarted the app.
+- With large text, the switch at the top of some settings pages, such as "Transcribe automatically", no longer cuts off
+  letters at its corners.
 
 ## [2.10.0] - 2026-12-31
 
