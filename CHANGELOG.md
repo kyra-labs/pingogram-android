@@ -25,6 +25,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - After switching accounts, a message reminder, a birthday reminder or a keyword alert could show another person's
   picture, or only initials. Each now shows the picture from its own account, also for an account that isn't on screen.
 - After switching accounts, the share sheet now offers the chats of the account you switched to.
+- A group's topics now show in the group and in the chat list even when Telegram takes long to answer, as it can in a
+  busy group on a slow connection. Before, the group could stay without them until you restarted the app.
 
 ## [2.10.0] - 2026-12-31
 
