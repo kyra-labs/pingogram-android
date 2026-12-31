@@ -202,8 +202,8 @@ sealed interface ChatEffect {
     ) : ChatEffect
 
     /**
-     * A message being sent failed while the screen was shown: a `Reject` haptic on Android 14 and later; the message's
-     * "Not sent" label says the rest.
+     * A message being sent failed while the screen was shown: a `Reject` haptic; the message's "Not sent" label says
+     * the rest.
      */
     data object SendFailed : ChatEffect
 

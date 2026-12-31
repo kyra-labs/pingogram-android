@@ -1,6 +1,5 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
-import android.os.Build
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
@@ -37,22 +36,19 @@ internal class SendFailures {
 }
 
 /**
- * The `Reject` haptic of a message that failed to send ([ChatEffect.SendFailed], `docs/DESIGN_SYSTEM.md` §5), on
- * Android 14 and later, which have it. Returns the snackbar's text: none.
+ * The `Reject` haptic of a message that failed to send ([ChatEffect.SendFailed], `docs/DESIGN_SYSTEM.md` §5). Returns
+ * the snackbar's text: none.
  */
 internal fun HapticFeedback.rejectSend(): String {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) performHapticFeedback(HapticFeedbackType.Reject)
+    performHapticFeedback(HapticFeedbackType.Reject)
     return ""
 }
 
 /**
  * The haptic of a quiz's answer once Telegram took it ([PollEffect.QuizAnswered], `docs/DESIGN_SYSTEM.md` §5):
- * `Confirm` for a [correct] one, `Reject` for a wrong one, on Android 14 and later, which have them. Returns the
- * snackbar's text: none.
+ * `Confirm` for a [correct] one, `Reject` for a wrong one. Returns the snackbar's text: none.
  */
 internal fun HapticFeedback.quizAnswered(correct: Boolean): String {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        performHapticFeedback(if (correct) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
-    }
+    performHapticFeedback(if (correct) HapticFeedbackType.Confirm else HapticFeedbackType.Reject)
     return ""
 }

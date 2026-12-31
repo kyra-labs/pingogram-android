@@ -1,6 +1,5 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
-import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
@@ -72,10 +71,10 @@ import kotlin.math.abs
  *   archives it, or unarchives it in the archive ([endSwipeAction]); a side set to nothing, or whose action the chat
  *   does not have (muting Saved Messages), does not swipe; while swiping changes the folder
  *   ([ChatSwipes.changesFolder]), no row swipes, as the whole list moves. Both mirror in right-to-left layouts. The
- *   row never stays dismissed: past the threshold the action runs, with a `Confirm` haptic on Android 14 and later,
- *   and the row springs back. An archived chat then leaves the list through TDLib's update and `animateItem`; in a
- *   folder that keeps archived chats it stays, its swipe turned to unarchive. One swipe runs one action
- *   ([rememberOnSwiped]), and a row that comes back to the list is at rest: its swipe state is not saved.
+ *   row never stays dismissed: past the threshold the action runs, with a `Confirm` haptic, and the row springs back.
+ *   An archived chat then leaves the list through TDLib's update and `animateItem`; in a folder that keeps archived
+ *   chats it stays, its swipe turned to unarchive. One swipe runs one action ([rememberOnSwiped]), and a row that comes
+ *   back to the list is at rest: its swipe state is not saved.
  * - **Behind the row**: the action's icon and label on its tonal container ([swipeColors]), drawn only while the row
  *   is away from its place. The row itself takes its `large` container meanwhile, as when pressed, so it never slides
  *   with a square edge past the action's rounded one. The icon grows to full size on the motion scheme's fast spatial
@@ -216,14 +215,12 @@ private fun rememberOnSwiped(
 }
 
 /**
- * The `Confirm` haptic of a swipe that commits (`docs/DESIGN_SYSTEM.md` §5), on Android 14 and later, at the release
- * rather than once the row settled away (M-017): watching the row's touches without taking them, it reads where the
- * box sends the row once the finger lifts, a fling's speed included. It starts with the first touch, so a row that only
- * scrolls by costs nothing.
+ * The `Confirm` haptic of a swipe that commits (`docs/DESIGN_SYSTEM.md` §5), at the release rather than once the row
+ * settled away (M-017): watching the row's touches without taking them, it reads where the box sends the row once the
+ * finger lifts, a fling's speed included. It starts with the first touch, so a row that only scrolls by costs nothing.
  */
 @Composable
 private fun Modifier.confirmOnCommit(state: SwipeToDismissBoxState): Modifier {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return this
     val haptics by rememberUpdatedState(LocalHapticFeedback.current)
     return pointerInput(state) {
         while (true) {

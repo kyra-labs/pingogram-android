@@ -35,11 +35,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -146,7 +144,6 @@ private fun StickerTileItem(
     onEvent: (NewStickerSetEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val haptics = LocalHapticFeedback.current
     val description = stringResource(R.string.settings_new_sticker_set_sticker, index + 1, sticker.emoji)
     val actions = tileActions(index, state.stickers.size, onEvent)
     Box(modifier) {
@@ -158,10 +155,7 @@ private fun StickerTileItem(
                     .background(settingsRowContainerColor())
                     .combinedClickable(
                         enabled = !state.isPublishing,
-                        onLongClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onEvent(NewStickerSetEvent.OpenMenu(index))
-                        },
+                        onLongClick = { onEvent(NewStickerSetEvent.OpenMenu(index)) },
                         onClick = { onEvent(NewStickerSetEvent.ChooseEmoji(index)) },
                     ).semantics {
                         contentDescription = description

@@ -275,7 +275,6 @@ private fun CommentRow(
 ) {
     val colors = MaterialTheme.colorScheme
     val spacing = MaterialTheme.spacing
-    val haptics = LocalHapticFeedback.current
     val hues = MaterialTheme.pingogramColors.senderHues
     val ink = hues[SenderHues.indexOf(-1, comment.senderId)].ink
     val name = comment.name.ifBlank { stringResource(R.string.call_someone) }
@@ -301,10 +300,7 @@ private fun CommentRow(
                     ).combinedClickable(
                         enabled = actions.isNotEmpty(),
                         onClick = {},
-                        onLongClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            menu = true
-                        },
+                        onLongClick = { menu = true },
                     ).padding(spacing.small)
                     .clearAndSetSemantics {
                         contentDescription =

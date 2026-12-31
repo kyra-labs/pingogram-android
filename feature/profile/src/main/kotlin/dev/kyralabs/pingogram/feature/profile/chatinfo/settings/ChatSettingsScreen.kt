@@ -168,7 +168,7 @@ private fun ReactionsGroup(
                     enabled = enabled,
                     shapes = shapes,
                     onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        if (setting.choice != choice) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onEvent(ChatSettingsEvent.ChooseReactions(choice))
                     },
                 )

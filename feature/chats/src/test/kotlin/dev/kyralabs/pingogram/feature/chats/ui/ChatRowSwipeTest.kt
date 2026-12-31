@@ -1,13 +1,17 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -15,6 +19,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewData
 import kotlinx.collections.immutable.toImmutableList
@@ -44,6 +49,8 @@ class ChatRowSwipeTest {
 
     private val actions = mutableListOf<ChatListEvent.RowAction>()
 
+    private val haptics = RecordingHaptics()
+
     private var state by mutableStateOf(ChatListPreviewData.contentWithFolders.copy(selectedFolderId = 1))
 
     @Test
@@ -54,6 +61,18 @@ class ChatRowSwipeTest {
         composeRule.waitForIdle()
 
         assertEquals(listOf(ChatListEvent.RowAction(ADA_ID, ChatRowAction.Archive)), actions)
+    }
+
+    /** `Confirm` exists from Android 11, and AndroidX has a substitute below it. */
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.R])
+    fun `a swipe that commits confirms on Android 11 too`() {
+        setScreen()
+
+        row(ADA).performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+
+        assertEquals(1, haptics.played.count { it == HapticFeedbackType.Confirm })
     }
 
     @Test
@@ -120,17 +139,19 @@ class ChatRowSwipeTest {
         onAction: () -> Unit = {},
     ) {
         PingogramTheme(dynamicColor = false) {
-            ChatListScreen(
-                state = state,
-                onEvent = { event ->
-                    if (event is ChatListEvent.RowAction) {
-                        actions += event
-                        if (applyActions) state = state.applying(event)
-                        onAction()
-                    }
-                },
-                listState = listState,
-            )
+            CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                ChatListScreen(
+                    state = state,
+                    onEvent = { event ->
+                        if (event is ChatListEvent.RowAction) {
+                            actions += event
+                            if (applyActions) state = state.applying(event)
+                            onAction()
+                        }
+                    },
+                    listState = listState,
+                )
+            }
         }
     }
 

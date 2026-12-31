@@ -222,7 +222,7 @@ private fun <T> ChoiceGroup(
                     enabled = enabled,
                     shapes = shapes,
                     onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        if (choice != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onSelect(choice)
                     },
                 )
