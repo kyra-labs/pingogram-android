@@ -9,7 +9,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
 
-## [2.10.0] - 2027-01-01
+## [2.10.0] - 2026-12-31
 
 ### Added
 
