@@ -14,6 +14,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - A pinned or scheduled message this version of Pingogram can't show now offers "Update Pingogram" on its page too, if
   you got Pingogram from GitHub.
 
+### Fixed
+
+- Photos in the demo for the app stores' reviewers show again, in the chat and full screen; they stayed empty grey
+  frames.
+
 ## [2.10.0] - 2026-12-31
 
 ### Added
