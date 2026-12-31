@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.feature.chat.ui.content.ContentPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.preview.SponsoredPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.translation.BubbleTranslation
@@ -165,6 +166,116 @@ class RisingMessagesTest {
         assertStill(framesOf(stateOf(sent()).withTranslations(translated)), setOf(LAST + 1))
     }
 
+    @Test
+    fun `an album that changes its height keeps its upper edge with the messages above it`() {
+        forEachAlbum { name, photos, settled, album ->
+            setScreen(chat())
+            val before = framesOf(album(1), if (settled) ALL_FRAMES else PART_WAY)
+            val frames = framesOf(album(photos))
+
+            val top = frames.first().getValue(ALBUM).top
+            assertEquals("$name: its upper edge jumps", before.last().getValue(ALBUM).top, top, before.lastStep())
+            assertMoveTogether(name, frames)
+            val heights = frames.map { it.getValue(ALBUM).height }.distinct()
+            assertTrue("$name: $heights", heights.single() != before.last().getValue(ALBUM).height)
+        }
+    }
+
+    @Test
+    fun `an album that changes again while it moves goes on from there`() {
+        forEachAlbum { name, photos, settled, album ->
+            setScreen(chat())
+            var before = framesOf(album(1), if (settled) ALL_FRAMES else PART_WAY)
+            for (count in 2..photos) {
+                val frames = framesOf(album(count), if (count == photos) ALL_FRAMES else PART_WAY)
+                val top = frames.first().getValue(ALBUM).top
+                assertEquals("$name: it jumps at $count", before.last().getValue(ALBUM).top, top, before.lastStep())
+                assertMoveTogether("$name, $count photos", frames)
+                before = frames
+            }
+        }
+    }
+
+    @Test
+    fun `an album and a new message below it move together`() {
+        val new = message(ALBUM + 1, outgoing = false)
+        forEachAlbum { name, photos, settled, album ->
+            setScreen(chat())
+            // Those that come into view at the top as well are brought there by the list itself.
+            val seen = framesOf(album(1), if (settled) ALL_FRAMES else PART_WAY).last().keys + new.id
+            assertMoveTogether("$name, in one update", framesOf(listOf(new) + album(photos)), seen)
+
+            setScreen(chat())
+            framesOf(album(1), if (settled) ALL_FRAMES else PART_WAY)
+            framesOf(album(photos), PART_WAY)
+            assertMoveTogether("$name, on its way", framesOf(listOf(new) + album(photos)))
+        }
+    }
+
+    @Test
+    fun `an album is at its new place at once where new messages do not rise`() {
+        val text = FormattedText("$MESSAGE${LAST - 2}." + " Longer.".repeat(30), persistentListOf())
+        val translated = persistentMapOf(LAST - 2 to BubbleTranslation.Shown(text, "es"))
+        forEachAlbum { name, photos, _, album ->
+            for (scrolled in listOf(1f, 300f)) {
+                setScreen(album(1))
+                composeRule.runOnIdle { listState.dispatchRawDelta(scrolled) }
+                assertStill(framesOf(album(photos)), setOf(ALBUM))
+            }
+
+            setScreen(album(1))
+            framesOf(stateOf(album(1)).withTranslations(translated), PART_WAY)
+            val changing = framesOf(stateOf(album(photos)).withTranslations(translated))
+            assertStill(changing, setOf(ALBUM))
+            assertTrue("$name: they do not follow the bubble", changing.all { (it.gaps().first() - GAP) in -1f..1f })
+
+            setScreen(album(1))
+            lift.showsMenu = true
+            assertStill(framesOf(album(photos)), setOf(ALBUM))
+            lift.showsMenu = false
+
+            setAnimatorScale(0f)
+            setScreen(album(1))
+            assertStill(framesOf(album(photos)))
+            setAnimatorScale(1f)
+        }
+    }
+
+    /**
+     * Runs [check] for sent and received albums that get taller (4 photos) and lower (2), once they rest and while they
+     * still rise: with the list's entries for each count of photos.
+     */
+    private fun forEachAlbum(
+        check: (name: String, photos: Int, settled: Boolean, album: (Int) -> List<ChatItem>) -> Unit,
+    ) {
+        for (outgoing in listOf(true, false)) {
+            val entries = { count: Int -> listOf(album(count, outgoing)) + chat() }
+            for (photos in listOf(4, 2)) {
+                val name = "${if (outgoing) "sent" else "received"}, $photos photos"
+                check("$name, settled", photos, true, entries)
+                check("$name, rising", photos, false, entries)
+            }
+        }
+    }
+
+    /** Each two entries on screen, or of those [among] them, are as far apart in all [frames], within 1 px. */
+    private fun assertMoveTogether(
+        name: String,
+        frames: List<Map<Long, Row>>,
+        among: Set<Long>? = null,
+    ) = frames.forEachIndexed { index, frame ->
+        val gaps = frame.filterKeys { among == null || it in among }.gaps()
+        assertTrue("$name, frame $index: $gaps", gaps.all { abs(it - GAP) <= 1f })
+    }
+
+    /** The gaps between the entries, from the newest up. */
+    private fun Map<Long, Row>.gaps(): List<Float> =
+        entries.sortedByDescending { it.key }.zipWithNext { (_, below), (_, above) -> below.top - above.bottom }
+
+    /** How far the album moved in the last frame, and 1 px more: at most as far does it go in the next one. */
+    private fun List<Map<Long, Row>>.lastStep(): Float =
+        takeLast(2).let { (before, last) -> abs(last.getValue(ALBUM).top - before.getValue(ALBUM).top) } + 1f
+
     /** From message [first] down all move as one: the gap between each two is the same in all [frames], within 1 px. */
     private fun assertRiseTogether(
         name: String,
@@ -271,6 +382,17 @@ class RisingMessagesTest {
         status = status.takeIf { outgoing },
     )
 
+    /** An album of [count] photos, the first of them tall: with the second one it is lower, with four taller. */
+    private fun album(
+        count: Int,
+        outgoing: Boolean,
+    ): ChatItem.Bubble {
+        val photos = ContentPreviewData.album(count, minithumbnail = null)
+        val ids = List(count) { ALBUM + it }.toImmutableList()
+        val message = message(ALBUM, outgoing)
+        return message.copy(content = photos.first(), album = MessageAlbum(1, ids, photos), itemKey = ALBUM)
+    }
+
     private fun setAnimatorScale(scale: Float) = reflector(ValueAnimatorDirect::class.java).setDurationScale(scale)
 
     private class Row(
@@ -284,6 +406,10 @@ class RisingMessagesTest {
         const val LAST = 40L
         const val MESSAGE = "Message "
         const val PAGE = 5
+        const val ALBUM = LAST + 1
+
+        /** Between two messages that are no group, in pixels. */
+        const val GAP = 24
         val LINK = LinkPreviewCard("https://example.org", "Example", "A page", "What it is about")
 
         /** Longer than the springs take to settle. */
