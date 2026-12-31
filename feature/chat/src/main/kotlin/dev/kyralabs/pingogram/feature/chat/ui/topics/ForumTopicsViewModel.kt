@@ -19,10 +19,12 @@ import dev.kyralabs.pingogram.core.domain.model.ForumTopicList
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.MessageTopic
 import dev.kyralabs.pingogram.core.domain.model.MutedWordSettings
+import dev.kyralabs.pingogram.core.domain.model.NetworkType
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.ForumTopicRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupInfoRepository
 import dev.kyralabs.pingogram.core.domain.repository.MutedWordsRepository
+import dev.kyralabs.pingogram.core.domain.repository.NetworkRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.domain.usecase.PrefetchChatHistory
 import dev.kyralabs.pingogram.core.ui.component.AvatarShape
@@ -40,6 +42,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.shortNameOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,6 +72,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *   frame does not wait), then one after another while the list reports its end near
  *   ([ForumTopicsEvent.NearEndChanged]), until every topic is loaded. A failed first page is the screen's error, a
  *   failed next one shows below the last topic; both wait for [ForumTopicsEvent.Retry] or the end coming near again.
+ *   A page on its way can take minutes: [ForumTopicsEvent.Retry] asks for it again, and while the phone is offline
+ *   "No connection" stands in for the loading.
  * - **A tapped topic** ([ForumTopicsEvent.TopicTapped]): its first messages load at once, ahead of its conversation
  *   ([PrefetchChatHistory]); no other topic's do.
  * - **Topics** follow TDLib's updates through [ForumTopicRepository.topics]: names, icons, closed and pinned, their
@@ -98,6 +103,7 @@ class ForumTopicsViewModel internal constructor(
     private val locale: () -> Locale,
     mutedWordSettings: Flow<MutedWordSettings> = flowOf(MutedWordSettings()),
     private val prefetch: PrefetchChatHistory? = null,
+    isOffline: Flow<Boolean> = flowOf(false),
 ) : ViewModel() {
     @AssistedInject
     constructor(
@@ -112,6 +118,7 @@ class ForumTopicsViewModel internal constructor(
         @Dispatcher(Default) dispatcher: CoroutineDispatcher,
         mutedWords: MutedWordsRepository,
         prefetch: PrefetchChatHistory,
+        network: NetworkRepository,
     ) : this(
         chatId,
         chatRepository,
@@ -125,6 +132,7 @@ class ForumTopicsViewModel internal constructor(
         Locale::getDefault,
         mutedWords.settings,
         prefetch,
+        network.networkStatus.map { it.type == NetworkType.None },
     )
 
     /** Creates the view model of forum `chatId`'s topic list. */
@@ -134,6 +142,10 @@ class ForumTopicsViewModel internal constructor(
     }
 
     private val load = MutableStateFlow(PageLoad())
+
+    /** Waits for the page on its way; leaving it does not stop the page. */
+    @Volatile
+    private var loading: Job? = null
 
     private var isNearEnd = false
 
@@ -170,7 +182,7 @@ class ForumTopicsViewModel internal constructor(
             repository.topics(chatId).onEach { list ->
                 if (list.topics.isEmpty() && !list.reachedEnd && load.value.loaded) loadPage()
             },
-            load,
+            combine(load, isOffline.distinctUntilChanged(), PageLoad::shownWhen),
             people,
             combine(clock.minutes, managing, mutedWordSettings.distinctUntilChanged().map(::MutedWords), ::Triple),
         ) { chat, topics, load, people, (now, managing, muted) ->
@@ -206,7 +218,7 @@ class ForumTopicsViewModel internal constructor(
             }
 
             ForumTopicsEvent.Retry -> {
-                loadPage()
+                loadPage(isRetry = true)
             }
 
             is ForumTopicsEvent.TopicTapped -> {
@@ -251,18 +263,23 @@ class ForumTopicsViewModel internal constructor(
         }
     }
 
-    /** Loads the next page, unless one loads; another follows while the end is still near. */
-    private fun loadPage() {
-        if (load.value.isLoading) return
+    /**
+     * Loads the next page, unless one loads; another follows while the end is still near. [isRetry] asks for the one
+     * that loads again, which the repository does only if it takes long.
+     */
+    private fun loadPage(isRetry: Boolean = false) {
+        if (load.value.isLoading && !isRetry) return
+        if (isRetry) loading?.cancel()
         load.update { it.copy(isLoading = true, error = null) }
-        viewModelScope.launch {
-            val result = repository.loadMore(chatId)
-            val error = (result as? Outcome.Failure)?.error
-            load.update { PageLoad(loaded = it.loaded || result is Outcome.Success, error = error) }
-            // The repository has applied the page by now; a fresh look tells whether it was the last.
-            val reachedEnd = result is Outcome.Success && repository.topics(chatId).first().reachedEnd
-            if (result is Outcome.Success && isNearEnd && !reachedEnd) loadPage()
-        }
+        loading =
+            viewModelScope.launch {
+                val result = repository.loadMore(chatId, isRetry)
+                val error = (result as? Outcome.Failure)?.error
+                load.update { PageLoad(loaded = it.loaded || result is Outcome.Success, error = error) }
+                // The repository has applied the page by now; a fresh look tells whether it was the last.
+                val reachedEnd = result is Outcome.Success && repository.topics(chatId).first().reachedEnd
+                if (result is Outcome.Success && isNearEnd && !reachedEnd) loadPage()
+            }
     }
 
     /** Runs on the dispatcher: the header and the rows. */
@@ -350,7 +367,23 @@ private data class PageLoad(
     val isLoading: Boolean = false,
     val error: DomainError? = null,
     val loaded: Boolean = false,
-)
+) {
+    /**
+     * What the screen says of it: "No connection" for a page on its way while the phone [isOffline], at once, as no
+     * answer can come, and never while it is online, whatever Telegram's error says.
+     */
+    fun shownWhen(isOffline: Boolean): PageLoad =
+        when {
+            isOffline && isLoading -> copy(isLoading = false, error = DomainError.Network)
+            !isOffline && error == DomainError.Network -> copy(error = UNREACHABLE)
+            else -> this
+        }
+
+    private companion object {
+        /** Its text, "Something went wrong", shows in release builds without these details. */
+        val UNREACHABLE = DomainError.Unknown(code = 0, message = "Telegram not reached")
+    }
+}
 
 /** Whether every topic is loaded; null while the list shows none. */
 private val ForumTopicsUiState.reachedEnd: Boolean?
