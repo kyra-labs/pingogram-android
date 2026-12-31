@@ -180,8 +180,8 @@
     <string name="community_role_owner">சமூகம் · நீங்கள் உரிமையாளர்</string>
     <string name="community_role_admin">சமூகம் · நீங்கள் நிர்வாகி</string>
     <plurals name="community_chats">
-        <item quantity="one">\'இந்தச் சமூகத்தில் %1$s அரட்டை\'</item>
-        <item quantity="other">\'இந்தச் சமூகத்தில் %1$s அரட்டைகள்\'</item>
+        <item quantity="one">இந்தச் சமூகத்தில் %1$s அரட்டை</item>
+        <item quantity="other">இந்தச் சமூகத்தில் %1$s அரட்டைகள்</item>
     </plurals>
     <string name="community_footer">மறைக்கப்பட்ட அரட்டைகள் சமூகத்தின் நிர்வாகிகளுக்கு மட்டுமே காட்டப்படும்.</string>
     <string name="community_no_chats">இந்தச் சமூகத்தில் நீங்கள் பார்க்கக்கூடிய அரட்டைகள் இல்லை.</string>
@@ -446,7 +446,7 @@
     <string name="chat_info_owner_leave_next">அடுத்த உரிமையாளர்</string>
     <string name="chat_info_owner_leave_auto">Telegram தேர்ந்தெடுக்கட்டும்</string>
     <string name="chat_info_owner_leave_auto_later">7 நாட்களில் %1$s உரிமையாளராவார்; அதற்குள் நீங்கள் திரும்பி வராவிட்டால்.</string>
-    <string name="chat_info_owner_leave_auto_now">\'நீங்கள் வெளியேறியதும் %1$s உரிமையாளராவார்.\'</string>
+    <string name="chat_info_owner_leave_auto_now">நீங்கள் வெளியேறியதும் %1$s உரிமையாளராவார்.</string>
     <string name="chat_info_owner_leave_auto_later_unknown">7 நாட்களில் Telegram ஓர் உறுப்பினரை உரிமையாளராகத் தேர்ந்தெடுக்கும்; அதற்குள் நீங்கள் திரும்பி வராவிட்டால்.</string>
     <string name="chat_info_owner_leave_auto_now_unknown">நீங்கள் வெளியேறியதும் Telegram ஓர் உறுப்பினரை உரிமையாளராகத் தேர்ந்தெடுக்கும்.</string>
     <string name="chat_info_owner_leave_admins_note">நிர்வாகிகளை மட்டுமே தேர்ந்தெடுக்க முடியும். ஒருவரைத் தேர்ந்தெடுக்க, முதலில் அவரை நிர்வாகியாக்கவும்.</string>

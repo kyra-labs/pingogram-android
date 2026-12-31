@@ -71,7 +71,6 @@
     <string name="chat_older_error">旧消息无法加载</string>
     <string name="chat_newer_error">无法加载新消息</string>
     <plurals name="chat_next_channel_unread">
-        <item quantity="one">%d unread</item>
         <item quantity="other">%d 未读</item>
     </plurals>
     <string name="chat_next_channel_release">发布</string>
