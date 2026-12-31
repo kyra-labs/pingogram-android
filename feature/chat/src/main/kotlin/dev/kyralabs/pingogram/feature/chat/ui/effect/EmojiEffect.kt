@@ -10,4 +10,7 @@ internal data class EmojiEffect(
     val over: BigEmoji,
     val sticker: Sticker,
     val isOwn: Boolean,
-)
+) {
+    /** The user's own heart: it starts with a heartbeat. */
+    val isBeatingHeart: Boolean get() = isOwn && over.isHeart
+}

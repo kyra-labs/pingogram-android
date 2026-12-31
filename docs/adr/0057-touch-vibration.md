@@ -36,6 +36,7 @@ The design system said "no raw `Vibrator` patterns", and the requirements "no cu
    | `Threshold` | a swipe or pull passes its line | `CLICK` at 0.7 | `GestureThresholdActivate` |
    | `Pull` | a pull on its way to its line | `LOW_TICK` from 0.2 to 0.5 | nothing |
    | `Landing` | a moved row is put down | `LOW_TICK` at 1.0 | `SegmentTick` |
+   | `Heartbeat` | the user's own big heart starts its effect | `CLICK` at 1.0 and 0.5 in turn | one `Confirm` at the first beat |
 
 5. **Only on phones that can.** Android 12 or later, a motor whose strength can be controlled, and each pulse supported
    with a length above 0 ms, as some phones list pulses that they don't have with a length of 0. The phone is asked

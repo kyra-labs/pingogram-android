@@ -35,7 +35,7 @@ internal class PhoneHaptics(
             when (effect) {
                 AppHapticEffect.Threshold -> !thresholds.isOver(now())
                 is AppHapticEffect.Pull -> !pulls.isOver(now())
-                AppHapticEffect.Step, AppHapticEffect.Landing -> false
+                AppHapticEffect.Step, AppHapticEffect.Landing, is AppHapticEffect.Heartbeat -> false
             }
         if (comesTooSoon) return
         val played =
@@ -44,6 +44,7 @@ internal class PhoneHaptics(
                 AppHapticEffect.Threshold -> motor.play(TouchPrimitive.Click, THRESHOLD_SCALE)
                 is AppHapticEffect.Pull -> motor.play(TouchPrimitive.LowTick, pullScale(effect.progress))
                 AppHapticEffect.Landing -> motor.play(TouchPrimitive.LowTick, LANDING_SCALE)
+                is AppHapticEffect.Heartbeat -> motor.play(TouchPrimitive.Click, beatScale(effect.beat))
             }
         if (!played) effect.standard()?.let(standard::performHapticFeedback)
     }
@@ -71,9 +72,13 @@ internal class PhoneHaptics(
         const val PULL_SCALE_FROM = 0.2f
         const val PULL_SCALE_TO = 0.5f
         const val LANDING_SCALE = 1f
+        const val STRONG_BEAT_SCALE = 1f
+        const val SOFT_BEAT_SCALE = 0.5f
 
         private fun pullScale(progress: Float): Float =
             PULL_SCALE_FROM + (PULL_SCALE_TO - PULL_SCALE_FROM) * progress.coerceIn(0f, 1f)
+
+        private fun beatScale(beat: Int): Float = if (beat % 2 == 0) STRONG_BEAT_SCALE else SOFT_BEAT_SCALE
     }
 }
 
@@ -84,4 +89,5 @@ private fun AppHapticEffect.standard(): HapticFeedbackType? =
         AppHapticEffect.Threshold -> HapticFeedbackType.GestureThresholdActivate
         is AppHapticEffect.Pull -> null
         AppHapticEffect.Landing -> HapticFeedbackType.SegmentTick
+        is AppHapticEffect.Heartbeat -> HapticFeedbackType.Confirm.takeIf { beat == 0 }
     }

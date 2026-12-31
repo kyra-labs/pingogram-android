@@ -71,7 +71,7 @@ class NextChannelScreenTest {
     ) = pullNextChannel(composeRule, distance, release)
 
     @Test
-    fun `a long pull opens the next channel with a haptic at the threshold`() {
+    fun `a long pull opens the next channel with a haptic at the threshold, after the grain`() {
         setScreen()
 
         pullUp(LONG_PULL)
@@ -80,7 +80,8 @@ class NextChannelScreenTest {
             listOf(ChatEvent.OpenNextChannel(next)),
             events.filterIsInstance<ChatEvent.OpenNextChannel>(),
         )
-        assertEquals(listOf(AppHapticEffect.Threshold), haptics.played)
+        assertTrue(haptics.played.first() is AppHapticEffect.Pull)
+        assertEquals(listOf(AppHapticEffect.Threshold), haptics.played.filter { it !is AppHapticEffect.Pull })
     }
 
     @Test
@@ -90,7 +91,7 @@ class NextChannelScreenTest {
         pullUp(SHORT_PULL)
 
         assertTrue(events.filterIsInstance<ChatEvent.OpenNextChannel>().isEmpty())
-        assertTrue(haptics.played.isEmpty())
+        assertTrue(haptics.played.all { it is AppHapticEffect.Pull })
     }
 
     @Test

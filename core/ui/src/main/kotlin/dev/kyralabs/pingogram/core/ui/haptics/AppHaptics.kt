@@ -49,6 +49,14 @@ sealed interface AppHapticEffect {
 
     /** A row the finger moved was put down. */
     data object Landing : AppHapticEffect
+
+    /**
+     * Beat number [beat] of a heartbeat, from 0: a strong one, a soft one, and so on. On a phone that can't play them,
+     * the first is a `Confirm` and the others are nothing.
+     */
+    data class Heartbeat(
+        val beat: Int,
+    ) : AppHapticEffect
 }
 
 /**

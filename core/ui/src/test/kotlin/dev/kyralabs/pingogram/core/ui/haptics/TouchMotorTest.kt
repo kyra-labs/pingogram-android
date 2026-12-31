@@ -94,6 +94,18 @@ class TouchMotorTest {
     }
 
     @Test
+    fun `a heartbeat is a strong click and a soft one in turn`() {
+        val played =
+            List(4) { beat ->
+                haptics.perform(AppHapticEffect.Heartbeat(beat))
+                primitives.single()
+            }
+
+        assertEquals(listOf(1f, 0.5f, 1f, 0.5f).map { PRIMITIVE_CLICK to it }, played)
+        assertEquals(emptyList<HapticFeedbackType>(), standard)
+    }
+
+    @Test
     fun `it plays as touch feedback, which the phone's own setting controls`() {
         haptics.perform(AppHapticEffect.Step)
 
