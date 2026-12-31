@@ -5,4 +5,12 @@
          TDLib's setNetworkType; the app declares it too, with the owner's approval (app/src/main/AndroidManifest.xml). -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <!-- AndroidVoiceTranscriber asks whether the phone has a speech recognizer of its own. Android 17 looks its service
+         up for the app that asks, and hides it unless it is declared here. -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
+
 </manifest>

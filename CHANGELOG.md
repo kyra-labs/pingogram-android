@@ -135,6 +135,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   "Unlock" stands above "Forgot passcode?" where they don't fit side by side.
 - The send button no longer blinks as you start typing or send a message.
 - When the photos of a new album come one after the other, the messages above it no longer cover it for a moment.
+- Voice messages can be transcribed on Android 17 too, where Pingogram said that the phone can't transcribe.
 
 ## [2.9.1] - 2026-12-26
 
