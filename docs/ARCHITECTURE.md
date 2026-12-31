@@ -142,7 +142,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   - **On and off**: while the demo is on (`noBackupFilesDir/demo`, `Accounts.isDemo`), `Accounts.active` is its graph,
     so `ActiveAccountModule` hands its repositories to the screens. `registry`, `all()` and `AccountGraphs` never list
     it, so notifications, push, widgets, shortcuts, Direct Share, the storage clean-up, the call managers and the
-    accounts limit never see it.
+    accounts limit never see it. The app-wide loaders of the screens' pictures and stickers outlive the change, so
+    they ask `:app`'s `ShownAccount` whose files to read, the demo's while it is on, and empty their caches as it turns
+    on or off: its file ids are its own.
   - **Entering and leaving**: `core:domain`'s `DemoRepository` (`DefaultDemoRepository`) enters and leaves. Leaving
     cancels the graph's scope and deletes the demo's folder and marker.
   - **On screen**: `feature:auth`'s Welcome opens the question (`DemoDialog`, `AuthViewModel.demoDialog` in the saved

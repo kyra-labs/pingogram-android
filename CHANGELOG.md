@@ -16,6 +16,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- Photos in the demo for the app stores' reviewers show again, in the chat and full screen; they stayed empty grey
+  frames.
 - Holding a download, a comment in a voice chat or a GIF from a bot no longer vibrates twice. On Android 13 and older, the
   phone now also vibrates when a message can't be sent or a login code is wrong.
 
