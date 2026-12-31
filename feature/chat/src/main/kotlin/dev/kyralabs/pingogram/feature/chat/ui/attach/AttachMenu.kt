@@ -1,5 +1,8 @@
 package dev.kyralabs.pingogram.feature.chat.ui.attach
 
+import android.net.Uri
+import android.os.Build
+import android.os.ext.SdkExtensions
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ScrollState
@@ -45,6 +48,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.composerBarColor
@@ -73,42 +77,65 @@ internal fun ColumnScope.AttachMenuArea(
     options: ImmutableList<AttachOption>,
     onPick: (AttachOption) -> Unit,
     bar: BarShape,
+    onMediaPicked: (List<Uri>) -> Unit = {},
 ) {
     if (!menu.isShown) return
     val spacing = MaterialTheme.spacing
     val scroll = rememberScrollState()
     // The jump button and "@" above it, with the room between them and the bar.
     val jumpButtons = ButtonDefaults.MediumContainerHeight * 2 + spacing.medium + spacing.large
-    AttachOptions(
-        options = options,
-        onPick = { option ->
-            // Not while it shrinks away, when it was picked from already.
-            if (menu.isOpen) {
-                menu.close()
-                onPick(option)
-            }
-        },
-        modifier =
-            Modifier
-                // Measured last, so what the strip and the field's row leave is the menu's.
-                .weight(1f, fill = false)
-                .clipToBarTop(bar)
-                .clipToBounds()
-                .menuHeight(menu, scroll, WindowInsets.safeDrawing, jumpButtons)
-                .graphicsLayer {
-                    alpha = menu.shown.coerceIn(0f, 1f)
-                    compositingStrategy = CompositingStrategy.ModulateAlpha
-                }.nestedScroll(menu.swipe)
-                .edgeFades(scroll, composerBarColor(), spacing.extraLarge)
-                .verticalScroll(scroll)
-                .fillMaxWidth()
-                .padding(start = spacing.small, top = spacing.large, end = spacing.small, bottom = spacing.small)
-                .onFocusChanged { menu.hasFocus = it.hasFocus },
-        firstOption =
-            Modifier
-                .focusRequester(menu.optionFocus)
-                .focusProperties { if (menu.takesFocus) canFocus = true },
-    )
+    val pick: (AttachOption) -> Unit = { option ->
+        // Not while it shrinks away, when it was picked from already.
+        if (menu.isOpen) {
+            menu.close()
+            onPick(option)
+        }
+    }
+    val embeddedGallery = embeddedGallerySupported && AttachOption.Gallery in options
+    val menuModifier =
+        Modifier
+            // Measured last, so what the strip and the field's row leave is the menu's.
+            .weight(1f, fill = false)
+            .clipToBarTop(bar)
+            .clipToBounds()
+            .menuHeight(menu, scroll, WindowInsets.safeDrawing, jumpButtons)
+            .graphicsLayer {
+                alpha = menu.shown.coerceIn(0f, 1f)
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }.nestedScroll(menu.swipe)
+            .edgeFades(scroll, composerBarColor(), spacing.extraLarge)
+            .verticalScroll(scroll)
+            .fillMaxWidth()
+            .padding(
+                start = if (embeddedGallery) 0.dp else spacing.small,
+                top = if (embeddedGallery) spacing.small else spacing.large,
+                end = if (embeddedGallery) 0.dp else spacing.small,
+                bottom = if (embeddedGallery) 0.dp else spacing.small,
+            ).onFocusChanged { menu.hasFocus = it.hasFocus }
+    val firstOption =
+        Modifier
+            .focusRequester(menu.optionFocus)
+            .focusProperties { if (menu.takesFocus) canFocus = true }
+    if (embeddedGallery &&
+        SdkExtensions.getExtensionVersion(Build.VERSION_CODES.UPSIDE_DOWN_CAKE) >= EMBEDDED_PICKER_EXTENSION
+    ) {
+        AttachGalleryMenu(
+            menu = menu,
+            options = options,
+            onPick = pick,
+            onOpenGallery = { pick(AttachOption.Gallery) },
+            onMediaPicked = { uris ->
+                if (menu.isOpen) {
+                    menu.close()
+                    onMediaPicked(uris)
+                }
+            },
+            modifier = menuModifier,
+            firstOption = firstOption,
+        )
+    } else {
+        AttachOptions(options = options, onPick = pick, modifier = menuModifier, firstOption = firstOption)
+    }
 }
 
 /**
@@ -279,7 +306,7 @@ internal val AttachOption.label: Int
             AttachOption.Checklist -> R.string.attach_checklist
         }
 
-private val AttachOption.icon: Int
+internal val AttachOption.icon: Int
     @DrawableRes get() =
         when (this) {
             AttachOption.Gallery -> UiR.drawable.ic_photo_library_filled

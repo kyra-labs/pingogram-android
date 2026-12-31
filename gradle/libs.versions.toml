@@ -94,6 +94,7 @@ material3 = "1.5.0"
 # media3-datasource-* network module; media3-ui-compose draws the videos (PlayerSurface), and never media3-ui
 # (View-based; the controls are Compose).
 media3 = "1.11.1"
+photopicker = "1.0.0-beta01"
 # pytgcalls/ntgcalls commit (NTgCalls 3.0.5), the call engine (docs/adr/0015-call-media-engine.md); keep in sync with
 # .github/workflows/ntgcalls.yml → NTGCALLS_COMMIT
 ntgcalls = "e8ab467185017827625f664d024824947b5c5d5f-pingogram2"
@@ -183,6 +184,7 @@ media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", versi
 # The media session and its notification for voice messages and music playing in the background (feature:chat,
 # NA-01, approved by the owner on 2026-12-11): the same Media3 release as the player, no network.
 media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
+androidx-photopicker-embedded-compose = { group = "androidx.photopicker", name = "photopicker-embedded-compose", version.ref = "photopicker" }
 # DataSource, for playing TDLib files while they download (core:ui's TdlibDataSource, docs/adr/0028-streaming-media.md):
 # media3-exoplayer depends on it already, so it adds nothing to the app.
 media3-datasource = { group = "androidx.media3", name = "media3-datasource", version.ref = "media3" }

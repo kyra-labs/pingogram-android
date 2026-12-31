@@ -48,7 +48,7 @@ internal fun Project.configureKotlinAndroid(extension: CommonExtension) {
 /** SDK levels and JVM target without the unit test setup, for `com.android.test` modules (they have no unit tests). */
 internal fun Project.configureAndroidCompilation(extension: CommonExtension) {
     extension.apply {
-        compileSdk = PingogramAndroid.COMPILE_SDK
+        compileSdk { version = release(PingogramAndroid.COMPILE_SDK) { minorApiLevel = 1 } }
         defaultConfig.minSdk = PingogramAndroid.MIN_SDK
         compileOptions.sourceCompatibility = PingogramAndroid.JAVA_VERSION
         compileOptions.targetCompatibility = PingogramAndroid.JAVA_VERSION

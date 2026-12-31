@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui.composer
 
+import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
@@ -283,7 +284,14 @@ internal fun ChatBottomBar(
                                     top = { barShape ->
                                         BarArea(shown.bar, onShowBarMessage, onCloseBar, onReplaceMedia)
                                         LinkStripArea(shown.linkPreview, onRemoveLinkPreview)
-                                        AttachMenuArea(attachMenu, shown.attachOptions, onAttachPick, barShape)
+                                        AttachMenuArea(
+                                            attachMenu,
+                                            shown.attachOptions,
+                                            onAttachPick,
+                                            barShape,
+                                        ) { uris ->
+                                            onPasteFiles(uris.map(Uri::toString), true)
+                                        }
                                     },
                                 )
                             }
