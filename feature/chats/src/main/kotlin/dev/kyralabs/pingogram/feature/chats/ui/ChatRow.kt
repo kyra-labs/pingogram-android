@@ -89,7 +89,7 @@ import kotlin.math.abs
  *   forum in selection mode; screen readers get each topic as a custom action outside selection mode.
  * - **Open** ([open]): the chat's conversation shows beside the list; the list item looks and reads as selected.
  * - **Screen readers** get every action of the row as a custom action outside selection mode
- *   ([ChatListItemModel.actions]), so nothing depends on swiping.
+ *   ([ChatListItemModel.actions]), so nothing depends on swiping, and "Move up" and "Move down" on a [pinned] chat.
  */
 @Composable
 internal fun ChatRow(
@@ -100,6 +100,7 @@ internal fun ChatRow(
     onEvent: (ChatListEvent) -> Unit,
     modifier: Modifier = Modifier,
     segment: RowSegment? = null,
+    pinned: PinnedRow? = null,
 ) {
     val swipes = LocalChatSwipes.current
     val onClick = withSelectionTick(selectionMode, selected, onEvent)
@@ -136,6 +137,7 @@ internal fun ChatRow(
                                     true
                                 }
                             } +
+                            pinned?.actions(resources, onEvent).orEmpty() +
                             item.topics.orEmpty().map { topic ->
                                 CustomAccessibilityAction(
                                     resources.getString(R.string.chat_list_open_topic, topic.name),
