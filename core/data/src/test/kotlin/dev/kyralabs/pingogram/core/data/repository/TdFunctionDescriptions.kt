@@ -24,6 +24,14 @@ internal fun TdApi.Function<*>.describe(): String =
             "ToggleChatIsPinned(${chatList.describe()}, $chatId, isPinned=$isPinned)"
         }
 
+        is TdApi.SetPinnedChats -> {
+            "SetPinnedChats(${chatList.describe()}, ${chatIds.toList()})"
+        }
+
+        is TdApi.GetChatFolder -> {
+            "GetChatFolder($chatFolderId)"
+        }
+
         is TdApi.AddChatToList -> {
             "AddChatToList($chatId, ${chatList.describe()})"
         }

@@ -51,13 +51,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.drinkless.tdlib.TdApi
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlin.reflect.KClass
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * [ChatRepository] on TDLib's chats. TDLib announces each chat with `updateNewChat` before any of its ids reaches the
@@ -100,10 +104,10 @@ class TdlibChatRepository
         override fun chatList(list: ChatListType): Flow<ImmutableList<Chat>> =
             lists.computeIfAbsent(list) {
                 store.state
-                    .map { it.chats }
-                    // A new map is a changed chat; a changed folder or count keeps the map.
-                    .distinctUntilChanged { old, new -> old === new }
-                    .map { chats -> chats.sortedIn(list) }
+                    // A new map is a changed chat, or a new order of pinned ones; a folder or count changes neither.
+                    .distinctUntilChanged { old, new ->
+                        old.chats === new.chats && old.pinnedOrders === new.pinnedOrders
+                    }.map { it.sortedIn(list).toImmutableList() }
                     .distinctUntilChanged()
                     .flowOn(dispatcher)
                     // Sorted while anyone collects it, and forgotten when no one does, so it is never stale.
@@ -115,11 +119,20 @@ class TdlibChatRepository
             limit: Int,
         ): Outcome<Boolean> =
             when (val result = client.requestWhenReady(TdApi.LoadChats(list.toTdChatList(), limit))) {
-                is Outcome.Success -> Outcome.Success(true)
+                is Outcome.Success -> {
+                    Outcome.Success(true)
+                }
 
                 // TDLib answers 404 once every chat of the list is loaded, and "Chat list not found" for a folder
                 // deleted meanwhile, which has nothing more to load either.
-                is Outcome.Failure -> if (result.error == DomainError.NotFound) Outcome.Success(false) else result
+                is Outcome.Failure -> {
+                    if (result.error == DomainError.NotFound) {
+                        store.update { it.copy(endedLists = it.endedLists.adding(list)) }
+                        Outcome.Success(false)
+                    } else {
+                        result
+                    }
+                }
             }
 
         override fun chat(id: Long): Flow<Chat?> = store.state.map { it.chats[id]?.chat }.distinctUntilChanged()
@@ -190,6 +203,74 @@ class TdlibChatRepository
             list: ChatListType,
             isPinned: Boolean,
         ): Outcome<Unit> = client.request(TdApi.ToggleChatIsPinned(list.toTdChatList(), chatId, isPinned)).map {}
+
+        /**
+         * `setPinnedChats`, which replaces the whole list of pinned chats: it gets all of them, never only those shown.
+         * A folder's are read first (`getChatFolder`, which knows them whether or not their places are loaded); those
+         * of the main list and the archive are the loaded ones, once they are sure to be all.
+         */
+        override suspend fun reorderPinned(
+            list: ChatListType,
+            chatIds: List<Long>,
+        ): Outcome<Unit> =
+            withContext(dispatcher) {
+                val cache = store.state.value
+                val shown = cache.pinnedIn(list)
+                val order = shown.filling(chatIds)
+                when {
+                    order == null -> NOT_PINNED
+                    order == shown -> Outcome.Success(Unit)
+                    list is ChatListType.Folder -> showing(list, order) { setPinnedInFolder(list, chatIds) }
+                    !cache.knowsAllPinned(list) -> PINNED_NOT_LOADED
+                    else -> showing(list, order) { setPinnedChats(list, order) }
+                }
+            }
+
+        private suspend fun setPinnedInFolder(
+            folder: ChatListType.Folder,
+            chatIds: List<Long>,
+        ): Outcome<Unit> =
+            when (val settings = client.request(TdApi.GetChatFolder(folder.id))) {
+                is Outcome.Failure -> {
+                    settings
+                }
+
+                is Outcome.Success -> {
+                    val order =
+                        settings.value.pinnedChatIds
+                            .toList()
+                            .filling(chatIds)
+                    if (order == null) NOT_PINNED else setPinnedChats(folder, order)
+                }
+            }
+
+        private suspend fun setPinnedChats(
+            list: ChatListType,
+            chatIds: List<Long>,
+        ): Outcome<Unit> = client.request(TdApi.SetPinnedChats(list.toTdChatList(), chatIds.toLongArray())).map {}
+
+        /**
+         * Runs [request] while [chatList] shows the pinned chats of [list] in [order]. TDLib reports the new order as an
+         * `updateChatPosition` for each chat that moved, then answers; the answer takes another way and may overtake
+         * them, so [order] stays until they are in, or a moment if a change from another device gives another order.
+         */
+        private suspend fun showing(
+            list: ChatListType,
+            order: List<Long>,
+            request: suspend () -> Outcome<Unit>,
+        ): Outcome<Unit> {
+            store.update { it.copy(pinnedOrders = it.pinnedOrders.putting(list, order)) }
+            return try {
+                val result = request()
+                if (result is Outcome.Success) {
+                    withTimeoutOrNull(ORDER_TIMEOUT) { store.state.first { !it.awaits(order, list) } }
+                }
+                result
+            } finally {
+                // A newer order of the same list stays.
+                store.update { if (it.pinnedOrders[list] === order) it.withoutPinnedOrder(list) else it }
+            }
+        }
 
         /**
          * `setChatNotificationSettings` with the chat's current settings, as the last update reported them, with only
@@ -306,7 +387,52 @@ private data class ChatCache(
      */
     val unreadChatCounts: PersistentMap<ChatListType, UnreadChatCount> = persistentMapOf(),
     val unreadMessageCounts: PersistentMap<ChatListType, UnreadMessageCount> = persistentMapOf(),
+    /** The lists TDLib said are loaded to their end; a folder's may have more to load later ([folderReports]). */
+    val endedLists: PersistentSet<ChatListType> = persistentSetOf(),
+    /** The order of a list's pinned chats while TDLib takes it ([TdlibChatRepository.reorderPinned]). */
+    val pinnedOrders: PersistentMap<ChatListType, List<Long>> = persistentMapOf(),
 ) {
+    /** The chats in [list], sorted as TDLib requires, its pinned ones in [pinnedOrder] if there is one. */
+    fun sortedIn(
+        list: ChatListType,
+        pinnedOrder: List<Long>? = pinnedOrders[list],
+    ): List<Chat> {
+        val sorted =
+            chats.values
+                .mapNotNull { cached -> cached.chat.positionIn(list)?.let { ListedChat(it.order, cached.chat) } }
+                .sortedWith(TDLIB_ORDER)
+                .map { it.chat }
+        if (pinnedOrder == null) return sorted
+        val pinned = sorted.filter { it.isPinnedIn(list) }.associateBy { it.id }
+        // One pinned or unpinned meanwhile is where TDLib puts it.
+        val ids =
+            pinned.keys
+                .toList()
+                .filling(pinnedOrder.filter(pinned::containsKey))
+                .orEmpty()
+                .iterator()
+        return sorted.map { if (it.id in pinned) pinned.getValue(ids.next()) else it }
+    }
+
+    /** The pinned chats of [list] among the loaded ones, in their order. */
+    fun pinnedIn(list: ChatListType): List<Long> = sortedIn(list).filter { it.isPinnedIn(list) }.map { it.id }
+
+    /**
+     * Whether every pinned chat of [list], the main list or the archive, is loaded: TDLib gives no chat a place before
+     * those above it have theirs, so one below the pinned ones says so, or the end of the list. A sponsored chat, which
+     * is not pinned either, is above them.
+     */
+    fun knowsAllPinned(list: ChatListType): Boolean =
+        list in endedLists || sortedIn(list).lastOrNull()?.isPinnedIn(list) == false
+
+    /** Whether [list] shows its pinned chats in [order], and TDLib's updates do not have it yet. */
+    fun awaits(
+        order: List<Long>,
+        list: ChatListType,
+    ): Boolean = pinnedOrders[list] === order && sortedIn(list, pinnedOrder = null) != sortedIn(list)
+
+    fun withoutPinnedOrder(list: ChatListType): ChatCache = copy(pinnedOrders = pinnedOrders.removing(list))
+
     fun reduce(update: TdApi.Update): ChatCache =
         when (update) {
             is TdApi.UpdateNewChat -> withNewChat(update.chat)
@@ -558,13 +684,26 @@ private fun Chat.withList(
     return copy(lists = (if (belongs) lists + type else lists - type).toImmutableSet())
 }
 
-/** The chats in [list], sorted as TDLib requires. */
-private fun Map<Long, CachedChat>.sortedIn(list: ChatListType): ImmutableList<Chat> =
-    values
-        .mapNotNull { cached -> cached.chat.positionIn(list)?.let { ListedChat(it.order, cached.chat) } }
-        .sortedWith(TDLIB_ORDER)
-        .map { it.chat }
-        .toImmutableList()
+private fun Chat.isPinnedIn(list: ChatListType): Boolean = positionIn(list)?.isPinned == true
+
+/**
+ * These pinned chats with the places of [chatIds] filled in their order, every other one in its place; null unless each
+ * of [chatIds] is among them, once. It never leaves a chat out: `setPinnedChats` unpins those it is not given.
+ */
+private fun List<Long>.filling(chatIds: List<Long>): List<Long>? {
+    val moved = chatIds.toSet()
+    if (moved.size != chatIds.size || !containsAll(moved)) return null
+    val next = chatIds.iterator()
+    return map { id -> if (id in moved) next.next() else id }
+}
+
+/** What TDLib answers `setPinnedChats` in these cases (`MessagesManager::set_pinned_dialogs`); nothing is sent. */
+private val NOT_PINNED = Outcome.Failure(DomainError.Unknown(code = 400, message = "Chat not in the list"))
+private val PINNED_NOT_LOADED =
+    Outcome.Failure(DomainError.Unknown(code = 400, message = "Pinned chats must be loaded first"))
+
+/** How long a taken order waits for TDLib's updates, which it has sent by then. */
+private val ORDER_TIMEOUT = 1.seconds
 
 private class ListedChat(
     val order: Long,
