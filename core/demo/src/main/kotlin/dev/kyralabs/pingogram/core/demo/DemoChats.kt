@@ -80,9 +80,7 @@ internal class DemoChats : DemoArea {
 
             // A folder's pinned chats are DemoFolders'.
             is TdApi.ToggleChatIsPinned -> {
-                val others = world.pinnedIn(function.chatList) - function.chatId
-                val pinned = if (function.isPinned) listOf(function.chatId) + others else others
-                okChanged(world.setPinnedChats(function.chatList, pinned))
+                okChanged(world.setPinnedChats(function.chatList, world.pinnedAfter(function)))
             }
 
             is TdApi.SetPinnedChats -> {

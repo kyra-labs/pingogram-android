@@ -46,17 +46,6 @@ internal class DemoFolders : DemoArea {
                 (function.chatList as? TdApi.ChatListFolder)?.let { addChat(world, it.chatFolderId, function.chatId) }
             }
 
-            is TdApi.ToggleChatIsPinned -> {
-                (function.chatList as? TdApi.ChatListFolder)?.let { list ->
-                    val others = world.pinnedIn(list) - function.chatId
-                    setPinned(world, list, if (function.isPinned) listOf(function.chatId) + others else others)
-                }
-            }
-
-            is TdApi.SetPinnedChats -> {
-                (function.chatList as? TdApi.ChatListFolder)?.let { setPinned(world, it, function.chatIds.toList()) }
-            }
-
             is TdApi.DeleteChatFolder -> {
                 delete(world, function.chatFolderId)
             }
@@ -100,10 +89,20 @@ internal class DemoFolders : DemoArea {
             }
 
             else -> {
-                null
+                answerPins(world, function)
             }
         }
     }
+
+    private fun answerPins(
+        world: DemoWorld,
+        function: TdApi.Function<*>,
+    ): DemoAnswer? =
+        when (function) {
+            is TdApi.ToggleChatIsPinned -> setPinned(world, function.chatList, world.pinnedAfter(function))
+            is TdApi.SetPinnedChats -> setPinned(world, function.chatList, function.chatIds.toList())
+            else -> null
+        }
 
     /** The folders as TDLib announces them after it starts: "Work" and what the user made, in their order. */
     fun announce(world: DemoWorld): TdApi.Update {
@@ -152,12 +151,16 @@ internal class DemoFolders : DemoArea {
         return edit(world, id, folder)
     }
 
-    /** Makes [chatIds] the folder's pinned chats; one that was pinned before stays in the folder, as TDLib keeps it. */
+    /**
+     * Makes [chatIds] the pinned chats of [list], if it is a folder's; one that was pinned before stays in the folder,
+     * as TDLib keeps it.
+     */
     private fun setPinned(
         world: DemoWorld,
-        list: TdApi.ChatListFolder,
+        list: TdApi.ChatList,
         chatIds: List<Long>,
-    ): DemoAnswer {
+    ): DemoAnswer? {
+        if (list !is TdApi.ChatListFolder) return null
         val folder = folders[list.chatFolderId] ?: return notFound()
         val included = folder.includedChatIds.toSet() + folder.pinnedChatIds.toSet() - chatIds.toSet()
         folder.includedChatIds = included.toLongArray()

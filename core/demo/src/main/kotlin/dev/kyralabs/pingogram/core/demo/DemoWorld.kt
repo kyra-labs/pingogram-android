@@ -303,13 +303,7 @@ internal class DemoWorld(
         chat.lastReadOutboxMessageId = message.id
         // A chat in no list yet (a private chat opened from a profile) joins the main list with its first message.
         if (chat.positions.isEmpty()) chat.chatLists = arrayOf(TdApi.ChatListMain())
-        chat.positions =
-            chat.chatLists
-                .map { list ->
-                    // A pinned chat keeps its place.
-                    chat.positions.firstOrNull { it.list.sameAs(list) && it.isPinned }
-                        ?: TdApi.ChatPosition(list, orderOf(message.date), false, null)
-                }.toTypedArray()
+        chat.positions = chat.chatLists.map { chat.placeIn(it, message.date) }.toTypedArray()
         val updates =
             mutableListOf<TdApi.Update>(
                 TdApi.UpdateNewMessage(message),
@@ -647,9 +641,15 @@ internal class DemoWorld(
     fun pinnedIn(list: TdApi.ChatList): List<Long> =
         chatsIn(list).filter { chat -> chat.positions.any { it.list.sameAs(list) && it.isPinned } }.map { it.id }
 
+    /** The pinned chats of the list [function] pins a chat in, or unpins it from, once it did: a new one is first. */
+    fun pinnedAfter(function: TdApi.ToggleChatIsPinned): List<Long> {
+        val others = pinnedIn(function.chatList) - function.chatId
+        return if (function.isPinned) listOf(function.chatId) + others else others
+    }
+
     /**
-     * Makes [chatIds] the pinned chats of [list], from the top, as TDLib does: each gets an order above all chats' dates,
-     * in an update of its own, and a pinned chat that is not among them is unpinned.
+     * Makes [chatIds] the pinned chats of [list], from the top, as TDLib does: each gets an order above all dates, in
+     * an update of its own, and a pinned chat that is not among them is unpinned.
      */
     fun setPinnedChats(
         list: TdApi.ChatList,
@@ -708,6 +708,14 @@ internal class DemoWorld(
         chat.positions = chat.positions.copyOf().also { it[index] = position }
         return TdApi.UpdateChatPosition(chat.id, position)
     }
+
+    /** Where a message of [date] puts this chat in [list]; a pinned chat keeps its place. */
+    private fun TdApi.Chat.placeIn(
+        list: TdApi.ChatList,
+        date: Int,
+    ): TdApi.ChatPosition =
+        positions.firstOrNull { it.list.sameAs(list) && it.isPinned }
+            ?: TdApi.ChatPosition(list, orderOf(date), false, null)
 
     private fun orderByDate(chat: TdApi.Chat) = orderOf(chat.lastMessage?.date ?: now)
 
