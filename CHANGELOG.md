@@ -60,6 +60,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   something, not only halfway across.
 - With medium or high contrast, the chosen option is easy to read in light and dark theme: its radio button in Settings
   and other lists, "Edit" in the keyword alerts, and its text when you leave a group you own.
+- In the Focus switcher, the chosen row's radio button now has the color of the row's text in every color theme. In
+  Monochrome and Coral it was hard to see.
 - With large text, the switch at the top of some settings pages, such as "Transcribe automatically", no longer cuts off
   letters at its corners.
 - Pingogram no longer asks Telegram for the topics of your groups many times a second while it is open. That used data
