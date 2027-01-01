@@ -15,10 +15,10 @@ import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dev.kyralabs.pingogram.core.domain.model.Transfers
-import dev.kyralabs.pingogram.core.domain.repository.TransferRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.transformLatest
 import kotlin.time.Duration
@@ -27,7 +27,8 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * Keeps the app running while the transfers the user started are on their way (`REQUIREMENTS.md` FR-N4,
  * `docs/PERFORMANCE.md` §6): a foreground service of type `dataSync` (WorkManager's), with the transfers' progress as
- * its notification ([TransferNotificationBuilder]). Downloads TDLib or the app start by themselves never start it.
+ * its notification ([TransferNotificationBuilder]), for every account together ([AccountTransfers]). Downloads
+ * TDLib or the app start by themselves never start it.
  *
  * - [start] runs it, by the app's `TransfersController`, as transfers begin while the app is in the foreground:
  *   expedited, so it starts at once and promotes itself to the foreground before the user leaves. Android 12+ refuses a
@@ -44,11 +45,11 @@ class TransfersWorker
     internal constructor(
         @Assisted context: Context,
         @Assisted parameters: WorkerParameters,
-        private val transferRepository: TransferRepository,
+        private val accountTransfers: AccountTransfers,
         private val builder: TransferNotificationBuilder,
     ) : CoroutineWorker(context, parameters) {
         override suspend fun doWork(): Result {
-            val first = transferRepository.transfers.value
+            val first = accountTransfers.transfers.first()
             if (!first.isEmpty && enterForeground(first)) follow()
             return Result.success()
         }
@@ -67,7 +68,7 @@ class TransfersWorker
         /** Updates the notification until [LINGER] after the last transfer ended. */
         @OptIn(ExperimentalCoroutinesApi::class)
         private suspend fun follow() {
-            transferRepository.transfers
+            accountTransfers.transfers
                 .transformLatest { transfers ->
                     // An end waits, and a transfer that begins meanwhile cancels the wait.
                     if (transfers.isEmpty) delay(LINGER)
@@ -81,7 +82,7 @@ class TransfersWorker
         }
 
         /** Before Android 12, expedited work runs in WorkManager's foreground service from the start. */
-        override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo(transferRepository.transfers.value)
+        override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo(accountTransfers.transfers.first())
 
         private fun foregroundInfo(transfers: Transfers): ForegroundInfo {
             val notification = builder.build(transfers)

@@ -43,6 +43,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- With two accounts, files you send or download keep going in the background after you switch accounts, and
+  "Cancel" on their notification stops exactly the files it counts.
 - With two accounts, a chat's voice chat bar and the video call button now follow the account you switched to, and
   a chat no longer says you joined its voice chat because of a call in your other account.
 - With two accounts, a voice chat's notification now shows the chat's name and picture from the account you joined
