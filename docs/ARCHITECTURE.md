@@ -1883,11 +1883,12 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   its deletion, progress from `updateFile`), the stories being posted that TDLib has not given up on
   (`StoryPostRepository.uploads`), and the downloads asked for with `DownloadPriority.Requested` (a document
   or a photo tapped in a bubble, files saved from a selection), which `TdlibFileRepository` hands it. Automatic downloads
-  (prefetch) and what is on screen (visible) never count. `:app`'s `TransfersController` starts `core:notifications`'
-  `TransfersWorker` (unique expedited work) as transfers begin while the app is in the foreground, or when the user
-  comes back to them; the worker runs in WorkManager's foreground service with type `dataSync`, shows their progress
-  in the "Transfers" channel (`TransferNotificationBuilder`, `ProgressStyle` on Android 16) with "Cancel"
-  (`TransferCancelReceiver` → `cancelAll`: `cancelDownloadFile`, `deleteMessages` of the messages being sent,
+  (prefetch) and what is on screen (visible) never count. `core:notifications`' `AccountTransfers` adds up every
+  account's (and the demo's while it shows): `:app`'s `TransfersController` starts `TransfersWorker` (unique expedited
+  work) as any of them begin while the app is in the foreground, or when the user comes back to them; the worker runs
+  in WorkManager's foreground service with type `dataSync`, shows their progress in the "Transfers" channel
+  (`TransferNotificationBuilder`, `ProgressStyle` on Android 16) with "Cancel" (`TransferCancelReceiver` →
+  `AccountTransfers.cancelAll`, in every account: `cancelDownloadFile`, `deleteMessages` of the messages being sent,
   `StoryPostRepository.cancel` of the stories), and ends 2 s after the last one. Android 15's daily `dataSync` limit reaches it through WorkManager's `onTimeout`.
 - Downloads (`REQUIREMENTS.md` "Downloads", issue #1010): `core:domain`'s `DownloadsRepository`
   (`TdlibDownloadsRepository`, `core:data`, no cache) is TDLib's own downloads list, which TDLib keeps across

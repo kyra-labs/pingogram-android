@@ -8,14 +8,14 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import dev.kyralabs.pingogram.core.common.ApplicationScope
-import dev.kyralabs.pingogram.core.domain.repository.TransferRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * The transfers notification's "Cancel" ([TransferNotificationBuilder]): cancels every transfer the user started
- * ([TransferRepository.cancelAll]); [TransfersWorker] then ends with them. TDLib takes the requests at once, so the
- * broadcast is held only while it answers. Not exported: only the app's own pending intent reaches it.
+ * The transfers notification's "Cancel" ([TransferNotificationBuilder]): cancels every transfer the user started, in
+ * every account ([AccountTransfers.cancelAll]), which is what the notification counts; [TransfersWorker] then ends
+ * with them. TDLib takes the requests at once, so the broadcast is held only while it answers. Not exported: only
+ * the app's own pending intent reaches it.
  */
 class TransferCancelReceiver : BroadcastReceiver() {
     override fun onReceive(
@@ -27,7 +27,7 @@ class TransferCancelReceiver : BroadcastReceiver() {
         val pending = goAsync()
         entryPoint.applicationScope().launch {
             try {
-                entryPoint.transferRepository().cancelAll()
+                entryPoint.accountTransfers().cancelAll()
             } finally {
                 pending.finish()
             }
@@ -38,7 +38,7 @@ class TransferCancelReceiver : BroadcastReceiver() {
     @EntryPoint
     @InstallIn(SingletonComponent::class)
     interface TransferEntryPoint {
-        fun transferRepository(): TransferRepository
+        fun accountTransfers(): AccountTransfers
 
         @ApplicationScope
         fun applicationScope(): CoroutineScope
