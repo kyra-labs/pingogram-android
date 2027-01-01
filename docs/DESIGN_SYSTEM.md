@@ -465,8 +465,12 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   (§5.1).
 - Carried rows (`RowCarryTokens`, `rememberRowCarry`; owner decision 2027-01-01, from a preview): a list whose rows are
   moved by holding them may carry them, which `rememberListReorderState` does only if it is given a `RowCarry`.
-  - Lift, at the long press, on `fastSpatialSpec`. The rows above and below the gap move 4 dp away from
-    it on the same spring.
+  - `carriedRow` shows a row so, and gives its list item the press and the drag. Pressed, the row gives a little, to
+    0.975, which scrolling doesn't cause.
+  - Lift, at the long press, on `fastSpatialSpec`: to 1.03, above the other rows. The list item takes Material's dragged
+    state by itself: corners `large`, elevation level 4, and its `draggedContainerColor` (`secondaryContainer`) on
+    `defaultEffectsSpec`. The rows above and below the gap move 4 dp away from it on the same spring; the corners right
+    beside it go from `extraSmall` to `large`.
   - The finger moves the row 1:1 and it takes the place it is nearest to; past the first or the last one it gets heavy,
     46 dp · (1 − e^(−distance / 110 dp)). The others make way as in every list, with a `SegmentTick` each. The list
     stays where it is, also when its first row in sight moves. To the side the row follows only a little, by the same
@@ -477,7 +481,8 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
     second), and settles there on `defaultSpatialSpec` with that speed.
   - As it arrives in another place it is felt (`Landing`) and comes down. The next row in its direction gets a push of
     0.35 · its speed (up to 260 dp in a second), and the one after that 0.45 of it, on `defaultSpatialSpec`.
-  - With Android's animations off nothing is lifted or moves aside. Rows at rest have no state of their own.
+  - With Android's animations off nothing is lifted, gives or moves aside. Rows at rest have no state and no layer of
+    their own.
 - Loading: `LoadingIndicator` (morphing polygons) for indeterminate, `LinearWavyProgressIndicator`
   / `CircularWavyProgressIndicator` for determinate (uploads, downloads, voice playback, the login's flood wait and
   resend countdowns, beside their text and hidden from screen readers). A screen whose
