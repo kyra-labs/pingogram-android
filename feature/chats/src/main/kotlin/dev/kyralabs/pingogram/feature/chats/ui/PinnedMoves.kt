@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -8,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalViewConfiguration
+import dev.kyralabs.pingogram.core.ui.component.CarriedRowRipple
 import dev.kyralabs.pingogram.core.ui.component.ListReorderState
 import dev.kyralabs.pingogram.core.ui.component.rememberListReorderState
 import dev.kyralabs.pingogram.core.ui.component.rememberRowCarry
@@ -31,8 +33,20 @@ internal class PinnedMoves(
         return order.mapNotNull(pinned::get) + items.subList(ids.size, items.size)
     }
 
-    /** The row of [chatId]; null if it is not pinned, or has nothing to change places with. */
-    fun rowOf(chatId: Long): PinnedRow? = if (ids.size > 1 && chatId in ids) rows(chatId) else null
+    /**
+     * Shows [chatId] as [content] does, without a ripple while it is in the hand. [content] gets what moves the row,
+     * null if the chat is not pinned or has nothing to change places with, and its list item's interactions.
+     */
+    @Composable
+    fun CarriedRow(
+        chatId: Long,
+        content: @Composable (PinnedRow?, MutableInteractionSource) -> Unit,
+    ) {
+        val row = if (ids.size > 1 && chatId in ids) rows(chatId) else null
+        // The same one pinned or not: a chat unpinned while it is held is not dragged anymore.
+        val interactions = remember { MutableInteractionSource() }
+        CarriedRowRipple(reorder.takeIf { row != null }, chatId) { content(row, interactions) }
+    }
 }
 
 /**

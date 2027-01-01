@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.core.ui.component
 
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.Interaction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
@@ -40,8 +42,8 @@ import kotlin.math.abs
  * rows" says: pressed it gives a little, in the hand it grows and follows the finger above the other rows, and those
  * move away from the gap, the ones right beside it with rounder corners there. [interactions] is its list item's
  * source: from it comes the press, while the row may be moved ([enabled]), and it hears that the row is dragged, so
- * that the list item takes Material's dragged shape, elevation and color by itself. [insets] are those of the list
- * item in the row.
+ * that the list item takes Material's dragged shape, elevation and color by itself; [CarriedRowRipple] around it keeps
+ * it without a state layer meanwhile. [insets] are those of the list item in the row.
  *
  * All this is read in the layout and draw phases, and a row at rest has no layer and nothing that animates.
  */
@@ -81,10 +83,11 @@ private class CarriedRowNode<K : Any>(
     ObserverModifierNode {
     /** How far the row gives under the finger, from 0 to 1; only while it does. */
     private var press: SettlingOffset? by mutableStateOf(null)
-    private var presses: Job? = null
+    private var listening: Job? = null
 
     /** What the list item heard of the row in the hand. */
     private var drag: DragInteraction.Start? = null
+    private val open = OpenInteractions()
 
     private val layer: GraphicsLayerScope.() -> Unit = {
         val carry = row.state.carry
@@ -113,20 +116,22 @@ private class CarriedRowNode<K : Any>(
         press = null
         drag?.let { row.interactions.tryEmit(DragInteraction.Stop(it)) }
         drag = null
+        listening?.cancel()
+        listening = null
+        open.clear()
     }
 
     private fun watch() {
-        presses?.cancel()
-        presses =
-            coroutineScope.launch {
-                row.interactions.interactions.collect { interaction ->
-                    when (interaction) {
-                        is PressInteraction.Press -> if (row.enabled) press(to = 1f)
-                        is PressInteraction.Release, is PressInteraction.Cancel -> press(to = 0f)
-                    }
-                }
-            }
+        listening = listening ?: coroutineScope.launch { row.interactions.interactions.collect { hear(it) } }
         onObservedReadsChanged()
+    }
+
+    private fun hear(interaction: Interaction) {
+        open.hear(interaction, isHeld = drag != null)
+        when (interaction) {
+            is PressInteraction.Press -> if (row.enabled) press(to = 1f)
+            is PressInteraction.Release, is PressInteraction.Cancel -> press(to = 0f)
+        }
     }
 
     private fun press(to: Float) {
@@ -147,6 +152,11 @@ private class CarriedRowNode<K : Any>(
         } else if (!isHeld && started != null) {
             row.interactions.tryEmit(DragInteraction.Stop(started))
             drag = null
+            coroutineScope.launch {
+                // The ripple comes back as the row composes, and listens from the frame after.
+                repeat(2) { withFrameNanos { } }
+                open.tellAgain(row.interactions)
+            }
         }
     }
 

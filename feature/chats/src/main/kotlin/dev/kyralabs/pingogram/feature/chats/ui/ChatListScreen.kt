@@ -398,21 +398,20 @@ internal fun ChatList(
             RowSegment?,
             Modifier,
         ) -> Unit = { item, segment, extra ->
-            val pinned = moves.rowOf(item.id)
-            // The same one pinned or not: a chat unpinned while it is held is not dragged anymore.
-            val interactions = remember { MutableInteractionSource() }
-            val row = Modifier.listRow(this, maxWidth, rowMotion, isPlacedByHand = pinned?.isMoving == true)
-            ChatRow(
-                item = item,
-                selected = selection?.chatIds?.contains(item.id) == true,
-                selectionMode = selection != null,
-                open = selection == null && item.id == openChatId,
-                onEvent = onEvent,
-                segment = segment,
-                pinned = pinned,
-                interactions = interactions,
-                modifier = row.movedByHand(pinned, interactions, selection == null).rowFocus(item.id).then(extra),
-            )
+            moves.CarriedRow(item.id) { pinned, interactions ->
+                val row = Modifier.listRow(this, maxWidth, rowMotion, isPlacedByHand = pinned?.isMoving == true)
+                ChatRow(
+                    item = item,
+                    selected = selection?.chatIds?.contains(item.id) == true,
+                    selectionMode = selection != null,
+                    open = selection == null && item.id == openChatId,
+                    onEvent = onEvent,
+                    segment = segment,
+                    pinned = pinned,
+                    interactions = interactions,
+                    modifier = row.movedByHand(pinned, interactions, selection == null).rowFocus(item.id).then(extra),
+                )
+            }
         }
         chatsWithCommunities(
             items = moves.shown(items),

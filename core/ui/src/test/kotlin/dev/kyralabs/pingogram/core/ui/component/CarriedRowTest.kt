@@ -3,6 +3,8 @@ package dev.kyralabs.pingogram.core.ui.component
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.Interaction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -59,6 +62,9 @@ class CarriedRowTest {
     private val sources = (1..4).associateWith { MutableInteractionSource() }
     private val heard = mutableListOf<Interaction>()
     private val compositions = IntArray(5)
+
+    /** The rows with a ripple. */
+    private val ripples = mutableSetOf<Int>()
     private var enabled by mutableStateOf(true)
 
     /** Whether the rows have the modifier. */
@@ -122,6 +128,58 @@ class CarriedRowTest {
         frames(2)
 
         assertEquals(1, heard.count { it is DragInteraction.Stop })
+    }
+
+    @Test
+    fun `only the row in the hand has no ripple, until it is in its place`() {
+        setUp()
+        assertEquals(setOf(1, 2, 3, 4), ripples)
+
+        reorder.start(2)
+        frames(2)
+        assertEquals(setOf(1, 3, 4), ripples)
+
+        reorder.end()
+        frames(60)
+        assertEquals(setOf(1, 2, 3, 4), ripples)
+    }
+
+    @Test
+    fun `in its place, a row tells its new ripple of a mouse and the focus, and not of the finger that moved it`() {
+        setUp()
+        val mouse = HoverInteraction.Enter().also { sources.getValue(2).tryEmit(it) }
+        val focus = FocusInteraction.Focus().also { sources.getValue(2).tryEmit(it) }
+        press(2)
+        frames(2)
+        reorder.start(2)
+        frames(40)
+        reorder.end()
+        heard.clear()
+        frames(60)
+
+        val told = heard.dropWhile { it !is DragInteraction.Stop }.drop(1)
+        assertEquals(4, told.size)
+        assertEquals(mouse, (told[0] as HoverInteraction.Exit).enter)
+        assertEquals(mouse, told[1])
+        assertEquals(focus, (told[2] as FocusInteraction.Unfocus).focus)
+        assertEquals(focus, told[3])
+    }
+
+    @Test
+    fun `in its place, a row tells its new ripple of a finger that came down on the way there`() {
+        setUp()
+        reorder.start(2)
+        reorder.drag(40f)
+        frames(20)
+        reorder.end()
+        frames(1)
+        val finger = press(2)
+        heard.clear()
+        frames(60)
+
+        val told = heard.dropWhile { it !is DragInteraction.Stop }.drop(1)
+        assertEquals(finger, (told[0] as PressInteraction.Cancel).press)
+        assertEquals(listOf<Interaction>(finger), told.drop(1))
     }
 
     @Test
@@ -190,6 +248,12 @@ class CarriedRowTest {
         insets: PaddingValues,
     ) = carriedRow(reorder, row, sources.getValue(row), insets, enabled)
 
+    @Composable
+    private fun NoteRipple(row: Int) {
+        val ripple = LocalRippleConfiguration.current
+        SideEffect { if (ripple == null) ripples -= row else ripples += row }
+    }
+
     private fun frames(count: Int) {
         composeRule.framesUntil(limit = count) { false }
     }
@@ -207,15 +271,18 @@ class CarriedRowTest {
                     LazyColumn(Modifier.background(Color.White).testTag("list"), list, PaddingValues(40.dp)) {
                         items(reorder.order, key = { it }) { row ->
                             SideEffect { compositions[row]++ }
-                            Box(
-                                Modifier
-                                    .then(if (carries) Modifier.carried(row, insets) else Modifier)
-                                    .testTag("row$row")
-                                    .padding(insets)
-                                    .fillMaxWidth()
-                                    .height(100.dp)
-                                    .background(Color.Red),
-                            )
+                            CarriedRowRipple(reorder, row) {
+                                NoteRipple(row)
+                                Box(
+                                    Modifier
+                                        .then(if (carries) Modifier.carried(row, insets) else Modifier)
+                                        .testTag("row$row")
+                                        .padding(insets)
+                                        .fillMaxWidth()
+                                        .height(100.dp)
+                                        .background(Color.Red),
+                                )
+                            }
                         }
                     }
                 }
