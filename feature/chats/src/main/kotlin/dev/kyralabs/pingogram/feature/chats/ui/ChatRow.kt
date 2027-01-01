@@ -55,7 +55,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.IntSize
-import dev.kyralabs.pingogram.core.ui.component.performToggle
 import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -155,20 +154,6 @@ internal fun ChatRow(
             segment = segment,
             onTopicClick = { onClick(ChatListEvent.ChatClicked(item.id, topicId = it)) },
         )
-    }
-}
-
-/** [onClick] with the haptic of a check box while chats are selected, for a row that is [selected] so far. */
-@Composable
-private fun withSelectionTick(
-    selectionMode: Boolean,
-    selected: Boolean,
-    onClick: (ChatListEvent) -> Unit,
-): (ChatListEvent) -> Unit {
-    val haptics = LocalAppHaptics.current
-    return { event ->
-        if (selectionMode) haptics.performToggle(!selected)
-        onClick(event)
     }
 }
 
