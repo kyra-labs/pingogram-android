@@ -39,7 +39,7 @@ class CallNotificationFocusTest {
             context = harness.context,
             userRepository = harness.users,
             chatRepository = harness.chats,
-            avatars = AvatarIcons(harness.context, harness.files, appearance, dispatcher),
+            fileRepository = harness.files,
             graphs = FakeAccountGraphs(),
             appearance = appearance,
             ioDispatcher = dispatcher,
