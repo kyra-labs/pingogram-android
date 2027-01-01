@@ -238,6 +238,11 @@ from the first measurement on the owner's phone (`dumpsys meminfo` with one, two
   and `FLOOD_WAIT` back-off (exponential, capped at the server-provided seconds). Exception:
   authentication requests wait 90 s, because TDLib itself retries them through `FLOOD_WAIT` for up
   to 60 s (`total_timeout_limit`) before answering, and giving up earlier makes a retry worsen the flood.
+  The pages of a forum's topics have no limit: TDLib answers `getForumTopics` only once it has caught up with the
+  forum's missed messages, and a new request waits for the same. So each page is one request, shared by the topic list
+  and the chat list, that runs in the account's scope until TDLib answers (`TopicPageLoads`); a new unread count or a
+  caller who leaves does not stop it. "Try again" sends a second one once the first had no answer for 8 s, and a forum
+  has at most two on their way.
 - `openChat` on enter / `closeChat` on leave so TDLib can prioritize; `viewMessages` batched
   (max once per 300 ms) with `forceRead=false`.
 - History paging: `getChatHistory(limit=50, onlyLocal=true)` first, then network

@@ -3,6 +3,7 @@ package dev.kyralabs.pingogram.feature.chat.ui.scheduled
 import androidx.lifecycle.SavedStateHandle
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
+import dev.kyralabs.pingogram.core.domain.model.AppInfo
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.MessageSchedule
 import dev.kyralabs.pingogram.core.domain.model.Photo
@@ -46,6 +47,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -81,7 +83,10 @@ class ScheduledMessagesViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.viewModel(savedState: SavedStateHandle = SavedStateHandle()): ScheduledMessagesViewModel {
+    private fun TestScope.viewModel(
+        savedState: SavedStateHandle = SavedStateHandle(),
+        appInfo: AppInfo = AppInfo(versionName = ""),
+    ): ScheduledMessagesViewModel {
         val viewModel =
             ScheduledMessagesViewModel(
                 chatId = PRIVATE_CHAT,
@@ -95,6 +100,7 @@ class ScheduledMessagesViewModelTest {
                 timePatterns = FakeTimePatterns(),
                 dispatcher = StandardTestDispatcher(testScheduler),
                 locale = { Locale.US },
+                appInfo = appInfo,
             )
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         runCurrent()
@@ -431,6 +437,18 @@ class ScheduledMessagesViewModelTest {
                 effects,
             )
             assertNull(viewModel.uiState.value.actions)
+        }
+
+    @Test
+    fun `a build with the updater offers Update Pingogram below a message it cannot show, but not from a store`() =
+        runTest {
+            scheduleFour()
+
+            val shows = { info: AppInfo -> viewModel(appInfo = info).uiState.value.showsUpdateLink }
+
+            assertTrue(shows(AppInfo("1.0", holdsUpdater = true)))
+            assertFalse(shows(AppInfo("1.0", installer = "com.android.vending", holdsUpdater = true)))
+            assertFalse(shows(AppInfo("1.0", holdsUpdater = false)))
         }
 
     @Test

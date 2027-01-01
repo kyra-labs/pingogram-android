@@ -18,6 +18,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -82,6 +83,37 @@ class ChatRowSwipeTest {
         row(ADA).performTouchInput { swipeLeft() }
         composeRule.waitForIdle()
 
+        assertEquals(listOf(AppHapticEffect.Threshold, HapticFeedbackType.Confirm), haptics.played)
+    }
+
+    /**
+     * Short of the line, 56 dp, but fast enough to act: the row flies across the line by itself, once the finger is off
+     * it.
+     */
+    @Test
+    fun `a flick that ends before the line is felt once, as it acts`() {
+        setScreen()
+
+        row(ADA).performTouchInput {
+            swipeLeft(startX = centerX, endX = centerX - FLICK.toPx(), durationMillis = FLICK_MILLIS)
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(ChatListEvent.RowAction(ADA_ID, ChatRowAction.Archive)), actions)
+        assertEquals(listOf<Any>(HapticFeedbackType.Confirm), haptics.played)
+    }
+
+    /** The box names the row's new place only from the middle of the row on. */
+    @Test
+    fun `a slow swipe let go between the line and the middle confirms too`() {
+        setScreen()
+
+        row(ADA).performTouchInput {
+            swipeLeft(startX = right - 1f, endX = right - 1f - SHORT_SWIPE.toPx(), durationMillis = SLOW_MILLIS)
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(ChatListEvent.RowAction(ADA_ID, ChatRowAction.Archive)), actions)
         assertEquals(listOf(AppHapticEffect.Threshold, HapticFeedbackType.Confirm), haptics.played)
     }
 
@@ -178,6 +210,14 @@ class ChatRowSwipeTest {
         const val ADA_ID = 2L
         const val EXTRA_ROWS = 40
         const val LAST_ROW = 50
+
+        /** Shorter than the way to the line, 56 dp, and fast. */
+        val FLICK = 48.dp
+        const val FLICK_MILLIS = 48L
+
+        /** Past the line, and less than half of the row, too slow to act by its speed. */
+        val SHORT_SWIPE = 120.dp
+        const val SLOW_MILLIS = 1500L
     }
 }
 
