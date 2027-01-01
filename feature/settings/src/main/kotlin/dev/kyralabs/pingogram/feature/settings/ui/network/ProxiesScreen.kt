@@ -31,6 +31,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.ProxyKind
 import dev.kyralabs.pingogram.core.domain.model.SavedProxy
 import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
@@ -214,9 +216,13 @@ private fun ProxyRow(
 ) {
     val proxy = item.proxy
     val title = proxyTitle(proxy)
+    val haptics = LocalAppHaptics.current
     SettingsListItem(
         selected = proxy.isEnabled,
-        onClick = onUse,
+        onClick = {
+            haptics.performChoice(isChosen = proxy.isEnabled)
+            onUse()
+        },
         shapes = shapes,
         enabled = enabled,
         leadingContent = { RadioButton(selected = proxy.isEnabled, onClick = null, enabled = enabled) },

@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -63,17 +64,20 @@ private fun RestorePasswordDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium)) {
                 Text(stringResource(R.string.backup_restore_password_body), style = MaterialTheme.typography.bodyMedium)
-                SecureTextField(
-                    state = password,
-                    modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
-                    enabled = !step.opening,
-                    label = { Text(stringResource(R.string.backup_password_field)) },
-                    supportingText = error?.let { { Text(it) } },
-                    isError = error != null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                    shape = TextFieldDefaults.roundedShape,
-                    colors = TextFieldDefaults.tonalColors(),
-                )
+                WindowHaptics {
+                    SecureTextField(
+                        state = password,
+                        modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
+                        enabled = !step.opening,
+                        label = { Text(stringResource(R.string.backup_password_field)) },
+                        supportingText = error?.let { { Text(it) } },
+                        isError = error != null,
+                        keyboardOptions =
+                            KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                        shape = TextFieldDefaults.roundedShape,
+                        colors = TextFieldDefaults.tonalColors(),
+                    )
+                }
                 if (step.opening) LoadingIndicator()
             }
         },

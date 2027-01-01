@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -45,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainWidth
 import dev.kyralabs.pingogram.core.ui.component.fadingEdges
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.theme.unreadBadgeColors
 import dev.kyralabs.pingogram.feature.chats.R
@@ -248,7 +248,7 @@ private fun MentionsChip(
     val count by remember(summary) { derivedStateOf { summary().mentionChats } }
     var menuOpen by remember { mutableStateOf(false) }
     val unread = count > 0
-    Box(Modifier.longPressAction(if (unread) ({ menuOpen = true }) else null, LocalHapticFeedback.current)) {
+    Box(Modifier.longPressAction(if (unread) ({ menuOpen = true }) else null, LocalAppHaptics.current)) {
         HeaderChip(
             text =
                 if (unread) {

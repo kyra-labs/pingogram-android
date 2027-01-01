@@ -31,10 +31,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,6 +43,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import dev.kyralabs.pingogram.core.domain.model.ThemePalette
 import dev.kyralabs.pingogram.core.ui.component.Avatar
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.popIn
 import dev.kyralabs.pingogram.core.ui.theme.popOut
@@ -76,12 +76,12 @@ internal fun ThemeChip(
     onClick: (() -> Unit)? = null,
 ) {
     val shape = rememberMorphShape(MaterialShapes.Circle, MaterialShapes.Cookie9Sided, morphed = selected)
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val interaction =
         if (onClick != null) {
             Modifier
                 .selectable(selected = selected, role = Role.RadioButton) {
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    haptics.performChoice(isChosen = selected)
                     onClick()
                 }.semantics { contentDescription = name }
         } else {

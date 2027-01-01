@@ -30,6 +30,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.ui.component.Avatar
+import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -40,7 +42,8 @@ import dev.kyralabs.pingogram.feature.chats.R
 
 /**
  * A contact: its avatar with the online dot, its name and username, in a list item inset in the sheet, toggled by a
- * tap. Picked, the row takes the list item's selected colors and shape (`large`) and its avatar morphs into a check.
+ * tap (`ToggleOn` / `ToggleOff`). Picked, the row takes the list item's selected colors and shape (`large`) and its
+ * avatar morphs into a check.
  */
 @Composable
 internal fun MemberRow(
@@ -51,9 +54,13 @@ internal fun MemberRow(
     val insets = rowInsets()
     val shapes = ListItemDefaults.shapes()
     val colors = listItemColors(member.isPicked)
+    val haptics = LocalAppHaptics.current
     ListItem(
         checked = member.isPicked,
-        onCheckedChange = { onToggle() },
+        onCheckedChange = {
+            haptics.performToggle(it)
+            onToggle()
+        },
         modifier = modifier.padding(insets),
         leadingContent = {
             Avatar(

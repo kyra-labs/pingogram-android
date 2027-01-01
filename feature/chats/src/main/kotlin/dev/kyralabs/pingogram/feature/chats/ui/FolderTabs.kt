@@ -39,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -58,6 +57,7 @@ import dev.kyralabs.pingogram.core.ui.component.TabButton
 import dev.kyralabs.pingogram.core.ui.component.folderIconDrawable
 import dev.kyralabs.pingogram.core.ui.component.growWhenPressed
 import dev.kyralabs.pingogram.core.ui.component.rememberTabScroll
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.popIn
@@ -109,7 +109,7 @@ internal fun FolderTabs(
             FolderTabAction.MarkAllAsRead -> onMarkAllAsRead(tab.folderId)
         }
     }
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val resources = LocalResources.current
     // One instance while nothing it holds changes, so the tabs skip when the list's body composes again.
     val tabMenu =

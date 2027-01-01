@@ -39,7 +39,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -59,6 +58,7 @@ import dev.kyralabs.pingogram.core.ui.component.EditFailedMark
 import dev.kyralabs.pingogram.core.ui.component.animateItem
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
 import dev.kyralabs.pingogram.core.ui.gesture.SettlingOffset
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.effectsEnter
 import dev.kyralabs.pingogram.core.ui.theme.effectsExit
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -173,7 +173,7 @@ private fun Modifier.dragToReorder(
     onEvent: (NewStoryEvent) -> Unit,
 ): Modifier {
     val current by rememberUpdatedState(position)
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val scope = rememberCoroutineScope()
     val settle by rememberUpdatedState(MaterialTheme.motionScheme.defaultSpatialSpec<Float>())
     val drop = { drag.drop(scope, settle) }

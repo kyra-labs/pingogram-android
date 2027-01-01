@@ -29,9 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -42,6 +40,8 @@ import dev.kyralabs.pingogram.core.domain.model.ChatWallpaper
 import dev.kyralabs.pingogram.core.domain.model.Wallpaper
 import dev.kyralabs.pingogram.core.domain.model.WallpaperChoice
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
@@ -176,7 +176,7 @@ private fun Thumbnail(
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.large
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val outline = if (selected) colors.primary else colors.outlineVariant
     Box(
         modifier =
@@ -185,7 +185,7 @@ private fun Thumbnail(
                 .aspectRatio(THUMBNAIL_ASPECT_RATIO)
                 .clip(shape)
                 .selectable(selected = selected, role = Role.RadioButton) {
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    haptics.performChoice(isChosen = selected)
                     onClick()
                 }.semantics { contentDescription = name }
                 .background(background)

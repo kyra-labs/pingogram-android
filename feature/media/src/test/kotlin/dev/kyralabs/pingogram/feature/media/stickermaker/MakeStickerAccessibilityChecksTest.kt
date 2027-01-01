@@ -2,6 +2,8 @@ package dev.kyralabs.pingogram.feature.media.stickermaker
 
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsEnabled
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.media.ui.COMPACT
@@ -84,15 +87,19 @@ class MakeStickerAccessibilityChecksTest {
     @Test
     fun sheet() {
         val events = mutableListOf<AddToSetEvent>()
+        val haptics = RecordingHaptics()
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                AddToSetContent(MakeStickerPreviewData.choose, onEvent = { events += it })
+                CompositionLocalProvider(*haptics.provided()) {
+                    AddToSetContent(MakeStickerPreviewData.choose, onEvent = { events += it })
+                }
             }
         }
 
         composeRule.assertAccessible()
         composeRule.onNodeWithText("😴").assertIsSelected()
         composeRule.onNodeWithText("Daily moods").performClick()
+        assertEquals("choosing a set ticks", listOf(HapticFeedbackType.SegmentTick), haptics.played)
         composeRule.onNodeWithContentDescription("More emoji").performClick()
         composeRule.onNodeWithText("Add to Office cats").performClick()
 

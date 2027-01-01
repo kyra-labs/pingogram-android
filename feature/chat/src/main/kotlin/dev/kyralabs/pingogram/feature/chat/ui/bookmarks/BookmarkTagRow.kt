@@ -33,8 +33,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -48,6 +46,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.SenderHues
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
@@ -224,7 +224,7 @@ private fun HueSwatches(
     onChoose: (Int) -> Unit,
 ) {
     val hues = MaterialTheme.pingogramColors.senderHues
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val names = LocalResources.current.getStringArray(R.array.bookmark_tag_colors)
     FlowRow(
         modifier = Modifier.selectableGroup(),
@@ -238,7 +238,7 @@ private fun HueSwatches(
                     Modifier
                         .minimumInteractiveComponentSize()
                         .selectable(selected = selected, role = Role.RadioButton) {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            haptics.performChoice(isChosen = selected)
                             onChoose(index)
                         }.semantics {
                             contentDescription = names.getOrElse(index) { "" }

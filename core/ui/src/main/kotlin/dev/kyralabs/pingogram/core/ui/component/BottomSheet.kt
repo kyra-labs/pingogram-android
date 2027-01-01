@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.platform.PlatformTextInputSession
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 
 /**
  * Material's [ModalBottomSheet], which never rises behind the status bar: every sheet of the app goes through it.
@@ -39,6 +40,8 @@ import androidx.compose.ui.platform.PlatformTextInputSession
  *
  * Material also makes the sheet taller by any keyboard on the screen, so one opened over the message field's keyboard
  * rose above it and fell back as it closed. Here only the sheet's own keyboard counts ([SheetKeyboard]).
+ *
+ * Compose's own vibrations in it go through the app's player ([WindowHaptics]).
  *
  * Everything else is Material's, unchanged.
  *
@@ -102,7 +105,7 @@ internal fun PingogramBottomSheet(
         contentWindowInsets = { keyboard.contentInsets() },
         properties = properties,
     ) {
-        InterceptPlatformTextInput(keyboard) { content() }
+        WindowHaptics { InterceptPlatformTextInput(keyboard) { content() } }
     }
 }
 

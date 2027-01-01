@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -56,14 +57,16 @@ internal fun SuggestedPostAnswerDialog(
             Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium)) {
                 Text(stringResource(dialog.texts.text))
                 if (!dialog.approve) {
-                    TextField(
-                        state = comment,
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.suggested_post_comment)) },
-                        lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = COMMENT_LINES),
-                        textStyle = MaterialTheme.typography.bodyLarge.userContent,
-                        enabled = !dialog.isWorking,
-                    )
+                    WindowHaptics {
+                        TextField(
+                            state = comment,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.suggested_post_comment)) },
+                            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = COMMENT_LINES),
+                            textStyle = MaterialTheme.typography.bodyLarge.userContent,
+                            enabled = !dialog.isWorking,
+                        )
+                    }
                 }
                 dialog.error?.let { error ->
                     Text(

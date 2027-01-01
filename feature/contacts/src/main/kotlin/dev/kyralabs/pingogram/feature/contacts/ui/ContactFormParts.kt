@@ -48,6 +48,8 @@ import androidx.graphics.shapes.RoundedPolygon
 import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.ui.component.CountdownIndicator
 import dev.kyralabs.pingogram.core.ui.component.GrowingVisibility
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.text.durationText
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -147,7 +149,8 @@ internal fun ContactTextField(
 
 /**
  * A single choice of a form, every label fitting: Material 3 Expressive's connected [ToggleButton]s, which morph on
- * press and to a full pill when checked, as Appearance's choices (`docs/DESIGN_SYSTEM.md` §6, "Settings rows").
+ * press and to a full pill when checked, as Appearance's choices (`docs/DESIGN_SYSTEM.md` §6, "Settings rows"), with
+ * a `SegmentTick` haptic.
  */
 @Composable
 internal fun ConnectedChoices(
@@ -159,6 +162,7 @@ internal fun ConnectedChoices(
 ) {
     val colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)
     val typography = MaterialTheme.typography
+    val haptics = LocalAppHaptics.current
     Row(
         modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
@@ -167,7 +171,10 @@ internal fun ConnectedChoices(
             val checked = index == selectedIndex
             ToggleButton(
                 checked = checked,
-                onCheckedChange = { onSelect(index) },
+                onCheckedChange = {
+                    haptics.performChoice(isChosen = checked)
+                    onSelect(index)
+                },
                 modifier =
                     Modifier
                         .weight(1f)

@@ -51,6 +51,7 @@ import dev.kyralabs.pingogram.core.domain.model.EmojiCategory
 import dev.kyralabs.pingogram.core.domain.model.EmojiGroup
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -84,17 +85,22 @@ internal fun StickerTextDialog(onEvent: (MakeStickerEvent) -> Unit) {
                     modifier = Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleLargeEmphasized,
                 )
-                TextField(
-                    value = text,
-                    onValueChange = { text = it.take(StickerMakerLimits.TEXT_LENGTH_MAX) },
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                    textStyle = MaterialTheme.typography.bodyLarge.userContent,
-                    label = { Text(stringResource(R.string.make_sticker_text_label)) },
-                    singleLine = true,
-                    keyboardOptions =
-                        KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank()) add() }),
-                )
+                WindowHaptics {
+                    TextField(
+                        value = text,
+                        onValueChange = { text = it.take(StickerMakerLimits.TEXT_LENGTH_MAX) },
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                        textStyle = MaterialTheme.typography.bodyLarge.userContent,
+                        label = { Text(stringResource(R.string.make_sticker_text_label)) },
+                        singleLine = true,
+                        keyboardOptions =
+                            KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Sentences,
+                                imeAction = ImeAction.Done,
+                            ),
+                        keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank()) add() }),
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small, Alignment.End),

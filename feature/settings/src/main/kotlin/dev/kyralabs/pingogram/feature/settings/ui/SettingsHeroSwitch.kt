@@ -20,10 +20,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
 import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramAmoledPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramHighContrastPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
@@ -48,7 +48,7 @@ internal fun SettingsHeroSwitch(
     modifier: Modifier = Modifier,
     summary: String? = null,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val colors = MaterialTheme.colorScheme
     val spacing = MaterialTheme.spacing
     Row(

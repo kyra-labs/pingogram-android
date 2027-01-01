@@ -27,7 +27,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -37,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.InviteLinkSettings
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -62,7 +62,7 @@ internal fun EditInviteLinkRoute(
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val showDetails = isDebuggable()
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val currentOnSaved by rememberUpdatedState(onSaved)
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
@@ -212,7 +212,7 @@ private fun <T> ChoiceGroup(
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val rows =
         choices.map { choice ->
             ProfileRow(choice.toString()) { shapes ->

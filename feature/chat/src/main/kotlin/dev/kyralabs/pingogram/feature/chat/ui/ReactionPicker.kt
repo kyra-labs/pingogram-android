@@ -31,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -41,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -203,7 +203,7 @@ private fun MessageReactionChip(
     val scheme = MaterialTheme.colorScheme
     val container = if (reaction.isChosen) scheme.secondaryContainer else scheme.surfaceContainerHighest
     val content = if (reaction.isChosen) scheme.onSecondaryContainer else scheme.onSurfaceVariant
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val resources = LocalResources.current
     val clickable =
         onToggle?.let { toggle ->

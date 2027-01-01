@@ -2,6 +2,8 @@ package dev.kyralabs.pingogram.feature.contacts.ui.birthdays
 
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -9,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.contacts.ui.COMPACT
@@ -45,11 +48,14 @@ class BirthdaysScreenTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val events = mutableListOf<BirthdaysEvent>()
+    private val haptics = RecordingHaptics()
 
     private fun setPage(state: BirthdaysUiState = BirthdaysPreviewStates().values.first()) =
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                BirthdaysScreen(state = state, onEvent = { events += it }, onBack = {})
+                CompositionLocalProvider(*haptics.provided()) {
+                    BirthdaysScreen(state = state, onEvent = { events += it }, onBack = {})
+                }
             }
         }
 
@@ -80,6 +86,7 @@ class BirthdaysScreenTest {
             ),
             events,
         )
+        assertEquals(listOf(HapticFeedbackType.ToggleOff, HapticFeedbackType.ToggleOn), haptics.played)
     }
 
     @Test

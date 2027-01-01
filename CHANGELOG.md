@@ -16,6 +16,15 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Swipes on chats, messages, folders and cards, and the slider that answers a call, now give a clear, short vibration at
   the point where letting go does something. Before, many phones stayed silent there. A chat's swipe now also
   confirms every time it does something.
+- Choosing one of several options now gives a light tick everywhere, not only on some pages.
+- Every switch, check box and on/off button now vibrates lightly, also the scanner's torch and a chat's bell.
+- Picking people or chats in a list vibrates lightly for each one, as it already did for messages.
+- Declining a call with its button, deleting in the emoji panel and sending a reply to a story vibrate lightly too.
+- A tap on another tab gives a light tick: folders, search, shared media, saved chats and the emoji panel.
+- Private chats, groups, reminders and keyword alerts now also vibrate while your phone's sound is on. What you've set
+  for their notifications in Android's settings stays as it is. To turn the vibration off, open Settings →
+  Notifications → "Sound and vibration". There you can also turn it on where it stays off after the update, for example
+  because you picked a sound file that Pingogram can't open.
 
 ### Fixed
 
@@ -25,8 +34,6 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   phone now also vibrates when a message can't be sent or a login code is wrong.
 - A sticker or photo in the demo for the app stores' reviewers no longer shows only its upper part the first time it
   is opened.
-- With large text, the switch at the top of some settings pages, such as "Transcribe automatically", no longer cuts off
-  letters at its corners.
 - After switching accounts, a message reminder, a birthday reminder or a keyword alert could show another person's
   picture, or only initials. Each now shows the picture from its own account, also for an account that isn't on screen.
 - After switching accounts, the share sheet now offers the chats of the account you switched to.
@@ -34,6 +41,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   busy group on a slow connection. Before, the group could stay without them until you restarted the app.
 - Swiping a reminder, or a session under Settings → Devices, now shows and vibrates right where letting go does
   something, not only halfway across.
+- With large text, the switch at the top of some settings pages, such as "Transcribe automatically", no longer cuts off
+  letters at its corners.
 
 ## [2.10.0] - 2026-12-31
 

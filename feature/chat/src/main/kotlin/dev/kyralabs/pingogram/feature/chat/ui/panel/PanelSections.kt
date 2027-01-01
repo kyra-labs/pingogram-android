@@ -48,9 +48,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -66,6 +64,8 @@ import dev.kyralabs.pingogram.core.domain.model.EmojiCategory
 import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.errorText
@@ -107,7 +107,7 @@ internal fun ReportVisibleSets(
 /**
  * The row of a tab's [count] sections above its grid: one icon toggle button each (Material 3 Expressive's shape
  * morph, `secondaryContainer` when selected), the section of the grid's topmost row selected and kept in view. A tap
- * jumps the grid to that section. Tabs for screen readers, named by [description].
+ * jumps the grid to that section, with a light tick. Tabs for screen readers, named by [description].
  */
 @Composable
 internal fun SectionRow(
@@ -122,6 +122,7 @@ internal fun SectionRow(
     }
     val rowState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val haptics = LocalAppHaptics.current
     LaunchedEffect(rowState, selected) {
         val visible = rowState.layoutInfo.visibleItemsInfo
         val fullyVisible =
@@ -143,6 +144,7 @@ internal fun SectionRow(
     ) {
         items(count, key = { it }) { index ->
             val select = {
+                haptics.performChoice(isChosen = index == selected)
                 scope.launch { gridState.scrollToItem(starts[index]) }
                 Unit
             }

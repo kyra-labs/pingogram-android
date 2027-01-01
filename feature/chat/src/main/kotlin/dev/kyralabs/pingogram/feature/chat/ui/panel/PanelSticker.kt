@@ -13,13 +13,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpSize
 import dev.kyralabs.pingogram.core.domain.model.Sticker
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
@@ -44,7 +44,7 @@ internal fun PanelSticker(
         } else {
             stringResource(UiR.string.preview_sticker_emoji, sticker.emoji)
         }
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val padding = MaterialTheme.spacing.extraSmall
     val side = MaterialTheme.sizes.panelSticker - padding * 2
     val displaySize = remember(sticker.width, sticker.height, side) { fitInSquare(sticker.width, sticker.height, side) }

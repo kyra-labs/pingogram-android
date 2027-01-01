@@ -82,8 +82,9 @@ import kotlin.math.abs
  *   with a square edge past the action's rounded one. The icon grows to full size on the motion scheme's fast spatial
  *   spring as the swipe crosses the threshold, and back when it returns, with a `Threshold` haptic each way
  *   ([swipeThresholdFeedback]). Everything moving is read in the draw phase, so a swipe never recomposes.
- * - **Selection**: in selection mode ([selectionMode]) swipes are off and a tap selects; a long press starts selection
- *   (the list item's long click gives the `LongPress` haptic). Screen readers hear the row as a check box then.
+ * - **Selection**: in selection mode ([selectionMode]) swipes are off and a tap selects, with a `ToggleOn` or
+ *   `ToggleOff` haptic; a long press starts selection (the list item's long click gives the `LongPress` haptic). Screen
+ *   readers hear the row as a check box then.
  * - **Topics**: a tap on a topic a forum's row names opens that topic ([ChatListEvent.ChatClicked]), or selects the
  *   forum in selection mode; screen readers get each topic as a custom action outside selection mode.
  * - **Open** ([open]): the chat's conversation shows beside the list; the list item looks and reads as selected.
@@ -101,6 +102,7 @@ internal fun ChatRow(
     segment: RowSegment? = null,
 ) {
     val swipes = LocalChatSwipes.current
+    val onClick = withSelectionTick(selectionMode, selected, onEvent)
     val start = item.rowActionFor(swipes.start)
     val end = item.rowActionFor(swipes.end)
     val swipe = rememberRowSwipe()
@@ -120,7 +122,7 @@ internal fun ChatRow(
     ) {
         ChatListItem(
             item = item,
-            onClick = { onEvent(ChatListEvent.ChatClicked(item.id, savedMessages = item.isSavedMessages)) },
+            onClick = { onClick(ChatListEvent.ChatClicked(item.id, savedMessages = item.isSavedMessages)) },
             modifier =
                 Modifier.semantics {
                     if (selectionMode) {
@@ -150,7 +152,7 @@ internal fun ChatRow(
             open = open,
             dragged = swipe.swiping,
             segment = segment,
-            onTopicClick = { onEvent(ChatListEvent.ChatClicked(item.id, topicId = it)) },
+            onTopicClick = { onClick(ChatListEvent.ChatClicked(item.id, topicId = it)) },
         )
     }
 }
