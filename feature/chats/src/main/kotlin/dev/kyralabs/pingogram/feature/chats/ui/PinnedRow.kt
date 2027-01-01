@@ -22,6 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import dev.kyralabs.pingogram.core.ui.component.ListReorderState
+import dev.kyralabs.pingogram.core.ui.component.RowCarry
 import dev.kyralabs.pingogram.core.ui.component.carriedRow
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
@@ -39,11 +40,17 @@ import kotlinx.collections.immutable.toImmutableList
 internal class PinnedRow(
     private val chatId: Long,
     private val reorder: ListReorderState<Long>,
+    private val carry: RowCarry,
     private val slop: Float,
     private val onEvent: (ChatListEvent) -> Unit,
 ) {
     /** Changes only as the row is taken, and once it is in its place. */
     val isMoving by derivedStateOf { reorder.draggedId == chatId }
+
+    private val lifted by derivedStateOf { carry.isLifted(chatId) }
+
+    /** Whether the row is in the hand, on `secondaryContainer`: until it is down in its place. Read it as it draws. */
+    val isLifted = { lifted }
 
     /** Where the finger on the row came down; null without one. */
     private var finger: Offset? = null
@@ -166,6 +173,7 @@ private fun PinnedRowPreview() {
             onClick = {},
             segment = RowSegment(0, 2),
             interactions = interactions,
+            isLifted = { true },
         )
     }
 }

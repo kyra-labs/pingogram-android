@@ -155,6 +155,31 @@ class ChatListRecompositionTest {
     }
 
     @Test
+    fun `lifting a pinned chat composes none of its texts again, but a preview with colors of its own`() {
+        setScreen(connection = ConnectionStatus.Ready)
+        // The counter sees a composable compose again only from its second time on: lift both once first.
+        listOf(FIRST_ID, FIRST_ID + 1).forEach(::contentOfLift)
+
+        assertEquals(emptyList<String>(), contentOfLift(FIRST_ID))
+        // "typing…", in `primary` at rest: its line alone.
+        assertEquals(listOf(PREVIEW_LINE), contentOfLift(FIRST_ID + 1).map { it.substringBefore('$') }.distinct())
+    }
+
+    /** What the pinned chat [id] shows that composes again as it is held until it is lifted; then it is let go. */
+    private fun contentOfLift(id: Long): List<String> {
+        val list = composeRule.onNodeWithTag(CHAT_LIST_TEST_TAG)
+        val row = listState.layoutInfo.visibleItemsInfo.first { it.key == id }
+        val middle = row.offset + row.size / 2f - listState.layoutInfo.viewportStartOffset
+        counter.reset()
+        list.performTouchInput { down(Offset(centerX, middle)) }
+        repeat(HOLD_FRAMES) { frame() }
+        val recomposed = counter.recomposed.filter { name -> CONTENT_FILES.any { it in name } }
+        list.performTouchInput { up() }
+        repeat(SETTLE_FRAMES) { frame() }
+        return recomposed
+    }
+
+    @Test
     fun `dragging the list collapses the header without recomposing it`() {
         setScreen(connection = ConnectionStatus.Ready)
         val list = composeRule.onNodeWithTag(CHAT_LIST_TEST_TAG)
@@ -522,7 +547,17 @@ class ChatListRecompositionTest {
         val ROW_FILES = listOf("ChatRow", "ChatMetaKt", "ChatListItemKt", "PreviewTextKt", "HighlightedTextKt")
 
         /** What a chat row's list item shows. */
-        val CONTENT_FILES = listOf("ChatMetaKt", "PreviewTextKt", "HighlightedTextKt", "AvatarKt")
+        val CONTENT_FILES =
+            listOf(
+                "ChatMetaKt",
+                "RowBadgesKt",
+                "PreviewTextKt",
+                "HighlightedTextKt",
+                "AvatarKt",
+                "ChatTitle",
+                "InlineIcon",
+            )
+        const val PREVIEW_LINE = "dev.kyralabs.pingogram.feature.chats.ui.PreviewTextKt"
 
         const val WORK = 1
         const val FAMILY = 2

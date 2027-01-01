@@ -64,6 +64,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   letters at its corners.
 - Pingogram no longer asks Telegram for the topics of your groups many times a second while it is open. That used data
   and battery, and on a slow connection or a proxy it could hold up other chats until you restarted the app.
+- With medium or high contrast, a chat you selected, opened beside the list or hold is easy to read in the chat list:
+  its name, its last message, its time and its icons.
 
 ## [2.10.0] - 2026-12-31
 

@@ -37,15 +37,14 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * The end of a row: the time with the state of the current user's last message, over the unread badges or the pin.
  * Without [showTime] (large font scales, [timeOnPreviewLine]), only the state over the badges, a narrow column that
- * leaves the title its line. An unread chat that is not muted shows its time in `primary` (§13.3). On a [highlighted]
- * (selected or open) row's `secondaryContainer` the accents take `onSecondaryContainer`, as `primary` and `error` fall
- * under 3:1 there (§2.2). Screen readers get the row's description instead.
+ * leaves the title its line. An unread chat that is not muted shows its time in `primary` (§13.3). All but the badges
+ * is in the row's [ink]. Screen readers get the row's description instead.
  */
 @Composable
 internal fun ChatMeta(
     item: ChatListItemModel,
-    showTime: Boolean = true,
-    highlighted: Boolean = false,
+    showTime: Boolean,
+    ink: RowInk,
 ) {
     Column(
         modifier = Modifier.clearAndSetSemantics {},
@@ -53,26 +52,20 @@ internal fun ChatMeta(
         horizontalAlignment = Alignment.End,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            OutgoingStatusSlot(item.outgoingStatus, spaced = showTime, highlighted)
+            OutgoingStatusSlot(item.outgoingStatus, spaced = showTime, ink)
             if (showTime) {
                 // The time of an unread chat that is not muted: `primary`, emphasized (§13.3).
                 val hot = item.isUnread && !item.isMuted
                 val typography = MaterialTheme.typography
-                val colors = MaterialTheme.colorScheme
                 Text(
                     text = item.time,
-                    color =
-                        when {
-                            !hot -> colors.onSurfaceVariant
-                            highlighted -> colors.onSecondaryContainer
-                            else -> colors.primary
-                        },
+                    color = if (hot) ink.accent else ink.text,
                     maxLines = 1,
                     style = (if (hot) typography.labelSmallEmphasized else typography.labelSmall).userContent,
                 )
             }
         }
-        UnreadBadges(item, showsKeyword = showTime, highlighted = highlighted)
+        UnreadBadges(item, showsKeyword = showTime, ink)
     }
 }
 
@@ -99,12 +92,12 @@ internal fun isLargeFontScale(): Boolean = LocalDensity.current.fontScale >= LAR
 private fun OutgoingStatusSlot(
     status: OutgoingStatus?,
     spaced: Boolean,
-    highlighted: Boolean,
+    ink: RowInk,
 ) {
     val icon: @Composable (OutgoingStatus?) -> Unit = { shown ->
         if (shown != null) {
             Box(if (spaced) Modifier.padding(end = MaterialTheme.spacing.extraSmall) else Modifier) {
-                OutgoingStatusIcon(shown, highlighted)
+                OutgoingStatusIcon(shown, ink)
             }
         }
     }
@@ -129,35 +122,18 @@ private fun OutgoingStatusSlot(
     )
 }
 
-/**
- * A clock while sending, an error when it failed, one check once sent, two in `primary` once read; on a [highlighted]
- * row the error and the read checks in `onSecondaryContainer`.
- */
+/** A clock while sending, an error when it failed, one check once sent, two in `primary` once read. */
 @Composable
 private fun OutgoingStatusIcon(
     status: OutgoingStatus,
-    highlighted: Boolean,
+    ink: RowInk,
 ) {
-    val colors = MaterialTheme.colorScheme
     val (icon, tint) =
         when (status) {
-            OutgoingStatus.Pending -> {
-                UiR.drawable.ic_schedule to colors.onSurfaceVariant
-            }
-
-            OutgoingStatus.Failed -> {
-                UiR.drawable.ic_error to
-                    if (highlighted) colors.onSecondaryContainer else colors.error
-            }
-
-            OutgoingStatus.Sent -> {
-                UiR.drawable.ic_done to colors.onSurfaceVariant
-            }
-
-            OutgoingStatus.Read -> {
-                UiR.drawable.ic_done_all to
-                    if (highlighted) colors.onSecondaryContainer else colors.primary
-            }
+            OutgoingStatus.Pending -> UiR.drawable.ic_schedule to ink.text
+            OutgoingStatus.Failed -> UiR.drawable.ic_error to ink.warning
+            OutgoingStatus.Sent -> UiR.drawable.ic_done to ink.text
+            OutgoingStatus.Read -> UiR.drawable.ic_done_all to ink.accent
         }
     InlineIcon(icon, tint, MaterialTheme.sizes.inlineIconSmall)
 }

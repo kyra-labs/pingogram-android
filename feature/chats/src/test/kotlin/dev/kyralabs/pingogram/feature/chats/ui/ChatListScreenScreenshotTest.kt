@@ -166,6 +166,29 @@ class ChatListScreenScreenshotTest(
         )
     }
 
+    /** Selected chats with the system's contrast raised: their name, preview, time and icons stay readable. */
+    @Test
+    fun mediumContrastLight() = captureSelecting(ScreenshotVariant.Light, MEDIUM_CONTRAST, "mediumContrastLight")
+
+    @Test
+    fun mediumContrastDark() = captureSelecting(ScreenshotVariant.Dark, MEDIUM_CONTRAST, "mediumContrastDark")
+
+    @Test
+    fun highContrastLight() = captureSelecting(ScreenshotVariant.Light, HIGH_CONTRAST, "highContrastLight")
+
+    @Test
+    fun highContrastDark() = captureSelecting(ScreenshotVariant.Dark, HIGH_CONTRAST, "highContrastDark")
+
+    private fun captureSelecting(
+        variant: ScreenshotVariant,
+        contrast: Float,
+        name: String,
+    ) {
+        assumeTrue(stateName == "selecting")
+        setSystemContrast(contrast)
+        capture(variant, name)
+    }
+
     /**
      * The audit's other looks (`docs/DESIGN_SYSTEM.md` §12) for the representative state, the folder bar over the
      * list (owner decision 2026-11-13) and the communities' entries (the owner's board 19b).

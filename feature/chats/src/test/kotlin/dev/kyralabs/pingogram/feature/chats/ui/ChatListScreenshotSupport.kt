@@ -89,3 +89,12 @@ fun ScreenshotTheme(
         )
     }
 }
+
+/** The system's contrast, which the theme follows from Android 14; set it before the theme reads it. */
+fun setSystemContrast(level: Float) {
+    val application = RuntimeEnvironment.getApplication()
+    shadowOf(application.getSystemService(UiModeManager::class.java)).setContrast(level)
+}
+
+const val MEDIUM_CONTRAST = 0.5f
+const val HIGH_CONTRAST = 1f

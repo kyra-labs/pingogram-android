@@ -20,14 +20,15 @@ internal fun CompactRowHeadline(
     item: ChatListItemModel,
     title: String,
     preview: PreviewText,
+    ink: RowInk,
 ) {
     Row(
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.weight(1f, fill = false)) { ChatRowTitle(item, title) }
+        Box(Modifier.weight(1f, fill = false)) { ChatRowTitle(item, title, ink) }
         Box(Modifier.weight(1f)) {
-            RowPreviewText(item, preview)
+            RowPreviewText(item, preview, ink)
         }
     }
 }
