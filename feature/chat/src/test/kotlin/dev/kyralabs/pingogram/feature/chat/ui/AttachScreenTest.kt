@@ -2,10 +2,13 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
@@ -15,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachInputs
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachOption
@@ -25,6 +29,8 @@ import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
 import dev.kyralabs.pingogram.feature.chat.ui.preview.AttachPreviewData
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -48,6 +54,7 @@ class AttachScreenTest {
 
     private val events = mutableListOf<ChatEvent>()
     private val picked = mutableListOf<AttachOption>()
+    private val haptics = RecordingHaptics()
 
     private fun setScreen(
         state: ChatUiState,
@@ -57,12 +64,14 @@ class AttachScreenTest {
     ) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                ChatScreen(
-                    state = state,
-                    onEvent = { events += it },
-                    onBack = {},
-                    attach = AttachInputs({ picked += it }, hasCamera, caption, poll),
-                )
+                CompositionLocalProvider(*haptics.provided()) {
+                    ChatScreen(
+                        state = state,
+                        onEvent = { events += it },
+                        onBack = {},
+                        attach = AttachInputs({ picked += it }, hasCamera, caption, poll),
+                    )
+                }
             }
         }
         composeRule.waitForIdle()
@@ -182,6 +191,21 @@ class AttachScreenTest {
         composeRule.onNodeWithContentDescription("Option 2 is the correct answer").performClick()
 
         composeRule.runOnIdle { assertEquals(listOf(editor.options[1].key), editor.correctOptions) }
+    }
+
+    @Test
+    fun `an option's link button ticks as it adds a link and as it takes it away`() {
+        val editor = PollEditor()
+        setScreen(ChatPreviewData.groupChat.copy(poll = PollSheet()), poll = editor)
+        val link = composeRule.onNodeWithContentDescription("Link for option 1")
+
+        link.performClick().assertIsOn()
+        composeRule.runOnIdle { assertNotNull(editor.options[0].link) }
+        assertEquals(listOf(HapticFeedbackType.ToggleOn), haptics.played)
+
+        link.performClick().assertIsOff()
+        composeRule.runOnIdle { assertNull(editor.options[0].link) }
+        assertEquals(listOf(HapticFeedbackType.ToggleOn, HapticFeedbackType.ToggleOff), haptics.played)
     }
 
     @Test

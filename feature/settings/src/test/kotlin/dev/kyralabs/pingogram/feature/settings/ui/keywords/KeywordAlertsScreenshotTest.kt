@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.settings.ui.keywords
 
+import android.app.UiModeManager
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -18,6 +19,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -63,6 +66,24 @@ class KeywordAlertsScreenshotTest {
     fun highContrast() = audit(ScreenshotVariant.HighContrast)
 
     @Test
+    fun mediumContrast() {
+        setSystemContrast(0.5f)
+        page("mediumContrast", ThemeMode.Light)
+    }
+
+    @Test
+    fun mediumContrastDark() {
+        setSystemContrast(0.5f)
+        page("mediumContrastDark", ThemeMode.Dark)
+    }
+
+    @Test
+    fun highContrastDark() {
+        setSystemContrast(1f)
+        page("highContrastDark", ThemeMode.Dark)
+    }
+
+    @Test
     fun rtl() = audit(ScreenshotVariant.Rtl)
 
     @Test
@@ -76,6 +97,12 @@ class KeywordAlertsScreenshotTest {
     @Test
     @Config(qualifiers = "w411dp-h1800dp-xxhdpi", fontScale = FONT_SCALE_200)
     fun emptyFontScale200() = page("emptyFontScale200", ThemeMode.Light, KeywordAlertsPreviewStates.empty)
+
+    /** From Android 14 the theme follows the system's contrast: 0.5 is medium, 1 is high. */
+    private fun setSystemContrast(level: Float) {
+        val uiModeManager = RuntimeEnvironment.getApplication().getSystemService(UiModeManager::class.java)
+        shadowOf(uiModeManager).setContrast(level)
+    }
 
     private fun page(
         name: String,
