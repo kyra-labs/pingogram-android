@@ -19,6 +19,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Choosing one of several options now gives a light tick everywhere, not only on some pages.
 - Every switch, check box and on/off button now vibrates lightly, also the scanner's torch and a chat's bell.
 - Picking people or chats in a list vibrates lightly for each one, as it already did for messages.
+- Declining a call with its button, deleting in the emoji panel and sending a reply to a story vibrate lightly too.
 
 ### Fixed
 

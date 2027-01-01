@@ -10,6 +10,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.Dp
@@ -146,7 +147,9 @@ class AnswerSliderTest {
 
         composeRule.onNodeWithContentDescription(slideDescription()).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(composeRule.activity.getString(R.string.call_answer)).assertExists()
-        composeRule.onNodeWithContentDescription(composeRule.activity.getString(R.string.call_decline)).assertExists()
+        composeRule.onNodeWithContentDescription(composeRule.activity.getString(R.string.call_decline)).performClick()
+        assertEquals(listOf(CallEvent.HangUp), events)
+        assertEquals("as the slider", listOf(HapticFeedbackType.Reject), haptics.played)
     }
 
     private fun handleLeft(): Dp =
