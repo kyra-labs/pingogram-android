@@ -134,6 +134,11 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   archive, add to folder and delete. "Add to folder" (owner decision 2026-12-23), only for a user with folders, opens a
   sheet of them; a tap adds the selected chats the folder does not hold yet and ends selection, with "Undo". A folder
   that holds them all is shown as done, a full one as full; a limit is said plainly, never with a Premium offer.
+- FR-L8a Should: Moving pinned chats (owner decision 2027-01-01): hold a pinned chat and move it, in one gesture, in the
+  main list, each folder and the archive, each with its own order, from two pinned chats on. Let go without moving, it
+  is selected (FR-L8), so a pinned chat's selection starts as the finger lifts. Nothing moves in selection mode. Screen
+  readers get "Move up" and "Move down". The new order shows at once, also offline; refused, the old one comes back with
+  a snackbar. A locked chat, which the list does not show, keeps its place.
 - FR-L9 Should: Archived chats screen with the same list component.
 
 ### 5.3 Conversation screen [M2–M3]

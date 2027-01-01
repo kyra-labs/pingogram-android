@@ -11,6 +11,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Added
 
+- Hold a pinned chat and move it to change the order.
 - Settings → Appearance has a new switch, "Touch vibration". Turn it off, and nothing vibrates under your finger any
   more. Calls and notifications still do.
 - Tap a big heart in a private chat, and you feel it beat. Pulling to the next channel can be felt too.

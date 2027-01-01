@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -85,6 +86,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * @param segment the row's place in the pinned chats' group (`docs/DESIGN_SYSTEM.md` §6 "Chat list row"; owner
  *   decision 2026-11-06): at rest it takes Material's segmented shapes (`large` corners at the group's ends,
  *   `extraSmall` between) on a tonal container a step above the sheet (`surfaceContainerLow`); null for the others.
+ * @param interactions the list item's, where the row can be moved ([PinnedRow]): while they say it is dragged, the list
+ *   item takes Material's dragged shape (`large`) and elevation, on `secondaryContainer`.
  */
 @Composable
 internal fun ChatListItem(
@@ -97,6 +100,7 @@ internal fun ChatListItem(
     open: Boolean = false,
     dragged: Boolean = false,
     segment: RowSegment? = null,
+    interactions: MutableInteractionSource? = null,
     onTopicClick: ((topicId: Int) -> Unit)? = null,
 ) {
     val title = item.title.resolve()
@@ -143,6 +147,7 @@ internal fun ChatListItem(
             shapes = listItemShapes(rounded = selected || open || dragged, segment = segment),
             colors = listItemColors(selected || open, grouped = segment != null),
             contentPadding = contentPadding,
+            interactionSource = interactions,
             content = headline,
         )
     } else {
@@ -202,6 +207,7 @@ internal fun listItemColors(
         selected -> {
             colors.copy(
                 containerColor = colors.selectedContainerColor,
+                draggedContainerColor = colors.selectedContainerColor,
                 contentColor = colors.selectedContentColor,
                 leadingContentColor = colors.selectedLeadingContentColor,
                 trailingContentColor = colors.selectedTrailingContentColor,
@@ -213,7 +219,11 @@ internal fun listItemColors(
         // visible in dark theme and vanished with AMOLED, which moves the container ladder down one tone (owner
         // decision 2026-11-07).
         grouped -> {
-            colors.copy(containerColor = MaterialTheme.colorScheme.surfaceContainer, contentColor = colors.contentColor)
+            colors.copy(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = colors.contentColor,
+                draggedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            )
         }
 
         else -> {
