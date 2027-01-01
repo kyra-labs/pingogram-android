@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.settings.ui
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -16,6 +17,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -44,13 +47,16 @@ class ActiveSessionsScreenTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val events = mutableListOf<ActiveSessionsEvent>()
+    private val haptics = RecordingHaptics()
 
     private val sessions = SettingsPreviewData.sessions.sessions as SessionsState.Loaded
 
     private fun setScreen(state: ActiveSessionsUiState = SettingsPreviewData.sessions) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                ActiveSessionsScreen(state = state, onEvent = { events += it }, onBack = {})
+                CompositionLocalProvider(*haptics.provided()) {
+                    ActiveSessionsScreen(state = state, onEvent = { events += it }, onBack = {})
+                }
             }
         }
     }
@@ -88,6 +94,7 @@ class ActiveSessionsScreenTest {
         composeRule.waitForIdle()
 
         assertEquals(listOf(ActiveSessionsEvent.Terminate(sessions.others.first())), events)
+        assertEquals(listOf(AppHapticEffect.Threshold), haptics.played)
     }
 
     @Test

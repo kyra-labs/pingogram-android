@@ -4,11 +4,11 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Velocity
 import dev.kyralabs.pingogram.core.testing.RecordingHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.ui.preview.NextChannelPreviewData
 import kotlinx.coroutines.runBlocking
@@ -131,7 +131,7 @@ class NextChannelPullStateTest {
             state.connection.onPreScroll(Offset(0f, THRESHOLD), NestedScrollSource.UserInput)
         }
 
-        assertEquals(listOf(HapticFeedbackType.GestureThresholdActivate), haptics.played)
+        assertEquals(listOf(AppHapticEffect.Threshold), haptics.played)
         assertEquals(emptyList<NextChannel>(), opened)
     }
 

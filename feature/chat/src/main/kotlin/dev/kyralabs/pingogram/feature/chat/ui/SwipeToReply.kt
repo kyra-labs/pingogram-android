@@ -23,14 +23,14 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.domain.model.SwipeToReplyDirection
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
+import dev.kyralabs.pingogram.core.ui.haptics.AppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -55,7 +55,7 @@ internal class SwipeReplyStyle(
     val icon: Painter,
     val containerColor: Color,
     val iconFilter: ColorFilter,
-    val haptics: HapticFeedback,
+    val haptics: AppHaptics,
     val scope: CoroutineScope,
     val settleSpec: FiniteAnimationSpec<Float>,
     val popSpec: FiniteAnimationSpec<Float>,
@@ -80,7 +80,7 @@ internal fun rememberSwipeReplyStyle(): SwipeReplyStyle {
     val icon = painterResource(UiR.drawable.ic_reply)
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val scope = rememberCoroutineScope()
     // Not keyed on the icon: painterResource hands out a new painter of the same vector as the screen recomposes,
     // which would recompose every bubble; the first one draws the same.
@@ -107,7 +107,7 @@ internal fun rememberSwipeReplyStyle(): SwipeReplyStyle {
  * A bubble's swipe to reply: how far it has moved the way of the swipe ([offset], in pixels), which the row reads in
  * the layout phase and its icon in the draw phase, so following the finger never recomposes (`docs/PERFORMANCE.md` §4).
  *
- * - Past the [SwipeReplyStyle.distance] it is armed: a `TextHandleMove` haptic, and the icon pops to its full size on
+ * - Past the [SwipeReplyStyle.distance] it is armed: a `Threshold` haptic, and the icon pops to its full size on
  *   the fast spatial spring; back under it, the icon shrinks again. Beyond it the bubble follows the finger at a
  *   fraction of its speed.
  * - Released armed, it replies ([onReply], the same event as the actions' "Reply"); armed or not, the bubble springs
@@ -168,7 +168,7 @@ internal class SwipeToReplyState(
     private fun arm(now: Boolean) {
         if (now == armed) return
         armed = now
-        if (now) style.haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        if (now) style.haptics.perform(AppHapticEffect.Threshold)
         popJob?.cancel()
         val from = iconScale
         val to = if (now) 1f else UNARMED_ICON_SCALE

@@ -26,13 +26,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -46,6 +43,9 @@ import androidx.compose.ui.unit.Velocity
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.gesture.SettlingOffset
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
+import dev.kyralabs.pingogram.core.ui.haptics.AppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -60,7 +60,7 @@ import kotlinx.coroutines.CoroutineScope
  * How far the conversation of a read channel is pulled up past its newest post ([pull], in pixels), toward [next], and
  * what the pull does: the list's [connection] takes what the list leaves of an upward drag at its newest post, at
  * [RESISTANCE], and gives it back first as the drag turns down; [isArmed] once past [threshold], with a
- * `GestureThresholdActivate` haptic as the finger crosses it; released there, [onOpen] opens the channel, and the
+ * `Threshold` haptic as the finger crosses it; released there, [onOpen] opens the channel, and the
  * pull settles back on [settle] in [scope] either way, from the fling's speed. A fling of a pull goes nowhere else, and
  * a new pull takes the list where the settle has it. Read in the layout and draw phases ([pullAway],
  * [NextChannelIndicator]), so a pull recomposes nothing but the indicator's text as it arms. Previews start at
@@ -70,7 +70,7 @@ import kotlinx.coroutines.CoroutineScope
 internal class NextChannelPullState(
     next: NextChannel,
     private val threshold: Float,
-    private val haptics: HapticFeedback,
+    private val haptics: AppHaptics,
     private val settle: AnimationSpec<Float>,
     private val scope: CoroutineScope,
     private val onOpen: (NextChannel) -> Unit,
@@ -100,7 +100,7 @@ internal class NextChannelPullState(
     private fun pullTo(value: Float) {
         val wasArmed = pull >= threshold
         offset.snapTo(value.coerceIn(0f, threshold * MAX_PULL))
-        if (!wasArmed && pull >= threshold) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+        if (!wasArmed && pull >= threshold) haptics.perform(AppHapticEffect.Threshold)
     }
 
     val connection: NestedScrollConnection =
@@ -157,7 +157,7 @@ internal fun rememberNextChannelPull(
 ): NextChannelPullState? {
     if (next == null) return null
     val threshold = with(LocalDensity.current) { MaterialTheme.sizes.nextChatPullDistance.toPx() }
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val settle = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val scope = rememberCoroutineScope()
     val currentOnEvent by rememberUpdatedState(onEvent)
@@ -275,7 +275,7 @@ private fun NextChannelIndicatorPreview() {
     PingogramTheme(dynamicColor = false) {
         val threshold = with(LocalDensity.current) { MaterialTheme.sizes.nextChatPullDistance.toPx() }
         val settle = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-        val haptics = LocalHapticFeedback.current
+        val haptics = LocalAppHaptics.current
         val scope = rememberCoroutineScope()
         Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium)) {
             listOf(threshold / 2, threshold).forEach { pull ->

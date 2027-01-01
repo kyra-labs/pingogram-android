@@ -1,7 +1,10 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -23,12 +26,15 @@ class SwipeToReplyStateTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private var replies = 0
+    private val haptics = RecordingHaptics()
     private lateinit var state: SwipeToReplyState
 
     private fun setState() {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                state = SwipeToReplyState(rememberSwipeReplyStyle()) { replies++ }
+                CompositionLocalProvider(*haptics.provided()) {
+                    state = SwipeToReplyState(rememberSwipeReplyStyle()) { replies++ }
+                }
             }
         }
         composeRule.waitForIdle()
@@ -76,8 +82,22 @@ class SwipeToReplyStateTest {
         assertEquals(0, replies)
     }
 
+    @Test
+    fun `it is felt each time the bubble passes the distance that replies, not as it comes back`() {
+        setState()
+
+        composeRule.runOnIdle {
+            for (delta in listOf(SHORT, FAR, -FAR, FAR)) state.draggable.dispatchRawDelta(delta)
+        }
+
+        assertEquals(List(2) { AppHapticEffect.Threshold }, haptics.played)
+    }
+
     private companion object {
         const val SHORT = 40f
+
+        /** Past the 64 dp that reply, at the test screen's 3 pixels each. */
+        const val FAR = 200f
         const val FLICK = 3000f
         const val SETTLE_FRAMES = 60
     }

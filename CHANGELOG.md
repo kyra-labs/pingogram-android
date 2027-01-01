@@ -13,6 +13,9 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 - A pinned or scheduled message this version of Pingogram can't show now offers "Update Pingogram" on its page too, if
   you got Pingogram from GitHub.
+- Swipes on chats, messages, folders and cards, and the slider that answers a call, now give a clear, short vibration at
+  the point where letting go does something. Before, many phones stayed silent there. A chat's swipe now also
+  confirms every time it does something.
 
 ### Fixed
 
@@ -22,13 +25,15 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   phone now also vibrates when a message can't be sent or a login code is wrong.
 - A sticker or photo in the demo for the app stores' reviewers no longer shows only its upper part the first time it
   is opened.
+- With large text, the switch at the top of some settings pages, such as "Transcribe automatically", no longer cuts off
+  letters at its corners.
 - After switching accounts, a message reminder, a birthday reminder or a keyword alert could show another person's
   picture, or only initials. Each now shows the picture from its own account, also for an account that isn't on screen.
 - After switching accounts, the share sheet now offers the chats of the account you switched to.
 - A group's topics now show in the group and in the chat list even when Telegram takes long to answer, as it can in a
   busy group on a slow connection. Before, the group could stay without them until you restarted the app.
-- With large text, the switch at the top of some settings pages, such as "Transcribe automatically", no longer cuts off
-  letters at its corners.
+- Swiping a reminder, or a session under Settings → Devices, now shows and vibrates right where letting go does
+  something, not only halfway across.
 
 ## [2.10.0] - 2026-12-31
 
