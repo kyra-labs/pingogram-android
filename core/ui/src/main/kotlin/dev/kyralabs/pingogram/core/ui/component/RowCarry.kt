@@ -63,8 +63,8 @@ class RowCarry internal constructor(
     internal val isStill: Boolean,
     slop: Float,
 ) {
-    /** The row in the hand. */
-    internal var held: Any? by mutableStateOf(null)
+    /** The key of the row in the hand, or on its way from there, until it is in its place; null without one. */
+    var held: Any? by mutableStateOf(null)
         private set
 
     /** [held], or the last one until it is down. */
@@ -99,9 +99,6 @@ class RowCarry internal constructor(
 
     /** The finger's [speed] as far as it counts. */
     internal fun throwSpeed(speed: Float): Float = speed.within(density, RowCarryTokens.ThrowSpeed)
-
-    /** Whether row [key] is in the hand, or on its way from there: until it is down in its place. */
-    fun isLifted(key: Any): Boolean = key == held
 
     /** Whether row [key] is in the hand or gives way, or still comes to rest from it. */
     internal fun isMoving(key: Any): Boolean = key == lifted || key in givingWay

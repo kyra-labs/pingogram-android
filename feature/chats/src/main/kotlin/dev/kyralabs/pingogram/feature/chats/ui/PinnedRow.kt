@@ -47,7 +47,7 @@ internal class PinnedRow(
     /** Changes only as the row is taken, and once it is in its place. */
     val isMoving by derivedStateOf { reorder.draggedId == chatId }
 
-    private val lifted by derivedStateOf { carry.isLifted(chatId) }
+    private val lifted by derivedStateOf { carry.held == chatId }
 
     /** Whether the row is in the hand, on `secondaryContainer`: until it is down in its place. Read it as it draws. */
     val isLifted = { lifted }

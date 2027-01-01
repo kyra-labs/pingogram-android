@@ -130,19 +130,7 @@ internal fun ChatListItem(
                 RowSupporting(item, shownPreview, ink, onTopicClick.takeIf { onClick != null })
             }
         }
-    val headline =
-        @Composable {
-            if (compact) {
-                CompactRowHeadline(
-                    item,
-                    title,
-                    shownPreview,
-                    ink,
-                )
-            } else {
-                ChatRowTitle(item, title, ink)
-            }
-        }
+    val headline = @Composable { RowHeadline(item, title, shownPreview, ink, compact) }
     val insets = rowInsets()
     val contentPadding = insetContentPadding(insets)
     if (onClick != null) {
