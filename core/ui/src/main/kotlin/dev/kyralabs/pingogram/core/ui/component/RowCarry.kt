@@ -44,22 +44,30 @@ object RowCarryTokens {
     /** How near to the list's edge a finger scrolls it, and how fast at the edge itself. */
     val EdgeZone = 72.dp
     val EdgeSpeed = 720.dp
+
+    /** The size of a pressed row, which gives a little, and of one in the hand. */
+    const val PRESSED_SCALE = 0.975f
+    const val LIFTED_SCALE = 1.03f
 }
 
 /**
- * How the rows of a list are carried, for [rememberListReorderState], and what shows of it by the rows' keys: how far
- * the row is lifted ([liftOf]), and how those around it give way ([shiftOf], [gapAt]). Read it in the layout or draw
- * phase. Rows at rest have nothing of their own here; with animations off ([isStill]) no row has.
+ * How the rows of a list are carried, for [rememberListReorderState], and what shows of it by the rows' keys
+ * ([carriedRow]): how far the row is lifted ([liftOf]), and how those around it give way ([shiftOf], [gapAt]). Read it
+ * in the layout or draw phase. Rows at rest have nothing of their own here; with animations off ([isStill]) no row has.
  */
 @Stable
 class RowCarry internal constructor(
     private val scope: CoroutineScope,
     private val density: Density,
     private val motion: MotionScheme,
-    private val isStill: Boolean,
+    internal val isStill: Boolean,
     slop: Float,
 ) {
-    /** The row in the hand, or the last one until it is down. */
+    /** The row in the hand. */
+    internal var held: Any? by mutableStateOf(null)
+        private set
+
+    /** [held], or the last one until it is down. */
     private var lifted: Any? by mutableStateOf(null)
     private val lifting = SettlingOffset()
     private val givingWay = mutableStateMapOf<Any, GivingWay>()
@@ -78,7 +86,7 @@ class RowCarry internal constructor(
             motion.defaultSpatialSpec(),
         )
 
-    private val liftSpec: AnimationSpec<Float> get() = motion.fastSpatialSpec()
+    internal val liftSpec: AnimationSpec<Float> get() = motion.fastSpatialSpec()
 
     /** How far row [key] is lifted: 0 in its place, 1 in the hand, on the fast spatial spring. */
     fun liftOf(key: Any): Float = if (key == lifted) lifting.value else 0f
@@ -92,7 +100,11 @@ class RowCarry internal constructor(
     /** The finger's [speed] as far as it counts. */
     internal fun throwSpeed(speed: Float): Float = speed.within(density, RowCarryTokens.ThrowSpeed)
 
+    /** Whether row [key] is in the hand or gives way, or still comes to rest from it. */
+    internal fun isMoving(key: Any): Boolean = key == lifted || key in givingWay
+
     internal fun raise(key: Any) {
+        held = key
         if (isStill) return
         if (key != lifted) {
             lifting.snapTo(0f)
@@ -103,6 +115,7 @@ class RowCarry internal constructor(
 
     /** The row is in its place, or has none anymore: it comes down and the group closes. */
     internal fun putDown() {
+        held = null
         lifting.settle(scope, 0f, liftSpec) { lifted = null }
         openBetween(emptyList(), emptyList())
     }

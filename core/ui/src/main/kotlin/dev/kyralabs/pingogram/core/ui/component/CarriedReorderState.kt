@@ -29,7 +29,7 @@ internal class CarriedReorderState<K : Any>(
     rowKey: (K) -> Any,
     scope: CoroutineScope,
     settleSpec: AnimationSpec<Float>,
-    private val carry: RowCarry,
+    val carry: RowCarry,
     onDrop: (List<K>) -> Unit,
 ) : ListReorderState<K>(listState, haptics, ids, rowKey, scope, settleSpec, onDrop) {
     /** The places the row may take, while a finger holds it: [settling] is then where the finger has it. */
@@ -40,6 +40,8 @@ internal class CarriedReorderState<K : Any>(
     private val edgeScroll = EdgeScroll(listState, scope, carry.edge)
 
     private val keys get() = order.map(rowKey)
+
+    fun keyOf(id: K): Any = rowKey(id)
 
     override fun onTaken(
         id: K,
