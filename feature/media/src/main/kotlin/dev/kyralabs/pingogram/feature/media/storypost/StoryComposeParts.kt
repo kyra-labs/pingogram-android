@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import dev.kyralabs.pingogram.core.domain.model.StoryPostAbility
 import dev.kyralabs.pingogram.core.domain.model.TextEntityType
 import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.text.durationText
 import dev.kyralabs.pingogram.core.ui.text.numericContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -128,15 +129,17 @@ private fun LinkDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.new_story_link_title)) },
         text = {
-            TextField(
-                state = address,
-                label = { Text(stringResource(R.string.new_story_link_address)) },
-                textStyle = MaterialTheme.typography.bodyLarge.numericContent,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                shape = TextFieldDefaults.roundedShape,
-                colors = TextFieldDefaults.tonalColors(),
-                lineLimits = TextFieldLineLimits.SingleLine,
-            )
+            WindowHaptics {
+                TextField(
+                    state = address,
+                    label = { Text(stringResource(R.string.new_story_link_address)) },
+                    textStyle = MaterialTheme.typography.bodyLarge.numericContent,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    shape = TextFieldDefaults.roundedShape,
+                    colors = TextFieldDefaults.tonalColors(),
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                )
+            }
         },
         confirmButton = {
             TextButton(

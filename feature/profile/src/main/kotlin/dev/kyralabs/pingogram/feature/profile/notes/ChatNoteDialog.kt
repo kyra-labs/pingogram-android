@@ -49,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import dev.kyralabs.pingogram.core.domain.model.ChatNote
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.userContent
@@ -98,7 +99,7 @@ internal fun ChatNoteDialog(
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                NoteFields(editor, onEvent)
+                WindowHaptics { NoteFields(editor, onEvent) }
                 if (editor.failed) {
                     Text(
                         text = stringResource(R.string.chat_note_failed),

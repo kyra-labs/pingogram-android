@@ -53,6 +53,7 @@ import dev.kyralabs.pingogram.core.ui.component.performToggle
 import dev.kyralabs.pingogram.core.ui.component.shape
 import dev.kyralabs.pingogram.core.ui.component.symbol
 import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
@@ -419,7 +420,7 @@ internal fun FocusTimeDialog(
             )
         },
     ) {
-        TimePicker(state = state)
+        WindowHaptics { TimePicker(state = state) }
     }
 }
 

@@ -200,7 +200,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   saving it and dynamic color in one write (`AppearanceRepository.setPalette`).
 - **Touch vibration** (`docs/adr/0057-touch-vibration.md`): `PingogramTheme` provides `core:ui`'s `AppHaptics` as
   `LocalAppHaptics`, one for all windows, which Compose's `LocalHapticFeedback` is not: each dialog, menu and sheet sets
-  that one back to its own window's. It is Compose's `HapticFeedback` for Android's standard effects, and
+  that one back to its own window's. Compose's own components play through it too: the theme hands it to the app's
+  window, `PingogramBottomSheet` to each sheet, and `WindowHaptics` to a dialog with a text field or a long press. It is
+  Compose's `HapticFeedback` for Android's standard effects, and
   `perform(AppHapticEffect)` for the app's own, which `TouchMotor` plays where the phone can and `PhoneHaptics` replaces
   by the standard effect that comes closest where it can't. Tests provide `core:testing`'s `RecordingHaptics` in its
   place.
