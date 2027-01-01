@@ -4,25 +4,15 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import androidx.core.app.NotificationCompat
-import androidx.core.app.Person
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.kyralabs.pingogram.core.common.Dispatcher
-import dev.kyralabs.pingogram.core.common.PingogramDispatchers.IO
-import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.domain.focus.FocusGate
-import dev.kyralabs.pingogram.core.domain.model.User
 import dev.kyralabs.pingogram.core.domain.repository.AccountGraphs
-import dev.kyralabs.pingogram.core.domain.repository.AccountRepositories
-import dev.kyralabs.pingogram.core.domain.repository.AppearanceRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
-import dev.kyralabs.pingogram.core.ui.text.fullName
-import dev.kyralabs.pingogram.core.ui.text.resolve
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.flow.first
 import javax.inject.Inject
+import javax.inject.Provider
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
@@ -42,29 +32,30 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  *
  * `feature:calls` hands in the intents: this module does not know its activity and receiver.
  */
-@Suppress("LongParameterList") // Injected: the shown account's parts, and every account's for their calls.
+@Suppress("LongParameterList") // Injected: every account's parts for their calls, and the shown graph's for the demo's.
 class CallNotificationBuilder
     @Inject
     internal constructor(
         @param:ApplicationContext private val context: Context,
-        private val userRepository: UserRepository,
-        private val chatRepository: ChatRepository,
-        fileRepository: FileRepository,
-        // A call of another account names and draws its caller from that account (docs/adr/0031-multiple-accounts.md).
+        // A call names and draws its people from its own account (docs/adr/0031-multiple-accounts.md).
         private val graphs: AccountGraphs,
-        private val appearance: AppearanceRepository,
-        @param:Dispatcher(IO) private val ioDispatcher: CoroutineDispatcher,
+        private val accountAvatars: AccountAvatars,
+        // What shows now, asked at each use: for a call that names no account, which is the demo's.
+        private val shownUsers: Provider<UserRepository>,
+        private val shownChats: Provider<ChatRepository>,
+        private val shownFiles: Provider<FileRepository>,
         private val focus: FocusGate,
     ) {
-        /**
-         * Each other account's avatars, by slot, with the account they belong to: a slot that another account took
-         * after the first left the device gets avatars of its own, not the old account's, from its closed client
-         * (docs/audit/performance-review-2026-11.md, W4).
-         */
-        private val accountAvatars = SlotCache<AccountRepositories, AvatarIcons>()
-
-        /** The avatars of the account whose users and chats were handed in, for a call that names no account. */
-        private val avatars = AvatarIcons(context, fileRepository, appearance, ioDispatcher)
+        /** The account in [slot]; without one, or once it left the device, what the screens show now. */
+        private fun source(slot: Int?): CallPeople {
+            val account = slot?.let(graphs::repositories)
+            return if (account != null) {
+                val avatars = accountAvatars.of(slot, account)
+                CallPeople(context, account.userRepository(), account.chatRepository(), avatars)
+            } else {
+                CallPeople(context, shownUsers.get(), shownChats.get(), accountAvatars.ofShown(shownFiles.get()))
+            }
+        }
 
         @Suppress("LongParameterList") // The caller, their account, video flag and the notification's four intents.
         suspend fun incoming(
@@ -76,11 +67,12 @@ class CallNotificationBuilder
             isVideo: Boolean = false,
             slot: Int? = null,
         ): Notification {
-            val user = user(userId, slot)
+            val source = source(slot)
+            val user = source.user(userId)
             val rings = focus.allowsCall(isContact = user?.isContact == true)
             val style =
                 NotificationCompat.CallStyle
-                    .forIncomingCall(person(user, userId, slot), decline, answer)
+                    .forIncomingCall(source.person(user, userId), decline, answer)
                     .setIsVideo(isVideo)
             val notification =
                 base(PingogramChannel.Calls, content)
@@ -108,8 +100,9 @@ class CallNotificationBuilder
             isVideo: Boolean = false,
             slot: Int? = null,
         ): Notification {
-            val user = user(userId, slot)
-            val caller = person(user, userId, slot)
+            val source = source(slot)
+            val user = source.user(userId)
+            val caller = source.person(user, userId)
             val rings = focus.allowsCall(isContact = user?.isContact == true)
             val notification =
                 base(PingogramChannel.Calls, content)
@@ -143,8 +136,11 @@ class CallNotificationBuilder
             slot: Int? = null,
         ): Notification =
             base(PingogramChannel.OngoingCalls, content)
-                .setStyle(NotificationCompat.CallStyle.forOngoingCall(person(userId, slot), hangUp).setIsVideo(isVideo))
-                .apply {
+                .setStyle(
+                    NotificationCompat.CallStyle
+                        .forOngoingCall(source(slot).run { person(user(userId), userId) }, hangUp)
+                        .setIsVideo(isVideo),
+                ).apply {
                     if (stopSharing != null) {
                         addAction(
                             NotificationCompat.Action
@@ -168,16 +164,21 @@ class CallNotificationBuilder
                     }
                 }.build()
 
-        /** The voice chat of chat [chatId] the user is in: [status] says where it is; the timer once connected. */
+        /**
+         * The voice chat of chat [chatId] the user is in, joined from the account in [slot] (null: the demo's): [status]
+         * says where it is; the timer once connected.
+         */
+        @Suppress("LongParameterList") // The chat, its account, what it says, its timer and two intents.
         suspend fun voiceChat(
             chatId: Long,
             status: String,
             connectedAtWallMillis: Long?,
             content: PendingIntent,
             leave: PendingIntent,
+            slot: Int? = null,
         ): Notification =
             base(PingogramChannel.OngoingCalls, content)
-                .setStyle(NotificationCompat.CallStyle.forOngoingCall(chatPerson(chatId), leave))
+                .setStyle(NotificationCompat.CallStyle.forOngoingCall(source(slot).chatPerson(chatId), leave))
                 .setContentText(status)
                 .setSilent(true)
                 .setOnlyAlertOnce(true)
@@ -218,57 +219,4 @@ class CallNotificationBuilder
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
-
-        /** A voice chat's chat, as the call style's person: its title and photo. */
-        private suspend fun chatPerson(chatId: Long): Person {
-            val chat = chatRepository.chat(chatId).first()
-            val name =
-                chat?.title?.takeIf { it.isNotBlank() } ?: context.getString(R.string.call_notification_voice_chat)
-            return Person
-                .Builder()
-                .setName(name)
-                .setIcon(avatars.icon(chat?.photo, chatId, name))
-                .setImportant(true)
-                .build()
-        }
-
-        /** User [userId] of the account in [slot] (null: the shown account), as the call style's person. */
-        private suspend fun person(
-            userId: Long,
-            slot: Int?,
-        ): Person = person(user(userId, slot), userId, slot)
-
-        /** The caller, from the account in [slot] (the shown one without), asked of TDLib if not announced yet. */
-        private suspend fun user(
-            userId: Long,
-            slot: Int?,
-        ): User? {
-            val userRepository = slot?.let(graphs::repositories)?.userRepository() ?: userRepository
-            return userRepository.user(userId).first() ?: userRepository.getUser(userId).getOrNull()
-        }
-
-        private suspend fun person(
-            user: User?,
-            userId: Long,
-            slot: Int?,
-        ): Person {
-            val account = slot?.let(graphs::repositories)
-            val avatars =
-                if (account == null) {
-                    avatars
-                } else {
-                    accountAvatars.get(slot, account) {
-                        AvatarIcons(context, account.fileRepository(), appearance, ioDispatcher)
-                    }
-                }
-            val name =
-                user?.fullName()?.resolve(context.resources)?.takeIf { it.isNotBlank() }
-                    ?: context.getString(R.string.notification_someone)
-            return Person
-                .Builder()
-                .setName(name)
-                .setIcon(avatars.icon(user?.profilePhoto, userId, name))
-                .setImportant(true)
-                .build()
-        }
     }

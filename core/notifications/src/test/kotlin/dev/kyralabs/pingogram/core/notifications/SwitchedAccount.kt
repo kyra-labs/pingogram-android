@@ -25,11 +25,13 @@ import java.lang.reflect.Proxy
 internal class SwitchedAccount(
     scope: TestScope,
     val slot: Int,
+    /** The chat's title, to tell the accounts' chats apart by name. */
+    title: String = "Ada",
 ) {
     private val chat =
         TdApiFixtures.chat(
             id = CHAT,
-            title = "Ada",
+            title = title,
             photo = TdApiFixtures.chatPhotoInfo(smallFileId = PHOTO_FILE),
         )
     val client =
