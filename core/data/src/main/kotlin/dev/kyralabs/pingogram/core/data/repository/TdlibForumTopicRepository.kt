@@ -317,18 +317,26 @@ class TdlibForumTopicRepository
         }
 
         /**
-         * Fetches [target], a forum and its topic, if an update left it outdated ([TopicCache.outdated]), unless it is
+         * Fetches [target], a forum and its topic, if an update left it outdated ([ForumState.outdated]), unless it is
          * being fetched as it is now. One that is not loaded waits for its forum's page on the way, which may bring it.
          */
         private fun fetchIfOutdated(target: Pair<Long, Int>) {
             val (chatId, topicId) = target
-            if (store.state.value.outdated(chatId, topicId) == null) return
+            if (outdated(chatId, topicId) == null) return
             scope.launch {
                 if (known(chatId, topicId) == null) pageLoads.join(chatId)
-                val stand = store.state.value.outdated(chatId, topicId)
+                val stand = outdated(chatId, topicId)
                 if (stand != null && fetches.put(target, stand) != stand) refetch(chatId, topicId)
             }
         }
+
+        /** [ForumState.outdated] of topic [topicId], if its forum [chatId] is observed or still kept. */
+        private fun outdated(
+            chatId: Long,
+            topicId: Int,
+        ): TopicStand? =
+            store.state.value.forums[chatId]
+                ?.outdated(topicId)
 
         /** `getForumTopic`, its answer kept if the forum is still observed; a failure keeps what was there. */
         private suspend fun refetch(
@@ -565,23 +573,6 @@ internal data class TopicCache(
         return copy(forums = forums.putting(topic.chatId, forum.copy(topics = topics, wholes = wholes)))
     }
 
-    /**
-     * What topic [topicId] of the observed forum [chatId] is now, if only TDLib can say the rest of it: it is not
-     * loaded, its read position moved, which leaves its unread count open unless it is 0, or its pin changed, which
-     * leaves its order open. Null if what is loaded of it holds.
-     */
-    fun outdated(
-        chatId: Long,
-        topicId: Int,
-    ): TopicStand? {
-        val forum = forums[chatId] ?: return null
-        val topic = forum.topics[topicId] ?: return TopicStand.UNKNOWN
-        val stand = topic.stand()
-        val whole = forum.wholes[topicId]
-        val isCounted = topic.unreadCount == 0 || whole?.readUpTo == stand.readUpTo
-        return stand.takeUnless { isCounted && whole?.isPinned == stand.isPinned }
-    }
-
     /** The loaded pinned topics of forum [chatId] in the order of [topicIds], once TDLib took it. */
     fun reordering(
         chatId: Long,
@@ -675,6 +666,19 @@ internal data class ForumState(
                 compareByDescending<ForumTopic> { it.lastMessage?.date ?: 0L }
                     .thenByDescending { it.lastMessage?.id ?: 0L },
             )
+
+    /**
+     * What topic [topicId] is now, if only TDLib can say the rest of it: it is not loaded, its read position moved,
+     * which leaves its unread count open unless it is 0, or its pin changed, which leaves its order open. Null if what
+     * is loaded of it holds.
+     */
+    fun outdated(topicId: Int): TopicStand? {
+        val topic = topics[topicId] ?: return TopicStand.UNKNOWN
+        val stand = topic.stand()
+        val whole = wholes[topicId]
+        val isCounted = topic.unreadCount == 0 || whole?.readUpTo == stand.readUpTo
+        return stand.takeUnless { isCounted && whole?.isPinned == stand.isPinned }
+    }
 }
 
 /** The forum topic [this] message is in; null for a message without one. */

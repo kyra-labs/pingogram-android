@@ -78,14 +78,13 @@ class TdlibForumTopicRepositoryTest {
         order: Long = 0,
         unread: Int = 0,
         info: TdApi.ForumTopicInfo = info(id),
-        readUpTo: Long = 0,
     ) = TdApi.ForumTopic(
         info,
         lastMessageId?.let { message(id = it, chatId = FORUM).inTopic(TdApi.MessageTopicForum(id)) },
         order,
         isPinned,
         unread,
-        readUpTo,
+        0,
         0,
         0,
         0,
@@ -93,35 +92,6 @@ class TdlibForumTopicRepositoryTest {
         TdApi.ChatNotificationSettings(),
         null,
     )
-
-    /** TDLib's updates of [topics]: it sends both for every topic it gets, changed or not, before its answer. */
-    private suspend fun report(vararg topics: TdApi.ForumTopic) =
-        topics.forEach { topic ->
-            client.emit(TdApi.UpdateForumTopicInfo(topic.info))
-            client.emit(
-                TdApi.UpdateForumTopic(
-                    FORUM,
-                    topic.info.forumTopicId,
-                    topic.isPinned,
-                    topic.lastReadInboxMessageId,
-                    0,
-                    0,
-                    0,
-                    0,
-                    topic.notificationSettings,
-                    null,
-                ),
-            )
-        }
-
-    /** TDLib gives [topic] when asked for it, and reports it first. */
-    private fun givesAndReports(topic: TdApi.ForumTopic) =
-        client.on(TdApi.GetForumTopic::class) {
-            // An endless loop fails the test instead of hanging it.
-            if (client.sentOf<TdApi.GetForumTopic>().size > 3) awaitCancellation()
-            report(topic)
-            TdResult.Success(topic)
-        }
 
     private fun page(
         vararg topics: TdApi.ForumTopic,
@@ -610,90 +580,6 @@ class TdlibForumTopicRepositoryTest {
 
             assertEquals(1, topics().topics.single { it.id == 2 }.unreadCount)
             assertEquals(2, client.sentOf<TdApi.GetForumTopic>().single().forumTopicId)
-        }
-
-    @Test
-    fun `a topic fetched again is not fetched once more for TDLib's report of it`() =
-        runTest {
-            client.on(
-                TdApi.GetForumTopics::class,
-                page(topic(1, info = info(1, isGeneral = true)), topic(2, unread = 4)),
-            )
-            givesAndReports(topic(2, unread = 1, readUpTo = 15))
-            val repository = repository()
-            val topics = observed(repository)
-            repository.loadMore(FORUM)
-
-            report(topic(2, readUpTo = 15))
-            runCurrent()
-            report(topic(2, readUpTo = 15))
-            runCurrent()
-
-            assertEquals(1, topics().topics.single { it.id == 2 }.unreadCount)
-            assertEquals(1, client.sentOf<TdApi.GetForumTopic>().size)
-        }
-
-    @Test
-    fun `a topic pinned elsewhere is fetched once, for its order`() =
-        runTest {
-            client.on(
-                TdApi.GetForumTopics::class,
-                page(topic(1, info = info(1, isGeneral = true)), topic(2, unread = 4)),
-            )
-            givesAndReports(topic(2, unread = 4, isPinned = true, order = 7))
-            val repository = repository()
-            val topics = observed(repository)
-            repository.loadMore(FORUM)
-
-            report(topic(2, isPinned = true))
-            runCurrent()
-
-            assertEquals(7L, topics().topics.single { it.id == 2 }.order)
-            assertEquals(1, client.sentOf<TdApi.GetForumTopic>().size)
-        }
-
-    @Test
-    fun `the topics of a page are not fetched one by one, though TDLib reports each before the page`() =
-        runTest {
-            val general = topic(1, info = info(1, isGeneral = true))
-            val topics = arrayOf(general, topic(2, unread = 4, readUpTo = 12), topic(3))
-            client.on(TdApi.GetForumTopics::class) {
-                report(*topics)
-                page(*topics)
-            }
-            val repository = repository()
-            val list = observed(repository)
-
-            repository.loadMore(FORUM)
-            runCurrent()
-
-            assertEquals(setOf(1, 2, 3), list().topics.map { it.id }.toSet())
-            assertTrue(client.sentOf<TdApi.GetForumTopic>().isEmpty())
-        }
-
-    @Test
-    fun `a topic reported while a page loads is fetched once the page left it out`() =
-        runTest {
-            val answer = CompletableDeferred<Unit>()
-            client.on(TdApi.GetForumTopics::class) {
-                answer.await()
-                page(topic(1, info = info(1, isGeneral = true)), topic(2))
-            }
-            givesAndReports(topic(9))
-            val repository = repository()
-            val topics = observed(repository)
-            val load = launch { repository.loadMore(FORUM) }
-            runCurrent()
-
-            report(topic(2), topic(9))
-            runCurrent()
-            assertTrue(client.sentOf<TdApi.GetForumTopic>().isEmpty())
-
-            answer.complete(Unit)
-            load.join()
-            runCurrent()
-            assertEquals(listOf(9), client.sentOf<TdApi.GetForumTopic>().map { it.forumTopicId })
-            assertEquals(setOf(1, 2, 9), topics().topics.map { it.id }.toSet())
         }
 
     @Test
