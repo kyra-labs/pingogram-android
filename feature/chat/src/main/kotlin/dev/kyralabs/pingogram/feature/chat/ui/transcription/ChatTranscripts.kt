@@ -319,15 +319,19 @@ internal class ChatTranscripts(
         }
     }
 
-    /** What came of making message [messageId]'s text again in [language]: only a text in it replaces the old one. */
+    /**
+     * What came of making message [messageId]'s text again in [language]: only a text in it replaces the old one, and
+     * one without words only another without words.
+     */
     private suspend fun onRetried(
         messageId: Long,
         result: TranscriptionResult,
         language: String,
     ) {
-        if (result is TranscriptionResult.Recognized && result.language == language) {
-            val old = saved.value[messageId] ?: Transcript("")
-            repositories.transcripts.save(chatId, messageId, old.copy(text = result.text, language = language))
+        val old = saved.value[messageId] ?: Transcript("")
+        val text = (result as? TranscriptionResult.Recognized)?.takeIf { it.language == language }?.text
+        if (text != null && (text.isNotBlank() || old.text.isBlank())) {
+            repositories.transcripts.save(chatId, messageId, old.copy(text = text, language = language))
             languages.settle(messageId)
         } else if (result == TranscriptionResult.NeedsMicrophonePermission) {
             languages.settle(messageId)

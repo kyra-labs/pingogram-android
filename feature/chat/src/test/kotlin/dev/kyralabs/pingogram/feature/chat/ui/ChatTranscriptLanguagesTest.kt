@@ -172,6 +172,30 @@ class ChatTranscriptLanguagesTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `a second try that hears no words leaves a text with words as it was`() =
+        runViewModelTest {
+            val viewModel = conversation(kept = mapOf(1L to english(TEXT)))
+            transcriber.result = TranscriptionResult.Recognized("", HINDI)
+
+            send(viewModel, TranscriptionEvent.Transcribe(1), TranscriptionEvent.ChooseLanguage(1, HINDI))
+
+            assertEquals(TEXT, viewModel.shown(1).text)
+            assertEquals(TranscriptLanguages(ENGLISH, ready, failed = HINDI), viewModel.shown(1).languages)
+        }
+
+    @Test
+    fun `a second try that hears no words either replaces a text without words`() =
+        runViewModelTest {
+            val viewModel = conversation(kept = mapOf(1L to english("")))
+            transcriber.result = TranscriptionResult.Recognized("", HINDI)
+
+            send(viewModel, TranscriptionEvent.Transcribe(1), TranscriptionEvent.ChooseLanguage(1, HINDI))
+
+            assertEquals("", viewModel.shown(1).text)
+            assertEquals(TranscriptLanguages(HINDI, ready), viewModel.shown(1).languages)
+        }
+
+    @Test
     fun `the language a text is in already is kept for the chat without making it again`() =
         runViewModelTest {
             val viewModel = conversation(kept = mapOf(1L to english(TEXT)))
