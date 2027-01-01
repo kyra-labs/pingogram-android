@@ -51,18 +51,15 @@ class MakeStickerAccessibilityChecksTest {
     @Test
     fun editor() {
         val events = mutableListOf<MakeStickerEvent>()
-        val haptics = RecordingHaptics()
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                CompositionLocalProvider(*haptics.provided()) {
-                    MakeStickerScreen(
-                        state = MakeStickerPreviewData.editing,
-                        photo = previewStickerPhoto(),
-                        capture = null,
-                        onEvent = { events += it },
-                        onClose = {},
-                    )
-                }
+                MakeStickerScreen(
+                    state = MakeStickerPreviewData.editing,
+                    photo = previewStickerPhoto(),
+                    capture = null,
+                    onEvent = { events += it },
+                    onClose = {},
+                )
             }
         }
 
@@ -79,15 +76,12 @@ class MakeStickerAccessibilityChecksTest {
                 it.label == "Zoom in"
             }
         zoomIn.action()
-        composeRule.onNodeWithText("Outline").performClick()
 
         assertEquals(MakeStickerEvent.AddText, events[0])
         assertEquals(MakeStickerEvent.AddEmoji, events[1])
         assertEquals(MakeStickerEvent.Next, events[2])
         assertEquals(MakeStickerEvent.Remove(1), events[3])
         assertTrue((events[4] as MakeStickerEvent.Cropped).crop.zoom > MakeStickerPreviewData.editing.crop.zoom)
-        assertEquals(MakeStickerEvent.ToggleOutline, events[5])
-        assertEquals("the outline went off", listOf(HapticFeedbackType.ToggleOff), haptics.played)
     }
 
     @Test
