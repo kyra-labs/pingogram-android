@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -399,6 +400,8 @@ internal fun ChatList(
             Modifier,
         ) -> Unit = { item, segment, extra ->
             val pinned = moves.rowOf(item.id)
+            // The same one pinned or not: a chat unpinned while it is held is not dragged anymore.
+            val interactions = remember { MutableInteractionSource() }
             val row = Modifier.listRow(this, maxWidth, rowMotion, isPlacedByHand = pinned?.isMoving == true)
             ChatRow(
                 item = item,
@@ -408,7 +411,12 @@ internal fun ChatList(
                 onEvent = onEvent,
                 segment = segment,
                 pinned = pinned,
-                modifier = row.movedByHand(pinned, enabled = selection == null).rowFocus(item.id).then(extra),
+                interactions = interactions,
+                modifier =
+                    row
+                        .movedByHand(pinned, interactions, enabled = selection == null)
+                        .rowFocus(item.id)
+                        .then(extra),
             )
         }
         chatsWithCommunities(

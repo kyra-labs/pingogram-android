@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -103,6 +104,7 @@ internal fun ChatRow(
     modifier: Modifier = Modifier,
     segment: RowSegment? = null,
     pinned: PinnedRow? = null,
+    interactions: MutableInteractionSource? = null,
 ) {
     val swipes = LocalChatSwipes.current
     val onClick = withSelectionTick(selectionMode, selected, onEvent)
@@ -156,7 +158,7 @@ internal fun ChatRow(
             open = open,
             dragged = swipe.swiping,
             segment = segment,
-            interactions = pinned?.interactions,
+            interactions = interactions,
             onTopicClick = { onClick(ChatListEvent.ChatClicked(item.id, topicId = it)) },
         )
     }
