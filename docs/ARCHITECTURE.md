@@ -2188,7 +2188,8 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   `CallsModule`, so its tests run on the JVM. Every account's one-to-one calls (`docs/adr/0031-multiple-accounts.md`):
   `CallManager` runs `AllAccountsCallRepository` (`@AllAccounts`), every account's `CallRepository` as one, whose call
   ids carry the account's slot above TDLib's (`CallIds`), so a call to an account in the background rings, answers and
-  ends in that account; new calls go out from the shown account. Its caller's name, picture and chat come from that
+  ends in that account; new calls go out from the shown account, which the call keeps from the tap on
+  (`StartingAccount`, `ActiveCall.startedSlot`) until its id names it. Its caller's name, picture and chat come from that
   account (`CallerNames`, `CallUsers`, `CallNotificationBuilder`, "Message"). A voice chat, live story or conference
   call keeps the account it was joined from (`GroupCallAccount`, from `GroupCallAccounts`: the shown account or the
   demo then, or the account of the one-to-one call that became it) and asks only that one until it ends; it ends when

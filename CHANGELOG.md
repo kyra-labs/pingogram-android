@@ -76,6 +76,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   and battery, and on a slow connection or a proxy it could hold up other chats until you restarted the app.
 - With medium or high contrast, a chat you selected, opened beside the list or hold is easy to read in the chat list:
   its name, its last message, its time and its icons.
+- With two accounts, a call you start now shows the right person and picture from its first moment, also if you
+  switch accounts while it rings.
 
 ## [2.10.0] - 2026-12-31
 

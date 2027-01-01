@@ -36,6 +36,8 @@ data class ActiveCall(
     val canUpgrade: Boolean = false,
     /** The user hung up, wherever they did it: the call's end is no news to them. */
     val isHungUpHere: Boolean = false,
+    /** The slot of the account shown when the user started the call, which it goes out from; null for the demo. */
+    val startedSlot: Int? = null,
 )
 
 /**
