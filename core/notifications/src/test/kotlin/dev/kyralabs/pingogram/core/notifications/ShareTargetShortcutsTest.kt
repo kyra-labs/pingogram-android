@@ -54,18 +54,23 @@ class ShareTargetShortcutsTest {
             )
         harness.client.authState.value = authState
         harness.directShare.enabled.value = directShare
-        ShareTargetShortcuts(
-            authRepository = harness.auth,
-            chatRepository = harness.chats,
-            userRepository = harness.users,
-            groupRepository = harness.groups,
-            chatLock = FakeChatLockRepository(locked = lockedChats),
-            directShare = harness.directShare,
-            avatars = avatars,
-            shortcuts = ConversationShortcuts(harness.context, dispatcher, directShare = harness.directShare.enabled),
-            scope = backgroundScope,
-            localNames = flowOf(localNames),
-        ).start()
+        val account =
+            ShareTargetAccount(
+                auth = harness.auth,
+                chats = harness.chats,
+                users = harness.users,
+                groups = harness.groups,
+                chatLock = FakeChatLockRepository(locked = lockedChats),
+                avatars = avatars,
+                shortcuts =
+                    ConversationShortcuts(
+                        harness.context,
+                        dispatcher,
+                        directShare = harness.directShare.enabled,
+                    ),
+                localNames = flowOf(localNames),
+            )
+        ShareTargetShortcuts(flowOf(account), harness.directShare, backgroundScope).start()
         runCurrent()
         return harness
     }
