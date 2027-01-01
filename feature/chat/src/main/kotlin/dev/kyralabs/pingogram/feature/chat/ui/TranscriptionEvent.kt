@@ -18,6 +18,15 @@ sealed interface TranscriptionEvent : ChatEvent {
     ) : TranscriptionEvent
 
     /**
+     * Another [language] (a BCP 47 tag) chosen on a message: its text is made again in it, and the chat's next ones are
+     * made in it too.
+     */
+    data class ChooseLanguage(
+        val messageId: Long,
+        val language: String,
+    ) : TranscriptionEvent
+
+    /**
      * "Download a language" on a message: the settings page of voice message transcription opens, and the message is
      * transcribed once the chat is in front again with a language ready.
      */

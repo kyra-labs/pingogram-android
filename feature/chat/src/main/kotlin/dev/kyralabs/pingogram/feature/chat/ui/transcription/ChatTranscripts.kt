@@ -57,6 +57,9 @@ import kotlinx.coroutines.sync.withLock
  *   button. "Hide text" hides an automatic transcript until the button shows it again.
  * - **No language ready**: once the chat is in front again ([onStarted]) and a language is, the message whose
  *   "Download a language" was tapped is transcribed, and the others that said so have their button again.
+ * - **Language** ([languages]): the one chosen for the chat, else the one that fits the user's. Where two or more are
+ *   ready, each text offers them ([TranscriptionEvent.ChooseLanguage]): it is made again in the one chosen, which the
+ *   chat then keeps for its next ones, and stays as it was where that fails.
  * - **Kept**: transcripts in [repositories]' `TranscriptRepository`, on the device; which bubbles show their text,
  *   hid it or show it whole survive process death ([choices]); failures only while the view model lives.
  *
@@ -78,6 +81,8 @@ internal class ChatTranscripts(
 
     private val choices = TranscriptChoices(savedState)
 
+    private val languages = ChatSpeechLanguages(chatId, transcriber, repositories.transcripts)
+
     /** The messages being transcribed. */
     private val pending = MutableStateFlow<PersistentSet<Long>>(persistentSetOf())
 
@@ -89,6 +94,15 @@ internal class ChatTranscripts(
         repositories.transcripts
             .transcripts(chatId)
             .stateIn(scope, SharingStarted.Lazily, persistentMapOf())
+
+    /** The messages on screen. */
+    private val visible = MutableStateFlow<Set<Long>>(emptySet())
+
+    /** Whether a message on screen shows its text. */
+    private val showsText: Flow<Boolean> =
+        combine(visible, choices.state, saved) { visible, choices, saved ->
+            visible.any { id -> saved[id]?.let { choices.shows(id, it) } == true }
+        }
 
     /** The request of each message in [pending]; only on the main thread. */
     private val jobs = mutableMapOf<Long, Job>()
@@ -107,9 +121,6 @@ internal class ChatTranscripts(
     /** Asks whether a language is ready, after [onStarted]. */
     private var languageCheck: Job? = null
 
-    /** The messages on screen. */
-    private var visible: Collection<Long> = emptyList()
-
     /** What the bubbles show, by message id: only the bubbles with something to show. */
     val bubbles: Flow<ImmutableMap<Long, BubbleTranscript>> =
         combine(
@@ -117,7 +128,8 @@ internal class ChatTranscripts(
             pending,
             failures,
             saved,
-        ) { choices, pending, failures, saved ->
+            languages.state,
+        ) { choices, pending, failures, saved, languages ->
             if (!isAvailable && saved.isEmpty()) return@combine persistentMapOf()
             buildMap {
                 saved.forEach { (id, transcript) ->
@@ -129,6 +141,7 @@ internal class ChatTranscripts(
                                 isAutomatic = transcript.isAutomatic,
                                 showsNotice = transcript.isFirst,
                                 isExpanded = id in choices.expanded,
+                                languages = languages.of(id, transcript),
                             ),
                         )
                     }
@@ -150,30 +163,32 @@ internal class ChatTranscripts(
             is TranscriptionEvent.Transcribe -> transcribe(event.messageId)
             is TranscriptionEvent.Hide -> hide(event.messageId)
             is TranscriptionEvent.ShowMore -> choices.showWhole(event.messageId)
+            is TranscriptionEvent.ChooseLanguage -> chooseLanguage(event.messageId, event.language)
             is TranscriptionEvent.OpenLanguages -> openLanguages(event.messageId)
             is TranscriptionEvent.PermissionAnswered -> microphone.onAnswered(event.granted)
         }
     }
 
     /**
-     * The chat is in front again. Where messages say that no speech language is ready, the recognizer is asked once
-     * whether one is now: they then stop saying so, and the one that led to the languages' page is transcribed.
+     * The chat is in front. The recognizer is asked once for its languages: at once where messages say that none is
+     * ready, and the one that led to the languages' page is transcribed if one is now; else as soon as a text shows on
+     * screen, which offers them, so that a chat opens without the recognizer.
      */
     fun onStarted() {
-        if (failures.value.withoutLanguage.isEmpty()) return
+        if (!isAvailable) return
         languageCheck?.cancel()
         languageCheck =
             scope.launch {
+                if (failures.value.withoutLanguage.isEmpty()) showsText.first { it }
                 // After a transcription under way: asking beside it could end it.
-                val languages = recognizer.withLock { transcriber.languages() }
-                if (languages?.ready.isNullOrEmpty()) return@launch
+                if (!recognizer.withLock { languages.ask() }) return@launch
                 val waiting = failures.value.withoutLanguage
                 failures.update { failed -> waiting.fold(failed) { rest, id -> rest.removing(id) } }
                 awaitingLanguage?.takeIf { it in waiting }?.let(::transcribe)
                 awaitingLanguage = null
                 // Automatic transcription found no language for these either: it may ask for them again.
                 attempted -= waiting
-                onVisible(visible)
+                onVisible(visible.value)
             }
     }
 
@@ -186,8 +201,8 @@ internal class ChatTranscripts(
      * Messages [ids] show on screen: with automatic transcription on, other people's voice and round video messages
      * among them that have no transcript are transcribed, once each.
      */
-    fun onVisible(ids: Collection<Long>) {
-        visible = ids
+    fun onVisible(ids: Set<Long>) {
+        visible.value = ids
         if (!isAvailable || ids.isEmpty()) return
         scope.launch {
             if (!repositories.settings.settings
@@ -214,22 +229,42 @@ internal class ChatTranscripts(
         }
     }
 
+    /** Keeps [language] for the chat, and makes message [messageId]'s text again in it unless it is in it already. */
+    private fun chooseLanguage(
+        messageId: Long,
+        language: String,
+    ) {
+        scope.launch {
+            languages.choose(language)
+            // No longer in [jobs], a request under way leaves [pending] to this.
+            jobs.remove(messageId)?.cancel()
+            pending.update { it.removing(messageId) }
+            languages.settle(messageId)
+            val message = history.first().messages.findById(messageId)
+            if (message?.isTranscribable == true && saved.value[messageId]?.language != language) {
+                request(message, automatic = false, again = language)
+            }
+        }
+    }
+
     private fun hide(messageId: Long) {
         choices.hide(messageId)
         failures.update { it.removing(messageId) }
         jobs.remove(messageId)?.cancel()
         pending.update { it.removing(messageId) }
+        languages.settle(messageId)
     }
 
-    /** Transcribes [message], unless it is under way. */
+    /** Transcribes [message], unless it is under way: in the chat's language, or [again] in another. */
     private fun request(
         message: Message,
         automatic: Boolean,
+        again: String? = null,
     ) {
         val id = message.id
         val (fileId, duration) = message.audio ?: return
         if (id in jobs) return
-        pending.update { it.adding(id) }
+        if (again == null) pending.update { it.adding(id) } else languages.retry(id, again)
         // Registered before it starts, so a request that ends at once (an immediate dispatcher) is not asked again.
         val job =
             scope.launch(start = CoroutineStart.LAZY) {
@@ -240,9 +275,10 @@ internal class ChatTranscripts(
                         if (path == null) {
                             TranscriptionResult.Failed
                         } else {
-                            recognizer.withLock { transcriber.transcribe(path, duration) }
+                            val language = again ?: languages.chosen()
+                            recognizer.withLock { transcriber.transcribe(path, duration, language) }
                         }
-                    onResult(id, result, automatic)
+                    if (again == null) onResult(id, result, automatic) else onRetried(id, result, again)
                 } finally {
                     if (jobs.remove(id, job)) pending.update { it.removing(id) }
                 }
@@ -260,8 +296,7 @@ internal class ChatTranscripts(
             is TranscriptionResult.Recognized -> {
                 val settings = repositories.settings.settings.first()
                 val first = !settings.noticeShown
-                val transcript =
-                    Transcript(result.text, isAutomatic = automatic, isFirst = first, language = result.language)
+                val transcript = Transcript(result.text, automatic, isFirst = first, language = result.language)
                 repositories.transcripts.save(chatId, messageId, transcript)
                 if (first) repositories.settings.markNoticeShown()
             }
@@ -281,6 +316,28 @@ internal class ChatTranscripts(
             TranscriptionResult.Failed -> {
                 failures.update { it.putting(messageId, BubbleTranscript.Failed) }
             }
+        }
+    }
+
+    /**
+     * What came of making message [messageId]'s text again in [language]: only a text in it replaces the old one, and
+     * one without words only another without words.
+     */
+    private suspend fun onRetried(
+        messageId: Long,
+        result: TranscriptionResult,
+        language: String,
+    ) {
+        val old = saved.value[messageId] ?: Transcript("")
+        val text = (result as? TranscriptionResult.Recognized)?.takeIf { it.language == language }?.text
+        if (text != null && (text.isNotBlank() || old.text.isBlank())) {
+            repositories.transcripts.save(chatId, messageId, old.copy(text = text, language = language))
+            languages.settle(messageId)
+        } else if (result == TranscriptionResult.NeedsMicrophonePermission) {
+            languages.settle(messageId)
+            microphone.explain { chooseLanguage(messageId, language) }
+        } else {
+            languages.retry(messageId, language, failed = true)
         }
     }
 }
