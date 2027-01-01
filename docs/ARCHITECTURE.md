@@ -674,7 +674,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   as Android requires once the app declares it, #497), and every pick is
   copied into the upload cache as it arrives (`AttachmentRepository.prepare` as media; anything but a photo or video is
   deleted and refused). The items, their order and the shown one are in its saved state; the copies are deleted when
-  the screen closes or its view model is cleared, unless posting took them. Composing (board 10b) is the same screen's
+  the user leaves the screen, unless posting took them, and not when Android destroys it in the background
+  (`SavedInBackground`). An item restored without its copy is dropped with a snackbar (`StoryPicks.dropMissing`); with
+  none left, the screen goes back to picking, the caption kept. Composing (board 10b) is the same screen's
   second step (`NewStoryStep`, in saved state): `StoryComposer`, a part of the view model, holds the caption
   (`CaptionText`, copied from `feature:chat`'s composer with its entity edits and formatting transformation, as features
   share no code), the audience and whether the user may post, and posts in the `@ApplicationScope`. "Selected people"

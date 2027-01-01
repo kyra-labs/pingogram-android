@@ -5,11 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.kyralabs.pingogram.core.common.ApplicationScope
+import dev.kyralabs.pingogram.core.common.result.DomainError
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.Attachment
 import dev.kyralabs.pingogram.core.domain.model.AttachmentKind
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
 import dev.kyralabs.pingogram.core.domain.repository.StoryPostRepository
+import dev.kyralabs.pingogram.core.ui.memory.SavedInBackground
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -28,8 +30,9 @@ import javax.inject.Inject
  * opens as the screen first shows, the camera app takes photos, and the user reorders, edits ([StoryPhotoEdits]) and
  * removes items before going on to the composer. Every picked file is copied into the app's cache by
  * [AttachmentRepository] as it arrives, so the picker's read grant may end; the copies are deleted when the user closes
- * the screen or it is cleared without handing them over. The items, their order and the shown one are kept in
- * [savedState] for process death ([StoryPicks]).
+ * or leaves the screen without handing them over, but not when Android destroyed only its screen, which comes back with
+ * [savedState] ([SavedInBackground]). The items, their order and the shown one are kept there ([StoryPicks]); one whose
+ * copy is gone by then is dropped with a snackbar.
  *
  * Nothing needs a permission: the photo picker and the camera app hand over only what the user chose.
  */
@@ -70,6 +73,9 @@ internal class NewStoryViewModel
         /** Set while TDLib may read the copies, from posting on: clearing the view model then leaves them. */
         private var handedOver = false
 
+        /** Whether [savedState] brings the story back after [onCleared]. */
+        private val background = SavedInBackground(savedState)
+
         init {
             if (!savedState.started) {
                 savedState.started = true
@@ -78,10 +84,19 @@ internal class NewStoryViewModel
             // A story waits for its photos' edits while picking, also once restored or with "Next" tapped meanwhile.
             viewModelScope.launch { picks.items.collect { if (picks.areHeld) setStep(NewStoryStep.Pick) } }
             if (step.value == NewStoryStep.Compose) composer.start()
+            viewModelScope.launch {
+                if (!picks.dropMissing()) return@launch
+                effectChannel.send(NewStoryEffect.Failed(DomainError.FileUnavailable))
+                if (picks.items.value.isEmpty()) setStep(NewStoryStep.Pick)
+            }
         }
 
         fun onEvent(event: NewStoryEvent) {
             when (event) {
+                NewStoryEvent.Started -> {
+                    background.onStarted()
+                }
+
                 is NewStoryEvent.Picked -> {
                     picked(event.uris)
                 }
@@ -172,7 +187,11 @@ internal class NewStoryViewModel
         }
 
         override fun onCleared() {
-            if (handedOver) picks.discardUnedited() else picks.discardAll()
+            when {
+                background.isSaved -> Unit
+                handedOver -> picks.discardUnedited()
+                else -> picks.discardAll()
+            }
         }
 
         private fun picked(uris: List<String>) {
