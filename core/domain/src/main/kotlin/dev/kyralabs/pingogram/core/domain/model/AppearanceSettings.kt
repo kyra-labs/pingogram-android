@@ -14,6 +14,7 @@ package dev.kyralabs.pingogram.core.domain.model
  * @property contrast the contrast level where the system has no contrast setting (before Android 14).
  * @property amoled true-black surfaces in dark theme.
  * @property chat how conversations look: message text size, bubble corners, wallpaper.
+ * @property touchVibration small vibrations under the finger; the phone's own setting controls their strength.
  */
 data class AppearanceSettings(
     val themeMode: ThemeMode = ThemeMode.System,
@@ -23,6 +24,7 @@ data class AppearanceSettings(
     val amoled: Boolean = false,
     val chat: ChatAppearance = ChatAppearance(),
     val chatWallpaperSeeds: ChatWallpaperSeeds = ChatWallpaperSeeds(),
+    val touchVibration: Boolean = true,
 ) {
     /** Whether the colors are Material You's, from the phone's wallpaper. */
     val dynamicColor: Boolean get() = colorSource == ColorSource.PhoneWallpaper

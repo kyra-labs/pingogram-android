@@ -204,7 +204,7 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   window, `PingogramBottomSheet` to each sheet, and `WindowHaptics` to a dialog with a text field or a long press. It is
   Compose's `HapticFeedback` for Android's standard effects, and
   `perform(AppHapticEffect)` for the app's own, which `TouchMotor` plays where the phone can and `PhoneHaptics` replaces
-  by the standard effect that comes closest where it can't. Tests provide `core:testing`'s `RecordingHaptics` in its
+  by the standard effect that comes closest where it can't. `AppearanceSettings.touchVibration` turns it all off. Tests provide `core:testing`'s `RecordingHaptics` in its
   place.
 - **Pingogram's look** (FR-S2a, `docs/adr/0035-experimental-ui.md`): first an opt-in "Experimental UI", the only look
   since the owner's decision of 2026-11-08, without a switch or a composition local: the other look's code is gone

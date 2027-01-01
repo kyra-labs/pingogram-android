@@ -58,6 +58,8 @@ class FakeAppearanceRepository(
 
     override suspend fun setAmoled(enabled: Boolean) = change { it.copy(amoled = enabled) }
 
+    override suspend fun setTouchVibration(enabled: Boolean) = change { it.copy(touchVibration = enabled) }
+
     override suspend fun setChatTextScale(scale: Float) =
         change { it.copy(chat = it.chat.copy(textScale = ChatAppearance.textScaleOf(scale))) }
 

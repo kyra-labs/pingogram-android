@@ -25,6 +25,8 @@ class RecordingHaptics : AppHaptics {
      */
     fun provided(): Array<ProvidedValue<*>> = arrayOf(LocalAppHaptics provides this, LocalHapticFeedback provides this)
 
+    override val isOn = true
+
     override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
         asked += hapticFeedbackType
     }

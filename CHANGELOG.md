@@ -9,6 +9,11 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ## [Unreleased]
 
+### Added
+
+- Settings → Appearance has a new switch, "Touch vibration". Turn it off, and nothing vibrates under your finger any
+  more. Calls and notifications still do.
+
 ### Changed
 
 - A pinned or scheduled message this version of Pingogram can't show now offers "Update Pingogram" on its page too, if

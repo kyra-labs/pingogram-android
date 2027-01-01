@@ -374,6 +374,16 @@ class SettingsHomeTest {
     }
 
     @Test
+    fun `search finds the touch vibration switch by a word of its name`() {
+        show()
+        search("vibration")
+
+        composeRule.onNode(hasText(string(R.string.settings_touch_vibration)) and hasClickAction()).performClick()
+
+        assertEquals(listOf(SettingsPage.Appearance), opened)
+    }
+
+    @Test
     fun `search finds the compact chat list switch by its name`() {
         show()
         search("compact")

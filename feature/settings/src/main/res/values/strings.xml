@@ -63,6 +63,10 @@
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_amoled">AMOLED black</string>
     <string name="settings_amoled_summary">Pure black backgrounds in dark theme</string>
+    <!-- The group with the switch for the small vibrations under the finger. Calls and notifications don't follow it. -->
+    <string name="settings_section_vibration">Vibration</string>
+    <string name="settings_touch_vibration">Touch vibration</string>
+    <string name="settings_touch_vibration_summary">Small vibrations when you swipe, hold or choose. Your phone\'s settings control the strength</string>
     <string name="settings_section_colors">Colors</string>
     <!-- Settings → Appearance → Theme (docs/adr/0016-color-themes.md): the color theme: wallpaper colors or a basic color. -->
     <!-- Settings → Appearance → Chat appearance (REQUIREMENTS.md FR-S1): how conversations look. The row on Appearance shows the

@@ -39,6 +39,7 @@ internal fun ComponentActivity.CallTheme(
         amoled = settings.amoled,
         // The call screen follows the app, chat wallpaper colors included (ADR 0045).
         chatWallpaperSeeds = settings.themeWallpaperSeeds,
+        touchVibration = settings.touchVibration,
     ) {
         CompositionLocalProvider(LocalStillCallAnimations provides stillAnimations, content = content)
     }

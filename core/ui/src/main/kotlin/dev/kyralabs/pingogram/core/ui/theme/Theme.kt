@@ -67,6 +67,7 @@ fun PingogramTheme(
     amoled: Boolean = false,
     chat: ChatAppearance = ChatAppearance(),
     chatWallpaperSeeds: ChatWallpaperSeeds? = null,
+    touchVibration: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val dark = themeMode.isDark()
@@ -124,7 +125,7 @@ fun PingogramTheme(
             LocalExperimentalTypography provides experimentalTypography,
             LocalScriptTypographies provides typographies,
             LocalScreenTopInset provides screenTopInset,
-            LocalAppHaptics provides rememberAppHaptics(),
+            LocalAppHaptics provides rememberAppHaptics(touchVibration),
             // Compose's own vibrations, a long press and the selection of text, go through the same place.
             content = { WindowHaptics(content) },
         )

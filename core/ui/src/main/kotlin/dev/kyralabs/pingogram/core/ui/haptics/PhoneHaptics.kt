@@ -6,7 +6,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 
 /**
  * [AppHaptics] on a phone: [standard] plays Android's effects and [motor] the app's own, or [standard] the one that
- * comes closest to it where the phone can't. [now] is the time in milliseconds.
+ * comes closest to it where the phone can't; nothing while [isOn] says no. [now] is the time in milliseconds.
  *
  * Two [AppHapticEffect.Threshold] are at least [THRESHOLD_GAP_MILLIS] apart, so a finger that trembles at the line does
  * not rattle, and two [AppHapticEffect.Pull] at least [PULL_GAP_MILLIS], so the motor comes to rest between them.
@@ -14,15 +14,23 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 internal class PhoneHaptics(
     private val standard: HapticFeedback,
     private val motor: TouchMotor,
+    private val on: () -> Boolean = { true },
     private val now: () -> Long = SystemClock::uptimeMillis,
 ) : AppHaptics {
     private val thresholds = Gap(THRESHOLD_GAP_MILLIS)
     private val pulls = Gap(PULL_GAP_MILLIS)
 
-    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) =
-        standard.performHapticFeedback(hapticFeedbackType)
+    override val isOn: Boolean get() = on()
+
+    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+        if (isOn) standard.performHapticFeedback(hapticFeedbackType)
+    }
 
     override fun perform(effect: AppHapticEffect) {
+        if (isOn) play(effect)
+    }
+
+    private fun play(effect: AppHapticEffect) {
         val comesTooSoon =
             when (effect) {
                 AppHapticEffect.Threshold -> !thresholds.isOver(now())

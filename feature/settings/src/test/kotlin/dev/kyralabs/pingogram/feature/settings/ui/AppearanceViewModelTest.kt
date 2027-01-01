@@ -240,6 +240,20 @@ class AppearanceViewModelTest {
         }
 
     @Test
+    fun `touches vibrate at first, turning it off saves and shows, and a reset of the look leaves it off`() =
+        runTest {
+            repository.save(AppearanceSettings())
+            val viewModel = viewModel()
+            assertTrue((viewModel.state as AppearanceUiState.Content).settings.touchVibration)
+
+            send(viewModel, AppearanceEvent.SetTouchVibration(false))
+            assertFalse((viewModel.state as AppearanceUiState.Content).settings.touchVibration)
+
+            send(viewModel, AppearanceEvent.Reset)
+            assertFalse(repository.current.touchVibration)
+        }
+
+    @Test
     fun `stories show at first, and turning them off saves and shows`() =
         runTest {
             repository.save(AppearanceSettings())

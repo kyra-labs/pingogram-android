@@ -205,6 +205,15 @@ class AppearanceScreenTest {
     }
 
     @Test
+    fun `touch vibration is on by default, and the row turns it off`() {
+        setScreen()
+
+        switchRow(R.string.settings_touch_vibration).performScrollTo().assertIsOn().performClick()
+
+        assertEquals(listOf(AppearanceEvent.SetTouchVibration(false)), events)
+    }
+
+    @Test
     fun `holiday decorations are listed and on by default, and the row turns them off`() {
         setScreen()
 
