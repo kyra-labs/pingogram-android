@@ -478,7 +478,8 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   - Near the list's edge (72 dp) the finger scrolls it, up to 720 dp in a second at the edge itself, until the end of
     the group is in sight.
   - Let go, the row goes to the place nearest to where it would be after 0.16 s at its speed (up to 4200 dp in a
-    second), and settles there on `defaultSpatialSpec` with that speed.
+    second), and settles there on `defaultSpatialSpec` with that speed. If the list takes another order meanwhile (the
+    new one was refused), the row goes on from where it shows.
   - As it arrives in another place it is felt (`Landing`) and comes down. The next row in its direction gets a push of
     0.35 · its speed (up to 260 dp in a second), and the one after that 0.45 of it, on `defaultSpatialSpec`.
   - With Android's animations off nothing is lifted, gives or moves aside. Rows at rest have no state and no layer of
