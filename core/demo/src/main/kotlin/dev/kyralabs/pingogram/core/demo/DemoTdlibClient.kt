@@ -85,6 +85,9 @@ class DemoTdlibClient internal constructor(
     private val ready = CompletableDeferred<DemoWorld>()
     private val lock = Mutex()
 
+    /** Held while one of [DemoFile]'s is written. */
+    private val fileWrites = Mutex()
+
     override fun start() {
         if (!started.compareAndSet(false, true)) return
         scope.launch {
@@ -192,7 +195,8 @@ class DemoTdlibClient internal constructor(
 
     /**
      * A demo file: one the user sent (on the phone already), or one of [DemoFile]'s, written on the IO dispatcher the
-     * first time it is downloaded; an update tells the screens. Guard clauses for the two kinds and an unknown id:
+     * first time it is downloaded ([writeWhole]); an update tells the screens. Two screens ask for the same file at
+     * once, so one write runs at a time and the others wait for it. Guard clauses for the two kinds and an unknown id:
      * hence the suppression.
      */
     @Suppress("ReturnCount")
@@ -207,7 +211,9 @@ class DemoTdlibClient internal constructor(
         val target = directory.resolve(file.fileName)
         val written =
             withContext(io) {
-                if (download && !target.isFile) runCatching { fileWriter.write(file, target) }
+                if (download && !target.isFile) {
+                    fileWrites.withLock { if (!target.isFile) runCatching { writeWhole(file, target) } }
+                }
                 target.isFile
             }
         val state = DemoFiles.state(file, target.takeIf { written })
@@ -223,11 +229,33 @@ class DemoTdlibClient internal constructor(
         )
     }
 
+    /**
+     * Writes [file] under another name beside [target] and renames it once it is complete, so [target] is there only
+     * whole: a request that comes during the write, a write that fails and a process that ends half way all leave
+     * [target] missing, and what they leave under the other name is written over. Blocking: on the IO dispatcher.
+     */
+    private fun writeWhole(
+        file: DemoFile,
+        target: File,
+    ) {
+        val unfinished = target.resolveSibling(target.name + UNFINISHED)
+        try {
+            unfinished.delete()
+            fileWriter.write(file, unfinished)
+            check(unfinished.renameTo(target)) { "Not renamed: ${file.fileName}" }
+        } finally {
+            unfinished.delete()
+        }
+    }
+
     companion object {
         /** The error of every function the demo does not answer; `core:data` maps it to `NotAvailableInDemo`. */
         const val NOT_AVAILABLE = "NOT_AVAILABLE_IN_DEMO"
 
         private const val UPDATE_BUFFER_CAPACITY = 4096
         private const val SENT = "sent"
+
+        /** What a file's name ends in while it is being written. */
+        private const val UNFINISHED = ".part"
     }
 }

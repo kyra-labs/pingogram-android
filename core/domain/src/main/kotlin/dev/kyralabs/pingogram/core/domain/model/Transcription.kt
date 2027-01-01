@@ -24,7 +24,7 @@ sealed interface TranscriptionResult {
         val text: String,
     ) : TranscriptionResult
 
-    /** The device has no speech language ready for it: Android downloads and manages them in its settings. */
+    /** The device has no speech language ready for it: one has to be downloaded first ([LanguageDownload]). */
     data object LanguageUnavailable : TranscriptionResult
 
     /**
@@ -39,14 +39,34 @@ sealed interface TranscriptionResult {
 
 /**
  * The speech languages of the device's own recognizer (IETF BCP 47 tags): [ready] to use, [downloading] (Android
- * scheduled them), and [notDownloaded], which Android can download in its settings. Android manages all of them;
- * Pingogram bundles and downloads none.
+ * scheduled them), and [notDownloaded], which it supports once they are downloaded (`VoiceTranscriber.download`).
+ * Android downloads and keeps all of them; Pingogram bundles none.
  */
 data class TranscriptionLanguages(
     val ready: ImmutableList<String> = persistentListOf(),
     val downloading: ImmutableList<String> = persistentListOf(),
     val notDownloaded: ImmutableList<String> = persistentListOf(),
 )
+
+/** How the download of a speech language goes, as far as Android tells. */
+sealed interface LanguageDownload {
+    /**
+     * Android was asked, and has not said that it downloads the language: it may be asking the user first, or may have
+     * dropped the request.
+     */
+    data object Requested : LanguageDownload
+
+    /** Android downloads it, or will: [percent] of it is there, null where Android does not say. */
+    data class Downloading(
+        val percent: Int? = null,
+    ) : LanguageDownload
+
+    /** It is on the device, ready to use. */
+    data object Ready : LanguageDownload
+
+    /** Android refused, could not download it, or did not answer. */
+    data object Failed : LanguageDownload
+}
 
 /**
  * The settings of voice message transcription, kept on this device: whether others' voice and round video messages are
