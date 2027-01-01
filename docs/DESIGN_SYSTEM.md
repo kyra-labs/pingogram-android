@@ -464,10 +464,17 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   the stretch overscroll default. Only a user's profile doesn't stretch at its top: it pulls the header's picture open
   (§5.1).
 - Carried rows (`RowCarryTokens`, `rememberRowCarry`; owner decision 2027-01-01, from a preview): a list whose rows are
-  moved by holding them may carry them, which `rememberListReorderState` does only if it is given a `RowCarry`. The
-  finger moves the row 1:1 and it takes the place it is nearest to; past the first or the last one it gets heavy,
-  46 dp · (1 − e^(−distance / 110 dp)). The others make way as in every list, with a `SegmentTick` each. The list stays
-  where it is, also when its first row in sight moves.
+  moved by holding them may carry them, which `rememberListReorderState` does only if it is given a `RowCarry`.
+  - Lift, at the long press, on `fastSpatialSpec`. The rows above and below the gap move 4 dp away from
+    it on the same spring.
+  - The finger moves the row 1:1 and it takes the place it is nearest to; past the first or the last one it gets heavy,
+    46 dp · (1 − e^(−distance / 110 dp)). The others make way as in every list, with a `SegmentTick` each. The list
+    stays where it is, also when its first row in sight moves.
+  - Let go, the row goes to the place nearest to where it would be after 0.16 s at its speed (up to 4200 dp in a
+    second), and settles there on `defaultSpatialSpec` with that speed.
+  - As it arrives in another place it is felt (`Landing`) and comes down. The next row in its direction gets a push of
+    0.35 · its speed (up to 260 dp in a second), and the one after that 0.45 of it, on `defaultSpatialSpec`.
+  - With Android's animations off nothing is lifted or moves aside. Rows at rest have no state of their own.
 - Loading: `LoadingIndicator` (morphing polygons) for indeterminate, `LinearWavyProgressIndicator`
   / `CircularWavyProgressIndicator` for determinate (uploads, downloads, voice playback, the login's flood wait and
   resend countdowns, beside their text and hidden from screen readers). A screen whose

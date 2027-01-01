@@ -47,9 +47,9 @@ open class ListReorderState<K : Any>(
     protected val haptics: AppHaptics,
     ids: List<K>,
     protected val rowKey: (K) -> Any,
-    private val scope: CoroutineScope,
-    private val settleSpec: AnimationSpec<Float>,
-    private val onDrop: (List<K>) -> Unit,
+    protected val scope: CoroutineScope,
+    protected val settleSpec: AnimationSpec<Float>,
+    protected val onDrop: (List<K>) -> Unit,
 ) {
     var order: List<K> by mutableStateOf(ids)
         protected set
@@ -66,7 +66,8 @@ open class ListReorderState<K : Any>(
     private var source = ids
 
     /** [order] as the finger took the row. */
-    private var orderAtStart = ids
+    protected var orderAtStart = ids
+        private set
 
     /** Whether a finger holds the row, rather than the row settling after a drop. */
     private var dragging = false
@@ -149,8 +150,10 @@ open class ListReorderState<K : Any>(
         return if (dragged != null && target != null) dragged to target else null
     }
 
-    fun end() {
+    /** The finger let go, at [uptimeMillis]: with it, a row whose finger stood still first has no speed anymore. */
+    fun end(uptimeMillis: Long? = null) {
         val id = draggedId?.takeIf { dragging } ?: return
+        uptimeMillis?.let { velocity.addDataPoint(it, 0f) }
         dragging = false
         onReleased(id, velocity.calculateVelocity())
     }
@@ -162,9 +165,12 @@ open class ListReorderState<K : Any>(
     ) {
         onDrop(order)
         if (order != orderAtStart) haptics.perform(AppHapticEffect.Landing)
-        settling.settle(scope, 0f, settleSpec, velocity = speed) {
-            if (draggedId == id) draggedId = null
-        }
+        settling.settle(scope, 0f, settleSpec, velocity = speed) { atRest(id) }
+    }
+
+    /** Row [id] is in its place. */
+    protected fun atRest(id: K) {
+        if (draggedId == id) draggedId = null
     }
 }
 
