@@ -46,6 +46,17 @@ internal class DemoFolders : DemoArea {
                 (function.chatList as? TdApi.ChatListFolder)?.let { addChat(world, it.chatFolderId, function.chatId) }
             }
 
+            is TdApi.ToggleChatIsPinned -> {
+                (function.chatList as? TdApi.ChatListFolder)?.let { list ->
+                    val others = world.pinnedIn(list) - function.chatId
+                    setPinned(world, list, if (function.isPinned) listOf(function.chatId) + others else others)
+                }
+            }
+
+            is TdApi.SetPinnedChats -> {
+                (function.chatList as? TdApi.ChatListFolder)?.let { setPinned(world, it, function.chatIds.toList()) }
+            }
+
             is TdApi.DeleteChatFolder -> {
                 delete(world, function.chatFolderId)
             }
@@ -139,6 +150,19 @@ internal class DemoFolders : DemoArea {
         folder.includedChatIds = (folder.includedChatIds.toSet() + chatId).toLongArray()
         folder.excludedChatIds = folder.excludedChatIds.filter { it != chatId }.toLongArray()
         return edit(world, id, folder)
+    }
+
+    /** Makes [chatIds] the folder's pinned chats; one that was pinned before stays in the folder, as TDLib keeps it. */
+    private fun setPinned(
+        world: DemoWorld,
+        list: TdApi.ChatListFolder,
+        chatIds: List<Long>,
+    ): DemoAnswer {
+        val folder = folders[list.chatFolderId] ?: return notFound()
+        val included = folder.includedChatIds.toSet() + folder.pinnedChatIds.toSet() - chatIds.toSet()
+        folder.includedChatIds = included.toLongArray()
+        folder.pinnedChatIds = chatIds.toLongArray()
+        return okChanged(world.setPinnedChats(list, chatIds) + foldersUpdate())
     }
 
     /** The groups and channels a folder holds, which its link may share. */
