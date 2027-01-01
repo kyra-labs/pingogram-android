@@ -6,6 +6,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
@@ -17,6 +18,8 @@ import kotlinx.coroutines.CoroutineScope
  * "Carried rows"): [carry] lifts it and opens the group around it, it takes the place it is nearest to, and it gets
  * heavy past the group's ends. Near the list's edge the finger scrolls the list. Let go, the row goes to the place
  * nearest to where its speed takes it; as it arrives it is felt, comes down, and pushes the next rows in its direction.
+ * If the list takes another order meanwhile, as when the new one is refused, the row goes on to its place in that one
+ * from where it shows.
  *
  * The list stays where it is as its rows change places, also when its first row in sight is one of them.
  */
@@ -39,9 +42,10 @@ internal class CarriedReorderState<K : Any>(
 
     private val edgeScroll = EdgeScroll(listState, scope, carry.edge)
 
-    private val keys get() = order.map(rowKey)
+    /** How fast the row goes, in pixels a second, once let go. */
+    private var speed = 0f
 
-    fun keyOf(id: K): Any = rowKey(id)
+    private val keys get() = order.map(rowKey)
 
     override fun onTaken(
         id: K,
@@ -119,26 +123,40 @@ internal class CarriedReorderState<K : Any>(
         carry.sideways.letGo()
         settling.snapTo(settling.value + pulledBack)
         onDrop(order)
+        this.speed = thrown
+        settle(id)
+    }
+
+    // Called as the list composes, which must not follow its scrolling for it.
+    override fun show(ids: List<K>) =
+        Snapshot.withoutReadObservation {
+            val id = draggedId
+            val way = if (id == null) 0f else listState.wayOf(rowKey(id), keys, ids.map(rowKey))
+            if (way != 0f) listState.keepPlace(keys)
+            super.show(ids)
+            if (id != null && way != 0f) {
+                settling.dragBy(-way)
+                if (carry.held == rowKey(id)) openAround(id)
+                settle(id)
+            }
+        }
+
+    /** Takes row [id] to its place from where it shows, at its [speed]; it lands there once. */
+    private fun settle(id: K) {
         val from = settling.value
-        var isLanded = false
         settling.settle(
             scope,
             target = 0f,
             settleSpec,
-            velocity = thrown,
+            velocity = speed,
             onStep = { value, speedNow ->
-                if (!isLanded && value * from <= 0f) {
-                    isLanded = true
-                    land(id, speedNow)
-                }
+                speed = speedNow
+                if (carry.held == rowKey(id) && value * from <= 0f) land(id)
             },
-        ) { atRest(id) }
+        ) { draggedId = null }
     }
 
-    private fun land(
-        id: K,
-        speed: Float,
-    ) {
+    private fun land(id: K) {
         if (order != orderAtStart) haptics.perform(AppHapticEffect.Landing)
         carry.putDown()
         val at = order.indexOf(id)

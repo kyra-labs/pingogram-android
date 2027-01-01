@@ -147,6 +147,7 @@ class CallNotifications
                 connectedAtWallMillis = call.connectedAtMillis?.toWallClock(),
                 content = GroupCallActivity.pendingIntent(context, GroupCallActivity.ACTION_SHOW),
                 leave = CallActionReceiver.pendingIntent(context, CallActionReceiver.ACTION_LEAVE),
+                slot = call.slot,
             )
 
         /**
