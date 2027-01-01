@@ -33,16 +33,15 @@ import org.robolectric.RobolectricTestRunner
 @OptIn(ExperimentalCoroutinesApi::class)
 class CallNotificationFocusTest {
     private fun TestScope.builder(harness: NotificationsHarness): CallNotificationBuilder {
-        val dispatcher = StandardTestDispatcher(testScheduler)
+        val graphs = FakeAccountGraphs()
         val appearance = FakeAppearanceRepository(AppearanceSettings(colorSource = ColorSource.Basic))
         return CallNotificationBuilder(
             context = harness.context,
-            userRepository = harness.users,
-            chatRepository = harness.chats,
-            fileRepository = harness.files,
-            graphs = FakeAccountGraphs(),
-            appearance = appearance,
-            ioDispatcher = dispatcher,
+            graphs = graphs,
+            accountAvatars = AccountAvatars(harness.context, graphs, appearance, StandardTestDispatcher(testScheduler)),
+            shownUsers = { harness.users },
+            shownChats = { harness.chats },
+            shownFiles = { harness.files },
             focus = harness.focus,
         )
     }

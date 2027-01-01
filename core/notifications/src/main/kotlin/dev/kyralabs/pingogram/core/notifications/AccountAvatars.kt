@@ -7,6 +7,7 @@ import dev.kyralabs.pingogram.core.common.PingogramDispatchers.IO
 import dev.kyralabs.pingogram.core.domain.repository.AccountGraphs
 import dev.kyralabs.pingogram.core.domain.repository.AccountRepositories
 import dev.kyralabs.pingogram.core.domain.repository.AppearanceRepository
+import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -26,6 +27,7 @@ internal class AccountAvatars
         @param:Dispatcher(IO) private val ioDispatcher: CoroutineDispatcher,
     ) {
         private val bySlot = SlotCache<AccountRepositories, AvatarIcons>()
+        private val shown = SlotCache<FileRepository, AvatarIcons>()
 
         /** The avatars of the account in [slot]; null when it is not on the device. */
         fun of(slot: Int): AvatarIcons? = graphs.repositories(slot)?.let { of(slot, it) }
@@ -36,4 +38,8 @@ internal class AccountAvatars
             account: AccountRepositories,
         ): AvatarIcons =
             bySlot.get(slot, account) { AvatarIcons(context, account.fileRepository(), appearance, ioDispatcher) }
+
+        /** The avatars over [files], the files of what the screens show now: for the demo, which holds no slot. */
+        fun ofShown(files: FileRepository): AvatarIcons =
+            shown.get(0, files) { AvatarIcons(context, files, appearance, ioDispatcher) }
     }
