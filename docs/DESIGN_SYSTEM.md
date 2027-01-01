@@ -464,7 +464,8 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   (§5.1).
 - Carried rows (`RowCarryTokens`, `rememberRowCarry`; owner decision 2027-01-01, from a preview): a list whose rows are
   moved by holding them may carry them, which `rememberListReorderState` does only if it is given a `RowCarry`.
-  - Lift, at the long press, on `fastSpatialSpec`. The rows beside the gap move 4 dp away from it on the same spring.
+  - Lift, at the long press, on `fastSpatialSpec`. The rows above and below the gap move 4 dp away from
+    it on the same spring.
   - The finger moves the row 1:1 and it takes the place it is nearest to; past the first or the last one it gets heavy,
     46 dp · (1 − e^(−distance / 110 dp)). The others make way as in every list, with a `SegmentTick` each. The list
     stays where it is, also when its first row in sight moves.

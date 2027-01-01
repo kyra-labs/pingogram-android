@@ -118,12 +118,14 @@ class RowCarryTest {
         frames(40)
         assertEquals(1f, carry.liftOf(2), 0.01f)
         assertEquals(0f, carry.liftOf(1))
-        assertEquals(listOf(-4f, 0f, 4f, 0f), shifts())
+        // The rows on both sides, so that none covers the next one; only those beside the gap have it at their corners.
+        assertEquals(listOf(-4f, 0f, 4f, 4f), shifts())
         assertEquals(listOf(-1f, 0f, 1f, 0f), (1..4).map(carry::gapAt))
 
         reorder.drag(100f)
         frames(40)
-        assertEquals(listOf(0f, 0f, -4f, 4f), shifts())
+        assertEquals(listOf(-4f, 0f, -4f, 4f), shifts())
+        assertEquals(listOf(0f, 0f, -1f, 1f), (1..4).map(carry::gapAt))
 
         reorder.end()
         settle()
@@ -140,8 +142,10 @@ class RowCarryTest {
         reorder.end()
         assertEquals(listOf(2, 1, 3, 4), reorder.order)
 
-        // Without the gap, which closes meanwhile.
-        val pushed = List(60) { frames(1).let { (2..4).map { carry.shiftOf(it) - 4 * carry.gapAt(it) } } }
+        // Without the gap, which closes meanwhile; the last row moves with the one before, which is beside it.
+        val besides = listOf(2 to 2, 3 to 3, 4 to 3)
+        val pushed =
+            List(60) { frames(1).let { besides.map { (row, beside) -> carry.shiftOf(row) - 4 * carry.gapAt(beside) } } }
 
         val (above, next, afterNext) = List(3) { row -> pushed.maxOf { it[row] } }
         assertTrue("next $next", next > 0.3f)

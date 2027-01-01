@@ -76,7 +76,11 @@ internal class CarriedReorderState<K : Any>(
 
     private fun openAround(id: K) {
         val at = order.indexOf(id)
-        carry.openBetween(keys.getOrNull(at - 1), keys.getOrNull(at + 1))
+        val inSight = listState.layoutInfo.visibleItemsInfo.map { it.key }
+        carry.openBetween(
+            above = keys.take(at).asReversed().filter(inSight::contains),
+            below = keys.drop(at + 1).filter(inSight::contains),
+        )
     }
 
     override fun onReleased(

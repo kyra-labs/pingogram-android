@@ -27,7 +27,7 @@ object RowCarryTokens {
     const val THROW_SECONDS = 0.16f
     val ThrowSpeed = 4_200.dp
 
-    /** How far the rows beside the gap move away from it. */
+    /** How far the rows above and below the gap move away from it. */
     val Gap = 4.dp
 
     /** The part of its speed a landing row gives to the next one, up to [PushSpeed], and that one to the one after. */
@@ -59,8 +59,8 @@ class RowCarry internal constructor(
     /** How far row [key] is lifted: 0 in its place, 1 in the hand, on the fast spatial spring. */
     fun liftOf(key: Any): Float = if (key == lifted) lifting.value else 0f
 
-    /** How far row [key] is from its place, in pixels: beside the gap, and pushed by the row that landed. */
-    fun shiftOf(key: Any): Float = givingWay[key]?.let { it.gap.value * gap + it.push.value } ?: 0f
+    /** How far row [key] is from its place, in pixels: away from the gap, and pushed by the row that landed. */
+    fun shiftOf(key: Any): Float = givingWay[key]?.let { it.side.value * gap + it.push.value } ?: 0f
 
     /** Where the gap is beside row [key], and how far it opened: to -1 below the row, to 1 above it; 0 for others. */
     fun gapAt(key: Any): Float = givingWay[key]?.gap?.value ?: 0f
@@ -80,24 +80,28 @@ class RowCarry internal constructor(
     /** The row is in its place, or has none anymore: it comes down and the group closes. */
     internal fun putDown() {
         lifting.settle(scope, 0f, motion.fastSpatialSpec()) { lifted = null }
-        openBetween(null, null)
+        openBetween(emptyList(), emptyList())
     }
 
-    /** Opens the gap between rows [above] and [below], and closes it beside the others. */
+    /** Opens the gap between the rows [above] it and those [below], each from the nearest; the others close up. */
     internal fun openBetween(
-        above: Any?,
-        below: Any?,
+        above: List<Any>,
+        below: List<Any>,
     ) {
         if (isStill) return
-        listOfNotNull(above, below).forEach { givingWay.getOrPut(it, ::GivingWay) }
+        (above + below).forEach { givingWay.getOrPut(it, ::GivingWay) }
         givingWay.toMap().forEach { (key, row) ->
             val side =
-                when (key) {
-                    above -> -1f
-                    below -> 1f
-                    else -> 0f
+                if (key in above) {
+                    -1f
+                } else if (key in below) {
+                    1f
+                } else {
+                    0f
                 }
-            row.gap.settle(scope, side, motion.fastSpatialSpec()) { forgetAtRest(key) }
+            val isBeside = key == above.firstOrNull() || key == below.firstOrNull()
+            row.side.settle(scope, side, motion.fastSpatialSpec()) { forgetAtRest(key) }
+            row.gap.settle(scope, if (isBeside) side else 0f, motion.fastSpatialSpec()) { forgetAtRest(key) }
         }
     }
 
@@ -117,14 +121,15 @@ class RowCarry internal constructor(
 
     private fun forgetAtRest(key: Any) {
         val row = givingWay[key] ?: return
-        val isAtRest = row.gap.value == 0f && !row.gap.isSettling && !row.push.isSettling
-        if (isAtRest) givingWay.remove(key)
+        val isInPlace = row.side.value == 0f && row.gap.value == 0f
+        if (isInPlace && listOf(row.side, row.gap, row.push).none { it.isSettling }) givingWay.remove(key)
     }
 
     private fun Float.within(most: Float) = coerceIn(-most * density.density, most * density.density)
 
-    /** A row that gives way: [gap], see [gapAt], and [push], in pixels. */
+    /** A row that gives way: its [side] of the gap, from -1 above to 1 below; [gap], see [gapAt]; [push], in pixels. */
     private class GivingWay {
+        val side = SettlingOffset()
         val gap = SettlingOffset()
         val push = SettlingOffset()
     }
