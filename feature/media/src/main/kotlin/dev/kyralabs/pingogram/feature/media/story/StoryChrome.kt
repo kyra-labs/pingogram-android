@@ -67,11 +67,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -95,6 +93,8 @@ import dev.kyralabs.pingogram.core.domain.model.ReactionType
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
+import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
@@ -133,6 +133,7 @@ internal fun StoryTopChrome(
 ) {
     val colors = MaterialTheme.pingogramColors
     val spacing = MaterialTheme.spacing
+    val haptics = LocalAppHaptics.current
     // Held (board 26): the segments stay, dimmed, and the rest fades; read in the draw phase.
     val motion = MaterialTheme.motionScheme
     val heldSpec = if (held) motion.fastEffectsSpec<Float>() else motion.defaultEffectsSpec()
@@ -158,7 +159,13 @@ internal fun StoryTopChrome(
             Avatar(photo = poster.photo, name = poster.name, id = poster.chatId, size = MaterialTheme.sizes.avatarSmall)
             StoryTitle(poster.name, ageSeconds, live, Modifier.weight(1f).padding(horizontal = spacing.small))
             if (mute != null) {
-                IconButton(onClick = onToggleMute, shapes = IconButtonDefaults.shapes()) {
+                IconButton(
+                    onClick = {
+                        haptics.performToggle(!mute)
+                        onToggleMute()
+                    },
+                    shapes = IconButtonDefaults.shapes(),
+                ) {
                     Icon(
                         painter =
                             painterResource(

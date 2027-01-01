@@ -17,6 +17,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   the point where letting go does something. Before, many phones stayed silent there. A chat's swipe now also
   confirms every time it does something.
 - Choosing one of several options now gives a light tick everywhere, not only on some pages.
+- Every switch, check box and on/off button now vibrates lightly, also the scanner's torch and a chat's bell.
 - Private chats, groups, reminders and keyword alerts now also vibrate while your phone's sound is on. What you've set
   for their notifications in Android's settings stays as it is. To turn the vibration off, open Settings →
   Notifications → "Sound and vibration". There you can also turn it on where it stays off after the update, for example

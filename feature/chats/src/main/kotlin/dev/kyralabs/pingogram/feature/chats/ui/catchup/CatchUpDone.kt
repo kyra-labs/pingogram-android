@@ -43,6 +43,8 @@ import androidx.compose.ui.text.style.TextAlign
 import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.illustration.Illustration
 import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.CountSentence
@@ -277,6 +279,7 @@ private fun ColumnScope.SettingsSheetContent(
     includesMuted: Boolean,
     onIncludesMuted: (Boolean) -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     Text(
         text = stringResource(R.string.catch_up_settings_title),
         modifier =
@@ -290,7 +293,10 @@ private fun ColumnScope.SettingsSheetContent(
         modifier =
             Modifier
                 .padding(bottom = MaterialTheme.spacing.large)
-                .toggleable(value = includesMuted, role = Role.Switch, onValueChange = onIncludesMuted),
+                .toggleable(value = includesMuted, role = Role.Switch) { on ->
+                    haptics.performToggle(on)
+                    onIncludesMuted(on)
+                },
         supportingContent = { Text(stringResource(R.string.catch_up_include_muted_summary)) },
         trailingContent = { CheckSwitch(checked = includesMuted) },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),

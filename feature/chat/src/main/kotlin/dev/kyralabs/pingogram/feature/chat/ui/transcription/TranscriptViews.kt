@@ -41,6 +41,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.ui.component.PausableLoadingIndicator
+import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.BubbleColors
 import dev.kyralabs.pingogram.core.ui.theme.chatStyle
@@ -80,9 +82,11 @@ internal fun TranscribeButton(
                 else -> R.string.transcription_transcribe
             },
         )
+    val haptics = LocalAppHaptics.current
     FilledTonalIconToggleButton(
         checked = checked,
         onCheckedChange = { open ->
+            haptics.performToggle(open)
             val id = transcription.messageId
             transcription.onEvent(if (open) TranscriptionEvent.Transcribe(id) else TranscriptionEvent.Hide(id))
         },

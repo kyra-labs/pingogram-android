@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.domain.model.ReactionType
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.component.LoadingIndicatorDelay
 import dev.kyralabs.pingogram.core.ui.component.LocalVoiceChats
@@ -63,6 +65,7 @@ class StoryViewerScreenTest {
     private var closes = 0
     private var state by mutableStateOf<StoryViewerUiState>(StoryViewerPreviewData.photo)
     private val replyText = TextFieldState()
+    private val haptics = RecordingHaptics()
 
     private fun setScreen(
         initial: StoryViewerUiState = StoryViewerPreviewData.photo,
@@ -74,6 +77,7 @@ class StoryViewerScreenTest {
             CompositionLocalProvider(
                 LocalLayoutDirection provides layoutDirection,
                 LocalVoiceChats provides voiceChats,
+                *haptics.provided(),
             ) {
                 PingogramTheme(themeMode = ThemeMode.Light, dynamicColor = false) {
                     StoryViewerScreen(
@@ -308,6 +312,7 @@ class StoryViewerScreenTest {
         composeRule.onNode(hasContentDescription(string(R.string.story_mute))).performClick()
 
         assertTrue(StoryViewerEvent.ToggleMute in events)
+        assertEquals(listOf(HapticFeedbackType.ToggleOn), haptics.played)
     }
 
     @Test

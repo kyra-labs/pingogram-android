@@ -44,6 +44,8 @@ import dev.kyralabs.pingogram.core.domain.model.ConnectionStatus
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.LocalCallStarter
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
+import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.chatStyle
@@ -106,7 +108,7 @@ internal fun ChatTopBar(
     // bar keeps spacing.extraSmall, the buttons' touch targets another.
     val edgePadding = PaddingValues(start = MaterialTheme.spacing.small, end = MaterialTheme.spacing.small)
     val compact = style == ChatHeaderStyle.Compact
-    val height = titleHeight(style)
+    val setMuted = withBellHaptic(onSetMuted)
     // The two bars crossfade in place, the same height; a new count changes the selection bar's title, not the bar.
     StateCrossfade(
         targetState = selectedCount,
@@ -118,9 +120,9 @@ internal fun ChatTopBar(
             val openInfo = onOpenChatInfo.takeIf { header.opensChatInfo }?.let { { it(header.chatId) } }
             val barActions =
                 if (compact) {
-                    compactBarActions(header, onSetMuted, onSecretChatEvent, topicAction)
+                    compactBarActions(header, setMuted, onSecretChatEvent, topicAction)
                 } else {
-                    detailedBarActions(header, onSetMuted)
+                    detailedBarActions(header, setMuted)
                 }
             val more = moreItems(header, onSearch, openInfo, barActions, onOpenWallpaper)
             val title = @Composable { ChatTitle(header, connection.labelRes(), onOpenProfile, onOpenChatInfo, compact) }
@@ -130,7 +132,7 @@ internal fun ChatTopBar(
                     title = title,
                     navigationIcon = navigation,
                     actions = { MoreMenu(more) },
-                    expandedHeight = height,
+                    expandedHeight = titleHeight(style),
                     colors = barColors,
                     contentPadding = edgePadding,
                 )
@@ -139,10 +141,10 @@ internal fun ChatTopBar(
                     title = title,
                     navigationIcon = navigation,
                     actions = {
-                        DetailedActions(header, onSecretChatEvent, onSetMuted, topicAction)
+                        DetailedActions(header, onSecretChatEvent, setMuted, topicAction)
                         MoreMenu(more)
                     },
-                    expandedHeight = height,
+                    expandedHeight = titleHeight(style),
                     colors = barColors,
                     contentPadding = edgePadding,
                 )
@@ -152,11 +154,21 @@ internal fun ChatTopBar(
                 title = { count?.let { SelectionTitle(it) } },
                 navigationIcon = { ChatNavigationIcon(count, onClearSelection, onBack) },
                 // The same height in selection mode, so entering it moves nothing.
-                expandedHeight = height,
+                expandedHeight = titleHeight(style),
                 colors = barColors,
                 contentPadding = edgePadding,
             )
         }
+    }
+}
+
+/** [onSetMuted] with the haptic of the info page's bell: `ToggleOn` as notifications come on, else `ToggleOff`. */
+@Composable
+private fun withBellHaptic(onSetMuted: (Boolean) -> Unit): (Boolean) -> Unit {
+    val haptics = LocalAppHaptics.current
+    return { muted ->
+        haptics.performToggle(!muted)
+        onSetMuted(muted)
     }
 }
 
