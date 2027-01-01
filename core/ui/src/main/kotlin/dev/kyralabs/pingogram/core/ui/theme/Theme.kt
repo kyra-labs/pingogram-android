@@ -200,13 +200,12 @@ fun isAmoledBlack(): Boolean = LocalThemeSettings.current.amoledBlack
 fun isDarkTheme(): Boolean = LocalThemeSettings.current.dark
 
 /**
- * Whether the enclosing [PingogramTheme] is light at high contrast right now, where `primary` is as dark as the
- * container roles are (`docs/DESIGN_SYSTEM.md` §2.2).
+ * Whether the enclosing [PingogramTheme] shows medium or high contrast right now, where `primary` comes close to the
+ * container roles (`docs/DESIGN_SYSTEM.md` §2.2).
  */
 @Composable
 @ReadOnlyComposable
-internal fun isLightHighContrast(): Boolean =
-    LocalThemeSettings.current.let { !it.dark && it.effectiveContrast == Contrast.High }
+internal fun isRaisedContrast(): Boolean = LocalThemeSettings.current.effectiveContrast != Contrast.Standard
 
 /** Whether this mode resolves to the dark theme right now. */
 @Composable

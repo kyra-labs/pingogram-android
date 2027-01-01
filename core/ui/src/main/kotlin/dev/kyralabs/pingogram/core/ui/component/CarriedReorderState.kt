@@ -6,6 +6,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.haptics.AppHaptics
@@ -14,8 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 /**
  * A [ListReorderState] whose row is carried through its group rather than only dragged (`docs/DESIGN_SYSTEM.md` §5
  * "Carried rows"): [carry] lifts it and opens the group around it, it takes the place it is nearest to, and it gets
- * heavy past the group's ends. Let go, it goes to the place nearest to where its speed takes it; as it arrives it is
- * felt, comes down, and pushes the next rows in its direction.
+ * heavy past the group's ends. Near the list's edge the finger scrolls the list. Let go, the row goes to the place
+ * nearest to where its speed takes it; as it arrives it is felt, comes down, and pushes the next rows in its direction.
  *
  * The list stays where it is as its rows change places, also when its first row in sight is one of them.
  */
@@ -28,7 +29,7 @@ internal class CarriedReorderState<K : Any>(
     rowKey: (K) -> Any,
     scope: CoroutineScope,
     settleSpec: AnimationSpec<Float>,
-    private val carry: RowCarry,
+    val carry: RowCarry,
     onDrop: (List<K>) -> Unit,
 ) : ListReorderState<K>(listState, haptics, ids, rowKey, scope, settleSpec, onDrop) {
     /** The places the row may take, while a finger holds it: [settling] is then where the finger has it. */
@@ -36,9 +37,17 @@ internal class CarriedReorderState<K : Any>(
 
     override val offset: Float get() = places?.let { carry.pull.shown(settling.value, it) } ?: settling.value
 
+    private val edgeScroll = EdgeScroll(listState, scope, carry.edge)
+
     private val keys get() = order.map(rowKey)
 
-    override fun onTaken(id: K) {
+    fun keyOf(id: K): Any = rowKey(id)
+
+    override fun onTaken(
+        id: K,
+        grip: Float,
+    ) {
+        edgeScroll.take(rowKey(id), settling.value + grip)
         val around = listState.placesAround(keys, order.indexOf(id))
         // Caught while it settles past the group's end, the row stays where it shows.
         settling.snapTo(carry.pull.held(settling.value, around))
@@ -49,10 +58,25 @@ internal class CarriedReorderState<K : Any>(
 
     override fun onLost() {
         places = null
+        edgeScroll.letGo()
+        carry.sideways.letGo()
         carry.putDown()
     }
 
-    override fun onDragged(id: K) {
+    override fun onDragged(
+        id: K,
+        moved: Offset,
+    ) {
+        carry.sideways.drag(moved.x)
+        follow(id)
+        edgeScroll.move(moved.y, ::keys) { scrolled ->
+            // The row's place went with the list, the finger did not.
+            settling.dragBy(scrolled)
+            follow(id)
+        }
+    }
+
+    private fun follow(id: K) {
         if (moveTo(id, settling.value)) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
     }
 
@@ -91,6 +115,8 @@ internal class CarriedReorderState<K : Any>(
         val pulledBack = offset - settling.value
         moveTo(id, settling.value + thrown * RowCarryTokens.THROW_SECONDS)
         places = null
+        edgeScroll.letGo()
+        carry.sideways.letGo()
         settling.snapTo(settling.value + pulledBack)
         onDrop(order)
         val from = settling.value

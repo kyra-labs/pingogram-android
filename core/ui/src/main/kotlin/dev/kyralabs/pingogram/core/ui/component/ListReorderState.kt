@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker1D
@@ -74,8 +75,6 @@ open class ListReorderState<K : Any>(
 
     private val velocity = VelocityTracker1D(isDataDifferential = true)
 
-    private val rowKeys get() = order.mapTo(HashSet(), rowKey)
-
     /** Takes the list's [ids] as they change: a change while a finger holds a row ends that drag without a drop. */
     internal fun update(ids: List<K>) {
         if (ids == source) return
@@ -89,7 +88,15 @@ open class ListReorderState<K : Any>(
         order = ids
     }
 
-    fun start(id: K) {
+    /**
+     * A finger takes row [id], [grip] below its upper edge. [isFelt] is off where the long press was felt already, as a
+     * list item's own is.
+     */
+    fun start(
+        id: K,
+        grip: Float = 0f,
+        isFelt: Boolean = true,
+    ) {
         if (draggedId == id) {
             // Caught while it settles: the finger takes it from where it is.
             settling.snapTo(settling.value)
@@ -100,30 +107,40 @@ open class ListReorderState<K : Any>(
         dragging = true
         orderAtStart = order
         velocity.resetTracking()
-        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        onTaken(id)
+        if (isFelt) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        onTaken(id, grip)
     }
 
-    /** What else happens as a finger takes row [id]. */
-    protected open fun onTaken(id: K) = Unit
+    /** What else happens as a finger takes row [id], [grip] below its upper edge. */
+    protected open fun onTaken(
+        id: K,
+        grip: Float,
+    ) = Unit
 
     /** What else happens as the list changes under the held row, which ends the drag. */
     protected open fun onLost() = Unit
 
-    /** Moves the dragged row by [delta]; [uptimeMillis], the event's time, gives the drop its velocity. */
+    /**
+     * Moves the dragged row by [delta]; [uptimeMillis], the event's time, gives the drop its velocity. A carried row
+     * also follows the finger's way [sideways], a little.
+     */
     fun drag(
         delta: Float,
         uptimeMillis: Long? = null,
+        sideways: Float = 0f,
     ) {
         val id = draggedId?.takeIf { dragging } ?: return
         uptimeMillis?.let { velocity.addDataPoint(it, delta) }
         settling.dragBy(delta)
-        onDragged(id)
+        onDragged(id, Offset(sideways, delta))
     }
 
-    /** Gives the dragged row [id] the place it has come to. */
-    protected open fun onDragged(id: K) {
-        val (dragged, target) = swapTarget(id) ?: return
+    /** Gives the dragged row [id] the place it has come to, [moved] further. */
+    protected open fun onDragged(
+        id: K,
+        moved: Offset,
+    ) {
+        val (dragged, target) = listState.swapTarget(rowKey(id), offset, order.mapTo(HashSet(), rowKey)) ?: return
         val from = order.indexOf(id)
         val to = order.indexOfFirst { rowKey(it) == target.key }
         order = order.toMutableList().apply { add(to, removeAt(from)) }
@@ -132,30 +149,17 @@ open class ListReorderState<K : Any>(
         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
     }
 
-    /** The dragged row [id] and the row of this list under its centre, if it passed over another one. */
-    private fun swapTarget(id: K): Pair<LazyListItemInfo, LazyListItemInfo>? {
-        val items = listState.layoutInfo.visibleItemsInfo
-        val dragged = items.firstOrNull { it.key == rowKey(id) }
-        val center = dragged?.let { it.offset + offset + it.size / 2f }
-        val keys = rowKeys
-        val target =
-            center?.let {
-                items.firstOrNull { item ->
-                    item.key != dragged.key &&
-                        item.key in keys &&
-                        center >= item.offset &&
-                        center < item.offset + item.size
-                }
-            }
-        return if (dragged != null && target != null) dragged to target else null
-    }
-
     /** The finger let go, at [uptimeMillis]: with it, a row whose finger stood still first has no speed anymore. */
     fun end(uptimeMillis: Long? = null) {
         val id = draggedId?.takeIf { dragging } ?: return
         uptimeMillis?.let { velocity.addDataPoint(it, 0f) }
         dragging = false
         onReleased(id, velocity.calculateVelocity())
+    }
+
+    /** Takes the list's own order back: the drop was refused, so the list never had the new one. */
+    fun takeBack() {
+        if (!dragging) order = source
     }
 
     /** Puts row [id] down, let go at [speed]. */
@@ -172,6 +176,24 @@ open class ListReorderState<K : Any>(
     protected fun atRest(id: K) {
         if (draggedId == id) draggedId = null
     }
+}
+
+/** The dragged row [key], [offset] from its place, and the row of [keys] under its centre, if it is over another. */
+private fun LazyListState.swapTarget(
+    key: Any,
+    offset: Float,
+    keys: Set<Any>,
+): Pair<LazyListItemInfo, LazyListItemInfo>? {
+    val items = layoutInfo.visibleItemsInfo
+    val dragged = items.firstOrNull { it.key == key }
+    val center = dragged?.let { it.offset + offset + it.size / 2f }
+    val target =
+        center?.let {
+            items.firstOrNull { item ->
+                item.key != key && item.key in keys && center >= item.offset && center < item.offset + item.size
+            }
+        }
+    return if (dragged != null && target != null) dragged to target else null
 }
 
 /**
@@ -212,7 +234,7 @@ fun <K : Any> Modifier.dragAfterLongPress(
 ): Modifier =
     pointerInput(state, id) {
         detectDragGesturesAfterLongPress(
-            onDragStart = { state.start(id) },
+            onDragStart = { state.start(id, grip = it.y) },
             onDrag = { change, amount ->
                 change.consume()
                 state.drag(amount.y, change.uptimeMillis)

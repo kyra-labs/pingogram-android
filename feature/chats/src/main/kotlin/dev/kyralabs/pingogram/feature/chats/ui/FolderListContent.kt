@@ -108,6 +108,7 @@ private fun FolderListCrossfade(
                     ChatList(
                         items = content.items,
                         pinnedCount = content.pinnedCount,
+                        refusedPinnedOrders = state.refusedPinnedOrders,
                         communities = content.communities,
                         archive = if (state.archive != null) ({ current.value.state.archive }) else null,
                         hasLockedChats = state.hasLockedChats,

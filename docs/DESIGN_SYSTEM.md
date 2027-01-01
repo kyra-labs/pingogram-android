@@ -115,7 +115,7 @@ fun PingogramTheme(
 | Top app bar (scrolled) | `surfaceContainer` |
 | Chat list, Contacts tab and conversation | top bar on `surfaceContainer` (the `Scaffold`'s container); content on a `surface` sheet with `extraLarge` top corners below it (`ContentSheet`, `core:ui`) |
 | Selected chat row | `secondaryContainer` / `onSecondaryContainer`, `large` shape (the expressive list's selected shape), inset `spacing.small` from the sheet's sides and `ListItemDefaults.SegmentedGap` apart. A selected or open row's accents (typing, "Draft:", a failed message and its icon, the read checks, an unread chat's time) take `onSecondaryContainer`, as `primary`, `tertiary` and `error` fall under 3:1 on `secondaryContainer` |
-| Chosen row's radio button | `primary`, as Material has it; in light high contrast the row's content color, as `primary` falls under 3:1 on the container roles there (`RowRadioButton`, `core:ui`: every radio button on a row with a container of its own while chosen) |
+| Chosen row's accent | its radio button, or a text button on it: `primary`; with medium or high contrast, light and dark, the row's content color, as `primary` falls under 3:1 on the container roles there (`chosenRowAccent`, `core:ui`; `RowRadioButton` is every radio button on a row with a container of its own while chosen) |
 | Pinned chats' group | rows at rest on `surfaceContainer`, two tones above the chat list's `surface` sheet, so the group shows in dark theme and with AMOLED (the old `surfaceContainerLow` tone, still apart from black); a selected or open row in it as any selected row |
 | Panes on expanded windows | each pane its own rounded container (`extraLarge`) on a `surfaceContainer` window, `surface` inside; Settings and the profile instead: the page's `surfaceContainer` inside, rows on `surfaceBright`, on a `surfaceDim` window (`surfaceContainer` with AMOLED; owner decision 2026-12-21); the empty detail pane shows its placeholder in the same container |
 | Settings pages | Owner decision 2026-12-21: page and its transparent top bar on `surfaceContainer` (`settingsPageColor()`, `feature:settings`), no `ContentSheet`; rows on `surfaceBright` (`settingsRowContainerColor()`), so rows sit above the page in both themes, and so do previews on the page (Profile color's name card); unchecked toggle buttons inside a row on `surfaceContainerHighest`, as an unselected segment, never the page's tone; the floating navigation bar's `surfaceContainerHigh` is one step above the page. With AMOLED the page is true black and the rows sit on `surfaceContainer`. Leading icons, filled symbols (§13.10), sit in a circle (`CategoryIconBadge`, `sizes.leadingIconContainer`, 40 dp, Material's leading avatar, so rows keep their heights), one category color per group (owner decision 2026-11-18, the owner's screenshots (2026-11-18)): Settings home's groups each their own (§13.9), a page's groups the next in turn down the page (§13.10); a destructive row's icon `errorContainer`. On a selected row (`secondaryContainer`) the circle is `primary` and its icon `onPrimary`, whatever the group's color, as avatar placeholders on selected rows. Selected radio row `secondaryContainer` (the list item's selected colors); destructive rows `error` content |
@@ -465,16 +465,26 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   (§5.1).
 - Carried rows (`RowCarryTokens`, `rememberRowCarry`; owner decision 2027-01-01, from a preview): a list whose rows are
   moved by holding them may carry them, which `rememberListReorderState` does only if it is given a `RowCarry`.
-  - Lift, at the long press, on `fastSpatialSpec`. The rows above and below the gap move 4 dp away from
-    it on the same spring.
+  - `carriedRow` shows a row so, and gives its list item the press and the drag. Pressed, the row gives a little, to
+    0.975, which scrolling doesn't cause.
+  - Lift, at the long press, on `fastSpatialSpec`: to 1.03, above the other rows. The list item takes Material's dragged
+    state by itself: corners `large`, elevation level 4, and its `draggedContainerColor` (`secondaryContainer`) on
+    `defaultEffectsSpec`. The rows above and below the gap move 4 dp away from it on the same spring; the corners right
+    beside it go from `extraSmall` to `large`.
   - The finger moves the row 1:1 and it takes the place it is nearest to; past the first or the last one it gets heavy,
     46 dp · (1 − e^(−distance / 110 dp)). The others make way as in every list, with a `SegmentTick` each. The list
-    stays where it is, also when its first row in sight moves.
+    stays where it is, also when its first row in sight moves. To the side the row follows only a little, by the same
+    rule with 16 dp.
+  - Near the list's edge (72 dp) the finger scrolls it, up to 720 dp in a second at the edge itself, until the end of
+    the group is in sight.
   - Let go, the row goes to the place nearest to where it would be after 0.16 s at its speed (up to 4200 dp in a
     second), and settles there on `defaultSpatialSpec` with that speed.
   - As it arrives in another place it is felt (`Landing`) and comes down. The next row in its direction gets a push of
     0.35 · its speed (up to 260 dp in a second), and the one after that 0.45 of it, on `defaultSpatialSpec`.
-  - With Android's animations off nothing is lifted or moves aside. Rows at rest have no state of their own.
+  - With Android's animations off nothing is lifted, gives or moves aside. Rows at rest have no state and no layer of
+    their own.
+  - The chat list carries its pinned chats (`PinnedMoves`, `REQUIREMENTS.md` FR-L8a), from the group's `surfaceContainer`
+    to `secondaryContainer`. While one is held, neither its row nor the list nor the folders swipe or scroll.
 - Loading: `LoadingIndicator` (morphing polygons) for indeterminate, `LinearWavyProgressIndicator`
   / `CircularWavyProgressIndicator` for determinate (uploads, downloads, voice playback, the login's flood wait and
   resend countdowns, beside their text and hidden from screen readers). A screen whose

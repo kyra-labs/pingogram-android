@@ -74,8 +74,11 @@ internal class RowPull(
         places: RowPlaces,
     ): Float {
         val past = places.past(held)
-        return held - past + sign(past) * limit * (1 - exp(-abs(past) / distance))
+        return held - past + of(past)
     }
+
+    /** How far a row goes that the finger pulls [by] where it has no place. */
+    fun of(by: Float): Float = sign(by) * limit * (1 - exp(-abs(by) / distance))
 
     /** Where the finger has a row that shows at [shown]. */
     fun held(
