@@ -31,13 +31,11 @@ class GroupCallManagerConferenceTest {
 
     private fun TestScope.manager() =
         GroupCallManager(
-            repository,
-            conferences,
+            groupCallAccounts(repository, conferences, ""),
             engine,
             system,
             foreground,
             FakeCallClock(),
-            { "" },
             line,
             { FakeNetworkRepository() },
             backgroundScope,
@@ -141,13 +139,11 @@ class GroupCallManagerConferenceTest {
             val busy = CallLine().also { it.take(Any()) }
             val other =
                 GroupCallManager(
-                    repository,
-                    conferences,
+                    groupCallAccounts(repository, conferences, ""),
                     engine,
                     system,
                     foreground,
                     FakeCallClock(),
-                    { "" },
                     busy,
                     { FakeNetworkRepository() },
                     backgroundScope,

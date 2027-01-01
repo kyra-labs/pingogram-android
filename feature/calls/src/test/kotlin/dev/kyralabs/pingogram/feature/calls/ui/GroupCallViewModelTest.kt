@@ -27,6 +27,7 @@ import dev.kyralabs.pingogram.feature.calls.MuteRequest
 import dev.kyralabs.pingogram.feature.calls.SELF_ID
 import dev.kyralabs.pingogram.feature.calls.engine.CallMediaState
 import dev.kyralabs.pingogram.feature.calls.groupCall
+import dev.kyralabs.pingogram.feature.calls.groupCallAccounts
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -76,13 +77,11 @@ class GroupCallViewModelTest {
 
     private fun TestScope.manager() =
         GroupCallManager(
-            repository,
-            conferences,
+            groupCallAccounts(repository, conferences, ""),
             engine,
             FakeCallSystem(),
             FakeCallForeground(),
             clock,
-            { "" },
             line,
             { FakeNetworkRepository() },
             backgroundScope,

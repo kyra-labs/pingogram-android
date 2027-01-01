@@ -48,13 +48,11 @@ class GroupCallManagerTest {
 
     private fun TestScope.manager() =
         GroupCallManager(
-            repository,
-            conferences,
+            groupCallAccounts(repository, conferences, "Book club"),
             engine,
             system,
             foreground,
             clock,
-            { "Book club" },
             line,
             { FakeNetworkRepository() },
             backgroundScope,
@@ -158,13 +156,11 @@ class GroupCallManagerTest {
             val free = CallLine()
             val other =
                 GroupCallManager(
-                    repository,
-                    conferences,
+                    groupCallAccounts(repository, conferences, ""),
                     engine,
                     system,
                     foreground,
                     clock,
-                    { "" },
                     free,
                     { FakeNetworkRepository() },
                     backgroundScope,

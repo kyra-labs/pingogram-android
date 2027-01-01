@@ -54,7 +54,10 @@ internal object CallIds {
  * The account a call belongs to ([CallIds]); null while Telegram has not created an outgoing call yet, and for the
  * demo's calls, whose people are the shown graph's (the demo's).
  */
-internal val ActiveCall.slot: Int? get() = callId?.let(CallIds::slotOf)?.takeUnless { it == CallIds.DEMO_SLOT }
+internal val ActiveCall.slot: Int? get() = accountSlot(callId)
+
+/** The slot of the account call [callId] belongs to; null without a call id yet, and for the demo's calls. */
+internal fun accountSlot(callId: Int?): Int? = callId?.let(CallIds::slotOf)?.takeUnless { it == CallIds.DEMO_SLOT }
 
 /** Every account's calls as one [CallRepository] ([AllAccountsCallRepository]), which [CallManager] runs. */
 @Qualifier
