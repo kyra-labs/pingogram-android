@@ -22,6 +22,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import dev.kyralabs.pingogram.core.domain.model.ThemePalette
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chats.navigation.ChatListHeaderActions
 import dev.kyralabs.pingogram.feature.chats.navigation.GlobalSearchState
@@ -168,6 +169,20 @@ class FocusSwitchScreenTest {
     @Test
     fun switcherOffLight() = captureSwitcher(ScreenshotVariant.Light, state = FocusPreviewData.off, name = "off")
 
+    @Test
+    fun switcherMonochromeLight() =
+        captureSwitcher(ScreenshotVariant.Light, "monochromeLight", palette = ThemePalette.Monochrome)
+
+    @Test
+    fun switcherMonochromeDark() =
+        captureSwitcher(ScreenshotVariant.Dark, "monochromeDark", palette = ThemePalette.Monochrome)
+
+    @Test
+    fun switcherCoralLight() = captureSwitcher(ScreenshotVariant.Light, "coralLight", palette = ThemePalette.Coral)
+
+    @Test
+    fun switcherCoralDark() = captureSwitcher(ScreenshotVariant.Dark, "coralDark", palette = ThemePalette.Coral)
+
     private fun capturePill(
         variant: ScreenshotVariant,
         goldenName: String = variant.goldenName,
@@ -182,8 +197,9 @@ class FocusSwitchScreenTest {
         goldenName: String = variant.goldenName,
         state: FocusSwitchUiState = FocusPreviewData.workOn,
         name: String = "switcher",
+        palette: ThemePalette = ThemePalette.Pingogram,
     ) {
-        showSwitcher(state, variant)
+        showSwitcher(state, variant, palette)
         composeRule.onRoot().captureRoboImage(goldenPath(javaClass, "$name.$goldenName"))
     }
 
@@ -217,9 +233,10 @@ class FocusSwitchScreenTest {
     private fun showSwitcher(
         state: FocusSwitchUiState,
         variant: ScreenshotVariant = ScreenshotVariant.Light,
+        palette: ThemePalette = ThemePalette.Pingogram,
     ) {
         composeRule.setContent {
-            ScreenshotTheme(variant) {
+            ScreenshotTheme(variant, palette) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = BottomSheetDefaults.ExpandedShape,
