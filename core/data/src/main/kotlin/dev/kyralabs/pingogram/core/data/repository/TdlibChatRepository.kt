@@ -211,7 +211,7 @@ class TdlibChatRepository
         ): Outcome<Unit> =
             withContext(dispatcher) {
                 val cache = store.state.value
-                val shown = cache.pinnedIn(list)
+                val shown = cache.sortedIn(list).filter { it.isPinnedIn(list) }.map { it.id }
                 val order = shown.filling(chatIds)
                 when {
                     order == null -> NOT_PINNED
@@ -239,8 +239,8 @@ class TdlibChatRepository
         ): Outcome<Unit> = client.request(TdApi.SetPinnedChats(list.toTdChatList(), chatIds.toLongArray())).map {}
 
         /**
-         * Runs [request] while [chatList] shows the pinned chats of [list] in [order]. TDLib reports the new order as an
-         * `updateChatPosition` for each chat that moved, then answers; the answer takes another way and may overtake
+         * Runs [request] while [chatList] shows the pinned chats of [list] in [order]. TDLib reports the new order as
+         * an `updateChatPosition` for each chat that moved, then answers; the answer takes another way and may overtake
          * them, so [order] stays until they are in, or a moment if a change from another device gives another order.
          */
         private suspend fun showing(
@@ -252,7 +252,12 @@ class TdlibChatRepository
             return try {
                 val result = request()
                 if (result is Outcome.Success) {
-                    withTimeoutOrNull(ORDER_TIMEOUT) { store.state.first { !it.awaits(order, list) } }
+                    withTimeoutOrNull(ORDER_TIMEOUT) {
+                        store.state.first {
+                            it.pinnedOrders[list] !== order ||
+                                it.sortedIn(list) == it.sortedIn(list, null)
+                        }
+                    }
                 }
                 result
             } finally {
@@ -401,9 +406,6 @@ private data class ChatCache(
         return sorted.map { if (it.id in pinned) pinned.getValue(ids.next()) else it }
     }
 
-    /** The pinned chats of [list] among the loaded ones, in their order. */
-    fun pinnedIn(list: ChatListType): List<Long> = sortedIn(list).filter { it.isPinnedIn(list) }.map { it.id }
-
     /**
      * Whether every pinned chat of [list], the main list or the archive, is loaded: TDLib gives no chat a place before
      * those above it have theirs, so one below the pinned ones says so, or the end of the list. A sponsored chat, which
@@ -411,12 +413,6 @@ private data class ChatCache(
      */
     fun knowsAllPinned(list: ChatListType): Boolean =
         list in endedLists || sortedIn(list).lastOrNull()?.isPinnedIn(list) == false
-
-    /** Whether [list] shows its pinned chats in [order], and TDLib's updates do not have it yet. */
-    fun awaits(
-        order: List<Long>,
-        list: ChatListType,
-    ): Boolean = pinnedOrders[list] === order && sortedIn(list, pinnedOrder = null) != sortedIn(list)
 
     fun reduce(update: TdApi.Update): ChatCache =
         when (update) {

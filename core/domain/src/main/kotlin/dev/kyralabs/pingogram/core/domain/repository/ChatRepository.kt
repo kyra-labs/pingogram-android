@@ -117,7 +117,7 @@ interface ChatRepository {
     ): Outcome<Unit>
 
     /**
-     * Puts pinned chats of [list] in the order of [chatIds], the pinned chats the screen shows, each once. A pinned chat
+     * Puts pinned chats of [list] in the order of [chatIds], the pinned chats a screen shows, each once. A pinned chat
      * that is missing from them, such as a locked one (`docs/adr/0029-locked-chats.md`), keeps its place: this never
      * unpins a chat. [chatList] has the new order at once, and never one in between; the old one again if it fails.
      *
