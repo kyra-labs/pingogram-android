@@ -43,6 +43,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- With two accounts, a chat's voice chat bar and the video call button now follow the account you switched to, and
+  a chat no longer says you joined its voice chat because of a call in your other account.
 - With two accounts, a voice chat or group call now stays with the account you joined it from. After a switch of
   accounts, joining, muting, leaving and inviting could go to the other account.
 - Photos in the demo for the app stores' reviewers show again, in the chat and full screen; they stayed empty grey
