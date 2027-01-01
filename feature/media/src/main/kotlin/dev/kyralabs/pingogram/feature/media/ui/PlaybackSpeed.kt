@@ -21,6 +21,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.feature.media.R
 import java.text.NumberFormat
 import dev.kyralabs.pingogram.core.ui.R as UiR
@@ -41,7 +43,8 @@ internal fun speedText(speed: Float): String {
 
 /**
  * The speeds as items of an expressive menu ([DropdownMenuItem]), [first] being the index of the first in its group of
- * [count] items: each "1.5×", the [current] one checked and selected for screen readers; a tap goes to [onPick].
+ * [count] items: each "1.5×", the [current] one checked and selected for screen readers; a tap goes to [onPick], with a
+ * tick for another speed.
  */
 @Composable
 internal fun SpeedItems(
@@ -50,10 +53,14 @@ internal fun SpeedItems(
     count: Int,
     onPick: (Float) -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     PlaybackSpeeds.forEachIndexed { index, speed ->
         val selected = speed == current
         DropdownMenuItem(
-            onClick = { onPick(speed) },
+            onClick = {
+                haptics.performChoice(isChosen = selected)
+                onPick(speed)
+            },
             text = { Text(speedText(speed), style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")) },
             modifier = Modifier.semantics { this.selected = selected },
             shape = MenuDefaults.itemShape(first + index, count).shape,

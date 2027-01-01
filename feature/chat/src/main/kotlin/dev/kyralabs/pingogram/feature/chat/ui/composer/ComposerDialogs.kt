@@ -44,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import dev.kyralabs.pingogram.core.ui.haptics.TimeSteps
 import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.theme.PingogramSpacing
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -234,6 +235,7 @@ private fun TimeStep(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelLarge,
         )
+        TimeSteps(state)
         WindowHaptics { TimePicker(state = state, modifier = Modifier.padding(horizontal = spacing.extraLarge)) }
         if (inThePast) {
             Text(

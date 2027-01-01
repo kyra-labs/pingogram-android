@@ -39,12 +39,14 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.toSize
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.media.R
 import dev.kyralabs.pingogram.feature.media.editing.aspect
 import dev.kyralabs.pingogram.feature.media.editing.pinchPanGestures
 import dev.kyralabs.pingogram.feature.media.photoeditor.CropGeometry.toRect
+import dev.kyralabs.pingogram.feature.media.ui.zoom.PinchLimits
 import kotlinx.coroutines.launch
 
 /**
@@ -70,6 +72,7 @@ internal fun PhotoEditorCanvas(
     val canvas = remember { CanvasState(shown.toRect(), cropping, StrokeLayer(layer)) }
     val strokes = remember { CanvasStrokes(canvas) }
     val scope = rememberCoroutineScope()
+    val haptics = LocalAppHaptics.current
     canvas.Follow(state.edit, cropping, scope)
     val aspect = state.shownAspect ?: CropFrame.shownAspect(photo.aspect(), state.edit)
     val ratio = state.frameRatio
@@ -101,14 +104,8 @@ internal fun PhotoEditorCanvas(
                         currentOnEvent(PhotoEditorEvent.Cropped(frame))
                     }
                 }
-            }.pointerInput(cropping, aspect, look) {
-                if (cropping) {
-                    pinchPanGestures(
-                        oneFingerPans = false,
-                        onChange = { zoom, pan -> canvas.zoom(zoom, pan, size.toSize(), aspect, look.margin) },
-                        onEnd = {},
-                    )
-                }
+            }.pointerInput(cropping, aspect, look, haptics) {
+                if (cropping) pinches(canvas, aspect, look, PinchLimits(haptics))
             }.drawBehind { drawEditor(photo, state, aspect, canvas, look) }
             .semantics {
                 contentDescription = description

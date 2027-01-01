@@ -32,6 +32,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   because you picked a sound file that Pingogram can't open.
 - Pulling a photo, a video or a story away, opening a profile picture by pulling, and putting a moved row down vibrate
   lightly.
+- The time picker, the playback speed and "Vote" in a poll vibrate lightly, as do a pinch at its limit and a video
+  message at its minute.
 
 ### Fixed
 

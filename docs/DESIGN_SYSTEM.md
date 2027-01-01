@@ -479,19 +479,21 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   - Android's standard effects, so the app feels like the rest of the phone:
     - `LongPress`: selection, the message menu, starting a voice recording. Compose's `combinedClickable`, and every
       list item with an `onLongClick`, plays it by itself: never play another one there
-    - `Confirm`: sent, a code or password accepted
+    - `Confirm`: sent, the checked answers of a poll voted for, a video message that reached its minute, a code or
+      password accepted
     - `Reject`: failed send, wrong code or password, a voice recording too short to send, a call declined. `Confirm` and
       `Reject` exist from Android 11, and AndroidX plays a substitute below it, so no version check. Auth gets them as
       view model effects once Telegram answers, never from guesses in the UI
     - `ToggleOn` / `ToggleOff`: switches, check boxes, icon toggles, reactions, and people, chats or messages picked in
       a list (`performToggle`)
     - `KeyboardTap`: the keys of the emoji panel and of the passcode
-    - `SegmentTick`: slider steps, one of several options (radio rows, connected buttons, tabs, colors, stars;
-      `performChoice`), a voice message's trim handle taken. Nothing when the option already chosen is tapped again
+    - `SegmentTick`: slider steps, one of several options (radio rows, connected buttons, tabs, colors, stars, a
+      playback speed; `performChoice`), a voice message's trim handle taken. Nothing when the option already chosen is
+      tapped again. A pinch gives one where the picture zooms no further, once for each end in a gesture
   - The app's own (`AppHapticEffect`), where those say too little. A phone whose motor can't play them gets the standard
     effect that comes closest, and `Pull` nothing:
-    - `Step`: one of many small steps under a finger, fainter than a tick (the contacts' letters, each message a finger
-      slides over to select it)
+    - `Step`: one of many small steps under a finger, fainter than a tick (each hour and minute of a time picker, the
+      contacts' letters, each message a finger slides over to select it)
     - `Threshold`: a swipe or pull passes the line where letting go does something, or no longer does (every swipe on a
       row, a card, a message or between folders, the answer slider of a call, a recording's slide to cancel or lock, the
       pull to the next channel, the drag that closes a photo, a video or a story, the pull that opens a profile

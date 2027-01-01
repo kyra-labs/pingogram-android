@@ -12,9 +12,11 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.unit.toSize
 import dev.kyralabs.pingogram.core.domain.photoedit.CropRect
 import dev.kyralabs.pingogram.feature.media.R
+import dev.kyralabs.pingogram.feature.media.editing.pinchPanGestures
 import dev.kyralabs.pingogram.feature.media.editing.zoomActions
 import dev.kyralabs.pingogram.feature.media.photoeditor.CropGeometry.toCrop
 import dev.kyralabs.pingogram.feature.media.photoeditor.CropGeometry.toRect
+import dev.kyralabs.pingogram.feature.media.ui.zoom.PinchLimits
 import kotlin.math.roundToInt
 
 /**
@@ -66,6 +68,23 @@ internal suspend fun CanvasState.settle(frame: CropRect) {
     this.frame.snapTo(frame.toRect())
     dragged = null
 }
+
+/** Two fingers zoom and pan the photo under the frame, which feels its [limits]; one is left to the frame. */
+internal suspend fun PointerInputScope.pinches(
+    canvas: CanvasState,
+    aspect: Float,
+    look: CanvasLook,
+    limits: PinchLimits,
+) = pinchPanGestures(
+    oneFingerPans = false,
+    limits = limits,
+    onChange = { zoom, pan ->
+        val before = canvas.view.zoom
+        canvas.zoom(zoom, pan, size.toSize(), aspect, look.margin)
+        limits.zoomed(before, canvas.view.zoom, 1f..CropGeometry.ZOOM_MAX)
+    },
+    onEnd = {},
+)
 
 /** Zooms by [factor] about the canvas's centre and pans by [pan], no further than the photo, on a canvas of [size]. */
 internal fun CanvasState.zoom(
