@@ -16,12 +16,14 @@ import dev.kyralabs.pingogram.core.ui.theme.themeWallpaperSeeds
 /**
  * The theme of the call screens ([CallActivity], [GroupCallActivity]), activities of their own: the user's Appearance
  * settings, edge to edge with the system bars' icons for the theme. While power saving turns the call screens'
- * animations off ([stillAnimations], `PowerSaving.stillCalls`), [LocalStillCallAnimations] tells the screens.
+ * animations off ([stillAnimations], `PowerSaving.stillCalls`), [LocalStillCallAnimations] tells the screens; and
+ * [LocalCallPictureAccount] which account their pictures are the call's ([pictureAccount]).
  */
 @Composable
 internal fun ComponentActivity.CallTheme(
     settings: AppearanceSettings,
     stillAnimations: Boolean = false,
+    pictureAccount: Int? = null,
     content: @Composable () -> Unit,
 ) {
     val dark = settings.themeMode.isDark()
@@ -41,7 +43,11 @@ internal fun ComponentActivity.CallTheme(
         chatWallpaperSeeds = settings.themeWallpaperSeeds,
         touchVibration = settings.touchVibration,
     ) {
-        CompositionLocalProvider(LocalStillCallAnimations provides stillAnimations, content = content)
+        CompositionLocalProvider(
+            LocalStillCallAnimations provides stillAnimations,
+            LocalCallPictureAccount provides pictureAccount,
+            content = content,
+        )
     }
 }
 

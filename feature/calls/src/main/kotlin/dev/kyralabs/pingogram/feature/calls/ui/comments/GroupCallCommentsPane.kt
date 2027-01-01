@@ -90,6 +90,7 @@ import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import dev.kyralabs.pingogram.feature.calls.R
+import dev.kyralabs.pingogram.feature.calls.ui.LocalCallPictureAccount
 import dev.kyralabs.pingogram.feature.calls.ui.LocalStillCallAnimations
 import dev.kyralabs.pingogram.feature.calls.ui.callMotionScheme
 import kotlinx.collections.immutable.ImmutableList
@@ -321,6 +322,7 @@ private fun CommentRow(
                 name = comment.name,
                 id = comment.senderId,
                 size = MaterialTheme.sizes.avatarExtraSmall,
+                account = LocalCallPictureAccount.current,
             )
             CommentText(comment, name, ink, stars, failed, Modifier.weight(1f))
         }

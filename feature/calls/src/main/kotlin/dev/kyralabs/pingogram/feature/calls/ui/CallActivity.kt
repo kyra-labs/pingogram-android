@@ -68,6 +68,8 @@ class CallActivity : ComponentActivity() {
 
     @Inject lateinit var powerSaving: PowerSavingPolicy
 
+    @Inject internal lateinit var pictures: CallPictures
+
     @Inject lateinit var screenCaptureConsent: ScreenCaptureConsent
 
     private val viewModel: CallViewModel by viewModels()
@@ -126,7 +128,8 @@ class CallActivity : ComponentActivity() {
             val videoShows = (state as? CallUiState.InCall)?.video?.shows == true
             LaunchedEffect(videoShows) { updatePictureInPicture(videoShows) }
             settings?.let { appearanceSettings ->
-                CallTheme(appearanceSettings, stillAnimations = stillAnimations.collectAsStateWithLifecycle().value) {
+                val pictureAccount by pictures.account.collectAsStateWithLifecycle(null)
+                CallTheme(appearanceSettings, stillAnimations.collectAsStateWithLifecycle().value, pictureAccount) {
                     CallMomentHaptics(viewModel.moments)
                     CallScreen(
                         state = state,

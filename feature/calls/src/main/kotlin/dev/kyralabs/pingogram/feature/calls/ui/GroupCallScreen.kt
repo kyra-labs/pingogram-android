@@ -684,6 +684,7 @@ private fun ParticipantRow(
                 name = participant.name,
                 id = participant.id,
                 size = MaterialTheme.sizes.avatarSmall,
+                account = LocalCallPictureAccount.current,
                 modifier =
                     Modifier.drawBehind {
                         if (ring > 0f) {

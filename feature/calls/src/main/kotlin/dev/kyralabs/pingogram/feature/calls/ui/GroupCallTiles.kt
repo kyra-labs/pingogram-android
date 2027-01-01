@@ -156,6 +156,7 @@ private fun ParticipantTile(
                 name = participant.name,
                 id = participant.id,
                 size = MaterialTheme.sizes.avatarMedium,
+                account = LocalCallPictureAccount.current,
                 modifier =
                     Modifier.padding(ringWidth * 2).drawBehind {
                         if (ring > 0f) {

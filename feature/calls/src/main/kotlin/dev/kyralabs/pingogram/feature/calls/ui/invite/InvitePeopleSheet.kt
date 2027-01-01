@@ -68,6 +68,7 @@ import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.calls.R
+import dev.kyralabs.pingogram.feature.calls.ui.LocalCallPictureAccount
 import dev.kyralabs.pingogram.feature.calls.ui.callMotionScheme
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -281,6 +282,7 @@ private fun CandidateRow(
                 size = MaterialTheme.sizes.avatarRow,
                 selected = picked,
                 onSelection = picked,
+                account = LocalCallPictureAccount.current,
             )
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),

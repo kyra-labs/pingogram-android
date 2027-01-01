@@ -2200,7 +2200,8 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   from that account (`CallPeople` over the account's repositories and its `AccountAvatars`); a call that names no
   account, the demo's, reads what the screens show at that moment.
   Its screens read that account's group calls, chats, users and contacts whichever account shows
-  (`CallScreenAccounts`); a voice chat still to join is looked up in the shown account.
+  (`CallScreenAccounts`); a voice chat still to join is looked up in the shown account. A call's screens name the
+  call's account for their people's pictures while another account shows (`CallPictures`, `LocalCallPictureAccount`).
 - **Notifications**: `CallNotifications` posts `core:notifications`' `CallNotificationBuilder` (call style) as the call
   changes, with the service's id; "Decline" and "Hang up" go to `CallActionReceiver`, "Answer" and the full-screen
   intent to `CallActivity`. `NotificationRenderer` skips TDLib's call notification groups.
