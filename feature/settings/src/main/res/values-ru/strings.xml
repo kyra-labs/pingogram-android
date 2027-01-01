@@ -1455,7 +1455,6 @@
     <string name="settings_transcription_privacy">Pingogram не включает никаких моделей, не запрашивает новых разрешений и ничего никуда не отправляет. Работает без интернета.</string>
     <string name="settings_transcription_section_languages">Языки на этом телефоне</string>
     <string name="settings_transcription_language_ready">Готов</string>
-    <string name="settings_transcription_language_downloading">Загрузка</string>
     <string name="settings_transcription_no_languages">Android пока не показывает языков речи</string>
     <string name="settings_transcription_footer">Нужен Android 13 или новее; в более старых версиях кнопка «Расшифровать» не показывается. Telegram также предлагает расшифровку на своих серверах для аккаунтов Telegram Premium. Это отдельная функция.</string>
     <string name="settings_transcription_unavailable">Этот телефон не может расшифровывать</string>

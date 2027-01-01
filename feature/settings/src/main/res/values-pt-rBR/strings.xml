@@ -1589,7 +1589,6 @@
     <string name="settings_transcription_privacy">O Pingogram não inclui nenhum modelo, não solicita novas permissões e não envia nada para lugar algum. Funciona offline.</string>
     <string name="settings_transcription_section_languages">Idiomas neste celular</string>
     <string name="settings_transcription_language_ready">Pronto</string>
-    <string name="settings_transcription_language_downloading">Baixando</string>
     <string name="settings_transcription_no_languages">O Android ainda não lista idiomas para reconhecimento de fala</string>
     <string name="settings_transcription_footer">Requer Android 13 ou mais recente; em versões anteriores, o botão Transcrever não aparece. O Telegram também oferece transcrição nos servidores para contas Telegram Premium. É um recurso separado.</string>
     <string name="settings_transcription_unavailable">Este celular não consegue transcrever</string>

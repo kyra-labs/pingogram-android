@@ -1416,7 +1416,6 @@
     <string name="settings_transcription_privacy">Pingogram no incluye ningún modelo, no pide ningún permiso nuevo y no envía nada a ninguna parte. Funciona sin conexión.</string>
     <string name="settings_transcription_section_languages">Idiomas en este teléfono</string>
     <string name="settings_transcription_language_ready">Listo</string>
-    <string name="settings_transcription_language_downloading">Descargando</string>
     <string name="settings_transcription_no_languages">Android aún no lista ningún idioma de voz</string>
     <string name="settings_transcription_footer">Requiere Android 13 o posterior; en versiones anteriores no se muestra el botón Transcribir. Telegram también ofrece transcripción en sus servidores para las cuentas de Telegram Premium. Es algo aparte.</string>
     <string name="settings_transcription_unavailable">Este teléfono no puede transcribir</string>
