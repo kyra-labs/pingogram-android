@@ -9,15 +9,19 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import kotlinx.coroutines.runBlocking
@@ -46,10 +50,12 @@ class SearchTabRowTest {
 
     private lateinit var pagerState: PagerState
 
+    private val haptics = RecordingHaptics()
+
     private fun setTabs(direction: LayoutDirection = LayoutDirection.Ltr) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                CompositionLocalProvider(LocalLayoutDirection provides direction, *haptics.provided()) {
                     pagerState = rememberPagerState { SearchFilter.entries.size }
                     Column {
                         SearchTabRow(pagerState, Modifier.fillMaxWidth())
@@ -105,6 +111,20 @@ class SearchTabRowTest {
 
         scrollTo(SearchFilter.Contacts.ordinal)
         assertUnder(label(SearchFilter.Contacts))
+    }
+
+    @Test
+    fun `a tap on another tab ticks once, on the tab in view and for a swipe there is nothing`() {
+        setTabs()
+        val contacts = RuntimeEnvironment.getApplication().getString(SearchFilter.Contacts.label)
+        composeRule.onNodeWithText(contacts).performClick()
+        composeRule.waitForIdle()
+        assertUnder(label(SearchFilter.Contacts))
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), haptics.played)
+
+        composeRule.onNodeWithText(contacts).performClick()
+        scrollTo(SearchFilter.Posts.ordinal)
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), haptics.played)
     }
 
     @Test

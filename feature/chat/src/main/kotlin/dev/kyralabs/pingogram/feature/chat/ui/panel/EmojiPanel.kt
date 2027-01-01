@@ -78,6 +78,7 @@ import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
@@ -176,10 +177,14 @@ private fun PanelTabBar(
                 tabs.forEachIndexed { index, entry ->
                     val selected = entry == tab
                     val label = stringResource(entry.label)
-                    Box(Modifier.panelTab(label, selected, onSelect = { onSelect(entry) })) {
+                    val select = {
+                        haptics.performChoice(isChosen = selected)
+                        onSelect(entry)
+                    }
+                    Box(Modifier.panelTab(label, selected, onSelect = select)) {
                         ToggleButton(
                             checked = selected,
-                            onCheckedChange = { onSelect(entry) },
+                            onCheckedChange = { select() },
                             shapes =
                                 when (index) {
                                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
