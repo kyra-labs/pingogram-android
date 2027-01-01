@@ -12,6 +12,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -33,7 +35,8 @@ import org.robolectric.annotation.Config
 
 /**
  * Choosing a new ratio, mode, tool or size ticks, as a choice in a connected button group does
- * (`docs/DESIGN_SYSTEM.md` §5), and the one already chosen does not; the size slider follows a finger across its stops.
+ * (`docs/DESIGN_SYSTEM.md` §5), and the one already chosen does not; "Portrait" ticks as it goes on and off; the size
+ * slider follows a finger across its stops.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
@@ -87,6 +90,19 @@ class PhotoEditorToolsTest {
     }
 
     @Test
+    fun `Portrait ticks as it goes on and off`() {
+        show(CropRatio.ThreeTwo)
+        val portrait = composeRule.onNodeWithContentDescription("Portrait")
+
+        portrait.performClick().assertIsOn()
+        assertEquals(listOf(HapticFeedbackType.ToggleOn), haptics.played)
+
+        portrait.performClick().assertIsOff()
+        assertEquals(listOf(HapticFeedbackType.ToggleOn, HapticFeedbackType.ToggleOff), haptics.played)
+        assertEquals(List(2) { PhotoEditorEvent.TogglePortrait }, events)
+    }
+
+    @Test
     fun `a finger drawn along the size slider goes through every size, ticking at each`() {
         show()
 
@@ -101,14 +117,15 @@ class PhotoEditorToolsTest {
         assertEquals(List(5) { HapticFeedbackType.SegmentTick }, haptics.played)
     }
 
-    private fun show() {
+    private fun show(ratio: CropRatio = CropRatio.Free) {
         composeRule.setContent {
-            var state by remember { mutableStateOf(PhotoEditorUiState(sourceAspect = 1.5f)) }
+            var state by remember { mutableStateOf(PhotoEditorUiState(sourceAspect = 1.5f, ratio = ratio)) }
             val onEvent = { event: PhotoEditorEvent ->
                 events += event
                 if (event is PhotoEditorEvent.ChooseSize) {
                     state = state.copy(drawing = state.drawing.copy(size = event.size))
                 }
+                if (event == PhotoEditorEvent.TogglePortrait) state = state.copy(portrait = !state.portrait)
             }
             PingogramTheme {
                 CompositionLocalProvider(*haptics.provided()) {

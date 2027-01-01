@@ -376,9 +376,9 @@
     <string name="transcription_show_more">Show more</string>
     <!-- In place of a transcript where the recognizer heard no words. -->
     <string name="transcription_no_words">No words heard</string>
-    <!-- Where no speech language for the message is ready on the phone, above a link to Android's settings. -->
-    <string name="transcription_unavailable">Not available on this device.</string>
-    <string name="transcription_language_settings">Android language settings</string>
+    <!-- Where no speech language is ready on the phone, above a link to the page that downloads one. -->
+    <string name="transcription_no_language_ready">No speech language is ready yet.</string>
+    <string name="transcription_download_language">Download a language</string>
     <string name="transcription_failed">Couldn’t transcribe this message.</string>
     <string name="transcription_try_again">Try again</string>
     <!-- What screen readers hear of a transcript, after the voice message: "Text, transcribed on this phone: …". -->
@@ -389,8 +389,6 @@
     <!-- Snackbar after the microphone permission was refused, with an action that opens the app's settings. -->
     <string name="transcription_permission_denied">Allow the microphone in Settings to transcribe voice messages</string>
     <string name="transcription_permission_settings">Settings</string>
-    <!-- Snackbar where the phone has no page for its speech languages. -->
-    <string name="transcription_no_settings">This phone has no page for speech languages</string>
     <!-- Snackbar before the system asks for the microphone, with an action that asks. -->
     <string name="voice_permission_rationale">Voice messages need access to your microphone</string>
     <string name="voice_permission_allow">Allow</string>

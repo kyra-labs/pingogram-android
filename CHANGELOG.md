@@ -11,10 +11,12 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Added
 
-- Hold a pinned chat and move it to change the order.
 - Settings → Appearance has a new switch, "Touch vibration". Turn it off, and nothing vibrates under your finger any
   more. Calls and notifications still do.
 - Tap a big heart in a private chat, and you feel it beat. Pulling to the next channel can be felt too.
+- Hold a pinned chat and move it to change the order.
+- Settings → Chats → "Voice message transcription" now downloads a speech language at a tap. A voice message links there
+  while no language is ready, and shows its text once you come back with one.
 
 ### Changed
 
@@ -41,6 +43,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- With two accounts, a voice chat or group call now stays with the account you joined it from. After a switch of
+  accounts, joining, muting, leaving and inviting could go to the other account.
 - Photos in the demo for the app stores' reviewers show again, in the chat and full screen; they stayed empty grey
   frames.
 - Holding a download, a comment in a voice chat or a GIF from a bot no longer vibrates twice. On Android 13 and older, the
@@ -58,8 +62,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   one can't be read any more, Pingogram tells you and keeps the rest of your story.
 - Swiping a reminder, or a session under Settings → Devices, now shows and vibrates right where letting go does
   something, not only halfway across.
-- In the light theme with high contrast, the radio button of the chosen option is easy to see, in Settings and in other
-  lists of options.
+- With medium or high contrast, the chosen option is easy to read in light and dark theme: its radio button in Settings
+  and other lists, "Edit" in the keyword alerts, and its text when you leave a group you own.
 - With large text, the switch at the top of some settings pages, such as "Transcribe automatically", no longer cuts off
   letters at its corners.
 - Pingogram no longer asks Telegram for the topics of your groups many times a second while it is open. That used data

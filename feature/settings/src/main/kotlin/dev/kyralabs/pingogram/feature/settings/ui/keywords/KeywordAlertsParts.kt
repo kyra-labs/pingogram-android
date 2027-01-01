@@ -16,6 +16,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -58,6 +59,7 @@ import dev.kyralabs.pingogram.core.domain.model.KeywordAlertSettings
 import dev.kyralabs.pingogram.core.domain.model.KeywordScope
 import dev.kyralabs.pingogram.core.notifications.PingogramChannel
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.component.chosenRowAccent
 import dev.kyralabs.pingogram.core.ui.illustration.Illustration
 import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
@@ -287,7 +289,10 @@ internal fun KeywordWhereGroup(
                 trailingContent =
                     if (where is KeywordScope.Folders) {
                         {
-                            TextButton(onClick = { onEvent(KeywordAlertsEvent.ChooseFolders) }) {
+                            TextButton(
+                                onClick = { onEvent(KeywordAlertsEvent.ChooseFolders) },
+                                colors = ButtonDefaults.textButtonColors(contentColor = chosenRowAccent()),
+                            ) {
                                 Text(stringResource(R.string.settings_keyword_alerts_edit_folders))
                             }
                         }

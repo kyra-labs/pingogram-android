@@ -53,6 +53,7 @@ import dev.kyralabs.pingogram.core.navigation.LockedChatsRoute
 import dev.kyralabs.pingogram.core.navigation.NewChatRoute
 import dev.kyralabs.pingogram.core.navigation.PinnedMessagesRoute
 import dev.kyralabs.pingogram.core.navigation.SearchRoute
+import dev.kyralabs.pingogram.core.navigation.TranscriptionSettingsRoute
 import dev.kyralabs.pingogram.core.navigation.UpdateRoute
 import dev.kyralabs.pingogram.core.ui.component.HideNavigationBar
 import dev.kyralabs.pingogram.core.ui.component.LocalBookmarksLauncher
@@ -67,6 +68,7 @@ import dev.kyralabs.pingogram.core.ui.component.LocalNavigationBarVisibility
 import dev.kyralabs.pingogram.core.ui.component.LocalPollStatisticsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalRecentCallsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalTabReselection
+import dev.kyralabs.pingogram.core.ui.component.LocalTranscriptionSettingsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalWebViewUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.component.NavigationBarVisibility
@@ -222,6 +224,8 @@ fun PingogramApp(
     val openPollStatistics: (Long, Long) -> Unit =
         remember(navController) { { chatId, messageId -> navController.navigateToPollStatistics(chatId, messageId) } }
     val openMiniAppSettings: () -> Unit = remember(navController) { { navController.openSettings(SettingsPage.Chats) } }
+    val openTranscriptionSettings: () -> Unit =
+        remember(navController) { { navController.navigate(TranscriptionSettingsRoute) { launchSingleTop = true } } }
     val context = LocalContext.current
     val updateWebView: () -> Unit = remember(context) { { context.openWebViewAppPage() } }
     val openPinnedMessages: (PinnedMessagesRoute) -> Unit =
@@ -276,6 +280,7 @@ fun PingogramApp(
                             LocalPollStatisticsLauncher provides openPollStatistics,
                             LocalPinnedMessagesLauncher provides openPinnedMessages,
                             LocalMiniAppSettingsLauncher provides openMiniAppSettings,
+                            LocalTranscriptionSettingsLauncher provides openTranscriptionSettings,
                             LocalWebViewUpdateLauncher provides updateWebView,
                             // Locked chats (docs/adr/0029-locked-chats.md): the chat list's row, and the chats on
                             // the page.

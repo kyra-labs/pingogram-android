@@ -270,8 +270,6 @@
     <string name="transcription_automatic">Transcrito automaticamente</string>
     <string name="transcription_show_more">Mostrar mais</string>
     <string name="transcription_no_words">Nenhuma palavra reconhecida</string>
-    <string name="transcription_unavailable">Indisponível neste dispositivo.</string>
-    <string name="transcription_language_settings">Configurações de idioma do Android</string>
     <string name="transcription_failed">Não foi possível transcrever esta mensagem.</string>
     <string name="transcription_try_again">Tentar novamente</string>
     <string name="transcription_a11y_text">Texto, transcrito neste celular: %1$s</string>
@@ -279,7 +277,6 @@
     <string name="transcription_permission_allow">Permitir</string>
     <string name="transcription_permission_denied">Permita o acesso ao microfone nas Configurações para transcrever mensagens de voz</string>
     <string name="transcription_permission_settings">Configurações</string>
-    <string name="transcription_no_settings">Este celular não tem uma página para idiomas de fala</string>
     <string name="voice_permission_rationale">As mensagens de voz precisam de acesso ao microfone</string>
     <string name="voice_permission_allow">Permitir</string>
     <string name="voice_permission_denied">Permita o acesso ao microfone nas Configurações para gravar mensagens de voz</string>

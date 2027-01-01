@@ -10,6 +10,7 @@ import dev.kyralabs.pingogram.core.domain.model.GroupCallStream
 import dev.kyralabs.pingogram.core.domain.model.GroupCallVideoQuality
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.StreamSegment
+import dev.kyralabs.pingogram.core.domain.repository.ConferenceCallRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupCallComments
 import dev.kyralabs.pingogram.core.domain.repository.GroupCallRepository
 import kotlinx.collections.immutable.ImmutableList
@@ -263,3 +264,13 @@ fun groupCall(
     canToggleComments = canToggleComments,
     canDeleteComments = canToggleComments,
 )
+
+/** One account in slot 0 with [groupCalls] and [conferences], whose chats are all titled [title]. */
+internal fun groupCallAccounts(
+    groupCalls: GroupCallRepository,
+    conferences: ConferenceCallRepository = FakeConferenceCallRepository(),
+    title: String = "",
+): GroupCallAccounts {
+    val account = GroupCallAccount(slot = 0, groupCalls, conferences, titles = { title })
+    return GroupCallAccounts { account }
+}
