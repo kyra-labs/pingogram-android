@@ -28,6 +28,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import kotlin.math.abs
 
 /** A [ListReorderState] with a [RowCarry]: four rows of 100 px (1 px is 1 dp here), with one above and more below. */
 @RunWith(RobolectricTestRunner::class)
@@ -244,6 +245,49 @@ class RowCarryTest {
     }
 
     @Test
+    fun `a finger that holds another row leaves the held one in the hand`() {
+        setUp()
+        reorder.start(1)
+        reorder.drag(20f)
+
+        reorder.start(4)
+
+        assertEquals(1, reorder.held)
+        assertEquals(20f, reorder.offset, 0.5f)
+        assertEquals(1, haptics.played.count { it == HapticFeedbackType.LongPress })
+    }
+
+    @Test
+    fun `an order refused while the row is on its way sends it back from where it shows`() {
+        setUp()
+        reorder.start(1, isFelt = false)
+        reorder.drag(110f)
+        reorder.end()
+
+        val tops = topsOf(1, frames = 40) { if (it == 2) reorder.takeBack() }
+
+        assertEquals(listOf(1, 2, 3, 4), reorder.order)
+        assertGlides(tops, from = 210f, to = 100f)
+        assertFalse(AppHapticEffect.Landing in haptics.played)
+    }
+
+    @Test
+    fun `another order of the list while the row is on its way takes it along from where it shows`() {
+        setUp()
+        reorder.start(4)
+        throwBy(-10f)
+        reorder.end()
+        assertEquals(listOf(1, 4, 2, 3), reorder.order)
+
+        // Another device moved it to the top meanwhile.
+        val tops = topsOf(4, frames = 40) { if (it == 2) ids = listOf(4, 1, 2, 3) }
+
+        assertEquals(listOf(4, 1, 2, 3), reorder.order)
+        assertGlides(tops, from = 350f, to = 100f)
+        assertEquals(1, haptics.played.count { it == AppHapticEffect.Landing })
+    }
+
+    @Test
     fun `with animations off nothing is lifted or moves aside, and the order changes`() {
         setAnimatorDurationScale(0f)
         durationScale.scaleFactor = 0f
@@ -266,6 +310,29 @@ class RowCarryTest {
 
     /** Five moves of the held row by [step], 8 ms apart. */
     private fun throwBy(step: Float) = repeat(5) { reorder.drag(step, uptimeMillis = it * 8L) }
+
+    /** Where row [id] shows in each of the next [frames], after [each] of them. */
+    private fun topsOf(
+        id: Int,
+        frames: Int,
+        each: (frame: Int) -> Unit,
+    ) = List(frames) { frame ->
+        each(frame)
+        frames(1)
+        val place = list.layoutInfo.visibleItemsInfo.first { it.key == id }
+        place.offset + if (reorder.draggedId == id) reorder.offset else 0f
+    }
+
+    /** That a row at these tops went [from] one place [to] another, and nowhere jumped by half a row. */
+    private fun assertGlides(
+        tops: List<Float>,
+        from: Float,
+        to: Float,
+    ) {
+        assertEquals("$tops", from, tops.first(), 25f)
+        assertEquals("$tops", to, tops.last(), 0.5f)
+        assertTrue("$tops", tops.zipWithNext().all { (one, next) -> abs(next - one) < 50f })
+    }
 
     private fun frames(count: Int) {
         composeRule.framesUntil(limit = count) { false }
