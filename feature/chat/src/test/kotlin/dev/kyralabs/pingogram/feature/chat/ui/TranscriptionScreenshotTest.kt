@@ -55,11 +55,13 @@ class TranscriptionScreenshotTest(
         capture(ScreenshotVariant.Rtl)
     }
 
-    /** At 200% font scale (`REQUIREMENTS.md` §6.3): the long transcript cuts later and nothing clips. */
+    /**
+     * At 200% font scale (`REQUIREMENTS.md` §6.3): the long transcript cuts later, a round video's time is clear of its
+     * length and nothing clips.
+     */
     @Test
     @Config(fontScale = FONT_SCALE_200)
     fun fontScale200() {
-        assumeTrue(stateName != "roundVideos")
         capture(ScreenshotVariant.Light, "fontScale200")
     }
 

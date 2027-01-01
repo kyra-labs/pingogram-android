@@ -57,6 +57,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   frames.
 - Holding a download, a comment in a voice chat or a GIF from a bot no longer vibrates twice. On Android 13 and older, the
   phone now also vibrates when a message can't be sent or a login code is wrong.
+- With large text, the time of a round video message no longer covers its length.
 - A sticker or photo in the demo for the app stores' reviewers no longer shows only its upper part the first time it
   is opened.
 - After switching accounts, a message reminder, a birthday reminder or a keyword alert could show another person's

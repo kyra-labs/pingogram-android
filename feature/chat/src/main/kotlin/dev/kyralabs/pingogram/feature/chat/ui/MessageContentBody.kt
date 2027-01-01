@@ -46,6 +46,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.content.MessageVoiceNote
 import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
 import dev.kyralabs.pingogram.feature.chat.ui.content.PollAction
 import dev.kyralabs.pingogram.feature.chat.ui.content.PollUi
+import dev.kyralabs.pingogram.feature.chat.ui.content.RoundVideoLength
 import dev.kyralabs.pingogram.feature.chat.ui.content.downloadableFileId
 import dev.kyralabs.pingogram.feature.chat.ui.content.isBare
 import dev.kyralabs.pingogram.feature.chat.ui.content.isEdgeToEdge
@@ -89,6 +90,7 @@ import kotlinx.collections.immutable.persistentSetOf
  * @param uploads the uploads of the bubble's messages being sent, by message id; empty for the others.
  * @param mediaDownloads whether photos download by themselves, and the downloads the user asked for: photos the rules
  *   leave for a tap show a download button ([ChatEvent.DownloadFile], [ChatEvent.CancelDownload]).
+ * @param roundVideoLength told how wide a round video message's length is.
  */
 @Composable
 internal fun MessageContentBody(
@@ -103,6 +105,7 @@ internal fun MessageContentBody(
     mediaDownloads: BubbleDownloads = BubbleDownloads.Automatic,
     showsUpdateLink: Boolean = false,
     canTranscribe: Boolean = false,
+    roundVideoLength: RoundVideoLength? = null,
 ) {
     val album = bubble.album
     val content = bubble.content
@@ -138,7 +141,17 @@ internal fun MessageContentBody(
         }
 
         content.isEdgeToEdge || content.isBare -> {
-            BareOrEdgeToEdge(bubble, playback, onEvent, modifier, mediaShape, uploads, mediaDownloads, canTranscribe)
+            BareOrEdgeToEdge(
+                bubble,
+                playback,
+                onEvent,
+                modifier,
+                mediaShape,
+                uploads,
+                mediaDownloads,
+                canTranscribe,
+                roundVideoLength,
+            )
         }
 
         content.downloadableFileId != null -> {
@@ -166,6 +179,7 @@ private fun BareOrEdgeToEdge(
     uploads: ImmutableMap<Long, MessageUpload>,
     mediaDownloads: BubbleDownloads,
     canTranscribe: Boolean,
+    roundVideoLength: RoundVideoLength?,
 ) {
     val content = bubble.content
     Box {
@@ -178,6 +192,7 @@ private fun BareOrEdgeToEdge(
                 transcription = transcriptionOf(bubble, canTranscribe, onEvent),
                 playback = playback,
                 growsFromEnd = bubble.isOutgoing,
+                length = roundVideoLength,
             )
         } else {
             MediaContent(bubble, onEvent, modifier, mediaShape, mediaDownloads)
