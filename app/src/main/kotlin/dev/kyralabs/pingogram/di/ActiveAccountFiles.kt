@@ -5,19 +5,18 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.DownloadPriority
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.FileUpload
-import dev.kyralabs.pingogram.core.domain.repository.AccountGraphs
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
 /**
- * The files of whichever account is active at each call (`docs/adr/0031-multiple-accounts.md`), for app-wide
- * singletons that outlive an account switch, where an injected [FileRepository] would stay the first account's.
+ * The files of whichever account the screens show at each call ([ShownAccount]), for app-wide singletons that outlive
+ * an account switch, where an injected [FileRepository] would stay the first account's.
  */
 internal class ActiveAccountFiles(
-    private val graphs: AccountGraphs,
+    private val shown: ShownAccount,
 ) : FileRepository {
-    private val active: FileRepository? get() = graphs.repositories(graphs.activeSlot.value)?.fileRepository()
+    private val active: FileRepository? get() = shown.files()
 
     override fun observe(fileId: Int): Flow<FileState> = active?.observe(fileId) ?: emptyFlow()
 

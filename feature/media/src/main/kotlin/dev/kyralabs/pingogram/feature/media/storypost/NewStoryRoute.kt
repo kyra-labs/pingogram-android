@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.ui.file.PhotoCapture
 import dev.kyralabs.pingogram.core.ui.file.rememberPhotoCapture
@@ -58,6 +59,10 @@ internal fun NewStoryRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val launchers = rememberStoryLaunchers(viewModel::onEvent, snackbarHostState)
+    LifecycleStartEffect(viewModel) {
+        viewModel.onEvent(NewStoryEvent.Started)
+        onStopOrDispose {}
+    }
     StoryEffects(viewModel, launchers, snackbarHostState, onClose)
     PhotoEditResult(state.editing) { requestKey, edit ->
         viewModel.onEvent(NewStoryEvent.PhotoEdited(requestKey, edit))

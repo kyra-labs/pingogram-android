@@ -1104,7 +1104,7 @@
     <string name="settings_double_tap_incoming_summary">நீங்கள் பெற்ற செய்தியில் இருமுறை தட்டினால் நடப்பது</string>
     <string name="settings_double_tap_outgoing">உங்கள் செய்திகளில்</string>
     <string name="settings_double_tap_outgoing_summary">நீங்கள் அனுப்பிய செய்தியில் இருமுறை தட்டினால் நடப்பது</string>
-    <string name="settings_double_tap_footer">உங்கள் விரைவு எதிர்வினையுடன் ஏற்கெனவே எதிர்வினையாற்றிய செய்தியில் இருமுறை தட்டினால் அது திரும்பப் பெறப்படும். ஒருமுறை தட்டினால் முன்பு செய்ததையே உடனே செய்யும்.</string>
+    <string name="settings_double_tap_footer">உங்கள் விரைவு எதிர்வினையுடன் ஏற்கெனவே எதிர்வினையாற்றிய செய்தியில் இருமுறை தட்டினால் அது திரும்பப் பெறப்படும். ஒருமுறை தட்டினால் செய்தியின் மெனு திறக்கும்.</string>
     <string name="settings_websites">இணையதளங்கள்</string>
     <string name="settings_websites_summary">Telegram மூலம் நீங்கள் உள்நுழைந்த தளங்கள்</string>
     <string name="settings_websites_loading">இணையதளங்கள் ஏற்றப்படுகின்றன</string>
@@ -1282,7 +1282,7 @@
     <string name="reminders_sort_time">நேரப்படி</string>
     <string name="reminders_sort_chat">அரட்டைப்படி</string>
     <string name="reminders_empty_title">இன்னும் நினைவூட்டல்கள் இல்லை</string>
-    <string name="reminders_empty_body">ஏதேனும் ஒரு செய்தியை அழுத்திப் பிடித்து, எனக்கு நினைவூட்டு என்பதைத் தேர்ந்தெடுக்கவும். அரட்டை ஒலியடக்கப்பட்டிருந்தாலும், உங்களுக்குத் தேவைப்படும்போது அது திரும்பி வரும். இந்த ஃபோனிலேயே இருக்கும். Telegram-க்கு அனுப்பப்படாது.</string>
+    <string name="reminders_empty_body">ஏதேனும் ஒரு செய்தியைத் தட்டி, எனக்கு நினைவூட்டு என்பதைத் தேர்ந்தெடுக்கவும். அரட்டை ஒலியடக்கப்பட்டிருந்தாலும், உங்களுக்குத் தேவைப்படும்போது அது திரும்பி வரும். இந்த ஃபோனிலேயே இருக்கும். Telegram-க்கு அனுப்பப்படாது.</string>
     <string name="settings_home_app">செயலி</string>
     <string name="settings_home_stickers_emoji">ஸ்டிக்கர்கள் மற்றும் எமோஜி</string>
     <string name="settings_home_devices">சாதனங்கள்</string>
@@ -1563,8 +1563,8 @@
     <string name="backup_restore_newer">இந்தக் காப்புப்பிரதி Pingogram-இன் புதிய பதிப்பிலிருந்து வந்தது. இதை மீட்டெடுக்க செயலியைப் புதுப்பிக்கவும்.</string>
     <string name="backup_restore_not_backup">இந்தக் கோப்பு Pingogram காப்புப்பிரதி அல்ல, அல்லது சேதமடைந்துள்ளது.</string>
     <plurals name="settings_privacy_checkup_what">
-        <item quantity="one">\'Telegram-இல் யார் வேண்டுமானாலும் பார்க்கக்கூடிய %1$d விஷயம்\'</item>
-        <item quantity="other">\'Telegram-இல் யார் வேண்டுமானாலும் பார்க்கக்கூடிய %1$d விஷயங்கள்\'</item>
+        <item quantity="one">Telegram-இல் யார் வேண்டுமானாலும் பார்க்கக்கூடிய %1$d விஷயம்</item>
+        <item quantity="other">Telegram-இல் யார் வேண்டுமானாலும் பார்க்கக்கூடிய %1$d விஷயங்கள்</item>
     </plurals>
     <string name="settings_chat_wallpaper_row">அரட்டை வால்பேப்பர்</string>
     <string name="settings_shouts">உரத்த சொற்கள்</string>
@@ -1686,8 +1686,8 @@
     <string name="settings_cleanup_last_opened">கடைசியாகத் திறந்தது: %1$s</string>
     <string name="settings_cleanup_not_opened_since">%1$s முதல் திறக்கவில்லை</string>
     <plurals name="settings_cleanup_remaining">
-        <item quantity="one">\'இதற்குப் பிறகு இன்னும் %d\'</item>
-        <item quantity="other">\'இதற்குப் பிறகு இன்னும் %d\'</item>
+        <item quantity="one">இதற்குப் பிறகு இன்னும் %d</item>
+        <item quantity="other">இதற்குப் பிறகு இன்னும் %d</item>
     </plurals>
     <string name="settings_cleanup_mute">ஒலியடக்கு</string>
     <string name="settings_cleanup_archive">காப்பகப்படுத்து</string>

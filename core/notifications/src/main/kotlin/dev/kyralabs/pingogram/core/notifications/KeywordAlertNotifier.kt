@@ -92,16 +92,13 @@ class KeywordAlertNotifier
             @ApplicationContext context: Context,
             graphs: AccountGraphs,
             settings: KeywordAlertsRepository,
-            avatars: AvatarIcons,
+            avatars: AccountAvatars,
             @ApplicationScope scope: CoroutineScope,
         ) : this(
             context = context,
             accounts = graphs.accounts.map { list -> list.map { KeywordAlertAccount.of(it.slot, it.repositories) } },
             settings = settings,
-            // Another account's photos are not the shown account's files: its avatars are initials.
-            iconOf = { slot, chat ->
-                avatars.icon(chat.photo.takeIf { slot == graphs.activeSlot.value }, chat.id, chat.title)
-            },
+            iconOf = { slot, chat -> avatars.of(slot)?.icon(chat.photo, chat.id, chat.title) },
             scope = scope,
         )
 
@@ -189,7 +186,7 @@ class KeywordAlertNotifier
                     requestCode = idOf(slot, alert),
                 )
             return NotificationCompat
-                .Builder(context, PingogramChannel.KeywordAlerts.id)
+                .Builder(context, PingogramChannel.KeywordAlerts.idInUse(context))
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(ContextCompat.getColor(context, R.color.notification_accent))
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
@@ -211,7 +208,7 @@ class KeywordAlertNotifier
 
         private fun summary(count: Int): Notification =
             NotificationCompat
-                .Builder(context, PingogramChannel.KeywordAlerts.id)
+                .Builder(context, PingogramChannel.KeywordAlerts.idInUse(context))
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(ContextCompat.getColor(context, R.color.notification_accent))
                 .setContentTitle(context.getString(R.string.keyword_alert_group))

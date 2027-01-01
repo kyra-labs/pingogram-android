@@ -17,12 +17,12 @@ import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.domain.photoedit.PhotoEdit
 import dev.kyralabs.pingogram.core.domain.photoedit.SavedPhotoEdit
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
+import dev.kyralabs.pingogram.core.ui.memory.SavedInBackground
 import dev.kyralabs.pingogram.core.ui.trace.PhotoEditorTrace
 import dev.kyralabs.pingogram.core.ui.trace.TeardownTrace
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEffect
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatPartContext
-import dev.kyralabs.pingogram.feature.chat.ui.SavedInBackground
 import dev.kyralabs.pingogram.feature.chat.ui.composer.AfterLeaving
 import dev.kyralabs.pingogram.feature.chat.ui.composer.CaptionHandoff
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ContentGrant

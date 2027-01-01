@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +28,18 @@ internal fun Context.openSystemSettings(intent: Intent) {
     } catch (_: ActivityNotFoundException) {
         // No such settings screen: nothing to open.
     }
+}
+
+/** Opens [channel]'s sound, vibration and importance in Android's settings, for the account in [slot]. */
+internal fun Context.openChannelSettings(
+    channel: PingogramChannel,
+    slot: Int = 0,
+) {
+    openSystemSettings(
+        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, channel.idInUse(this, slot)),
+    )
 }
 
 /** Reads what Android allows Pingogram's notifications and reports it to [onChecked]. */
@@ -67,7 +80,10 @@ private fun accessOf(
         blockedChannels =
             NotificationScope.entries
                 .filter { scope ->
-                    manager.getNotificationChannelCompat(PingogramChannel.of(scope).idFor(slot))?.importance ==
+                    manager
+                        .getNotificationChannelCompat(
+                            PingogramChannel.of(scope).idInUse(context, slot),
+                        )?.importance ==
                         NotificationManagerCompat.IMPORTANCE_NONE
                 }.toSet(),
     )

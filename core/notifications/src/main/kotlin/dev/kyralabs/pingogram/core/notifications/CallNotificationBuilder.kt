@@ -16,6 +16,7 @@ import dev.kyralabs.pingogram.core.domain.repository.AccountGraphs
 import dev.kyralabs.pingogram.core.domain.repository.AccountRepositories
 import dev.kyralabs.pingogram.core.domain.repository.AppearanceRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
+import dev.kyralabs.pingogram.core.domain.repository.FileRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.ui.text.fullName
 import dev.kyralabs.pingogram.core.ui.text.resolve
@@ -48,7 +49,7 @@ class CallNotificationBuilder
         @param:ApplicationContext private val context: Context,
         private val userRepository: UserRepository,
         private val chatRepository: ChatRepository,
-        private val avatars: AvatarIcons,
+        fileRepository: FileRepository,
         // A call of another account names and draws its caller from that account (docs/adr/0031-multiple-accounts.md).
         private val graphs: AccountGraphs,
         private val appearance: AppearanceRepository,
@@ -61,6 +62,9 @@ class CallNotificationBuilder
          * (docs/audit/performance-review-2026-11.md, W4).
          */
         private val accountAvatars = SlotCache<AccountRepositories, AvatarIcons>()
+
+        /** The avatars of the account whose users and chats were handed in, for a call that names no account. */
+        private val avatars = AvatarIcons(context, fileRepository, appearance, ioDispatcher)
 
         @Suppress("LongParameterList") // The caller, their account, video flag and the notification's four intents.
         suspend fun incoming(
