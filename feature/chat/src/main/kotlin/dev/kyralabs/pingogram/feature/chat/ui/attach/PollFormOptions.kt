@@ -213,7 +213,10 @@ private fun OptionRow(
             )
             IconToggleButton(
                 checked = option.link != null,
-                onCheckedChange = { option.toggleLink() },
+                onCheckedChange = {
+                    haptics.performToggle(it)
+                    option.toggleLink()
+                },
                 shapes = IconButtonDefaults.toggleableShapes(),
             ) {
                 Icon(

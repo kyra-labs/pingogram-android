@@ -5,7 +5,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -73,10 +74,11 @@ class DemoFileWriteTest {
     private suspend fun awaitHalfWritten() =
         withContext(Dispatchers.IO) { check(halfWritten.await(WRITE_WAIT_SECONDS, TimeUnit.SECONDS)) { "not written" } }
 
+    /** Lets a waiting write go on and waits until it has ended, as JUnit deletes [dir] next. */
     @AfterEach
     fun stop() {
         finish.countDown()
-        scope.cancel()
+        runBlocking { withTimeout(WRITE_WAIT_SECONDS.seconds) { scope.coroutineContext.job.cancelAndJoin() } }
     }
 
     private suspend fun DemoTdlibClient.ask(function: TdApi.Function<TdApi.File>): TdApi.File =
