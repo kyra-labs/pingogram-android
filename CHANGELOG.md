@@ -43,6 +43,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- With two accounts, a call you start now shows the right person and picture from its first moment, also if you
+  switch accounts while it rings.
 - With two accounts, a voice chat or group call now stays with the account you joined it from. After a switch of
   accounts, joining, muting, leaving and inviting could go to the other account.
 - Photos in the demo for the app stores' reviewers show again, in the chat and full screen; they stayed empty grey

@@ -48,6 +48,7 @@ class CallManagerUpgradeTest {
             )
         return CallManager(
             repository,
+            { 0 },
             engine,
             FakeCallSystem(),
             FakeCallForeground(),
