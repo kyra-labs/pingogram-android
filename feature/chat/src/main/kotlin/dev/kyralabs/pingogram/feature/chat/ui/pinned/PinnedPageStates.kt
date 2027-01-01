@@ -20,12 +20,13 @@ import java.util.Locale
 /**
  * Builds the pinned messages page's state from what [PinnedMessagesViewModel] follows: the count, the search and the
  * pins as the conversation's bubbles ([PinnedItemMapper]). Keeps the mapper and the time formatter from one state to
- * the next, so it runs on one dispatcher at a time.
+ * the next, so it runs on one dispatcher at a time. [showsUpdateLink] goes into every state.
  */
 internal class PinnedPageStates(
     private val clock: WallClock,
     private val timePatterns: TimePatterns,
     private val locale: () -> Locale,
+    private val showsUpdateLink: Boolean,
 ) {
     private var timeFormatter: ChatTimeFormatter? = null
 
@@ -69,6 +70,7 @@ internal class PinnedPageStates(
             canUnpin = canUnpin,
             confirmUnpinAll = confirm,
             canCopy = !sources.chat.hasProtectedContent,
+            showsUpdateLink = showsUpdateLink,
         )
     }
 

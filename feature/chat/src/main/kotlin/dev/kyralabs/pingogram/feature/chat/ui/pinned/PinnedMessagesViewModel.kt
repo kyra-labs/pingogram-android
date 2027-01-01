@@ -11,6 +11,7 @@ import dev.kyralabs.pingogram.core.common.PingogramDispatchers.Default
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.common.time.WallClock
+import dev.kyralabs.pingogram.core.domain.model.AppInfo
 import dev.kyralabs.pingogram.core.domain.model.ChatHistory
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.Message
@@ -105,7 +106,8 @@ import javax.inject.Inject
  * - **Names** open as in the conversation ([PinnedNames]): a sender's profile, a chat a message names, a mention and
  *   where a forward comes from ([PinnedPageEffect.OpenProfile], [PinnedPageEffect.OpenChat],
  *   [PinnedPageEffect.OpenMessage]); a forward from this chat jumps to its message. So do a message's thread of
- *   comments or replies ([PinnedPageEffect.OpenThread]), a location in a maps app and "Update Pingogram".
+ *   comments or replies ([PinnedPageEffect.OpenThread]), a location in a maps app and "Update Pingogram"
+ *   ([PinnedPageUiState.showsUpdateLink]).
  * - **Reactions** and the **message menu** ([PinnedMenu], [messageActions]) as in the conversation; what needs its
  *   composer or its sheets goes to it with the message ([PinnedJumps]), and the page leaves.
  * - **Polls** take votes, keep the answers checked in a poll with several answers until they are sent, and show who
@@ -139,6 +141,7 @@ class PinnedMessagesViewModel internal constructor(
     dispatcher: CoroutineDispatcher,
     locale: () -> Locale,
     pictures: PictureFiles = PictureFiles { false },
+    appInfo: AppInfo = AppInfo(versionName = ""),
 ) : ViewModel() {
     @Inject
     constructor(
@@ -158,6 +161,7 @@ class PinnedMessagesViewModel internal constructor(
         timePatterns: TimePatterns,
         @Dispatcher(Default) dispatcher: CoroutineDispatcher,
         pictures: PictureFiles,
+        appInfo: AppInfo,
     ) : this(
         savedStateHandle.toRoute<PinnedMessagesRoute>().chatId,
         savedStateHandle.toRoute<PinnedMessagesRoute>().topic,
@@ -178,6 +182,7 @@ class PinnedMessagesViewModel internal constructor(
         dispatcher,
         Locale::getDefault,
         pictures,
+        appInfo,
     )
 
     private val effectChannel = Channel<PinnedPageEffect>(Channel.BUFFERED)
@@ -190,7 +195,7 @@ class PinnedMessagesViewModel internal constructor(
 
     private val confirmUnpinAll = MutableStateFlow(false)
 
-    private val states = PinnedPageStates(clock, timePatterns, locale)
+    private val states = PinnedPageStates(clock, timePatterns, locale, appInfo.offersUpdates)
 
     /** The messages the pins reply to, fetched where they are not pins themselves. */
     private val replies = RepliedMessages(chatId, messageRepository, viewModelScope)

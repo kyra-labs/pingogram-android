@@ -12,7 +12,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.kyralabs.pingogram.core.domain.repository.AttachmentRepository
-import dev.kyralabs.pingogram.feature.chat.ui.SavedInBackground
+import dev.kyralabs.pingogram.core.ui.memory.SavedInBackground
 import dev.kyralabs.pingogram.feature.chat.ui.attach.discardUnsentIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject

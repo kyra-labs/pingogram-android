@@ -10,8 +10,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.speech.RecognitionListener
-import android.speech.RecognitionSupport
-import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import androidx.annotation.ChecksSdkIntAtLeast
@@ -19,19 +17,21 @@ import androidx.annotation.RequiresApi
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.kyralabs.pingogram.core.common.Dispatcher
 import dev.kyralabs.pingogram.core.common.PingogramDispatchers.IO
+import dev.kyralabs.pingogram.core.domain.model.LanguageDownload
 import dev.kyralabs.pingogram.core.domain.model.TranscriptionLanguages
 import dev.kyralabs.pingogram.core.domain.model.TranscriptionResult
 import dev.kyralabs.pingogram.core.domain.repository.VoiceTranscriber
-import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
-import java.util.concurrent.Executor
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -39,7 +39,8 @@ import kotlin.coroutines.resume
 /**
  * [VoiceTranscriber] on Android's own on-device speech recognizer (`SpeechRecognizer.createOnDeviceSpeechRecognizer`,
  * Android 13 and later, the owner's board 28). Pingogram bundles no model and sends nothing anywhere: the recognizer
- * runs on the device (Android System Intelligence on Pixels), and Android downloads and manages its languages.
+ * runs on the device (Android System Intelligence on Pixels), and Android downloads and keeps its languages, also those
+ * the user asks for here ([download]).
  *
  * - **Audio**: the message's file is decoded on the [io] dispatcher ([SpeechAudioDecoder]) and written into a pipe as
  *   16-bit mono PCM at 16 kHz, the read end of which the recognizer reads (`RecognizerIntent.EXTRA_AUDIO_SOURCE`) in
@@ -96,8 +97,7 @@ class AndroidVoiceTranscriber internal constructor(
         durationSeconds: Int,
     ): TranscriptionResult =
         withRecognizer { recognizer ->
-            val ready = withTimeoutOrNull(SUPPORT_TIMEOUT_MILLIS) { checkSupport(recognizer) }?.ready.orEmpty()
-            val language = languageFor(ready, preferredLanguages())
+            val language = languageFor(recognizer.languages()?.ready.orEmpty(), preferredLanguages())
             if (language == null) {
                 TranscriptionResult.LanguageUnavailable
             } else {
@@ -108,9 +108,16 @@ class AndroidVoiceTranscriber internal constructor(
 
     override suspend fun languages(): TranscriptionLanguages? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && isAvailable) {
-            withTimeoutOrNull(SUPPORT_TIMEOUT_MILLIS) { withRecognizer(::checkSupport) }
+            withRecognizer { it.languages() }
         } else {
             null
+        }
+
+    override fun download(language: String): Flow<LanguageDownload> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && isAvailable) {
+            channelFlow { withRecognizer { it.download(language, channel) } }
+        } else {
+            flowOf(LanguageDownload.Failed)
         }
 
     /** Runs [block] on the main thread with an on-device recognizer, destroyed after it. */
@@ -134,35 +141,6 @@ class AndroidVoiceTranscriber internal constructor(
         val system = (0 until locales.size()).map { locales[it].toLanguageTag() }
         return (listOf(Locale.getDefault().toLanguageTag()) + system).distinct()
     }
-
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private suspend fun checkSupport(recognizer: SpeechRecognizer): TranscriptionLanguages? =
-        suspendCancellableCoroutine { continuation ->
-            recognizer.checkRecognitionSupport(
-                recognitionIntent(language = null),
-                MainExecutor,
-                object : RecognitionSupportCallback {
-                    override fun onSupportResult(support: RecognitionSupport) {
-                        continuation.resume(
-                            TranscriptionLanguages(
-                                ready = support.installedOnDeviceLanguages.toImmutableList(),
-                                downloading = support.pendingOnDeviceLanguages.toImmutableList(),
-                                notDownloaded =
-                                    (
-                                        support.supportedOnDeviceLanguages -
-                                            support.installedOnDeviceLanguages.toSet() -
-                                            support.pendingOnDeviceLanguages.toSet()
-                                    ).toImmutableList(),
-                            ),
-                        )
-                    }
-
-                    override fun onError(error: Int) {
-                        continuation.resume(null)
-                    }
-                },
-            )
-        }
 
     /** Decodes [path] into a pipe while [recognizer], on the main thread, reads it in [language]. */
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -237,44 +215,37 @@ class AndroidVoiceTranscriber internal constructor(
             recognizer.startListening(recognitionIntent(language, source))
         }
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-    private fun recognitionIntent(
-        language: String?,
-        source: ParcelFileDescriptor? = null,
-    ): Intent =
-        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-            if (language != null) putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
-            if (source != null) {
-                putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, source)
-                putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
-                putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
-                putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, SpeechPcm.OUTPUT_RATE)
-                putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                // Punctuation and capitals, where the recognizer can.
-                putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
-            }
-        }
-
     private companion object {
         /** The least the recognizer is given, for messages a few seconds long. */
         const val MIN_TIMEOUT_MILLIS = 30_000L
-
-        /** How long the recognizer may take to list its languages. */
-        const val SUPPORT_TIMEOUT_MILLIS = 10_000L
 
         const val MILLIS_PER_SECOND = 1_000L
     }
 }
 
-/** Runs the recognizer's callbacks where they come, the main thread. */
-private object MainExecutor : Executor {
-    override fun execute(command: Runnable) = command.run()
-}
+/** What the recognizer is asked for, in [language]: the audio [source] in one session, or only whether it can. */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+internal fun recognitionIntent(
+    language: String?,
+    source: ParcelFileDescriptor? = null,
+): Intent =
+    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+        putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        if (language != null) putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
+        if (source != null) {
+            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, source)
+            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+            putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, SpeechPcm.OUTPUT_RATE)
+            putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // Punctuation and capitals, where the recognizer can.
+            putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
+        }
+    }
 
 /** The recognizer's best guess in [this] results, if it has one. */
 private fun Bundle.bestResult(): String? =

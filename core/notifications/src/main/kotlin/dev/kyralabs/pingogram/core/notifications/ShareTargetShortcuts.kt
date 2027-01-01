@@ -13,13 +13,16 @@ import dev.kyralabs.pingogram.core.domain.model.User
 import dev.kyralabs.pingogram.core.domain.model.UserType
 import dev.kyralabs.pingogram.core.domain.model.WriteAccess
 import dev.kyralabs.pingogram.core.domain.model.writeAccess
+import dev.kyralabs.pingogram.core.domain.repository.AccountGraph
 import dev.kyralabs.pingogram.core.domain.repository.AccountGraphs
+import dev.kyralabs.pingogram.core.domain.repository.AccountRepositories
 import dev.kyralabs.pingogram.core.domain.repository.AuthRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatLockRepository
 import dev.kyralabs.pingogram.core.domain.repository.ChatRepository
 import dev.kyralabs.pingogram.core.domain.repository.DirectShareRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupRepository
-import dev.kyralabs.pingogram.core.domain.repository.LocalChatNamesRepository
+import dev.kyralabs.pingogram.core.domain.repository.NotesAndNamesRepository
+import dev.kyralabs.pingogram.core.domain.repository.NotesLocalChatNamesRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.core.domain.repository.shownName
 import kotlinx.collections.immutable.ImmutableMap
@@ -33,6 +36,8 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -59,104 +64,131 @@ import kotlin.time.Duration.Companion.seconds
  * [MAX_TARGETS] chats last changed, so a busy chat list rewrites the shortcuts rarely; logging out removes them with
  * every other conversation shortcut (`NotificationRenderer`). Android 11+ only, like the conversation shortcuts.
  *
- * The targets are the shown account's (`docs/adr/0031-multiple-accounts.md`), as its repositories are; their shortcut
- * ids carry its slot, so a share to one opens in that account. Switching accounts starts the app again, with the
- * other account's targets.
+ * The targets are the shown account's (`docs/adr/0031-multiple-accounts.md`); their shortcut ids carry its slot, so a
+ * share to one opens in that account. Switching accounts keeps the process, so it follows the shown account
+ * ([ShareTargetAccount]): the account left loses its targets and the other one's are published.
  *
  * `PingogramApplication` calls [start] in every process; it returns at once, all of it running on the application
  * scope.
  */
 @Singleton
-@Suppress("LongParameterList") // Injected: the repositories it combines, the parts that publish, the app's scope.
 class ShareTargetShortcuts
     internal constructor(
-        private val authRepository: AuthRepository,
-        private val chatRepository: ChatRepository,
-        private val userRepository: UserRepository,
-        private val groupRepository: GroupRepository,
-        private val chatLock: ChatLockRepository,
+        private val shown: Flow<ShareTargetAccount>,
         private val directShare: DirectShareRepository,
-        private val avatars: AvatarIcons,
-        private val shortcuts: ConversationShortcuts,
         private val scope: CoroutineScope,
-        private val localNames: Flow<Map<Long, String>> = flowOf(emptyMap()),
     ) {
         @Inject
         internal constructor(
-            authRepository: AuthRepository,
-            chatRepository: ChatRepository,
-            userRepository: UserRepository,
-            groupRepository: GroupRepository,
-            chatLock: ChatLockRepository,
-            directShare: DirectShareRepository,
-            avatars: AvatarIcons,
-            shortcuts: ConversationShortcutsFactory,
             graphs: AccountGraphs,
+            directShare: DirectShareRepository,
+            avatars: AccountAvatars,
+            shortcuts: ConversationShortcutsFactory,
+            notesAndNames: NotesAndNamesRepository,
             @ApplicationScope scope: CoroutineScope,
-            localChatNames: LocalChatNamesRepository,
         ) : this(
-            authRepository = authRepository,
-            chatRepository = chatRepository,
-            userRepository = userRepository,
-            groupRepository = groupRepository,
-            chatLock = chatLock,
+            shown =
+                graphs.shown().map { (account, others) ->
+                    ShareTargetAccount(
+                        repositories = account.repositories,
+                        avatars = avatars.of(account.slot, account.repositories),
+                        shortcuts = shortcuts.of(account.slot),
+                        localNames =
+                            NotesLocalChatNamesRepository(
+                                account.repositories.chatNoteRepository(),
+                                notesAndNames,
+                            ).names,
+                        others = others.map(shortcuts::of),
+                    )
+                },
             directShare = directShare,
-            avatars = avatars,
-            shortcuts = shortcuts.of(graphs.activeSlot.value),
             scope = scope,
-            localNames = localChatNames.names,
         )
 
         /**
-         * Starts following the chat list and the setting; call once per process. One coroutine publishes and withdraws,
-         * so turning the setting off cancels a publication on its way.
+         * Starts following the shown account's chat list and the setting; call once per process. One coroutine
+         * publishes and withdraws, so turning the setting off or switching accounts cancels a publication on its way.
          */
-        @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+        @OptIn(ExperimentalCoroutinesApi::class)
         fun start() {
             scope.launch {
-                combine(
-                    authRepository.authStep.map { it == AuthStep.Ready }.distinctUntilChanged(),
-                    directShare.enabled.distinctUntilChanged(),
-                ) { ready, offered -> ready to offered }
-                    .distinctUntilChanged()
-                    .flatMapLatest { (ready, offered) ->
-                        when {
-                            !offered -> flowOf(null)
-                            ready -> recentChats().distinctUntilChanged().debounce(PUBLISH_DELAY)
-                            else -> emptyFlow()
+                shown
+                    .flatMapLatest { account ->
+                        flow<suspend () -> Unit> {
+                            // The account left keeps no targets beside the shown one's.
+                            emit(suspend { account.others.forEach { it.publishShareTargets(emptyList()) } })
+                            emitAll(changes(account))
                         }
-                    }.collectLatest { targets ->
-                        when {
-                            targets == null -> shortcuts.withdrawShareTargets()
-                            targets.isNotEmpty() -> publish(targets)
-                        }
-                    }
+                    }.collectLatest { change -> change() }
             }
         }
 
-        /** The [MAX_TARGETS] most recent chats the user can write in, once what they depend on settled ([settled]). */
-        private fun recentChats(): Flow<List<Target>> =
+        /** What to do for [account] as its login, the setting and its most recent chats change. */
+        @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+        private fun changes(account: ShareTargetAccount): Flow<suspend () -> Unit> =
             combine(
-                combine(chatRepository.chatList(ChatListType.Main), chatLock.lockedChatIds) { chats, locked ->
+                account.auth.authStep
+                    .map { it == AuthStep.Ready }
+                    .distinctUntilChanged(),
+                directShare.enabled.distinctUntilChanged(),
+            ) { ready, offered -> ready to offered }
+                .distinctUntilChanged()
+                .flatMapLatest { (ready, offered) ->
+                    when {
+                        // Every account's shortcuts forget what they published.
+                        !offered -> {
+                            flowOf<suspend () -> Unit>(
+                                suspend { (account.others + account.shortcuts).forEach { it.withdrawShareTargets() } },
+                            )
+                        }
+
+                        ready -> {
+                            recentChats(account)
+                                .distinctUntilChanged()
+                                .debounce(PUBLISH_DELAY)
+                                .filter { it.isNotEmpty() }
+                                .map<List<Target>, suspend () -> Unit> { targets ->
+                                    suspend { publish(account, targets) }
+                                }
+                        }
+
+                        else -> {
+                            emptyFlow()
+                        }
+                    }
+                }
+
+        /** The [MAX_TARGETS] most recent chats the user can write in, once what they depend on settled ([settled]). */
+        private fun recentChats(account: ShareTargetAccount): Flow<List<Target>> =
+            combine(
+                combine(account.chats.chatList(ChatListType.Main), account.chatLock.lockedChatIds) { chats, locked ->
                     if (locked.isEmpty()) chats else chats.filterNot { it.id in locked }
                 },
                 // Names and icons: profiles, which no one's going online changes.
-                combine(userRepository.profiles, localNames, ::Pair),
-                userRepository.myUserId,
-                groupRepository.basicGroups,
-                groupRepository.supergroups,
+                combine(account.users.profiles, account.localNames, ::Pair),
+                account.users.myUserId,
+                account.groups.basicGroups,
+                account.groups.supergroups,
             ) { chats, (users, names), me, basicGroups, supergroups ->
                 chats to People(users, me, basicGroups, supergroups, names)
             }.settled(SETTLE_DELAY)
                 .map { (chats, people) -> targetsOf(chats, people) }
 
-        private suspend fun publish(targets: List<Target>) {
-            shortcuts.publishShareTargets(
-                targets.map { target -> ShareTarget(target.chatId, target.key) { shortcutOf(target) } },
+        private suspend fun publish(
+            account: ShareTargetAccount,
+            targets: List<Target>,
+        ) {
+            account.shortcuts.publishShareTargets(
+                targets.map { target ->
+                    ShareTarget(target.chatId, target.key) { shortcutOf(account.avatars, target) }
+                },
             )
         }
 
-        private suspend fun shortcutOf(target: Target): ChatShortcut {
+        private suspend fun shortcutOf(
+            avatars: AvatarIcons,
+            target: Target,
+        ): ChatShortcut {
             val icon = avatars.icon(target.photo, target.chatId, target.title)
             val person =
                 target.partner?.let { partner ->
@@ -248,6 +280,51 @@ class ShareTargetShortcuts
             private const val USER_KEY = "user:"
         }
     }
+
+/**
+ * What the share targets need of the shown account: its repositories, its avatars and shortcuts, its names for chats,
+ * and the shortcuts of the device's other accounts ([others]), whose share targets go while this one shows.
+ */
+@Suppress("LongParameterList") // One per repository.
+internal class ShareTargetAccount(
+    val auth: AuthRepository,
+    val chats: ChatRepository,
+    val users: UserRepository,
+    val groups: GroupRepository,
+    val chatLock: ChatLockRepository,
+    val avatars: AvatarIcons,
+    val shortcuts: ConversationShortcuts,
+    val localNames: Flow<Map<Long, String>> = flowOf(emptyMap()),
+    val others: List<ConversationShortcuts> = emptyList(),
+) {
+    constructor(
+        repositories: AccountRepositories,
+        avatars: AvatarIcons,
+        shortcuts: ConversationShortcuts,
+        localNames: Flow<Map<Long, String>>,
+        others: List<ConversationShortcuts>,
+    ) : this(
+        auth = repositories.authRepository(),
+        chats = repositories.chatRepository(),
+        users = repositories.userRepository(),
+        groups = repositories.groupRepository(),
+        chatLock = repositories.chatLockRepository(),
+        avatars = avatars,
+        shortcuts = shortcuts,
+        localNames = localNames,
+        others = others,
+    )
+}
+
+/** The shown account and the slots of the device's other accounts, each time either changes. */
+private fun AccountGraphs.shown(): Flow<Pair<AccountGraph, Set<Int>>> =
+    combine(accounts, activeSlot) { accounts, slot ->
+        accounts.firstOrNull { it.slot == slot }?.let { shown -> shown to accounts.mapTo(HashSet()) { it.slot } - slot }
+    }.filterNotNull()
+        .distinctUntilChanged { old, new ->
+            old.first.slot == new.first.slot && old.first.repositories === new.first.repositories &&
+                old.second == new.second
+        }
 
 /**
  * This flow's first value at once, then each later one only once no other followed it within [delay]: the latest of a

@@ -116,7 +116,7 @@ class ReminderNotificationBuilder
             open: PendingIntent?,
         ): NotificationCompat.Builder =
             NotificationCompat
-                .Builder(context, PingogramChannel.Reminders.id)
+                .Builder(context, PingogramChannel.Reminders.idInUse(context))
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(ContextCompat.getColor(context, R.color.notification_accent))
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)

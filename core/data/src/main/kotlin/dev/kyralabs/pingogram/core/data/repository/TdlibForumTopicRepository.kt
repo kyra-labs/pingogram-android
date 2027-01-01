@@ -6,6 +6,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.common.result.getOrNull
 import dev.kyralabs.pingogram.core.common.result.map
 import dev.kyralabs.pingogram.core.data.di.AccountScoped
+import dev.kyralabs.pingogram.core.data.error.toOutcome
 import dev.kyralabs.pingogram.core.data.mapper.toForumTopic
 import dev.kyralabs.pingogram.core.data.mapper.toMessage
 import dev.kyralabs.pingogram.core.data.mapper.toMessageContent
@@ -27,21 +28,26 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import org.drinkless.tdlib.TdApi
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlin.reflect.KClass
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * [ForumTopicRepository] on TDLib's forum topics. Each forum someone observes has its loaded topics in memory
@@ -49,12 +55,16 @@ import kotlin.reflect.KClass
  * on a slow network shows its cached topics at once. Once evicted, a fresh observation loads from page one again.
  *
  * - **Pages** (`getForumTopics`, [PAGE_SIZE] topics from the offsets the page before gave) load one at a time per
- *   forum, shared by the callers that ask meanwhile.
+ *   forum, shared by the callers that ask meanwhile, for as long as TDLib takes ([TopicPageLoads]).
  * - **Updates** of loaded topics: `updateForumTopicInfo` (name, icon, closed, hidden), `updateForumTopic` (pinned,
  *   read, mentions), a new message (`updateNewMessage`: the topic's last message, one more unread if incoming), a sent
  *   one getting its final id (`updateMessageSendSucceeded`) and an edited last message (`updateMessageContent`).
- * - **Fetched again** (`getForumTopic`), where no update says it all: a topic whose read state changed (TDLib reports
- *   no unread count with it), one whose last message was deleted, and one TDLib reports that is not loaded (a new one).
+ * - **Fetched again** (`getForumTopic`), where no update says it all: a topic read up to another message (TDLib
+ *   reports no unread count with it), one whose last message was deleted, and one TDLib reports that is not loaded (a
+ *   new one). TDLib also reports each topic it gets, changed or not, just before its answer: those reports fetch
+ *   nothing ([fetchIfOutdated]), or each answer would ask for the next, without an end.
+ * - **Loaded again** (`getForumTopics`, [restore]): topics TDLib has dropped from its memory, which it does about a
+ *   minute after the forum's messages were last used.
  * - **Managing** (`createForumTopic`, `editForumTopic`, `toggleForumTopicIsClosed`, `toggleForumTopicIsPinned`,
  *   `setPinnedForumTopics`, `deleteForumTopic`, `toggleGeneralForumTopicIsHidden`): TDLib's updates carry most
  *   changes back; what no update says is applied once TDLib took it: a new topic fetched, the pinned topics' new
@@ -73,11 +83,20 @@ class TdlibForumTopicRepository
     ) : ForumTopicRepository {
         private val store = UpdateStore(client, scope, TOPIC_UPDATES, TopicCache(), TopicCache::reduce)
 
-        private val pageLocks = ConcurrentHashMap<Long, Mutex>()
+        private val pageLoads = TopicPageLoads(scope)
+
+        /** The single topics being fetched, by forum and topic, with what was read of each as it was asked for. */
+        private val fetches = ConcurrentHashMap<Pair<Long, Int>, Long>()
+
+        /** The forums whose lost topics are being asked for, each by one job however many want it ([restore]). */
+        private val reloads = ConcurrentHashMap<Long, Job>()
 
         init {
+            client.updateRouter(scope).onUpdates(setOf(TdApi.UpdateAuthorizationState::class)) { update ->
+                if (update.closesTdlib()) pageLoads.stop()
+            }
             client.updateRouter(scope).onUpdates(REFETCH_UPDATES) { update ->
-                refetchesFor(update).forEach(::refetchLater)
+                refetchFor(update)
             }
         }
 
@@ -92,9 +111,7 @@ class TdlibForumTopicRepository
         ): Flow<List<ForumTopic>?> =
             observing(
                 chatId,
-                whileObserved = {
-                    unreadMessages.distinctUntilChanged().collectLatest { count -> loadUnreadPages(chatId, count) }
-                },
+                whileObserved = { followUnread(chatId, unreadMessages) },
             ) { cache, _ -> cache.forums[chatId]?.takeIf { it.next != null }?.recent() }
 
         override fun topic(
@@ -123,30 +140,47 @@ class TdlibForumTopicRepository
         private suspend fun tellWhenRead(chatId: Long) =
             reads.follow(chatId, store.state.map { it.forums[chatId]?.readUpTo() }.distinctUntilChanged())
 
-        override suspend fun loadMore(chatId: Long): Outcome<Unit> = loadPage(chatId, PAGE_SIZE)
+        override suspend fun loadMore(
+            chatId: Long,
+            isRetry: Boolean,
+        ): Outcome<Unit> = loadPage(chatId, PAGE_SIZE, isRetry)
 
-        /** The next page of forum [chatId]'s topics, [limit] of them, one page at a time per forum. */
+        /** The next page of forum [chatId]'s topics, [limit] of them unless it is on its way already. */
         private suspend fun loadPage(
             chatId: Long,
             limit: Int,
-        ): Outcome<Unit> =
-            pageLocks.computeIfAbsent(chatId) { Mutex() }.withLock {
-                val next =
+            isRetry: Boolean = false,
+        ): Outcome<Unit> {
+            val next = nextPage(chatId)
+            if (next == PageOffsets.END) return Outcome.Success(Unit)
+            return pageLoads.load(TopicPage(chatId, next), isRetry) { requestPage(chatId, next, limit) }
+        }
+
+        private fun nextPage(chatId: Long): PageOffsets =
+            store.state.value.forums[chatId]
+                ?.next ?: PageOffsets.FIRST
+
+        /** Asks TDLib for the page [from], with no time limit ([TopicPageLoads]), unless it has come meanwhile. */
+        private suspend fun requestPage(
+            chatId: Long,
+            from: PageOffsets,
+            limit: Int,
+        ): Outcome<Unit> {
+            if (nextPage(chatId) != from) return Outcome.Success(Unit)
+            val request = TdApi.GetForumTopics(chatId, "", from.date, from.messageId, from.topicId, limit)
+            val asked = loaded(chatId)
+            return client.send(request).toOutcome().map { page ->
+                store.update { cache -> cache.withPage(chatId, page, from, asked) }
+                // Every forum has General; TDLib may leave a hidden one out of the pages (it shows above the list).
+                val topics =
                     store.state.value.forums[chatId]
-                        ?.next ?: PageOffsets.FIRST
-                if (next == PageOffsets.END) return@withLock Outcome.Success(Unit)
-                val request = TdApi.GetForumTopics(chatId, "", next.date, next.messageId, next.topicId, limit)
-                client.request(request).map { page ->
-                    store.update { cache -> cache.withPage(chatId, page, from = next) }
-                    // Every forum has General; TDLib may leave a hidden one out of the pages (it shows above the list).
-                    val topics =
-                        store.state.value.forums[chatId]
-                            ?.topics
-                    if (next == PageOffsets.FIRST && topics != null && topics.values.none { it.isGeneral }) {
-                        refetch(chatId, MessageTopic.GENERAL_TOPIC_ID)
-                    }
+                        ?.topics
+                if (from == PageOffsets.FIRST && topics != null && topics.values.none { it.isGeneral }) {
+                    refetchInTime(chatId, MessageTopic.GENERAL_TOPIC_ID)
                 }
+                restore(chatId)
             }
+        }
 
         override suspend fun createTopic(
             chatId: Long,
@@ -222,11 +256,12 @@ class TdlibForumTopicRepository
         ): Flow<T> =
             flow {
                 store.update { cache -> cache.observing(chatId) }
+                restore(chatId)
                 try {
                     coroutineScope {
                         val running = whileObserved?.let { launch(start = CoroutineStart.LAZY) { it() } }
                         val missing = fetch?.takeIf { known(chatId, it) == null }
-                        val failure = (missing?.let { refetch(chatId, it) } as? Outcome.Failure)?.error
+                        val failure = (missing?.let { refetchInTime(chatId, it) } as? Outcome.Failure)?.error
                         emitAll(
                             store.state
                                 .map { cache -> select(cache, failure) }
@@ -240,24 +275,43 @@ class TdlibForumTopicRepository
             }
 
         /**
+         * Loads what the chat list needs of forum [chatId] ([loadUnreadPages]), and again on each new count of its
+         * [unreadMessages] after that. One that comes meanwhile stops no page on its way, and repeats none that failed.
+         */
+        private suspend fun followUnread(
+            chatId: Long,
+            unreadMessages: Flow<Int>,
+        ) = coroutineScope {
+            val unread = unreadMessages.stateIn(this)
+            while (true) {
+                val seen = loadUnreadPages(chatId, unread)
+                unread.first { it != seen }
+            }
+        }
+
+        /**
          * Loads forum [chatId]'s first page of topics if none is loaded, then the next ones until the loaded topics
-         * hold the forum's [unreadMessages], up to [UNREAD_COUNT_PAGES] more pages of [UNREAD_COUNT_PAGE_SIZE]: topics
+         * hold the forum's [unreadMessages], up to [UNREAD_COUNT_PAGES] more pages of [MAX_PAGE_SIZE]: topics
          * come by their newest message, and a read one can come before unread ones, so only the forum's own count says
-         * when every unread topic is loaded. Stops at a failure, and once nobody observes the forum.
+         * when every unread topic is loaded. Stops at a failure, and once nobody observes the forum. Returns the count
+         * it went by last.
          */
         private suspend fun loadUnreadPages(
             chatId: Long,
-            unreadMessages: Int,
-        ) {
-            val first =
+            unreadMessages: StateFlow<Int>,
+        ): Int {
+            val isFirst =
                 store.state.value.forums[chatId]
                     ?.next == null
-            if (first && loadMore(chatId) is Outcome.Failure) return
+            var page = if (isFirst) loadMore(chatId) else Outcome.Success(Unit)
             var pages = 0
-            while (pages < UNREAD_COUNT_PAGES && moreUnread(chatId, unreadMessages)) {
-                if (loadPage(chatId, UNREAD_COUNT_PAGE_SIZE) is Outcome.Failure) break
+            var count = unreadMessages.value
+            while (page is Outcome.Success && pages < UNREAD_COUNT_PAGES && moreUnread(chatId, count)) {
+                page = loadPage(chatId, MAX_PAGE_SIZE)
                 pages++
+                count = unreadMessages.value
             }
+            return count
         }
 
         /** Forum [chatId] is observed, has topics to load, and the loaded ones hold fewer than [unreadMessages]. */
@@ -271,42 +325,179 @@ class TdlibForumTopicRepository
                 forum.topics.values.sumOf { it.unreadCount } < unreadMessages
         }
 
+        /** [refetch] of [target], a forum and its topic; after a failure, a lost topic is asked for with the others. */
         private fun refetchLater(target: Pair<Long, Int>) {
-            scope.launch { refetch(target.first, target.second) }
+            scope.launch {
+                if (refetch(target.first, target.second) is Outcome.Failure) restore(target.first)
+            }
         }
 
-        /** `getForumTopic`, its answer kept if the forum is still observed; a failure keeps what was there. */
+        /** The loaded topics of forum [chatId], by id. */
+        private fun loaded(chatId: Long): Map<Int, ForumTopic> =
+            store.state.value.forums[chatId]
+                ?.topics
+                .orEmpty()
+
+        private fun lost(chatId: Long): Set<Int> =
+            store.state.value.forums[chatId]
+                ?.lost()
+                .orEmpty()
+
+        /**
+         * Gets the topics of forum [chatId] again of which only TDLib can say how they are ([ForumState.counted]).
+         * Most are topics TDLib dropped: it unloads the messages of a chat that is not open, and with a topic's last
+         * one all it knows of the topic. It reports no change of it any more, nor takes its messages as read
+         * (`ForumTopicManager::on_topic_message_count_changed`).
+         */
+        private fun restore(chatId: Long) {
+            if (lost(chatId).isEmpty()) return
+            reloads.compute(chatId) { _, job -> job?.takeIf { it.isActive } ?: scope.launch { reload(chatId) } }
+        }
+
+        /**
+         * Asks for the lost topics of forum [chatId] until they are back, [RELOAD_DELAY] apart or Telegram's
+         * `FLOOD_WAIT`; gives up after [RELOAD_ROUNDS] rounds, until the next observer, if nobody observes the forum.
+         */
+        private suspend fun reload(chatId: Long) {
+            var rounds = 0
+            do {
+                val error = (askForLost(chatId) as? Outcome.Failure)?.error
+                if (lost(chatId).isEmpty()) return
+                delay(maxOf(RELOAD_DELAY, ((error as? DomainError.FloodWait)?.seconds ?: 0L).seconds))
+                rounds++
+                val forum = store.state.value.forums[chatId]
+                val isOpen = forum != null && forum.observers > 0
+            } while (lost(chatId).isNotEmpty() && (isOpen || rounds < RELOAD_ROUNDS))
+        }
+
+        /** Loads the loaded topics again by pages if several are lost, then fetches singly those no page brought. */
+        private suspend fun askForLost(chatId: Long): Outcome<Unit> {
+            val brought = mutableSetOf<Int>()
+            val forum = store.state.value.forums[chatId]
+            // Without a page, a forum has only the topics of conversations.
+            if (forum?.next != null && forum.lost().size > 1) {
+                val page = TopicPage(chatId, PageOffsets.LOADED)
+                val result = pageLoads.load(page, isRetry = false) { requestLoaded(chatId, brought) }
+                if (result is Outcome.Failure) return result
+            } else {
+                pageLoads.join(chatId)
+            }
+            // A topic that a page brought can be dropped again by now: fetched one by one, those would be many.
+            return (lost(chatId) - brought).fold<Int, Outcome<Unit>>(Outcome.Success(Unit)) { result, topicId ->
+                // One that is gone stops nothing.
+                val isStopped = result is Outcome.Failure && result.error != DomainError.NotFound
+                if (isStopped) result else refetchOnce(chatId to topicId)
+            }
+        }
+
+        /** The pages that hold as many topics as are loaded; [brought] gets the topics that are not lost after them. */
+        private suspend fun requestLoaded(
+            chatId: Long,
+            brought: MutableSet<Int>,
+        ): Outcome<Unit> {
+            val count = loaded(chatId).size
+            val limit = count.coerceIn(PAGE_SIZE, MAX_PAGE_SIZE)
+            var from = PageOffsets.FIRST
+            var left = count
+            while (left > 0) {
+                val request = TdApi.GetForumTopics(chatId, "", from.date, from.messageId, from.topicId, limit)
+                val asked = loaded(chatId)
+                val answer = client.send(request).toOutcome()
+                val found = answer.getOrNull() ?: return answer.map {}
+                val topics = found.topics.filterNotNull().map { it.toForumTopic() }
+                store.update { cache -> topics.fold(cache) { now, topic -> now.putting(topic, asked) } }
+                brought += topics.map { it.id } - lost(chatId)
+                left = if (topics.isEmpty()) 0 else left - limit
+                from = found.nextOffsets()
+            }
+            return Outcome.Success(Unit)
+        }
+
+        /**
+         * Fetches [target], a forum and its topic, if an update left it outdated ([ForumState.outdated]), unless it is
+         * being fetched as it is now. A page of its forum on the way may bring it, so that comes first. A lost one
+         * waits for its turn ([restore]): TDLib reports each topic of a page, which would make as many fetches.
+         */
+        private fun fetchIfOutdated(target: Pair<Long, Int>) {
+            val (chatId, topicId) = target
+            if (outdated(chatId, topicId) == null) return
+            scope.launch {
+                pageLoads.join(chatId)
+                if (topicId in lost(chatId)) restore(chatId) else refetchOnce(target)
+            }
+        }
+
+        /** [refetch] of [target], a forum and its topic, if it is outdated and not being fetched as it is now. */
+        private suspend fun refetchOnce(target: Pair<Long, Int>): Outcome<Unit> {
+            val (chatId, topicId) = target
+            val readUpTo = outdated(chatId, topicId)
+            val isNeeded = readUpTo != null && fetches.put(target, readUpTo) != readUpTo
+            return if (isNeeded) refetch(chatId, topicId) else Outcome.Success(Unit)
+        }
+
+        /** [ForumState.outdated] of topic [topicId], if its forum [chatId] is observed or still kept. */
+        private fun outdated(
+            chatId: Long,
+            topicId: Int,
+        ): Long? =
+            store.state.value.forums[chatId]
+                ?.outdated(topicId)
+
+        /**
+         * `getForumTopic`, its answer kept if the forum is still observed; a failure keeps what was there, unless the
+         * topic is gone. It waits for as long as TDLib takes: TDLib reports the topic with a late answer too, and with
+         * that answer dropped the report would ask for the topic again.
+         */
         private suspend fun refetch(
             chatId: Long,
             topicId: Int,
-        ): Outcome<Unit> =
-            client.request(TdApi.GetForumTopic(chatId, topicId)).map { answer ->
-                val topic = answer.toForumTopic()
-                store.update { cache -> cache.putting(topic) }
+        ): Outcome<Unit> {
+            val target = chatId to topicId
+            val asked = loaded(chatId)
+            val readUpTo = asked[topicId]?.lastReadInboxMessageId ?: ForumState.NOT_LOADED
+            fetches[target] = readUpTo
+            return try {
+                val answer = client.send(TdApi.GetForumTopic(chatId, topicId)).toOutcome().map { it.toForumTopic() }
+                // No update says that a topic was deleted on another device.
+                val isGone = (answer as? Outcome.Failure)?.error == DomainError.NotFound
+                if (isGone) store.update { cache -> cache.removing(chatId, topicId) }
+                answer.map { topic ->
+                    store.update { cache -> cache.putting(topic, asked) }
+                    // It changed while it was fetched: once more, which each time takes a new change.
+                    if (topicId in lost(chatId)) refetchLater(target)
+                }
+            } finally {
+                fetches.remove(target, readUpTo)
             }
+        }
 
-        /** The loaded topics, and new ones, that [update] calls to fetch again, in observed forums only. */
-        private fun refetchesFor(update: TdApi.Update): List<Pair<Long, Int>> {
-            val forums = store.state.value.forums
-            return when (update) {
+        /** [refetch] for someone who waits for it, [REQUEST_TIMEOUT] at most. */
+        private suspend fun refetchInTime(
+            chatId: Long,
+            topicId: Int,
+        ): Outcome<Unit> =
+            withTimeoutOrNull(REQUEST_TIMEOUT) { refetch(chatId, topicId) } ?: Outcome.Failure(DomainError.Network)
+
+        /** Fetches what [update] leaves outdated of the loaded topics, and new ones, in observed forums only. */
+        private fun refetchFor(update: TdApi.Update) {
+            when (update) {
                 is TdApi.UpdateForumTopic -> {
-                    listOfNotNull((update.chatId to update.forumTopicId).takeIf { update.chatId in forums })
+                    fetchIfOutdated(update.chatId to update.forumTopicId)
                 }
 
                 is TdApi.UpdateForumTopicInfo -> {
                     val info = update.info
-                    val loaded = forums[info.chatId]?.topics?.containsKey(info.forumTopicId)
-                    listOfNotNull((info.chatId to info.forumTopicId).takeIf { loaded == false })
+                    if (known(info.chatId, info.forumTopicId) == null) fetchIfOutdated(info.chatId to info.forumTopicId)
                 }
 
                 is TdApi.UpdateDeleteMessages -> {
-                    val topics = forums[update.chatId]?.topics?.values.orEmpty()
-                    val deleted = update.messageIds.toSet()
-                    topics.filter { it.lastMessage?.id in deleted }.map { update.chatId to it.id }
-                }
+                    val topics = loaded(update.chatId).values.lastingIn(update)
+                    when {
+                        // An answer on its way may still have the deleted message: this asks for a new one.
+                        !update.fromCache -> topics.forEach { refetchLater(update.chatId to it.id) }
 
-                else -> {
-                    emptyList()
+                        topics.isNotEmpty() -> restore(update.chatId)
+                    }
                 }
             }
         }
@@ -318,8 +509,11 @@ class TdlibForumTopicRepository
             /** The most pages loaded after the first to find a forum's unread topics: 500 topics. */
             const val UNREAD_COUNT_PAGES = 5
 
-            /** Topics per page loaded to find a forum's unread topics: td_api.tl's most. */
-            const val UNREAD_COUNT_PAGE_SIZE = 100
+            /** Topics per page loaded to find a forum's unread topics, or again: td_api.tl's most. */
+            const val MAX_PAGE_SIZE = 100
+
+            const val RELOAD_ROUNDS = 3
+            val RELOAD_DELAY = 1.minutes
 
             val EMPTY_LIST = ForumTopicList(persistentListOf(), reachedEnd = false)
         }
@@ -336,7 +530,18 @@ internal data class PageOffsets(
 
         /** Every topic is loaded. */
         val END = PageOffsets(-1, -1, -1)
+
+        /** No page of its own: the topics that are loaded, again. */
+        val LOADED = PageOffsets(-2, -2, -2)
     }
+}
+
+private fun TdApi.ForumTopics.nextOffsets() = PageOffsets(nextOffsetDate, nextOffsetMessageId, nextOffsetForumTopicId)
+
+/** The topics whose last message is among those [update] takes away. */
+private fun Collection<ForumTopic>.lastingIn(update: TdApi.UpdateDeleteMessages): List<ForumTopic> {
+    val gone = update.messageIds.toSet()
+    return filter { it.lastMessage?.id in gone }
 }
 
 /** The forums someone observes, by chat id. */
@@ -355,10 +560,12 @@ internal data class TopicCache(
             is TdApi.UpdateForumTopic -> {
                 editing(update.chatId, update.forumTopicId) { topic ->
                     val last = topic.lastMessage?.id
-                    val read = last != null && update.lastReadInboxMessageId >= last
+                    // Reported with an answer from before the topic was read, it goes back: only the answer can say so.
+                    val readUpTo = maxOf(topic.lastReadInboxMessageId, update.lastReadInboxMessageId)
+                    val read = last != null && readUpTo >= last
                     topic.copy(
                         isPinned = update.isPinned,
-                        lastReadInboxMessageId = update.lastReadInboxMessageId,
+                        lastReadInboxMessageId = readUpTo,
                         lastReadOutboxMessageId = update.lastReadOutboxMessageId,
                         unreadMentionCount = update.unreadMentionCount,
                         unreadCount = if (read) 0 else topic.unreadCount,
@@ -384,6 +591,11 @@ internal data class TopicCache(
                     val sent = topic.lastMessage?.id == update.oldMessageId
                     if (sent) topic.copy(lastMessage = message.toMessage()) else topic
                 }
+            }
+
+            is TdApi.UpdateDeleteMessages -> {
+                val forum = forums[update.chatId]?.withoutLast(update)
+                if (forum == null) this else copy(forums = forums.putting(update.chatId, forum))
             }
 
             is TdApi.UpdateMessageContent -> {
@@ -436,34 +648,36 @@ internal data class TopicCache(
      * The topics of [page], requested [from] those offsets, added to forum [chatId], with the offsets of the next page;
      * retained in the unobserved cache even if every observer left while the request was in flight. A page that no
      * longer follows the forum's loaded ones is dropped: its forum was evicted meanwhile, and keeping it would leave
-     * out the pages before it.
+     * out the pages before it. [asked] are the topics that were loaded as it was asked for ([ForumState.with]), those
+     * of now unless given.
      */
     fun withPage(
         chatId: Long,
         page: TdApi.ForumTopics,
         from: PageOffsets,
+        asked: Map<Int, ForumTopic> = forums[chatId]?.topics.orEmpty(),
     ): TopicCache {
         val forum = forums[chatId] ?: ForumState()
         if ((forum.next ?: PageOffsets.FIRST) != from) return this
         val topics = page.topics.filterNotNull().map { it.toForumTopic() }
-        val merged = forum.topics.puttingAll(topics.associateBy { it.id })
+        val merged = topics.fold(forum) { now, topic -> now.with(topic, asked[topic.id]) }
         // Where each topic stands in the pages, which list the pinned ones in the forum's pin order.
         val ranks =
             topics.foldIndexed(forum.ranks) { index, ranked, topic ->
                 if (topic.id in ranked) ranked else ranked.putting(topic.id, forum.ranks.size + index)
             }
-        val done = topics.isEmpty() || merged.size >= page.totalCount
+        val done = topics.isEmpty() || merged.topics.size >= page.totalCount
         val next =
             if (done) {
                 PageOffsets.END
             } else {
-                PageOffsets(page.nextOffsetDate, page.nextOffsetMessageId, page.nextOffsetForumTopicId)
+                page.nextOffsets()
             }
         // A hidden General counts only where a page listed it: it was fetched apart.
-        val listed = merged.values.count { !it.isGeneral || it.id in ranks }
+        val listed = merged.topics.values.count { !it.isGeneral || it.id in ranks }
         val missing = if (topics.isEmpty()) 0 else (page.totalCount - listed).coerceAtLeast(0)
         val unknowns = forum.unknowns.copy(missing = missing)
-        val updated = forum.copy(topics = merged, next = next, ranks = ranks, unknowns = unknowns)
+        val updated = merged.copy(next = next, ranks = ranks, unknowns = unknowns)
         return if (updated.observers == 0) {
             cacheUnobserved(chatId, updated)
         } else {
@@ -485,10 +699,13 @@ internal data class TopicCache(
         return copy(forums = nextForums, recentUnobserved = nextRecent)
     }
 
-    /** [topic], fetched, in its forum while it is observed. */
-    fun putting(topic: ForumTopic): TopicCache {
+    /** [topic], fetched, in its forum while it is observed or kept; [asked] as for [withPage]. */
+    fun putting(
+        topic: ForumTopic,
+        asked: Map<Int, ForumTopic> = forums[topic.chatId]?.topics.orEmpty(),
+    ): TopicCache {
         val forum = forums[topic.chatId] ?: return this
-        return copy(forums = forums.putting(topic.chatId, forum.copy(topics = forum.topics.putting(topic.id, topic))))
+        return copy(forums = forums.putting(topic.chatId, forum.with(topic, asked[topic.id])))
     }
 
     /** The loaded pinned topics of forum [chatId] in the order of [topicIds], once TDLib took it. */
@@ -548,7 +765,8 @@ internal data class TopicCache(
  * One observed forum: its loaded [topics] by id, where the next page starts ([next], [PageOffsets.END] once every
  * topic is loaded; null before the first page), how many observe it, and where each topic stood in the pages
  * ([ranks], lower first; the pinned ones moved since, negative, in their new order). [unknowns] is what the loaded
- * topics may not show of its messages.
+ * topics may not show of its messages, [counted] up to which message each topic was read when TDLib last gave it, and
+ * with it its unread count; a topic has none once its last message was deleted or unloaded, or an answer came too late.
  */
 internal data class ForumState(
     val topics: PersistentMap<Int, ForumTopic> = persistentMapOf(),
@@ -556,7 +774,40 @@ internal data class ForumState(
     val observers: Int = 0,
     val ranks: PersistentMap<Int, Int> = persistentMapOf(),
     val unknowns: ForumUnknowns = ForumUnknowns(),
+    val counted: PersistentMap<Int, Long> = persistentMapOf(),
 ) {
+    /**
+     * The forum with topic [fetched] as TDLib gave it. Where it has moved on since it was [asked] for, the answer can
+     * be from before: how far it is read, its newest message and the unread count stay as they are, and it is [lost].
+     */
+    fun with(
+        fetched: ForumTopic,
+        asked: ForumTopic?,
+    ): ForumState {
+        val loaded = topics[fetched.id]
+        return if (loaded != null && loaded.isAheadOf(fetched, asked)) {
+            val ahead =
+                fetched.copy(
+                    lastMessage = listOfNotNull(loaded.lastMessage, fetched.lastMessage).maxByOrNull { it.id },
+                    lastReadInboxMessageId = maxOf(loaded.lastReadInboxMessageId, fetched.lastReadInboxMessageId),
+                    unreadCount = loaded.unreadCount,
+                )
+            copy(topics = topics.putting(fetched.id, ahead), counted = counted.removing(fetched.id))
+        } else {
+            copy(
+                topics = topics.putting(fetched.id, fetched),
+                counted = counted.putting(fetched.id, fetched.lastReadInboxMessageId),
+            )
+        }
+    }
+
+    /** The topics TDLib has to give again, by id: what it gave of them no longer holds. */
+    fun lost(): Set<Int> = topics.keys - counted.keys
+
+    /** The forum after [update]: what TDLib gave of a topic no longer holds without its last message. */
+    fun withoutLast(update: TdApi.UpdateDeleteMessages) =
+        copy(counted = topics.values.lastingIn(update).fold(counted) { left, topic -> left.removing(topic.id) })
+
     /**
      * The topics in the forum's order: General first (also when the administrators hid it, as Telegram shows it above
      * the list), then the pinned ones in the forum's pin order (where the pages listed them, [ranks]; one pinned since
@@ -583,6 +834,22 @@ internal data class ForumState(
                 compareByDescending<ForumTopic> { it.lastMessage?.date ?: 0L }
                     .thenByDescending { it.lastMessage?.id ?: 0L },
             )
+
+    /**
+     * Up to which message topic [topicId] is read, if only TDLib can say the rest of it: it is not loaded
+     * ([NOT_LOADED]), it lost its last message, or its read position moved, which leaves its unread count open
+     * unless it is 0. Null if what is loaded of it holds.
+     */
+    fun outdated(topicId: Int): Long? {
+        val topic = topics[topicId] ?: return NOT_LOADED
+        val isKnown = counted[topicId]?.let { topic.unreadCount == 0 || it == topic.lastReadInboxMessageId } == true
+        return topic.lastReadInboxMessageId.takeUnless { isKnown }
+    }
+
+    companion object {
+        /** In place of a read position, for a topic that is not loaded. */
+        const val NOT_LOADED = -1L
+    }
 }
 
 /** The forum topic [this] message is in; null for a message without one. */
@@ -592,12 +859,27 @@ internal fun TdApi.Message.forumTopicId(): Int? =
         else -> null
     }
 
-/** [this] topic after [message]: its last message if newer, one more unread if incoming. */
+/**
+ * [this] topic after [message]: its last message if newer, one more unread if incoming. Not one that was read elsewhere
+ * already: TDLib can report that before the message, as it catches up with the forum.
+ */
 private fun ForumTopic.withNewMessage(message: Message): ForumTopic {
     val newer = message.id > (lastMessage?.id ?: 0)
     if (!newer) return this
-    val unread = if (message.isOutgoing || message.sendingState != null) unreadCount else unreadCount + 1
-    return copy(lastMessage = message, unreadCount = unread)
+    val isRead = message.isOutgoing || message.sendingState != null || message.id <= lastReadInboxMessageId
+    return copy(lastMessage = message, unreadCount = if (isRead) unreadCount else unreadCount + 1)
+}
+
+/** [this] topic, loaded, was read further than [answer] says, or got a newer message, since it was [asked] for. */
+private fun ForumTopic.isAheadOf(
+    answer: ForumTopic,
+    asked: ForumTopic?,
+): Boolean {
+    val newest = lastMessage?.id ?: 0L
+    val isReadFurther = lastReadInboxMessageId > answer.lastReadInboxMessageId
+    val isNewer = newest > (answer.lastMessage?.id ?: 0L)
+    return (isReadFurther && lastReadInboxMessageId != asked?.lastReadInboxMessageId) ||
+        (isNewer && newest != asked?.lastMessage?.id)
 }
 
 /** The updates [TdlibForumTopicRepository] reads a topic again on. */

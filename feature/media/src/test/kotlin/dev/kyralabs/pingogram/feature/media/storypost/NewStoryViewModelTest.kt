@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.media.storypost
 
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.text.TextRange
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -235,6 +236,52 @@ class NewStoryViewModelTest {
         }
 
     @Test
+    fun `an item whose copy is gone once restored is dropped with a snackbar, everything else stays`() =
+        runTest {
+            val savedState = SavedStateHandle(mapOf("newStory.started" to true))
+            val before = viewModel(savedState)
+            before.onEvent(NewStoryEvent.Picked(listOf("a.jpg", "b.jpg", "c.jpg", "d.jpg")))
+            before.onEvent(NewStoryEvent.Select("b.jpg"))
+            before.onEvent(NewStoryEvent.Next)
+            before.composer.caption.state
+                .edit { append("Kapu beach") }
+            before.onEvent(NewStoryEvent.SetAudience(StoryAudience.Contacts))
+            repository.missingPaths += listOf("a.jpg", "c.jpg")
+
+            val after = viewModel(savedState.restored())
+
+            assertEquals(listOf(photo("b.jpg"), photo("d.jpg")), after.picked)
+            val state = after.uiState.value
+            assertEquals("b.jpg", state.shown?.key)
+            assertEquals(NewStoryStep.Compose, state.step)
+            assertEquals("Kapu beach", after.composer.caption.content.text)
+            assertEquals(StoryAudience.Contacts, after.composer.state.value.audience)
+            after.effects.test {
+                assertEquals(NewStoryEffect.Failed(DomainError.FileUnavailable), awaitItem())
+                expectNoEvents()
+            }
+        }
+
+    @Test
+    fun `with every copy gone it goes back to picking, the caption kept`() =
+        runTest {
+            val savedState = SavedStateHandle(mapOf("newStory.started" to true))
+            val before = composing(savedState)
+            before.composer.caption.state
+                .edit { append("Kapu beach") }
+            repository.missingPaths += listOf("a.jpg", "b.jpg")
+
+            val after = viewModel(savedState.restored())
+
+            assertTrue(after.picked.isEmpty())
+            assertEquals(NewStoryStep.Pick, after.uiState.value.step)
+            after.onEvent(NewStoryEvent.Picked(listOf("c.jpg")))
+            after.onEvent(NewStoryEvent.Next)
+            assertEquals(NewStoryStep.Compose, after.uiState.value.step)
+            assertEquals("Kapu beach", after.composer.caption.content.text)
+        }
+
+    @Test
     fun `closing deletes the copies and leaves`() =
         runTest {
             val viewModel = viewModel(SavedStateHandle(mapOf("newStory.started" to true)))
@@ -374,6 +421,12 @@ class NewStoryViewModelTest {
             after.onEvent(NewStoryEvent.SetAudience(StoryAudience.Selected))
             assertEquals(StoryAudience.Selected, after.composer.state.value.audience)
         }
+
+    /** This state as a process death leaves it, the caption written last included. */
+    private fun SavedStateHandle.restored(): SavedStateHandle {
+        Snapshot.sendApplyNotifications()
+        return SavedStateHandle(keys().associateWith { get<Any>(it) })
+    }
 
     /** A view model composing a story of two photos. */
     private fun TestScope.composing(
