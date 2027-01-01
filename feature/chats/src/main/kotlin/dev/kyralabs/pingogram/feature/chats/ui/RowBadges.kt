@@ -20,9 +20,9 @@ import dev.kyralabs.pingogram.core.ui.theme.unreadBadgeColors
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
- * Reactions, mentions and the unread count as badges in [unreadBadgeColors], muted ones apart from a [highlighted]
+ * Reactions, mentions and the unread count as badges in [unreadBadgeColors], muted ones apart from a selected or open
  * row's container too (a forum's topics with unread messages instead of its messages, [UnreadTopicsBadge]); a dot for a
- * chat marked as unread; the pin of a pinned chat with nothing unread.
+ * chat marked as unread; the pin of a pinned chat with nothing unread, in the row's [ink].
  *
  * They change with motion (`docs/DESIGN_SYSTEM.md` §5, audit MM-04): a badge pops in and out ([ShownOnChange]), the
  * count rolls ([RollingCount]), the count, the dot and the pin pop in each other's place ([LastBadgeSlot]), and muting
@@ -33,10 +33,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 internal fun UnreadBadges(
     item: ChatListItemModel,
     showsKeyword: Boolean,
-    highlighted: Boolean,
+    ink: RowInk,
 ) {
     AnimatedOnChange(
-        target = BadgeTone(item.isMuted, highlighted),
+        target = BadgeTone(item.isMuted, ink.isHighlighted),
         animated = { transition ->
             val colors = MaterialTheme.colorScheme
             val spec = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
@@ -46,11 +46,11 @@ internal fun UnreadBadges(
             val content by transition.animateColor({ spec }, label = "badgeContent") {
                 colors.unreadBadgeColors(it.muted, it.onSelectedRow).content
             }
-            BadgeRow(item, showsKeyword, container, content)
+            BadgeRow(item, showsKeyword, ink, container, content)
         },
     ) { tone ->
         val (container, content) = MaterialTheme.colorScheme.unreadBadgeColors(tone.muted, tone.onSelectedRow)
-        BadgeRow(item, showsKeyword, container, content)
+        BadgeRow(item, showsKeyword, ink, container, content)
     }
 }
 
@@ -64,6 +64,7 @@ private data class BadgeTone(
 private fun BadgeRow(
     item: ChatListItemModel,
     showsKeyword: Boolean,
+    ink: RowInk,
     container: Color,
     content: Color,
 ) {
@@ -79,7 +80,7 @@ private fun BadgeRow(
         ShownOnChange(item.hasUnreadMention) {
             Badge(containerColor = container, contentColor = content) { BadgeIcon(UiR.drawable.ic_alternate_email) }
         }
-        LastBadgeSlot(lastBadgeOf(item), container, content)
+        LastBadgeSlot(lastBadgeOf(item), ink, container, content)
     }
 }
 
@@ -118,6 +119,7 @@ private fun lastBadgeOf(item: ChatListItemModel): LastBadge {
 @Composable
 private fun LastBadgeSlot(
     badge: LastBadge,
+    ink: RowInk,
     container: Color,
     content: Color,
 ) {
@@ -132,14 +134,15 @@ private fun LastBadgeSlot(
                         SizeTransform(clip = false) { _, _ -> motion.fastSpatialSpec() }
                 },
                 contentKey = { it::class },
-            ) { LastBadgeContent(it, container, content) }
+            ) { LastBadgeContent(it, ink, container, content) }
         },
-    ) { LastBadgeContent(it, container, content) }
+    ) { LastBadgeContent(it, ink, container, content) }
 }
 
 @Composable
 private fun LastBadgeContent(
     badge: LastBadge,
+    ink: RowInk,
     container: Color,
     content: Color,
 ) {
@@ -157,8 +160,7 @@ private fun LastBadgeContent(
         }
 
         LastBadge.Pin -> {
-            val colors = MaterialTheme.colorScheme
-            InlineIcon(UiR.drawable.ic_push_pin, colors.onSurfaceVariant, MaterialTheme.sizes.inlineIconSmall)
+            InlineIcon(UiR.drawable.ic_push_pin, ink.text, MaterialTheme.sizes.inlineIconSmall)
         }
 
         // Nothing after the other badges.

@@ -51,9 +51,9 @@ import kotlin.coroutines.resume
  *   the recognizer itself waives it. Pingogram already holds it for voice messages; without the grant,
  *   [TranscriptionResult.NeedsMicrophonePermission], and the recognizer is not asked. Android may show its microphone
  *   indicator while the recognizer works.
- * - **Language**: the first of Pingogram's and the system's languages whose speech language is ready
- *   (`checkRecognitionSupport`), else the first one ready; [TranscriptionResult.LanguageUnavailable] when none is, or
- *   when the recognizer says the language is not available (`ERROR_LANGUAGE_NOT_SUPPORTED`,
+ * - **Language**: the one asked for, else the first of Pingogram's and the system's languages, whose speech language is
+ *   ready (`checkRecognitionSupport`), else the first one ready; [TranscriptionResult.LanguageUnavailable] when none
+ *   is, or when the recognizer says the language is not available (`ERROR_LANGUAGE_NOT_SUPPORTED`,
  *   `ERROR_LANGUAGE_UNAVAILABLE`).
  * - **Threads**: the recognizer is made, used and destroyed on the main thread, as it asks; it waits at most twice the
  *   audio's length, and at least [MIN_TIMEOUT_MILLIS]. One recognizer checks the languages and transcribes: destroying
@@ -82,22 +82,25 @@ class AndroidVoiceTranscriber internal constructor(
     override suspend fun transcribe(
         path: String,
         durationSeconds: Int,
+        language: String?,
     ): TranscriptionResult =
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !isAvailable) {
             TranscriptionResult.Failed
         } else if (!holdsMicrophonePermission()) {
             TranscriptionResult.NeedsMicrophonePermission
         } else {
-            transcribeOnDevice(path, durationSeconds)
+            transcribeOnDevice(path, durationSeconds, language)
         }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private suspend fun transcribeOnDevice(
         path: String,
         durationSeconds: Int,
+        asked: String?,
     ): TranscriptionResult =
         withRecognizer { recognizer ->
-            val language = languageFor(recognizer.languages()?.ready.orEmpty(), preferredLanguages())
+            val preferred = listOfNotNull(asked) + preferredLanguages()
+            val language = languageFor(recognizer.languages()?.ready.orEmpty(), preferred)
             if (language == null) {
                 TranscriptionResult.LanguageUnavailable
             } else {
@@ -182,16 +185,16 @@ class AndroidVoiceTranscriber internal constructor(
                     }
 
                     override fun onEndOfSegmentedSession() {
-                        finish(TranscriptionResult.Recognized(segments.joinTranscript()))
+                        finish(TranscriptionResult.Recognized(segments.joinTranscript(), language))
                     }
 
                     override fun onResults(results: Bundle) {
                         results.bestResult()?.let(segments::add)
-                        finish(TranscriptionResult.Recognized(segments.joinTranscript()))
+                        finish(TranscriptionResult.Recognized(segments.joinTranscript(), language))
                     }
 
                     override fun onError(error: Int) {
-                        finish(resultOf(error, segments))
+                        finish(resultOf(error, segments, language))
                     }
 
                     override fun onPartialResults(partialResults: Bundle?) = Unit
@@ -253,20 +256,21 @@ private fun Bundle.bestResult(): String? =
 
 private fun List<String>.joinTranscript(): String = joinToString(separator = " ")
 
-/** What the recognizer's [error] means, keeping the [segments] it wrote before it. */
+/** What the recognizer's [error] means, keeping the [segments] it wrote in [language] before it. */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private fun resultOf(
     error: Int,
     segments: List<String>,
+    language: String,
 ): TranscriptionResult =
     when {
         segments.isNotEmpty() -> {
-            TranscriptionResult.Recognized(segments.joinTranscript())
+            TranscriptionResult.Recognized(segments.joinTranscript(), language)
         }
 
         // It heard no words: an empty transcript, which the bubble says.
         error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
-            TranscriptionResult.Recognized("")
+            TranscriptionResult.Recognized("", language)
         }
 
         // A speech language it does not have, or has not downloaded.

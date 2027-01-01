@@ -159,6 +159,7 @@ internal fun ChatRow(
             dragged = swipe.swiping,
             segment = segment,
             interactions = interactions,
+            isLifted = pinned?.isLifted ?: NotLifted,
             onTopicClick = { onClick(ChatListEvent.ChatClicked(item.id, topicId = it)) },
         )
     }
@@ -533,3 +534,6 @@ private class SwipeThresholdFeedbackNode(
 
 /** The size of a swipe's icon before the threshold, against its full size past it. */
 internal const val SWIPE_ICON_RESTING_SCALE = 0.6f
+
+/** Of a chat that isn't moved by hand ([PinnedRow.isLifted]). */
+private val NotLifted = { false }

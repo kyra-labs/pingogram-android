@@ -93,7 +93,10 @@ class ChatTranscriptsTest : ChatViewModelHarness() {
                 BubbleTranscript.Shown(TEXT, isAutomatic = false, showsNotice = true),
                 viewModel.bubble(1).transcript,
             )
-            assertEquals(Transcript(TEXT, isFirst = true), transcripts.saved.value[PRIVATE_CHAT]?.get(1))
+            assertEquals(
+                Transcript(TEXT, isFirst = true, language = "en-US"),
+                transcripts.saved.value[PRIVATE_CHAT]?.get(1),
+            )
             assertTrue(transcriptionSettings.settings.value.noticeShown)
 
             send(viewModel, TranscriptionEvent.Transcribe(2))
@@ -286,7 +289,7 @@ class ChatTranscriptsTest : ChatViewModelHarness() {
     /** A language was downloaded; what the recognizer was asked before is forgotten. */
     private fun languageIsReady() {
         transcriber.languages = TranscriptionLanguages(ready = persistentListOf("hi-IN"))
-        transcriber.result = TranscriptionResult.Recognized(TEXT)
+        transcriber.result = TranscriptionResult.Recognized(TEXT, "hi-IN")
         transcriber.transcribed.clear()
     }
 
@@ -299,7 +302,7 @@ class ChatTranscriptsTest : ChatViewModelHarness() {
             send(viewModel, TranscriptionEvent.Transcribe(1))
             assertEquals(BubbleTranscript.Failed, viewModel.bubble(1).transcript)
 
-            transcriber.result = TranscriptionResult.Recognized(TEXT)
+            transcriber.result = TranscriptionResult.Recognized(TEXT, "en-US")
             send(viewModel, TranscriptionEvent.Transcribe(1))
             assertTrue(viewModel.bubble(1).transcript is BubbleTranscript.Shown)
         }
@@ -315,7 +318,7 @@ class ChatTranscriptsTest : ChatViewModelHarness() {
                 assertEquals(TranscriptionEffect.ExplainMicrophone, awaitItem())
                 assertNull(viewModel.bubble(1).transcript)
 
-                transcriber.result = TranscriptionResult.Recognized(TEXT)
+                transcriber.result = TranscriptionResult.Recognized(TEXT, "en-US")
                 send(viewModel, TranscriptionEvent.PermissionAnswered(granted = true))
                 assertTrue(viewModel.bubble(1).transcript is BubbleTranscript.Shown)
             }

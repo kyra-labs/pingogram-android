@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.runTest
 import org.drinkless.tdlib.TdApi
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -50,6 +51,30 @@ class FileTranscriptRepositoryTest {
         }
 
     @Test
+    fun `a transcript's language and the one chosen for a chat survive the app process`() =
+        runTest {
+            val repository = repository()
+            repository.save(7, 42, Transcript("नमस्ते", language = "hi-IN"))
+            repository.setLanguage(7, "en-IN")
+            repository.setLanguage(7, "hi-IN")
+
+            val again = repository()
+            assertEquals(mapOf(42L to Transcript("नमस्ते", language = "hi-IN")), again.transcripts(7).first())
+            assertEquals("hi-IN", again.language(7).first())
+            assertNull(again.language(8).first())
+        }
+
+    @Test
+    fun `a transcript from before its language was kept has none`() =
+        runTest {
+            file.writeText("7\t42\t1\tHello\n")
+
+            val repository = repository()
+            assertEquals(mapOf(42L to Transcript("Hello", isAutomatic = true)), repository.transcripts(7).first())
+            assertNull(repository.language(7).first())
+        }
+
+    @Test
     fun `the oldest transcripts go once there are too many`() =
         runTest {
             val repository = repository()
@@ -67,12 +92,14 @@ class FileTranscriptRepositoryTest {
         runTest {
             val repository = repository()
             repository.save(7, 42, Transcript("secret"))
+            repository.setLanguage(7, "hi-IN")
 
             client.emitAuthorizationState(TdApi.AuthorizationStateLoggingOut())
             testScheduler.runCurrent()
 
             assertFalse(file.exists())
             assertTrue(repository.transcripts(7).first().isEmpty())
+            assertNull(repository.language(7).first())
         }
 
     @Test

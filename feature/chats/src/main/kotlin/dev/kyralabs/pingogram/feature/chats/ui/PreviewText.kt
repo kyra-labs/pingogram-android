@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
@@ -43,26 +44,23 @@ internal class PreviewText(
 /**
  * The second line of a row: typing in `primary`; "Draft:" in `tertiary` before the draft; the sender in `onSurface`
  * before the message, which is in `error` if it failed to send ([isFailed]); the rest, a secret chat's state too, in
- * the row's `onSurfaceVariant`. On a [highlighted] (selected or open) row's `secondaryContainer` the accents take
- * `onSecondaryContainer`, as `primary`, `tertiary` and `error` fall under 3:1 there (§2.2).
+ * the row's `onSurfaceVariant`. On the row's `secondaryContainer` all of it is in one color ([PreviewText.shownIn]).
  * Built again only when its texts or colors change.
  */
 @Composable
 internal fun previewText(
     preview: ChatPreview,
     isFailed: Boolean,
-    highlighted: Boolean = false,
 ): PreviewText {
     val colors = MaterialTheme.colorScheme
-    val accent = { color: Color -> if (highlighted) colors.onSecondaryContainer else color }
     val parts =
         when (preview) {
             is ChatPreview.Action -> {
-                PreviewParts(text = preview.text.resolve(), textColor = accent(colors.primary))
+                PreviewParts(text = preview.text.resolve(), textColor = colors.primary)
             }
 
             is ChatPreview.Draft -> {
-                PreviewParts(stringResource(R.string.chat_list_draft), accent(colors.tertiary), preview.text.resolve())
+                PreviewParts(stringResource(R.string.chat_list_draft), colors.tertiary, preview.text.resolve())
             }
 
             is ChatPreview.Message -> {
@@ -70,7 +68,7 @@ internal fun previewText(
                     label = preview.sender?.let { stringResource(R.string.chat_list_sender, it.resolve()) },
                     labelColor = colors.onSurface,
                     text = preview.text.resolve(),
-                    textColor = if (isFailed) accent(colors.error) else Color.Unspecified,
+                    textColor = if (isFailed) colors.error else Color.Unspecified,
                 )
             }
 
@@ -99,6 +97,19 @@ internal fun PreviewText.after(time: String): PreviewText {
     return PreviewText(styled, text, trackingOf(styled))
 }
 
+/**
+ * The line in [ink]: [PreviewText.styled], and without its parts' own colors on the row's `secondaryContainer`. A text
+ * takes its parts' colors as it composes, so this is all a lifted row composes again, and only where there are some.
+ */
+@Composable
+internal fun PreviewText.shownIn(ink: RowInk): AnnotatedString {
+    val hasColors = styled.spanStyles.any { it.item.color.isSpecified }
+    return if (hasColors && ink.isOnContainer) remember(styled) { styled.inOneColor() } else styled
+}
+
+private fun AnnotatedString.inOneColor() =
+    AnnotatedString(text, spanStyles.map { it.copy(item = it.item.copy(color = Color.Unspecified)) })
+
 private const val TABULAR_FIGURES = "tnum"
 private const val TIME_SEPARATOR = " · "
 
@@ -123,21 +134,22 @@ private data class PreviewParts(
 }
 
 /**
- * One line, in `bodyMedium`, with the sender inline: Material's two-line list item, 72 dp rows of one height
- * (`docs/DESIGN_SYSTEM.md` §6–7), after the kind of message ([contentIcon], §13.3). Screen
- * readers get the row's description instead.
+ * One line, in `bodyMedium` and the row's [ink], with the sender inline: Material's two-line list item, 72 dp rows of
+ * one height (`docs/DESIGN_SYSTEM.md` §6–7), after the kind of message ([contentIcon], §13.3). Screen readers get the
+ * row's description instead.
  */
 @Composable
 internal fun ChatPreviewText(
     preview: PreviewText,
+    ink: RowInk,
     @DrawableRes contentIcon: Int? = null,
 ) {
     val text =
         @Composable {
             Text(
-                text = preview.styled,
+                text = preview.shownIn(ink),
+                color = ink.text,
                 modifier = Modifier.clearAndSetSemantics {},
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 1,
                 style = MaterialTheme.typographyFor(preview.tracking).bodyMedium.userContent,
@@ -150,7 +162,7 @@ internal fun ChatPreviewText(
             horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            InlineIcon(contentIcon, MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.sizes.inlineIconSmall)
+            InlineIcon(contentIcon, ink.text, MaterialTheme.sizes.inlineIconSmall)
             text()
         }
     }
@@ -165,6 +177,7 @@ internal fun ChatPreviewText(
 internal fun RowPreviewText(
     item: ChatListItemModel,
     preview: PreviewText,
+    ink: RowInk,
 ) {
     val shown = ShownPreview(previewKind(item), preview, (item.preview as? ChatPreview.Message)?.contentIcon)
     AnimatedOnChange(
@@ -175,9 +188,9 @@ internal fun RowPreviewText(
             transition.AnimatedContent(
                 transitionSpec = { fadeIn(motion.fastEffectsSpec()) togetherWith fadeOut(motion.fastEffectsSpec()) },
                 contentKey = { it.kind },
-            ) { ChatPreviewText(it.preview, it.contentIcon) }
+            ) { ChatPreviewText(it.preview, ink, it.contentIcon) }
         },
-    ) { ChatPreviewText(it.preview, it.contentIcon) }
+    ) { ChatPreviewText(it.preview, ink, it.contentIcon) }
 }
 
 /** The kinds of preview a row crossfades between ([RowPreviewText]). */

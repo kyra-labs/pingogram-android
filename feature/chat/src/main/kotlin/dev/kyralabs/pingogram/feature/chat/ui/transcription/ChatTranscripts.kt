@@ -282,7 +282,8 @@ internal class ChatTranscripts(
             is TranscriptionResult.Recognized -> {
                 val settings = repositories.settings.settings.first()
                 val first = !settings.noticeShown
-                val transcript = Transcript(result.text, isAutomatic = automatic, isFirst = first)
+                val transcript =
+                    Transcript(result.text, isAutomatic = automatic, isFirst = first, language = result.language)
                 repositories.transcripts.save(chatId, messageId, transcript)
                 if (first) repositories.settings.markNoticeShown()
             }
