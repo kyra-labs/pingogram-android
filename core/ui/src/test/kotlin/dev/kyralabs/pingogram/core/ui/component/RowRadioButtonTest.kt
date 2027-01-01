@@ -47,7 +47,7 @@ class RowRadioButtonTest {
     private lateinit var scheme: ColorScheme
 
     @Test
-    fun `it stands out as the row's text does in light high contrast, and is primary in every other theme`() {
+    fun `it is primary with standard contrast, and the row's content color with medium and high`() {
         setRow()
         for (mode in listOf(ThemeMode.Light, ThemeMode.Dark)) {
             for (contrast in Contrast.entries) {
@@ -55,8 +55,8 @@ class RowRadioButtonTest {
                 look = mode to contrast
                 composeRule.waitForIdle()
 
-                val isLightHigh = mode == ThemeMode.Light && contrast == Contrast.High
-                val expected = if (isLightHigh) scheme.onSecondaryContainer else scheme.primary
+                val isStandard = contrast == Contrast.Standard
+                val expected = if (isStandard) scheme.primary else scheme.onSecondaryContainer
                 assertEquals("$mode $contrast", expected, dot())
             }
         }

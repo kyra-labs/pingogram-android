@@ -38,13 +38,13 @@ sealed interface TranscriptionResult {
 }
 
 /**
- * The speech languages of the device's own recognizer (IETF BCP 47 tags): [ready] to use, [downloading] (Android
- * scheduled them), and [notDownloaded], which it supports once they are downloaded (`VoiceTranscriber.download`).
- * Android downloads and keeps all of them; Pingogram bundles none.
+ * The speech languages of the device's own recognizer (IETF BCP 47 tags): [ready] to use, [pending] (Android means to
+ * download them, which does not say that it is doing so), and [notDownloaded], which it supports once they are
+ * downloaded (`VoiceTranscriber.download`). Android downloads and keeps all of them; Pingogram bundles none.
  */
 data class TranscriptionLanguages(
     val ready: ImmutableList<String> = persistentListOf(),
-    val downloading: ImmutableList<String> = persistentListOf(),
+    val pending: ImmutableList<String> = persistentListOf(),
     val notDownloaded: ImmutableList<String> = persistentListOf(),
 )
 
@@ -56,9 +56,12 @@ sealed interface LanguageDownload {
      */
     data object Requested : LanguageDownload
 
-    /** Android downloads it, or will: [percent] of it is there, null where Android does not say. */
+    /** Android means to download it at a time of its own, and tells no more of it, also not that it failed. */
+    data object Scheduled : LanguageDownload
+
+    /** Android is downloading it: [percent] of it is there. */
     data class Downloading(
-        val percent: Int? = null,
+        val percent: Int,
     ) : LanguageDownload
 
     /** It is on the device, ready to use. */

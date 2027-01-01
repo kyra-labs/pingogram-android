@@ -1533,15 +1533,10 @@
     <string name="settings_transcription_privacy">لا يضم Pingogram أي نموذج، ولا يطلب أي إذن جديد، ولا يرسل شيئًا إلى أي مكان. ويعمل من دون اتصال بالإنترنت.</string>
     <string name="settings_transcription_section_languages">اللغات على هذا الهاتف</string>
     <string name="settings_transcription_language_ready">جاهزة</string>
-    <string name="settings_transcription_language_downloading">جارٍ التنزيل</string>
-    <string name="settings_transcription_language_not_on_device">غير متاحة على هذا الجهاز</string>
     <string name="settings_transcription_no_languages">لا يعرض Android أي لغات كلام بعد</string>
-    <string name="settings_transcription_language_settings">إعدادات لغة Android</string>
-    <string name="settings_transcription_language_settings_summary">ينزّل Android لغات الكلام ويديرها</string>
     <string name="settings_transcription_footer">يتطلب Android 13 أو أحدث؛ وفي الإصدارات الأقدم لا يظهر زر التحويل إلى نص. يوفّر Telegram أيضًا التحويل إلى نص على خوادمه لحسابات Telegram Premium. وهذا منفصل.</string>
     <string name="settings_transcription_unavailable">لا يستطيع هذا الهاتف التحويل إلى نص</string>
     <string name="settings_transcription_unavailable_summary">يتطلب التحويل إلى نص Android 13 أو أحدث مع التعرف على الكلام في Android نفسه.</string>
-    <string name="settings_transcription_no_page">ليس في هذا الهاتف صفحة للغات الكلام</string>
     <string name="settings_focus">التركيز</string>
     <string name="settings_focus_summary">أسكِت الدردشات التي يمكن أن تنتظر</string>
     <string name="settings_focus_profiles">الملفات</string>

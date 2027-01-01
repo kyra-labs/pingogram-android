@@ -1,10 +1,6 @@
 package dev.kyralabs.pingogram.feature.chat.ui.transcription
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import android.content.res.Resources
-import android.provider.Settings
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
@@ -30,7 +26,7 @@ internal fun transcriptDescription(
         }
 
         BubbleTranscript.LanguageUnavailable -> {
-            resources.getString(R.string.transcription_unavailable)
+            resources.getString(R.string.transcription_no_language_ready)
         }
 
         BubbleTranscript.Failed -> {
@@ -40,8 +36,8 @@ internal fun transcriptDescription(
 
 /**
  * The custom actions of a voice or round video [bubble] for screen readers, where the device can transcribe
- * ([canTranscribe]): "Transcribe voice message" or "Hide text", and "Android language settings" or "Try again" where
- * the transcript failed; as label and event pairs.
+ * ([canTranscribe]): "Transcribe voice message" or "Hide text", and "Download a language" or "Try again" where the
+ * transcript failed; as label and event pairs.
  */
 internal fun transcriptActions(
     resources: Resources,
@@ -61,7 +57,8 @@ internal fun transcriptActions(
     val more =
         when (transcript) {
             BubbleTranscript.LanguageUnavailable -> {
-                resources.getString(R.string.transcription_language_settings) to TranscriptionEvent.OpenLanguageSettings
+                resources.getString(R.string.transcription_download_language) to
+                    TranscriptionEvent.OpenLanguages(bubble.id)
             }
 
             BubbleTranscript.Failed -> {
@@ -76,12 +73,13 @@ internal fun transcriptActions(
 }
 
 /**
- * The snackbar of [effect]: why the microphone permission is asked for, or that it was refused; Android's speech
- * language settings opened (or, where none, that the phone has no such page).
+ * The snackbar of [effect]: why the microphone permission is asked for, or that it was refused. The page of speech
+ * languages opens without one ([openLanguages]).
  */
-internal fun Context.transcriptionNotice(
+internal fun transcriptionNotice(
     effect: TranscriptionEffect,
     resources: Resources,
+    openLanguages: () -> Unit,
 ): String =
     when (effect) {
         TranscriptionEffect.ExplainMicrophone -> {
@@ -92,18 +90,8 @@ internal fun Context.transcriptionNotice(
             resources.getString(R.string.transcription_permission_denied)
         }
 
-        TranscriptionEffect.OpenLanguageSettings -> {
-            if (openSpeechSettings()) "" else resources.getString(R.string.transcription_no_settings)
-        }
-    }
-
-/** Android's page of speech languages (its voice input settings), else its language settings; whether one opened. */
-private fun Context.openSpeechSettings(): Boolean =
-    listOf(Settings.ACTION_VOICE_INPUT_SETTINGS, Settings.ACTION_LOCALE_SETTINGS).any { action ->
-        try {
-            startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
+        TranscriptionEffect.OpenLanguages -> {
+            openLanguages()
+            ""
         }
     }

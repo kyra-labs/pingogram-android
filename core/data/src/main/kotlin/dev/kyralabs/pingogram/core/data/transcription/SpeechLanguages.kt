@@ -97,7 +97,7 @@ private suspend fun SpeechRecognizer.standing(language: String): LanguageDownloa
     return when {
         languages == null -> LanguageDownload.Failed
         language in languages.ready -> LanguageDownload.Ready
-        language in languages.downloading -> LanguageDownload.Downloading()
+        language in languages.pending -> LanguageDownload.Scheduled
         else -> LanguageDownload.Requested
     }
 }
@@ -106,13 +106,16 @@ private suspend fun SpeechRecognizer.standing(language: String): LanguageDownloa
 private fun RecognitionSupport.toLanguages() =
     TranscriptionLanguages(
         ready = installedOnDeviceLanguages.toImmutableList(),
-        downloading = pendingOnDeviceLanguages.toImmutableList(),
+        pending = pendingOnDeviceLanguages.toImmutableList(),
         notDownloaded =
             (supportedOnDeviceLanguages - installedOnDeviceLanguages.toSet() - pendingOnDeviceLanguages.toSet())
                 .toImmutableList(),
     )
 
-/** Hands what Android tells of a download to [heard], closed with the last of it; null where it can't tell. */
+/**
+ * Hands what Android tells of a download to [heard], closed with the last of it; null where it can't tell. A download
+ * scheduled for later is the last of it too: Android then tells neither its end nor its failure.
+ */
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 private class DownloadListener(
     private val heard: SendChannel<LanguageDownload?>,
@@ -123,7 +126,7 @@ private class DownloadListener(
 
     override fun onSuccess() = end(LanguageDownload.Ready)
 
-    override fun onScheduled() = end(LanguageDownload.Downloading())
+    override fun onScheduled() = end(LanguageDownload.Scheduled)
 
     override fun onError(error: Int) =
         end(LanguageDownload.Failed.takeIf { error != SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS })
