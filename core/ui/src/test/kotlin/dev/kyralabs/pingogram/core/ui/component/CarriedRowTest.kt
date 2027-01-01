@@ -185,10 +185,10 @@ class CarriedRowTest {
     }
 
     @Composable
-    private fun carried(
+    private fun Modifier.carried(
         row: Int,
         insets: PaddingValues,
-    ) = Modifier.carriedRow(reorder, row, sources.getValue(row), insets, enabled)
+    ) = carriedRow(reorder, row, sources.getValue(row), insets, enabled)
 
     private fun frames(count: Int) {
         composeRule.framesUntil(limit = count) { false }
@@ -209,7 +209,7 @@ class CarriedRowTest {
                             SideEffect { compositions[row]++ }
                             Box(
                                 Modifier
-                                    .then(if (carries) carried(row, insets) else Modifier)
+                                    .then(if (carries) Modifier.carried(row, insets) else Modifier)
                                     .testTag("row$row")
                                     .padding(insets)
                                     .fillMaxWidth()

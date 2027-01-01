@@ -412,11 +412,7 @@ internal fun ChatList(
                 segment = segment,
                 pinned = pinned,
                 interactions = interactions,
-                modifier =
-                    row
-                        .movedByHand(pinned, interactions, enabled = selection == null)
-                        .rowFocus(item.id)
-                        .then(extra),
+                modifier = row.movedByHand(pinned, interactions, selection == null).rowFocus(item.id).then(extra),
             )
         }
         chatsWithCommunities(
