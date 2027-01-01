@@ -87,6 +87,9 @@ class CarriedRowTest {
         setUp()
         val atRest = boundsOf(2)
 
+        // The long press lifts it with the finger still on it.
+        press(2)
+        frames(40)
         reorder.start(2)
         reorder.drag(30f, sideways = 110f)
         frames(40)

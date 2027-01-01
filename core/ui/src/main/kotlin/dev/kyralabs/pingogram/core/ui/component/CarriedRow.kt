@@ -139,6 +139,8 @@ private class CarriedRowNode<K : Any>(
         val started = drag
         if (isHeld && started == null) {
             drag = DragInteraction.Start().also(row.interactions::tryEmit)
+            // The finger still presses the list item, but the row grows now.
+            press(to = 0f)
         } else if (!isHeld && started != null) {
             row.interactions.tryEmit(DragInteraction.Stop(started))
             drag = null
