@@ -7,9 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -36,6 +34,7 @@ import dev.kyralabs.pingogram.core.domain.model.FileUpload
 import dev.kyralabs.pingogram.core.domain.model.MessageMenuItem
 import dev.kyralabs.pingogram.core.domain.model.MessageMenuStyle
 import dev.kyralabs.pingogram.core.domain.repository.FileRepository
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.sticker.AnimatedStickers
 import dev.kyralabs.pingogram.core.ui.sticker.LocalAnimatedStickers
@@ -71,13 +70,7 @@ class MessageMenuPageTest {
 
     private var state by mutableStateOf(MessageMenuPageUiState(MessageMenuStyle.NextToMessage))
     private val events = mutableListOf<MessageMenuPageEvent>()
-    private val ticks = mutableListOf<HapticFeedbackType>()
-    private val haptics =
-        object : HapticFeedback {
-            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                ticks += hapticFeedbackType
-            }
-        }
+    private val haptics = RecordingHaptics()
 
     @After
     fun animationsOn() = setAnimatorDurationScale(1f)
@@ -86,7 +79,7 @@ class MessageMenuPageTest {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 CompositionLocalProvider(
-                    LocalHapticFeedback provides haptics,
+                    *haptics.provided(),
                     LocalAnimatedStickers provides stickers,
                 ) {
                     MessageMenuPage(
@@ -172,7 +165,7 @@ class MessageMenuPageTest {
         bottom.assertIsSelected().performClick()
 
         assertEquals(listOf(MessageMenuPageEvent.SetStyle(MessageMenuStyle.FromBottom)), events)
-        assertEquals(listOf(HapticFeedbackType.SegmentTick), ticks)
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), haptics.played)
     }
 
     @Test

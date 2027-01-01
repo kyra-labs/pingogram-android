@@ -3,9 +3,7 @@ package dev.kyralabs.pingogram.feature.settings.ui
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -21,6 +19,7 @@ import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.ColorSource
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.ThemePalette
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.themeColorScheme
 import dev.kyralabs.pingogram.feature.settings.R
@@ -46,13 +45,7 @@ class ColorThemeScreenTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val picks = mutableListOf<ColorThemeOption>()
-    private val performedHaptics = mutableListOf<HapticFeedbackType>()
-    private val haptics =
-        object : HapticFeedback {
-            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                performedHaptics += hapticFeedbackType
-            }
-        }
+    private val haptics = RecordingHaptics()
 
     private val wallpaper =
         WallpaperSchemes(
@@ -66,7 +59,7 @@ class ColorThemeScreenTest {
     ) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                CompositionLocalProvider(*haptics.provided()) {
                     ColorThemeScreen(
                         state = ColorThemeUiState.Content(settings),
                         onSelect = { picks += it },
@@ -107,7 +100,7 @@ class ColorThemeScreenTest {
         chip(R.string.settings_color_theme_monochrome).performScrollTo().performClick()
 
         assertEquals(listOf(ColorThemeOption.Palette(ThemePalette.Monochrome)), picks)
-        assertEquals(listOf(HapticFeedbackType.SegmentTick), performedHaptics)
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), haptics.played)
     }
 
     @Test

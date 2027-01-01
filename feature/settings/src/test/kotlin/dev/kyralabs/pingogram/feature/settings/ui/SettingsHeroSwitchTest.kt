@@ -5,9 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,6 +17,7 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performClick
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import org.junit.Assert.assertEquals
@@ -42,18 +41,12 @@ class SettingsHeroSwitchTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private var checked by mutableStateOf(false)
-    private val performedHaptics = mutableListOf<HapticFeedbackType>()
-    private val haptics =
-        object : HapticFeedback {
-            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                performedHaptics += hapticFeedbackType
-            }
-        }
+    private val haptics = RecordingHaptics()
 
     private fun setCard() {
         composeRule.setContent {
             PingogramTheme(themeMode = ThemeMode.Light, dynamicColor = false) {
-                CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                CompositionLocalProvider(*haptics.provided()) {
                     SettingsHeroSwitch(
                         title = TITLE,
                         summary = SUMMARY,
@@ -77,7 +70,7 @@ class SettingsHeroSwitchTest {
         composeRule.onNode(card).assertIsOn().performClick()
 
         composeRule.onNode(card).assertIsOff()
-        assertEquals(listOf(HapticFeedbackType.ToggleOn, HapticFeedbackType.ToggleOff), performedHaptics)
+        assertEquals(listOf(HapticFeedbackType.ToggleOn, HapticFeedbackType.ToggleOff), haptics.played)
     }
 
     @Test

@@ -54,6 +54,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.ui.component.ButtonPair
 import dev.kyralabs.pingogram.core.ui.component.ButtonPairLabel
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
@@ -244,7 +246,7 @@ private fun Choices(
 
 /**
  * One choice: its symbol, its name over when it rings, and its radio button; selected in the list item's selected
- * colors and shape (`secondaryContainer`, `large`).
+ * colors and shape (`secondaryContainer`, `large`), with a `SegmentTick` haptic.
  */
 @Composable
 private fun ChoiceRow(
@@ -252,9 +254,13 @@ private fun ChoiceRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     ListItem(
         selected = selected,
-        onClick = onClick,
+        onClick = {
+            haptics.performChoice(isChosen = selected)
+            onClick()
+        },
         modifier = Modifier.semantics { role = Role.RadioButton },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = { Icon(painterResource(option.choice.icon), contentDescription = null) },

@@ -76,6 +76,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import dev.kyralabs.pingogram.core.ui.component.ContentSheet
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.durationText
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -88,7 +90,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * when checked, as the contact forms' and Appearance's choices (`docs/DESIGN_SYSTEM.md` §6, "Settings rows"), where
  * every label fits its button on one line; otherwise (a large font scale, long translations) radio rows, as
  * Appearance's choices do, so no label is ever broken or cut. Labels are measured in the checked button's style,
- * `labelLargeEmphasized`.
+ * `labelLargeEmphasized`. Choosing one ticks (`SegmentTick`, `docs/DESIGN_SYSTEM.md` §5).
  */
 @Composable
 internal fun ConnectedChoices(
@@ -109,14 +111,19 @@ internal fun ConnectedChoices(
             ButtonGroupDefaults.ConnectedSpaceBetween
     val density = LocalDensity.current
     val widestLabel = remember(labels, style, density) { labels.maxOf { textMeasurer.measure(it, style).size.width } }
+    val haptics = LocalAppHaptics.current
+    val select = { index: Int ->
+        haptics.performChoice(isChosen = index == selectedIndex)
+        onSelect(index)
+    }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val buttonWidth = with(density) { (maxWidth / labels.size - buttonChrome).roundToPx() }
         if (widestLabel <= buttonWidth) {
-            ChoiceButtons(labels, selectedIndex, onSelect, enabled)
+            ChoiceButtons(labels, selectedIndex, select, enabled)
         } else {
             Column(Modifier.selectableGroup()) {
                 labels.forEachIndexed { index, label ->
-                    ChoiceRadioRow(label, selected = index == selectedIndex, enabled) { onSelect(index) }
+                    ChoiceRadioRow(label, selected = index == selectedIndex, enabled) { select(index) }
                 }
             }
         }

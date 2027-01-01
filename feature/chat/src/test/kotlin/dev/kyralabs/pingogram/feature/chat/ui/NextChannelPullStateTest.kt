@@ -4,11 +4,11 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Velocity
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.ui.preview.NextChannelPreviewData
 import kotlinx.coroutines.runBlocking
@@ -35,23 +35,17 @@ class NextChannelPullStateTest {
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private val haptics = mutableListOf<HapticFeedbackType>()
+    private val haptics = RecordingHaptics()
     private val opened = mutableListOf<NextChannel>()
     private lateinit var state: NextChannelPullState
 
     private fun setState() {
-        val feedback =
-            object : HapticFeedback {
-                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                    haptics += hapticFeedbackType
-                }
-            }
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 val scope = rememberCoroutineScope()
                 val settle = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
                 state =
-                    NextChannelPullState(NextChannelPreviewData.next, THRESHOLD, feedback, settle, scope, {
+                    NextChannelPullState(NextChannelPreviewData.next, THRESHOLD, haptics, settle, scope, {
                         opened += it
                     })
             }
@@ -137,7 +131,7 @@ class NextChannelPullStateTest {
             state.connection.onPreScroll(Offset(0f, THRESHOLD), NestedScrollSource.UserInput)
         }
 
-        assertEquals(listOf(HapticFeedbackType.GestureThresholdActivate), haptics)
+        assertEquals(listOf(AppHapticEffect.Threshold), haptics.played)
         assertEquals(emptyList<NextChannel>(), opened)
     }
 

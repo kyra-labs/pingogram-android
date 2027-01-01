@@ -1,12 +1,14 @@
 package dev.kyralabs.pingogram.core.domain.repository
 
+import dev.kyralabs.pingogram.core.domain.model.LanguageDownload
 import dev.kyralabs.pingogram.core.domain.model.TranscriptionLanguages
 import dev.kyralabs.pingogram.core.domain.model.TranscriptionResult
+import kotlinx.coroutines.flow.Flow
 
 /**
  * Turns a voice or round video message's audio into text on the device (`docs/DESIGN_SYSTEM.md` §6 "Voice message
  * transcription"): Android's own on-device speech recognizer, Android 13 and later. Pingogram bundles no model and
- * sends nothing anywhere; Android downloads and manages the speech languages.
+ * sends nothing anywhere; Android downloads and keeps the speech languages, also those Pingogram asks for ([download]).
  */
 interface VoiceTranscriber {
     /** Whether this device can transcribe: Android 13 or later with an on-device recognizer. */
@@ -23,4 +25,12 @@ interface VoiceTranscriber {
 
     /** The recognizer's languages; null where it cannot tell (or [isAvailable] is false). */
     suspend fun languages(): TranscriptionLanguages?
+
+    /**
+     * Asks Android to download the speech [language], one of [TranscriptionLanguages.notDownloaded], and tells how it
+     * goes. Android may ask the user first. The flow ends with [LanguageDownload.Ready] or [LanguageDownload.Failed],
+     * or with what was last known where Android tells no more; [languages] then knows. Each collection asks again;
+     * cancelling it ends the news, not the download, which is Android's.
+     */
+    fun download(language: String): Flow<LanguageDownload>
 }

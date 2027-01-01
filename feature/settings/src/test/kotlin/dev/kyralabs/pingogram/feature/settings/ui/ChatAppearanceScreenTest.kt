@@ -6,9 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -41,6 +39,7 @@ import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.Wallpaper
 import dev.kyralabs.pingogram.core.domain.model.WallpaperImage
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.settings.R
@@ -69,13 +68,7 @@ class ChatAppearanceScreenTest {
 
     private val events = mutableListOf<ChatAppearanceEvent>()
     private var wallpaperOpened = 0
-    private val performedHaptics = mutableListOf<HapticFeedbackType>()
-    private val haptics =
-        object : HapticFeedback {
-            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                performedHaptics += hapticFeedbackType
-            }
-        }
+    private val haptics = RecordingHaptics()
 
     private var appearance by mutableStateOf(ChatAppearance())
 
@@ -87,7 +80,7 @@ class ChatAppearanceScreenTest {
         appearance = shown
         composeRule.setContent {
             PingogramTheme(dynamicColor = false, chat = appearance) {
-                CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                CompositionLocalProvider(*haptics.provided()) {
                     ChatAppearanceScreen(
                         state = ChatAppearanceUiState.Content(appearance, account),
                         onEvent = {
@@ -148,7 +141,7 @@ class ChatAppearanceScreenTest {
             .performClick()
 
         assertEquals(listOf(ChatAppearanceEvent.SetChatHeaderStyle(ChatHeaderStyle.Detailed)), events)
-        assertEquals(listOf(HapticFeedbackType.SegmentTick), performedHaptics)
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), haptics.played)
         assertChosen(R.string.settings_chat_header_detailed, R.string.settings_chat_header_detailed_summary)
     }
 
@@ -240,7 +233,7 @@ class ChatAppearanceScreenTest {
         switchRow(R.string.settings_shouts).performClick()
 
         assertEquals(listOf(ChatAppearanceEvent.SetShouts(false)), events)
-        assertEquals(listOf(HapticFeedbackType.ToggleOff), performedHaptics)
+        assertEquals(listOf(HapticFeedbackType.ToggleOff), haptics.played)
     }
 
     @Test
@@ -284,7 +277,7 @@ class ChatAppearanceScreenTest {
         slider.performSemanticsAction(SemanticsActions.SetProgress) { it(LAST_TEXT_STEP) }
 
         assertEquals(listOf(ChatAppearanceEvent.SetTextScale(ChatAppearance.MAX_TEXT_SCALE)), events)
-        assertEquals(listOf(HapticFeedbackType.SegmentTick), performedHaptics)
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), haptics.played)
     }
 
     @Test

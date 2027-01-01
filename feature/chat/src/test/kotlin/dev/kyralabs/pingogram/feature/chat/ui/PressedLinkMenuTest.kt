@@ -7,13 +7,13 @@ import androidx.compose.foundation.interaction.Interaction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
@@ -44,19 +44,14 @@ class PressedLinkMenuTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val events = mutableListOf<ChatEvent>()
-    private val haptics = mutableListOf<HapticFeedbackType>()
+    private val haptics = RecordingHaptics()
     private val lift = MessageLiftState(showsPartMenus = true)
 
     private fun opener(lift: MessageLiftState) =
         ActionsOpener(
             messageId = MESSAGE,
             onEvent = { events += it },
-            haptics =
-                object : HapticFeedback {
-                    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                        haptics += hapticFeedbackType
-                    }
-                },
+            haptics = haptics,
             lift = lift,
             press = BubblePress(snap()),
         )
@@ -77,7 +72,7 @@ class PressedLinkMenuTest {
         showLink(PressedPart.Link(URL, BOUNDS))
 
         assertEquals(PressedPart.Link(URL, BOUNDS), lift.link)
-        assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics.played)
         assertEquals(listOf<ChatEvent>(), events)
         assertNull(lift.anchor)
     }
@@ -87,7 +82,7 @@ class PressedLinkMenuTest {
         requireNotNull(opener(lift).onPressedPart)(PressedPart.Inert)
 
         assertNull(lift.link)
-        assertEquals(listOf<HapticFeedbackType>(), haptics)
+        assertEquals(emptyList<Any>(), haptics.played)
         assertEquals(listOf<ChatEvent>(), events)
     }
 

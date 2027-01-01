@@ -16,12 +16,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
+import dev.kyralabs.pingogram.core.ui.haptics.AppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -34,14 +34,15 @@ import kotlin.math.sign
  * right-to-left layouts) marks the chat as read, toward the start skips it. [offset] is how far the card is from its
  * place, toward the end, in pixels, read in the draw phase only, so following the finger recomposes nothing.
  *
- * - Past a third of the card's width the swipe is armed, with a `TextHandleMove` haptic (and again as it comes back).
+ * - Past a third of the card's width the swipe is armed, with a `Threshold` haptic (and again as the finger brings it
+ *   back). Letting go is silent.
  * - Released armed, or flung so it would land there, the card flies off on the default spatial spring from the
  *   finger's speed and then marks or skips ([onRead], [onSkip]); otherwise it springs back. With reduced motion it does
  *   not fly: the action happens at once, and the stage's crossfade shows the next card.
  */
 @Stable
 internal class CatchUpSwipeState(
-    private val haptics: HapticFeedback,
+    private val haptics: AppHaptics,
     private val scope: CoroutineScope,
     private val spec: FiniteAnimationSpec<Float>,
     private val reducedMotion: () -> Boolean,
@@ -75,7 +76,7 @@ internal class CatchUpSwipeState(
         // Where a fling would land, as a card's settle would carry it.
         val landing = offset + velocity * FLING_SECONDS
         val toward = if (abs(landing) >= threshold && threshold > 0f) sign(landing) else 0f
-        arm(false)
+        armed = false
         if (toward == 0f) {
             animateTo(0f, velocity) {}
             return
@@ -105,7 +106,7 @@ internal class CatchUpSwipeState(
     private fun arm(now: Boolean) {
         if (now == armed) return
         armed = now
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        haptics.perform(AppHapticEffect.Threshold)
     }
 
     private companion object {
@@ -122,7 +123,7 @@ internal fun rememberCatchUpSwipe(
     onRead: () -> Unit,
     onSkip: () -> Unit,
 ): CatchUpSwipeState {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val scope = rememberCoroutineScope()
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val reducedMotion by rememberUpdatedState(isReducedMotion())
