@@ -80,6 +80,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   switch accounts while it rings.
 - With two accounts, a voice chat's screen keeps showing the people, comments and contacts to invite of the account
   you joined it from after you switch accounts, also when you open it from its notification.
+- With two accounts, a call's screen and a voice chat's screen keep showing people's pictures after you switch
+  accounts during the call. They could stay empty or show someone else's.
 
 ## [2.10.0] - 2026-12-31
 

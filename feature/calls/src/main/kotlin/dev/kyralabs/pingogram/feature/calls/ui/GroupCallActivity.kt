@@ -68,6 +68,8 @@ class GroupCallActivity : ComponentActivity() {
 
     @Inject lateinit var powerSaving: PowerSavingPolicy
 
+    @Inject internal lateinit var pictures: CallPictures
+
     @Inject lateinit var screenCaptureConsent: ScreenCaptureConsent
 
     private val viewModel: GroupCallViewModel by viewModels()
@@ -142,7 +144,7 @@ class GroupCallActivity : ComponentActivity() {
             val incognito by commentsViewModel.incognitoKeyboard.collectAsStateWithLifecycle()
             IncognitoKeyboard(incognito) {
                 settings?.let { appearanceSettings ->
-                    CallTheme(appearanceSettings, stillAnimations = still) {
+                    CallTheme(appearanceSettings, still, pictures.account.collectAsStateWithLifecycle(null).value) {
                         CallMomentHaptics(viewModel.moments)
                         GroupCallScreen(
                             state = state,
