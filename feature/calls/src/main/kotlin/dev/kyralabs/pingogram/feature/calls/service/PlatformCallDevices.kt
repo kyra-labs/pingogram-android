@@ -114,11 +114,9 @@ internal class RepositoryChatTitles(
 }
 
 /** [GroupCallChats] from [ChatRepository]. */
-internal class RepositoryGroupCallChats
-    @Inject
-    constructor(
-        private val chatRepository: ChatRepository,
-    ) : GroupCallChats {
-        override fun chat(chatId: Long): Flow<GroupCallChat?> =
-            chatRepository.chat(chatId).map { chat -> chat?.let { GroupCallChat(chatId, it.title, it.photo) } }
-    }
+internal class RepositoryGroupCallChats(
+    private val chatRepository: ChatRepository,
+) : GroupCallChats {
+    override fun chat(chatId: Long): Flow<GroupCallChat?> =
+        chatRepository.chat(chatId).map { chat -> chat?.let { GroupCallChat(chatId, it.title, it.photo) } }
+}

@@ -12,7 +12,7 @@ import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.model.ProfilePhoto
 import dev.kyralabs.pingogram.core.domain.model.User
 import dev.kyralabs.pingogram.core.domain.model.UserType
-import dev.kyralabs.pingogram.core.domain.repository.ContactRepository
+import dev.kyralabs.pingogram.feature.calls.ui.CallScreenAccounts
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineDispatcher
@@ -63,7 +63,7 @@ class InvitePeopleViewModel
     @Inject
     internal constructor(
         private val savedStateHandle: SavedStateHandle,
-        contacts: ContactRepository,
+        accounts: CallScreenAccounts,
         @Dispatcher(Default) dispatcher: CoroutineDispatcher,
     ) : ViewModel() {
         private val excluded = MutableStateFlow<Set<Long>>(emptySet())
@@ -73,7 +73,12 @@ class InvitePeopleViewModel
         private val pickedIds = savedStateHandle.getStateFlow(KEY_PICKED, LongArray(0))
 
         val uiState: StateFlow<InvitePeopleUiState> =
-            combine(contacts.contactProfiles(), excluded, query, pickedIds) { outcome, excluded, query, picked ->
+            combine(
+                accounts.current().contacts.contactProfiles(),
+                excluded,
+                query,
+                pickedIds,
+            ) { outcome, excluded, query, picked ->
                 when (outcome) {
                     is Outcome.Failure -> InvitePeopleUiState.Error(outcome.error)
                     is Outcome.Success -> content(outcome.value, excluded, query, picked.toSet())
