@@ -66,7 +66,7 @@ private data class CarriedRowElement<K : Any>(
     val enabled: Boolean,
     val corners: GapCorners,
 ) : ModifierNodeElement<CarriedRowNode<K>>() {
-    val key get() = state.keyOf(id)
+    val key get() = state.rowKey(id)
     val isDragged get() = id == state.draggedId
 
     override fun create() = CarriedRowNode(this)
@@ -108,8 +108,10 @@ private class CarriedRowNode<K : Any>(
 
     override fun onDetach() = forget()
 
+    /** Nothing more comes from the list item, and it hears that the row is not in the hand anymore. */
     private fun forget() {
         press = null
+        drag?.let { row.interactions.tryEmit(DragInteraction.Stop(it)) }
         drag = null
     }
 

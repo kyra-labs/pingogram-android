@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
+import dev.kyralabs.pingogram.core.domain.model.ThemePalette
 import dev.kyralabs.pingogram.core.ui.illustration.LocalIllustrationStill
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import org.junit.rules.ExternalResource
@@ -70,10 +71,11 @@ enum class ScreenshotVariant(
     val goldenName: String get() = name.replaceFirstChar { it.lowercase() }
 }
 
-/** Shows [content] in [PingogramTheme] as [variant] asks, illustrations on their still frame. */
+/** Shows [content] in [PingogramTheme] as [variant] asks, in [palette], illustrations on their still frame. */
 @Composable
 fun ScreenshotTheme(
     variant: ScreenshotVariant,
+    palette: ThemePalette = ThemePalette.Pingogram,
     content: @Composable () -> Unit,
 ) {
     if (variant.highContrast) {
@@ -81,7 +83,7 @@ fun ScreenshotTheme(
         // before the theme reads it.
         shadowOf(LocalContext.current.getSystemService(UiModeManager::class.java)).setContrast(1f)
     }
-    PingogramTheme(themeMode = variant.themeMode, dynamicColor = false, amoled = variant.amoled) {
+    PingogramTheme(themeMode = variant.themeMode, dynamicColor = false, palette = palette, amoled = variant.amoled) {
         CompositionLocalProvider(
             LocalLayoutDirection provides variant.layoutDirection,
             LocalIllustrationStill provides true,

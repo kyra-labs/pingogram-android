@@ -42,9 +42,6 @@ internal class PinnedRow(
     private val slop: Float,
     private val onEvent: (ChatListEvent) -> Unit,
 ) {
-    /** The list item's, which hears that it is dragged. */
-    val interactions = MutableInteractionSource()
-
     /** Changes only as the row is taken, and once it is in its place. */
     val isMoving by derivedStateOf { reorder.draggedId == chatId }
 
@@ -59,9 +56,10 @@ internal class PinnedRow(
         if (finger == null || isSelecting) {
             onEvent(ChatListEvent.ChatLongClicked(chatId))
         } else {
-            isHeld = true
             // The list item's long press is felt already.
             reorder.start(chatId, grip = finger.y, isFelt = false)
+            // Not while another finger holds another chat.
+            isHeld = reorder.held == chatId
         }
     }
 
@@ -85,9 +83,15 @@ internal class PinnedRow(
         return listOfNotNull(move(R.string.chat_list_move_up, at - 1), move(R.string.chat_list_move_down, at + 1))
     }
 
-    /** Moves the row, and shows it as it is carried. While it can be taken ([enabled]), it gives under a finger. */
+    /**
+     * Moves the row, and shows it as it is carried. While it can be taken ([enabled]), it gives under a finger. Its
+     * list item has the [interactions], and hears from them that it is dragged.
+     */
     @Composable
-    fun Modifier.movable(enabled: Boolean): Modifier =
+    fun Modifier.movable(
+        interactions: MutableInteractionSource,
+        enabled: Boolean,
+    ): Modifier =
         pointerInput(this@PinnedRow) { awaitEachGesture { follow() } }
             .carriedRow(reorder, chatId, interactions, rowInsets(), enabled)
 
@@ -118,7 +122,7 @@ internal class PinnedRow(
             val moved = change.positionChange()
             way += moved
             hasMoved = hasMoved || way.getDistance() > slop
-            reorder.drag(moved.y, change.uptimeMillis, sideways = moved.x)
+            if (reorder.held == chatId) reorder.drag(moved.y, change.uptimeMillis, sideways = moved.x)
         } else {
             // A touch the system took away comes consumed.
             letGo(change.uptimeMillis, isLifted = !change.isConsumed)
@@ -131,7 +135,7 @@ internal class PinnedRow(
         isLifted: Boolean,
     ) {
         isHeld = false
-        reorder.end(uptimeMillis)
+        if (reorder.held == chatId) reorder.end(uptimeMillis)
         if (isLifted && !hasMoved) onEvent(ChatListEvent.ChatLongClicked(chatId))
     }
 }
@@ -140,8 +144,9 @@ internal class PinnedRow(
 @Composable
 internal fun Modifier.movedByHand(
     pinned: PinnedRow?,
+    interactions: MutableInteractionSource,
     enabled: Boolean,
-): Modifier = if (pinned == null) this else with(pinned) { movable(enabled) }
+): Modifier = if (pinned == null) this else with(pinned) { movable(interactions, enabled) }
 
 /** The place of row [index] in the group of the [count] pinned chats, which come first; null for the others. */
 internal fun pinnedSegment(

@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker1D
 import dev.kyralabs.pingogram.core.ui.gesture.SettlingOffset
@@ -47,7 +48,7 @@ open class ListReorderState<K : Any>(
     protected val listState: LazyListState,
     protected val haptics: AppHaptics,
     ids: List<K>,
-    protected val rowKey: (K) -> Any,
+    internal val rowKey: (K) -> Any,
     protected val scope: CoroutineScope,
     protected val settleSpec: AnimationSpec<Float>,
     protected val onDrop: (List<K>) -> Unit,
@@ -56,7 +57,10 @@ open class ListReorderState<K : Any>(
         protected set
 
     var draggedId: K? by mutableStateOf(null)
-        private set
+        protected set
+
+    /** The row a finger holds, rather than one settling after a drop. */
+    val held: K? get() = draggedId.takeIf { dragging }
 
     protected val settling = SettlingOffset()
 
@@ -70,7 +74,6 @@ open class ListReorderState<K : Any>(
     protected var orderAtStart = ids
         private set
 
-    /** Whether a finger holds the row, rather than the row settling after a drop. */
     private var dragging = false
 
     private val velocity = VelocityTracker1D(isDataDifferential = true)
@@ -85,18 +88,24 @@ open class ListReorderState<K : Any>(
             settling.snapTo(0f)
             onLost()
         }
+        show(ids)
+    }
+
+    /** Shows the rows in the list's own order [ids], while no finger holds one. */
+    protected open fun show(ids: List<K>) {
         order = ids
     }
 
     /**
-     * A finger takes row [id], [grip] below its upper edge. [isFelt] is off where the long press was felt already, as a
-     * list item's own is.
+     * A finger takes row [id], [grip] below its upper edge, unless another one is [held]. [isFelt] is off where the
+     * long press was felt already, as a list item's own is.
      */
     fun start(
         id: K,
         grip: Float = 0f,
         isFelt: Boolean = true,
     ) {
+        if (dragging && draggedId != id) return
         if (draggedId == id) {
             // Caught while it settles: the finger takes it from where it is.
             settling.snapTo(settling.value)
@@ -129,7 +138,7 @@ open class ListReorderState<K : Any>(
         uptimeMillis: Long? = null,
         sideways: Float = 0f,
     ) {
-        val id = draggedId?.takeIf { dragging } ?: return
+        val id = held ?: return
         uptimeMillis?.let { velocity.addDataPoint(it, delta) }
         settling.dragBy(delta)
         onDragged(id, Offset(sideways, delta))
@@ -151,7 +160,7 @@ open class ListReorderState<K : Any>(
 
     /** The finger let go, at [uptimeMillis]: with it, a row whose finger stood still first has no speed anymore. */
     fun end(uptimeMillis: Long? = null) {
-        val id = draggedId?.takeIf { dragging } ?: return
+        val id = held ?: return
         uptimeMillis?.let { velocity.addDataPoint(it, 0f) }
         dragging = false
         onReleased(id, velocity.calculateVelocity())
@@ -159,7 +168,7 @@ open class ListReorderState<K : Any>(
 
     /** Takes the list's own order back: the drop was refused, so the list never had the new one. */
     fun takeBack() {
-        if (!dragging) order = source
+        if (!dragging) show(source)
     }
 
     /** Puts row [id] down, let go at [speed]. */
@@ -169,12 +178,7 @@ open class ListReorderState<K : Any>(
     ) {
         onDrop(order)
         if (order != orderAtStart) haptics.perform(AppHapticEffect.Landing)
-        settling.settle(scope, 0f, settleSpec, velocity = speed) { atRest(id) }
-    }
-
-    /** Row [id] is in its place. */
-    protected fun atRest(id: K) {
-        if (draggedId == id) draggedId = null
+        settling.settle(scope, 0f, settleSpec, velocity = speed) { draggedId = null }
     }
 }
 
@@ -235,12 +239,9 @@ fun <K : Any> Modifier.dragAfterLongPress(
     pointerInput(state, id) {
         detectDragGesturesAfterLongPress(
             onDragStart = { state.start(id, grip = it.y) },
-            onDrag = { change, amount ->
-                change.consume()
-                state.drag(amount.y, change.uptimeMillis)
-            },
-            onDragEnd = state::end,
-            onDragCancel = state::end,
+            onDrag = { change, amount -> state.drag(id, change, amount) },
+            onDragEnd = { state.end(id) },
+            onDragCancel = { state.end(id) },
         )
     }
 
@@ -252,11 +253,22 @@ fun <K : Any> Modifier.dragHandle(
     pointerInput(state, id) {
         detectDragGestures(
             onDragStart = { state.start(id) },
-            onDrag = { change, amount ->
-                change.consume()
-                state.drag(amount.y, change.uptimeMillis)
-            },
-            onDragEnd = state::end,
-            onDragCancel = state::end,
+            onDrag = { change, amount -> state.drag(id, change, amount) },
+            onDragEnd = { state.end(id) },
+            onDragCancel = { state.end(id) },
         )
     }
+
+/** The finger on row [id] moved by [amount]: the row goes along, if it is the one [ListReorderState.held]. */
+private fun <K : Any> ListReorderState<K>.drag(
+    id: K,
+    change: PointerInputChange,
+    amount: Offset,
+) {
+    change.consume()
+    if (held == id) drag(amount.y, change.uptimeMillis)
+}
+
+private fun <K : Any> ListReorderState<K>.end(id: K) {
+    if (held == id) end()
+}

@@ -38,8 +38,7 @@ internal fun LazyListState.placesAround(
     keys: List<Any>,
     at: Int,
 ): RowPlaces {
-    val layout = layoutInfo
-    val heights = layout.visibleItemsInfo.associate { it.key to it.size + layout.mainAxisItemSpacing }
+    val heights = rowHeights()
     val tops = mutableMapOf(at to 0f)
     var top = 0f
     for (index in at - 1 downTo 0) {
@@ -52,6 +51,29 @@ internal fun LazyListState.placesAround(
         tops[index] = top
     }
     return RowPlaces(tops, keys.lastIndex)
+}
+
+/**
+ * How far row [key] goes as its rows change from the order [keys] to [next]: by the heights of those now above it or
+ * not above it anymore. 0 if one of them is not on the screen, or the row is not in both.
+ */
+internal fun LazyListState.wayOf(
+    key: Any,
+    keys: List<Any>,
+    next: List<Any>,
+): Float {
+    if (key !in keys || key !in next) return 0f
+    val heights = rowHeights()
+    val above = keys.takeWhile { it != key }.toSet()
+    val aboveNext = next.takeWhile { it != key }.toSet()
+    val ways = (aboveNext - above).map(heights::get) + (above - aboveNext).map { heights[it]?.unaryMinus() }
+    return if (null in ways) 0f else ways.filterNotNull().sum().toFloat()
+}
+
+/** The heights of the rows on the screen by their keys, each with the space after it. */
+private fun LazyListState.rowHeights(): Map<Any, Int> {
+    val layout = layoutInfo
+    return layout.visibleItemsInfo.associate { it.key to it.size + layout.mainAxisItemSpacing }
 }
 
 /**
