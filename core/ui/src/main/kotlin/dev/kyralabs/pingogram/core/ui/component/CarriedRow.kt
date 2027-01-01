@@ -37,10 +37,10 @@ import kotlin.math.abs
 
 /**
  * Shows row [id] of [state], whose rows are carried ([rememberRowCarry]), as `docs/DESIGN_SYSTEM.md` §5 "Carried rows"
- * says: pressed it gives a little, in the hand it grows and follows the finger above the other rows, and beside the gap
- * it makes way and rounds its corners there. [interactions] is its list item's source: from it comes the press, while
- * the row may be moved ([enabled]), and it hears that the row is dragged, so that the list item takes Material's
- * dragged shape, elevation and color by itself. [insets] are those of the list item in the row.
+ * says: pressed it gives a little, in the hand it grows and follows the finger above the other rows, and those move away
+ * from the gap, the ones right beside it with rounder corners there. [interactions] is its list item's source: from it
+ * comes the press, while the row may be moved ([enabled]), and it hears that the row is dragged, so that the list item
+ * takes Material's dragged shape, elevation and color by itself. [insets] are those of the list item in the row.
  *
  * All this is read in the layout and draw phases, and a row at rest has no layer and nothing that animates.
  */
