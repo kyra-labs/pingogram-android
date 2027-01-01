@@ -17,12 +17,13 @@ import javax.inject.Singleton
 
 /**
  * Pingogram's notification channels (`REQUIREMENTS.md` FR-N2), which users can set apart in the system settings. The
- * names never contain "Telegram" (CLAUDE.md rule 2). Ids are kept forever: Android keeps a channel's settings by id,
- * and a renamed id loses what the user chose.
+ * names never contain "Telegram" (CLAUDE.md rule 2). Ids are kept: Android keeps a channel's settings by id, so a new
+ * id needs its [formerId] and [FormerChannels], which moves what the user chose.
  *
  * Messages and calls pop up ([NotificationManagerCompat.IMPORTANCE_HIGH]); channel posts and everything else only
- * sound. Incoming calls ring with the phone's ringtone ([ringtone]); the progress of transfers ([Transfers]) and the
- * ongoing call ([OngoingCalls]) are silent and show no badge.
+ * sound. What is addressed to the user also vibrates while the phone's sound is on ([vibrates]). Incoming calls ring
+ * with the phone's ringtone ([ringtone]); the progress of transfers ([Transfers]) and the ongoing call
+ * ([OngoingCalls]) are silent and show no badge.
  */
 enum class PingogramChannel(
     val id: String,
@@ -37,20 +38,28 @@ enum class PingogramChannel(
      * (`docs/adr/0031-multiple-accounts.md`); the rest are the app's.
      */
     val perAccount: Boolean = false,
+    /** Vibrates with the phone's own pattern; without it Android vibrates only in vibrate mode. */
+    val vibrates: Boolean = false,
+    /** The channel this one took the place of, which never vibrated (`docs/adr/0058-notifications-that-vibrate.md`). */
+    val formerId: String? = null,
 ) {
     PrivateChats(
-        "private_chats",
+        "private_messages",
         R.string.notification_channel_private_chats,
         R.string.notification_channel_private_chats_description,
         NotificationManagerCompat.IMPORTANCE_HIGH,
         perAccount = true,
+        vibrates = true,
+        formerId = "private_chats",
     ),
     Groups(
-        "groups",
+        "group_messages",
         R.string.notification_channel_groups,
         R.string.notification_channel_groups_description,
         NotificationManagerCompat.IMPORTANCE_HIGH,
         perAccount = true,
+        vibrates = true,
+        formerId = "groups",
     ),
     Channels(
         "channels",
@@ -70,6 +79,7 @@ enum class PingogramChannel(
         R.string.notification_channel_calls_description,
         NotificationManagerCompat.IMPORTANCE_HIGH,
         ringtone = true,
+        vibrates = true,
     ),
 
     /** The call the user is in (its foreground service's notification): no sound, no badge. */
@@ -102,10 +112,12 @@ enum class PingogramChannel(
      * whatever the chat's notifications are set to.
      */
     Reminders(
-        "reminders",
+        "reminder_alerts",
         R.string.notification_channel_reminders,
         R.string.notification_channel_reminders_description,
         NotificationManagerCompat.IMPORTANCE_HIGH,
+        vibrates = true,
+        formerId = "reminders",
     ),
 
     /**
@@ -113,10 +125,12 @@ enum class PingogramChannel(
      * in a channel of its own, so it rings whatever the chat's notifications are set to.
      */
     KeywordAlerts(
-        "keyword_alerts",
+        "keyword_matches",
         R.string.notification_channel_keyword_alerts,
         R.string.notification_channel_keyword_alerts_description,
         NotificationManagerCompat.IMPORTANCE_HIGH,
+        vibrates = true,
+        formerId = "keyword_alerts",
     ),
 
     /** The Daily digest (`REQUIREMENTS.md` FR-X23): one quiet morning summary, without sound or badge. */
@@ -133,7 +147,32 @@ enum class PingogramChannel(
      * This channel's id for the account in [slot]: the first account's is [id], as before there were several; another
      * account's carries its slot. Only for [perAccount] channels; the others have [id] alone.
      */
-    fun idFor(slot: Int): String = if (slot == 0 || !perAccount) id else "${id}_$slot"
+    fun idFor(slot: Int): String = idFor(id, slot)
+
+    /** The former channel's id for the account in [slot]; null where there was none. */
+    fun formerIdFor(slot: Int): String? = formerId?.let { idFor(it, slot) }
+
+    /**
+     * The id to post to on this phone, and to open in the system settings: [idFor], or the former channel's where that
+     * one stays ([FormerChannels]).
+     */
+    fun idInUse(
+        context: Context,
+        slot: Int = 0,
+    ): String {
+        val current = idFor(slot)
+        val former = formerIdFor(slot) ?: return current
+        val manager = NotificationManagerCompat.from(context)
+        val stays =
+            manager.getNotificationChannelCompat(current) == null &&
+                manager.getNotificationChannelCompat(former) != null
+        return if (stays) former else current
+    }
+
+    private fun idFor(
+        id: String,
+        slot: Int,
+    ): String = if (slot == 0 || !perAccount) id else "${id}_$slot"
 
     companion object {
         /**
@@ -175,7 +214,7 @@ enum class PingogramChannel(
  * signed in, each account's are in a channel group of their own named after it, as Telegram's are, so the system
  * settings show them apart. A channel keeps its group once it has one (Android sets a group only on a channel without
  * one), so the first account's stay in theirs after the others left. An account that left the device takes its group
- * and channels with it.
+ * and channels with it. Channels of earlier versions move to the ones that took their place first ([FormerChannels]).
  */
 @Singleton
 class NotificationChannels
@@ -203,17 +242,17 @@ class NotificationChannels
                     },
                 )
             }
-            val channels =
-                PingogramChannel.entries.flatMap { channel ->
-                    if (channel.perAccount) {
-                        (slots + 0).distinct().map { slot ->
-                            channel(channel, channel.idFor(slot), groupId(slot).takeIf { grouped && slot in names })
-                        }
-                    } else {
-                        listOf(channel(channel, channel.id, group = null))
-                    }
-                }
+            val present = (slots + 0).distinct()
             synchronized(this) {
+                val staying = FormerChannels(context).move(present)
+                val channels =
+                    PingogramChannel.entries.flatMap { channel ->
+                        (if (channel.perAccount) present else listOf(0)).map { slot ->
+                            val group = groupId(slot).takeIf { channel.perAccount && grouped && slot in names }
+                            val id = channel.formerIdFor(slot)?.takeIf { it in staying } ?: channel.idFor(slot)
+                            channel(channel, id, group)
+                        }
+                    }
                 manager.createNotificationChannelsCompat(channels)
                 createdFor = slots
             }
@@ -232,8 +271,9 @@ class NotificationChannels
                 OBSOLETE_CHANNELS.forEach(manager::deleteNotificationChannel)
                 for (gone in 1 until DeviceAccountLimits.MAX_ACCOUNTS_WITH_PREMIUM) {
                     if (gone in createdFor) continue
-                    PingogramChannel.entries.filter { it.perAccount }.forEach {
-                        manager.deleteNotificationChannel(it.idFor(gone))
+                    PingogramChannel.entries.filter { it.perAccount }.forEach { channel ->
+                        listOfNotNull(channel.idFor(gone), channel.formerIdFor(gone))
+                            .forEach(manager::deleteNotificationChannel)
                     }
                     manager.deleteNotificationChannelGroup(groupId(gone))
                 }
@@ -250,11 +290,11 @@ class NotificationChannels
                 .setName(context.getString(channel.title))
                 .setDescription(context.getString(channel.description))
                 .setShowBadge(channel.showBadge)
+                .setVibrationEnabled(channel.vibrates)
                 .apply {
                     group?.let(::setGroup)
                     if (channel.ringtone) {
                         setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE), RINGTONE_ATTRIBUTES)
-                        setVibrationEnabled(true)
                     } else if (channel == PingogramChannel.OngoingCalls) {
                         setSound(null, null)
                     }
