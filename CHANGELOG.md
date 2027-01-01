@@ -34,6 +34,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   lightly.
 - The time picker, the playback speed and "Vote" in a poll vibrate lightly, as do a pinch at its limit and a video
   message at its minute.
+- A call vibrates shortly when it connects, when you hang up, and when the other person ends it or the connection is
+  lost. Not while the phone is at your ear.
 
 ### Fixed
 

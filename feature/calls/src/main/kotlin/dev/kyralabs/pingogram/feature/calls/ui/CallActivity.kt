@@ -127,6 +127,7 @@ class CallActivity : ComponentActivity() {
             LaunchedEffect(videoShows) { updatePictureInPicture(videoShows) }
             settings?.let { appearanceSettings ->
                 CallTheme(appearanceSettings, stillAnimations = stillAnimations.collectAsStateWithLifecycle().value) {
+                    CallMomentHaptics(viewModel.moments)
                     CallScreen(
                         state = state,
                         onEvent = viewModel::onEvent,

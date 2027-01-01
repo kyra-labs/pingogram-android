@@ -34,6 +34,8 @@ data class ActiveCall(
     val video: CallVideo = CallVideo(),
     /** Connected, and both sides can turn it into a conference call: "Add people" shows. */
     val canUpgrade: Boolean = false,
+    /** The user hung up, wherever they did it: the call's end is no news to them. */
+    val isHungUpHere: Boolean = false,
 )
 
 /**

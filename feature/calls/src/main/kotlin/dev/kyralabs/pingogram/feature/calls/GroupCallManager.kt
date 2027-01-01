@@ -257,6 +257,7 @@ class GroupCallManager
                 val id = call.groupCallId
                 // A conference call still joining has no id yet: connect() leaves it once TDLib answers.
                 if (id != 0) scope.launch { repository.leave(id) }
+                call.leftHere = true
                 finish(call, GroupCallEndReason.Left)
             }
         }
@@ -301,8 +302,13 @@ class GroupCallManager
         suspend fun endForEveryone(): Outcome<Unit> {
             val call =
                 mutex.withLock { live?.takeIf { it.phase !is GroupCallPhase.Ended } } ?: return Outcome.Success(Unit)
+            // Before Telegram answers: its word that the voice chat is over can come first.
+            call.leftHere = true
             val result = repository.end(call.groupCallId)
-            if (result is Outcome.Success) mutex.withLock { if (live === call) finish(call, GroupCallEndReason.Ended) }
+            mutex.withLock {
+                call.leftHere = result is Outcome.Success
+                if (result is Outcome.Success && live === call) finish(call, GroupCallEndReason.Ended)
+            }
             return result
         }
 
@@ -935,6 +941,7 @@ class GroupCallManager
             var encryption: TdlibConferenceEncryption? = null
 
             var phase: GroupCallPhase = GroupCallPhase.Joining
+            var leftHere = false
             var muted = true
             var microphoneStarted = false
             var audio = CallAudio()
@@ -1011,6 +1018,7 @@ class GroupCallManager
                     isHandRaised = self?.isHandRaised == true,
                     canEnd = info?.canBeManaged == true,
                     canInvite = canInvite() && phase == GroupCallPhase.Connected,
+                    isLeftHere = leftHere,
                     audio = audio,
                     connectedAtMillis = connectedAt,
                     video =

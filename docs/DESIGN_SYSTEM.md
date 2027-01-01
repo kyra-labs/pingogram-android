@@ -480,10 +480,11 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
     - `LongPress`: selection, the message menu, starting a voice recording. Compose's `combinedClickable`, and every
       list item with an `onLongClick`, plays it by itself: never play another one there
     - `Confirm`: sent, the checked answers of a poll voted for, a video message that reached its minute, a code or
-      password accepted
-    - `Reject`: failed send, wrong code or password, a voice recording too short to send, a call declined. `Confirm` and
-      `Reject` exist from Android 11, and AndroidX plays a substitute below it, so no version check. Auth gets them as
-      view model effects once Telegram answers, never from guesses in the UI
+      password accepted, a call that connects, the user hanging up or leaving a voice chat
+    - `Reject`: failed send, wrong code or password, a voice recording too short to send, a call declined, a call the
+      other person ends or that is lost (none of a call's own while the phone is at the ear, `CallMomentHaptics`).
+      `Confirm` and `Reject` exist from Android 11, and AndroidX plays a substitute below it, so no version check. Auth
+      gets them as view model effects once Telegram answers, never from guesses in the UI
     - `ToggleOn` / `ToggleOff`: switches, check boxes, icon toggles, reactions, and people, chats or messages picked in
       a list (`performToggle`)
     - `KeyboardTap`: the keys of the emoji panel and of the passcode

@@ -36,6 +36,8 @@ data class ActiveGroupCall(
     /** When it first connected, on the elapsed-realtime clock in milliseconds; null before. */
     val connectedAtMillis: Long? = null,
     val video: GroupCallVideo = GroupCallVideo(),
+    /** The user left, or ended it for everyone: its end is no news to them. */
+    val isLeftHere: Boolean = false,
 )
 
 /** The user's camera in a voice chat (`docs/adr/0024-video-in-voice-chats.md`). */

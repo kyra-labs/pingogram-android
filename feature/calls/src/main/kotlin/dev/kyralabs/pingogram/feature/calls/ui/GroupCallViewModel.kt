@@ -15,11 +15,13 @@ import dev.kyralabs.pingogram.core.domain.repository.GroupCallRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.feature.calls.ActiveGroupCall
 import dev.kyralabs.pingogram.feature.calls.CallClock
+import dev.kyralabs.pingogram.feature.calls.CallMoment
 import dev.kyralabs.pingogram.feature.calls.ConferenceInvites
 import dev.kyralabs.pingogram.feature.calls.GroupCallManager
 import dev.kyralabs.pingogram.feature.calls.GroupCallPhase
 import dev.kyralabs.pingogram.feature.calls.JoinResult
 import dev.kyralabs.pingogram.feature.calls.engine.VideoFrameSink
+import dev.kyralabs.pingogram.feature.calls.moments
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
@@ -101,6 +103,9 @@ class GroupCallViewModel
 
         /** The camera's permission request and the app's settings, each once. */
         val effects: Flow<CallEffect> = effectChannel.receiveAsFlow()
+
+        /** What the hand feels of the call as it goes on. */
+        internal val moments: Flow<CallMoment> = manager.call.moments()
 
         val uiState: StateFlow<GroupCallUiState> =
             combine(

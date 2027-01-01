@@ -10,12 +10,14 @@ import dev.kyralabs.pingogram.feature.calls.ActiveCall
 import dev.kyralabs.pingogram.feature.calls.CallClock
 import dev.kyralabs.pingogram.feature.calls.CallEndReason
 import dev.kyralabs.pingogram.feature.calls.CallManager
+import dev.kyralabs.pingogram.feature.calls.CallMoment
 import dev.kyralabs.pingogram.feature.calls.CallPhase
 import dev.kyralabs.pingogram.feature.calls.CallRatingRequest
 import dev.kyralabs.pingogram.feature.calls.CallUsers
 import dev.kyralabs.pingogram.feature.calls.GroupCallManager
 import dev.kyralabs.pingogram.feature.calls.GroupCallPhase
 import dev.kyralabs.pingogram.feature.calls.engine.VideoFrameSink
+import dev.kyralabs.pingogram.feature.calls.moments
 import dev.kyralabs.pingogram.feature.calls.slot
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -80,6 +82,9 @@ class CallViewModel
 
         /** The camera's permission request and the app's settings, each once. */
         val effects: Flow<CallEffect> = effectChannel.receiveAsFlow()
+
+        /** What the hand feels of the call as it goes on. */
+        internal val moments: Flow<CallMoment> = callManager.call.moments()
 
         private val hasCamera = camera.hasCamera()
 

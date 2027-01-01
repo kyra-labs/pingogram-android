@@ -1232,6 +1232,7 @@ private fun CallControlsPanel(
     docked: Boolean,
     onEvent: (CallEvent) -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     val canHold = state.stage == CallStage.Connected || state.stage == CallStage.Reconnecting
     val shape =
         if (docked) {
@@ -1274,7 +1275,10 @@ private fun CallControlsPanel(
                 CallMoreButton(state.isOnHold, canHold, state.canAddPeople, onEvent)
             }
             Spacer(Modifier.height(MaterialTheme.spacing.extraLarge))
-            HangUpButton { onEvent(CallEvent.HangUp) }
+            HangUpButton {
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                onEvent(CallEvent.HangUp)
+            }
         }
     }
 }
