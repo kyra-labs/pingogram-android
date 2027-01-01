@@ -87,6 +87,8 @@ import kotlin.math.abs
  *   readers hear the row as a check box then.
  * - **Topics**: a tap on a topic a forum's row names opens that topic ([ChatListEvent.ChatClicked]), or selects the
  *   forum in selection mode; screen readers get each topic as a custom action outside selection mode.
+ * - **Moving**: a long press on a [pinned] chat lifts its row to move it, and selects it only if it is let go where it
+ *   was ([PinnedRow]).
  * - **Open** ([open]): the chat's conversation shows beside the list; the list item looks and reads as selected.
  * - **Screen readers** get every action of the row as a custom action outside selection mode
  *   ([ChatListItemModel.actions]), so nothing depends on swiping, and "Move up" and "Move down" on a [pinned] chat.
@@ -137,7 +139,7 @@ internal fun ChatRow(
                                     true
                                 }
                             } +
-                            pinned?.actions(resources, onEvent).orEmpty() +
+                            pinned?.actions(resources).orEmpty() +
                             item.topics.orEmpty().map { topic ->
                                 CustomAccessibilityAction(
                                     resources.getString(R.string.chat_list_open_topic, topic.name),
@@ -148,12 +150,13 @@ internal fun ChatRow(
                             }
                     }
                 },
-            onLongClick = { onEvent(ChatListEvent.ChatLongClicked(item.id)) },
+            onLongClick = { pinned?.onLongClick(selectionMode) ?: onEvent(ChatListEvent.ChatLongClicked(item.id)) },
             onLongClickLabel = if (selectionMode) null else stringResource(R.string.chat_list_select),
             selected = selected,
             open = open,
             dragged = swipe.swiping,
             segment = segment,
+            interactions = pinned?.interactions,
             onTopicClick = { onClick(ChatListEvent.ChatClicked(item.id, topicId = it)) },
         )
     }

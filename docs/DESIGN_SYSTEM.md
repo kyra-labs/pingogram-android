@@ -483,6 +483,8 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
     0.35 · its speed (up to 260 dp in a second), and the one after that 0.45 of it, on `defaultSpatialSpec`.
   - With Android's animations off nothing is lifted, gives or moves aside. Rows at rest have no state and no layer of
     their own.
+  - The chat list carries its pinned chats (`PinnedMoves`, `REQUIREMENTS.md` FR-L8a), from the group's `surfaceContainer`
+    to `secondaryContainer`. While one is held, neither its row nor the list nor the folders swipe or scroll.
 - Loading: `LoadingIndicator` (morphing polygons) for indeterminate, `LinearWavyProgressIndicator`
   / `CircularWavyProgressIndicator` for determinate (uploads, downloads, voice playback, the login's flood wait and
   resend countdowns, beside their text and hidden from screen readers). A screen whose
