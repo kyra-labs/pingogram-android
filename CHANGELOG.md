@@ -17,6 +17,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   the point where letting go does something. Before, many phones stayed silent there. A chat's swipe now also
   confirms every time it does something.
 - Choosing one of several options now gives a light tick everywhere, not only on some pages.
+- Every switch, check box and on/off button now vibrates lightly, also the scanner's torch and a chat's bell.
 
 ### Fixed
 

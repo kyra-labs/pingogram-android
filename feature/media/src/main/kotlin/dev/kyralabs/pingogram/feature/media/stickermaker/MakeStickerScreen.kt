@@ -59,7 +59,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
+import dev.kyralabs.pingogram.core.ui.component.performToggle
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.media.R
@@ -258,6 +260,7 @@ internal fun StickerTools(
 ) {
     val canAdd = state.photo is StickerPhoto.Ready && state.layers.size < StickerMakerLimits.LAYER_COUNT_MAX
     val showsIcon = LocalDensity.current.fontScale < LARGE_FONT_SCALE
+    val haptics = LocalAppHaptics.current
     Row(
         // One height for the three, the tallest label's.
         modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min),
@@ -292,7 +295,10 @@ internal fun StickerTools(
         }
         ToggleButton(
             checked = state.outline,
-            onCheckedChange = { onEvent(MakeStickerEvent.ToggleOutline) },
+            onCheckedChange = {
+                haptics.performToggle(it)
+                onEvent(MakeStickerEvent.ToggleOutline)
+            },
             modifier = Modifier.weight(1f).fillMaxHeight(),
             enabled = state.photo is StickerPhoto.Ready,
             shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),

@@ -53,9 +53,11 @@ import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.ItemMotion
 import dev.kyralabs.pingogram.core.ui.component.animateItem
+import dev.kyralabs.pingogram.core.ui.component.performToggle
 import dev.kyralabs.pingogram.core.ui.component.plusBottom
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.rememberFormattedTextStyles
@@ -237,6 +239,7 @@ private fun WelcomeSwitchCard(
     modifier: Modifier = Modifier,
 ) {
     val spacing = MaterialTheme.spacing
+    val haptics = LocalAppHaptics.current
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.extraLarge,
@@ -249,7 +252,10 @@ private fun WelcomeSwitchCard(
                         value = state.isOn,
                         enabled = !state.isBusy,
                         role = Role.Switch,
-                        onValueChange = { onEvent(WelcomeMessagesEvent.Toggle(it)) },
+                        onValueChange = { on ->
+                            haptics.performToggle(on)
+                            onEvent(WelcomeMessagesEvent.Toggle(on))
+                        },
                     ).padding(horizontal = spacing.large, vertical = spacing.medium),
             horizontalArrangement = Arrangement.spacedBy(spacing.medium),
             verticalAlignment = Alignment.CenterVertically,

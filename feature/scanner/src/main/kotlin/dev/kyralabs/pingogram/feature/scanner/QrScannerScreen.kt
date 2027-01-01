@@ -77,6 +77,8 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.LinkTarget
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
+import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.effectsEnter
 import dev.kyralabs.pingogram.core.ui.theme.effectsExit
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
@@ -238,6 +240,7 @@ private fun ScannerTopBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = LocalAppHaptics.current
     Row(
         modifier =
             modifier
@@ -262,7 +265,10 @@ private fun ScannerTopBar(
             WithTooltip(torch) {
                 FilledTonalIconToggleButton(
                     checked = torchOn,
-                    onCheckedChange = onTorch,
+                    onCheckedChange = {
+                        haptics.performToggle(it)
+                        onTorch(it)
+                    },
                     shapes = IconButtonDefaults.toggleableShapes(),
                 ) {
                     Icon(
