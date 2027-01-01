@@ -30,6 +30,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - After switching accounts, the share sheet now offers the chats of the account you switched to.
 - A group's topics now show in the group and in the chat list even when Telegram takes long to answer, as it can in a
   busy group on a slow connection. Before, the group could stay without them until you restarted the app.
+- Swiping a reminder, or a session under Settings → Devices, now shows and vibrates right where letting go does
+  something, not only halfway across.
 - A group's topic list now tells you when loading takes longer than usual and offers "Try again". It says "No
   connection" only while your phone is offline.
 
