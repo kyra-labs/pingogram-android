@@ -1282,6 +1282,7 @@ class ChatViewModel internal constructor(
             playback.onStarted()
             views.setOpen(true)
             sponsored.onStarted()
+            transcripts?.onStarted()
             attachments.onStarted()
         }
     }

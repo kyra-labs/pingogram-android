@@ -65,7 +65,7 @@ class SpeechLanguagesTest {
             assertFalse(shadow.isDestroyed)
             answer(pending = listOf(HINDI))
 
-            assertEndedWith(download, LanguageDownload.Downloading())
+            assertEndedWith(download, LanguageDownload.Scheduled)
         }
 
     @Test
@@ -79,8 +79,8 @@ class SpeechLanguagesTest {
         }
 
     @Test
-    @Config(sdk = [33])
-    fun `on Android 13 a recognizer that does not answer failed`() =
+    @Config(sdk = [33, 34])
+    fun `a recognizer that does not answer failed`() =
         runTest {
             val download = download()
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11))
@@ -105,7 +105,7 @@ class SpeechLanguagesTest {
 
             assertEndedWith(
                 download,
-                LanguageDownload.Downloading(),
+                LanguageDownload.Scheduled,
                 LanguageDownload.Downloading(percent = 40),
                 LanguageDownload.Downloading(percent = 100),
                 LanguageDownload.Ready,
@@ -151,7 +151,7 @@ class SpeechLanguagesTest {
             assertFalse(shadow.isDestroyed)
             answer(pending = listOf(HINDI))
 
-            assertEndedWith(download, LanguageDownload.Downloading())
+            assertEndedWith(download, LanguageDownload.Scheduled)
         }
 
     @Test
@@ -161,7 +161,30 @@ class SpeechLanguagesTest {
             val download = download()
             tell { onScheduled() }
 
-            assertEndedWith(download, LanguageDownload.Downloading())
+            assertEndedWith(download, LanguageDownload.Scheduled)
+        }
+
+    @Test
+    @Config(sdk = [34])
+    fun `a download put off in the middle is only scheduled`() =
+        runTest {
+            val download = download()
+            tell { onProgress(40) }
+            tell { onScheduled() }
+
+            assertEndedWith(download, LanguageDownload.Downloading(percent = 40), LanguageDownload.Scheduled)
+        }
+
+    @Test
+    @Config(sdk = [34])
+    fun `a recognizer that can't report a download, and then does not answer, failed`() =
+        runTest {
+            val download = download()
+            tell { onError(SpeechRecognizer.ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS) }
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11))
+            settle()
+
+            assertEndedWith(download, LanguageDownload.Failed)
         }
 
     @Test
@@ -173,6 +196,16 @@ class SpeechLanguagesTest {
             tell { onError(SpeechRecognizer.ERROR_NETWORK) }
 
             assertEndedWith(download, LanguageDownload.Downloading(percent = 40), LanguageDownload.Failed)
+        }
+
+    @Test
+    @Config(sdk = [34])
+    fun `a language that arrived since is ready as soon as Android is asked`() =
+        runTest {
+            val download = download()
+            tell { onSuccess() }
+
+            assertEndedWith(download, LanguageDownload.Ready)
         }
 
     @Test

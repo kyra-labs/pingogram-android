@@ -913,11 +913,13 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   downloads and keeps the speech languages (`languages()`, from `checkRecognitionSupport`), also those the user asks for
   (`download()`, from `triggerModelDownload`; `SpeechLanguages`). Android 14 may tell how a download goes, Android 13 does
   not, and a recognizer that answers `ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS` has not begun it either, so it is asked again
-  without a listener. The languages are asked for right after the request, on the same recognizer: the answer says where
-  the language stands and shows that the request got there, and none within 10 seconds is a failure (a recognizer that
-  could not be bound tells the listener nothing). The recognizer is kept until the download listened to ends or its page
-  closes, which leaves the download itself to Android. Android's recognition service checks that its caller holds
-  `RECORD_AUDIO` also for audio it is handed, so without the grant the transcriber answers
+  without a listener. After `onScheduled` a listener hears nothing more, not even a failure, so the language only waits
+  (`LanguageDownload.Scheduled`), as does every one Android lists as pending. The languages are asked for right after
+  the request, on the same recognizer: the answer says where the language stands and shows that the request got there,
+  and none within 10 seconds is a failure (a recognizer that could not be bound tells the listener nothing). The
+  recognizer is kept until the download listened to ends or its page closes, which leaves the download itself to
+  Android. Android's recognition service checks that its caller holds `RECORD_AUDIO` also for audio it is handed, so
+  without the grant the transcriber answers
   `TranscriptionResult.NeedsMicrophonePermission` and asks nothing of the recognizer. The transcripts are an account's,
   kept on the device only: `TranscriptRepository` (`FileTranscriptRepository`, account-scoped, `transcripts.txt` in the
   account's TDLib directory, which `AccountStorage` deletes with it; a `TdlibUpdateCache` only to delete them at logout;
@@ -928,7 +930,10 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   and `ChatUiState.canTranscribe` into the bubbles' resources: a tap downloads the file at visible priority and
   transcribes it, one message at a time; with the setting on, other people's voice and round video messages on screen
   (`ChatEvent.MessagesVisible`) are transcribed once each, never asking for the permission. Which bubbles show their
-  text, hid it or show it whole are in the saved state.
+  text, hid it or show it whole are in the saved state. Where no speech language is ready, the bubble's link opens
+  `feature:settings`' page of transcription (`TranscriptionSettingsRoute`) through `LocalTranscriptionSettingsLauncher`,
+  which `:app` provides; its view model asks for the languages each time the page comes to the front, and for a download
+  at a tap, listened to until the page closes.
 - **Search in a chat** (§5.9): `core:domain`'s `ChatSearchRepository` (`TdlibChatSearchRepository`, `core:data`, no
   cache) pages a chat's messages that a `ChatSearchQuery` finds (`searchChatMessages` with the words, the sender and
   the topic, by `next_from_message_id`; a secret chat's, which only the device has, with `searchSecretMessages`, by its

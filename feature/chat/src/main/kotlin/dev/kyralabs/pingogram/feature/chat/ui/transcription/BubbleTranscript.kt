@@ -23,7 +23,7 @@ sealed interface BubbleTranscript {
         val isExpanded: Boolean = false,
     ) : BubbleTranscript
 
-    /** No speech language for it is ready on the device: a link to Android's language settings. */
+    /** No speech language is ready on the device: a link to the page that downloads one. */
     data object LanguageUnavailable : BubbleTranscript
 
     /** It could not be made: "Try again". */

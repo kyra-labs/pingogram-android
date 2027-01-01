@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Voice message transcription on screen (`docs/DESIGN_SYSTEM.md` §6, board 28): the button, "Show more", "Hide text",
- * "Try again" and the link to Android's language settings send their events; screen readers hear the transcript in the
+ * "Try again" and the link to the page of speech languages send their events; screen readers hear the transcript in the
  * bubble's description and transcribe through its custom actions; every control has a name and a touch target.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -74,20 +74,20 @@ class TranscriptionScreenTest {
     }
 
     @Test
-    fun `a long transcript shows more, a failure tries again, a missing language opens the settings`() {
+    fun `a long transcript shows more, a failure tries again, a missing language opens the languages`() {
         setScreen(TranscriptionPreviewData.states)
 
         composeRule.onNodeWithText(string(R.string.transcription_show_more), useUnmergedTree = true).performClick()
         composeRule.onNodeWithText(string(R.string.transcription_try_again), useUnmergedTree = true).performClick()
         composeRule
-            .onNodeWithText(string(R.string.transcription_language_settings), useUnmergedTree = true)
+            .onNodeWithText(string(R.string.transcription_download_language), useUnmergedTree = true)
             .performClick()
 
         assertEquals(
             listOf(
                 TranscriptionEvent.ShowMore(5),
                 TranscriptionEvent.Transcribe(7),
-                TranscriptionEvent.OpenLanguageSettings,
+                TranscriptionEvent.OpenLanguages(6),
             ),
             events,
         )

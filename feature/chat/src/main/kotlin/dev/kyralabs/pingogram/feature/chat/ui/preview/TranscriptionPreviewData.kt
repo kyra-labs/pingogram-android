@@ -16,7 +16,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * Voice message transcription for previews and screenshot tests (`docs/DESIGN_SYSTEM.md` §6, the owner's board 28):
  * the Transcribe button, a transcript with "On this phone" and one being made ([transcribing]); a long transcript cut
- * with "Show more", a language the device has not, and a failure ([states]); round video messages ([roundVideos]).
+ * with "Show more", no language ready, and a failure ([states]); round video messages ([roundVideos]).
  */
 internal object TranscriptionPreviewData {
     private val ada = UiText.Plain("Meera")
@@ -69,7 +69,7 @@ internal object TranscriptionPreviewData {
                 canTranscribe = true,
             )
 
-    /** A long transcript cut with "Show more", a language the device has not, and a failure. */
+    /** A long transcript cut with "Show more", no language ready, and a failure. */
     val states: ChatUiState
         get() =
             chat(

@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 /**
  * Goldens of voice message transcription (`docs/DESIGN_SYSTEM.md` §6, the owner's board 28, `docs/TESTING.md`) on a
  * compact phone, light and dark: the Transcribe button, a transcript with "On this phone" and one being made; a long
- * transcript cut with "Show more", a language the device has not and a failure, also right to left, at 200% and in
+ * transcript cut with "Show more", no language ready and a failure, also right to left, at 200% and in
  * AMOLED and high contrast; and round video messages, one transcribed automatically. Brand colors.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)

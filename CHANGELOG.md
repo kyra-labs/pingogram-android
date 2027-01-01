@@ -15,6 +15,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   more. Calls and notifications still do.
 - Tap a big heart in a private chat, and you feel it beat. Pulling to the next channel can be felt too.
 - Hold a pinned chat and move it to change the order.
+- Settings → Chats → "Voice message transcription" now downloads a speech language at a tap. A voice message links there
+  while no language is ready, and shows its text once you come back with one.
 
 ### Changed
 
