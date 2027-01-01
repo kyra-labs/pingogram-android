@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -37,6 +36,7 @@ import dev.kyralabs.pingogram.core.domain.model.MemberFilter
 import dev.kyralabs.pingogram.core.ui.component.LocalVoiceChats
 import dev.kyralabs.pingogram.core.ui.component.VoiceChatSummary
 import dev.kyralabs.pingogram.core.ui.component.VoiceChats
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.link.rememberAppLinkListener
 import dev.kyralabs.pingogram.core.ui.text.mentionTarget
 import dev.kyralabs.pingogram.core.ui.text.numericContent
@@ -69,7 +69,7 @@ internal fun ChatInfoActionsRow(
     onEvent: (ChatInfoEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val isMuted = actions.isMuted
     val voiceChats = LocalVoiceChats.current
     val voiceChat by remember(voiceChats, chatId) { voiceChats?.voiceChat(chatId) ?: flowOf(null) }

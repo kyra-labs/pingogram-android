@@ -18,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -28,6 +27,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.GroupKind
 import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
 import dev.kyralabs.pingogram.core.ui.component.GrowingVisibility
+import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -152,7 +153,7 @@ private fun ReactionsGroup(
     enabled: Boolean,
     onEvent: (ChatSettingsEvent) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val choices =
         listOf(
             ReactionsChoice.All to R.string.chat_settings_reactions_all,
@@ -168,7 +169,7 @@ private fun ReactionsGroup(
                     enabled = enabled,
                     shapes = shapes,
                     onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        if (setting.choice != choice) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onEvent(ChatSettingsEvent.ChooseReactions(choice))
                     },
                 )
@@ -192,6 +193,7 @@ private fun ReactionPicker(
     onEvent: (ChatSettingsEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = LocalAppHaptics.current
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -211,7 +213,10 @@ private fun ReactionPicker(
                 val description = stringResource(R.string.chat_settings_reaction, emoji)
                 IconToggleButton(
                     checked = emoji in setting.chosen,
-                    onCheckedChange = { onEvent(ChatSettingsEvent.ToggleReaction(emoji)) },
+                    onCheckedChange = {
+                        haptics.performToggle(it)
+                        onEvent(ChatSettingsEvent.ToggleReaction(emoji))
+                    },
                     enabled = enabled,
                     shapes = IconButtonDefaults.toggleableShapes(),
                     colors =

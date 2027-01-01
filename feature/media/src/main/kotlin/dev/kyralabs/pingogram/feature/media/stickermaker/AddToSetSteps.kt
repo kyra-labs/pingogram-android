@@ -50,6 +50,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import dev.kyralabs.pingogram.core.domain.model.StickerSetNameCheck
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.sticker.StickerCover
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.numericContent
@@ -245,9 +247,13 @@ private fun SetRow(
     leading: @Composable () -> Unit,
     onClick: () -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     SegmentedListItem(
         selected = selected,
-        onClick = onClick,
+        onClick = {
+            haptics.performChoice(isChosen = selected)
+            onClick()
+        },
         shapes = ListItemDefaults.segmentedShapes(index, count),
         modifier = Modifier.semantics { role = Role.RadioButton },
         colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),

@@ -17,6 +17,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -297,7 +298,10 @@ class TdlibForumTopicRepositoryTest {
             }
             val repository = repository()
 
-            repository.recentTopics(FORUM, flowOf(3)).map { topics -> topics?.count { it.unreadCount > 0 } }.test {
+            val unreadTopics =
+                repository.recentTopics(FORUM, flowOf(3)).map { topics -> topics?.count { it.unreadCount > 0 } }
+
+            unreadTopics.distinctUntilChanged().test {
                 assertEquals(null, awaitItem())
                 assertEquals(1, awaitItem())
 

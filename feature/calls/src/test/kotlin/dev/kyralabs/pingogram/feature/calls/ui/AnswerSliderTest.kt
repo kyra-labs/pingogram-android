@@ -5,13 +5,17 @@ import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeWithVelocity
 import androidx.compose.ui.unit.Dp
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.calls.R
 import org.junit.Assert.assertEquals
@@ -48,6 +52,7 @@ class AnswerSliderTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val events = mutableListOf<CallEvent>()
+    private val haptics = RecordingHaptics()
 
     @Test
     fun `a quick flick toward Answer answers`() {
@@ -85,6 +90,7 @@ class AnswerSliderTest {
         composeRule.waitForIdle()
 
         assertEquals(listOf(CallEvent.Answer), events)
+        assertEquals(listOf(AppHapticEffect.Threshold, HapticFeedbackType.Confirm), haptics.played)
         val end = start + with(composeRule.density) { travel.toDp() }
         assertTrue("the handle is still on its way: ${handleLeft()} of $end", handleLeft() < end)
     }
@@ -141,7 +147,9 @@ class AnswerSliderTest {
 
         composeRule.onNodeWithContentDescription(slideDescription()).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(composeRule.activity.getString(R.string.call_answer)).assertExists()
-        composeRule.onNodeWithContentDescription(composeRule.activity.getString(R.string.call_decline)).assertExists()
+        composeRule.onNodeWithContentDescription(composeRule.activity.getString(R.string.call_decline)).performClick()
+        assertEquals(listOf(CallEvent.HangUp), events)
+        assertEquals("as the slider", listOf(HapticFeedbackType.Reject), haptics.played)
     }
 
     private fun handleLeft(): Dp =
@@ -160,7 +168,7 @@ class AnswerSliderTest {
     private fun setScreen(still: Boolean = false) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                CompositionLocalProvider(LocalStillCallAnimations provides still) {
+                CompositionLocalProvider(*haptics.provided(), LocalStillCallAnimations provides still) {
                     CallScreen(CallPreviewStates.incoming, { events += it }, {}, {}, {})
                 }
             }

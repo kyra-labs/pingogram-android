@@ -69,6 +69,7 @@ import dev.kyralabs.pingogram.core.domain.repository.SavedMessagesTagRepository
 import dev.kyralabs.pingogram.core.ui.component.ContentSheet
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.UiText
@@ -110,15 +111,18 @@ internal fun RenameTagDialog(
                     modifier = Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleLargeEmphasized,
                 )
-                TextField(
-                    state = text,
-                    inputTransformation = InputTransformation.maxLength(SavedMessagesTagRepository.LABEL_LENGTH_MAX),
-                    label = { Text(stringResource(R.string.saved_tags_label)) },
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    textStyle = MaterialTheme.typography.bodyLarge.userContent,
-                    enabled = !rename.isSaving,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                WindowHaptics {
+                    TextField(
+                        state = text,
+                        inputTransformation =
+                            InputTransformation.maxLength(SavedMessagesTagRepository.LABEL_LENGTH_MAX),
+                        label = { Text(stringResource(R.string.saved_tags_label)) },
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        textStyle = MaterialTheme.typography.bodyLarge.userContent,
+                        enabled = !rename.isSaving,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 if (rename.isSaving) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
                 Row(
                     modifier = Modifier.fillMaxWidth(),

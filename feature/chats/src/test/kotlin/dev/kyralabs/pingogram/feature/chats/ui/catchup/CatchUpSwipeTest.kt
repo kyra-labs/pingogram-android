@@ -11,6 +11,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.LayoutDirection
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chats.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chats.ui.ComponentActivityRegistration
@@ -35,12 +37,13 @@ class CatchUpSwipeTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val events = mutableListOf<CatchUpEvent>()
+    private val haptics = RecordingHaptics()
 
     private val card get() = composeRule.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))
 
     private fun setScreen(direction: LayoutDirection = LayoutDirection.Ltr) {
         composeRule.setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+            CompositionLocalProvider(*haptics.provided(), LocalLayoutDirection provides direction) {
                 PingogramTheme(dynamicColor = false) {
                     CatchUpScreen(CatchUpPreviewData.cards, onEvent = { events += it }, onBack = {})
                 }
@@ -56,6 +59,7 @@ class CatchUpSwipeTest {
         composeRule.waitForIdle()
 
         assertEquals(listOf<CatchUpEvent>(CatchUpEvent.MarkAsRead), events)
+        assertEquals(listOf(AppHapticEffect.Threshold), haptics.played)
     }
 
     @Test
@@ -86,6 +90,7 @@ class CatchUpSwipeTest {
         composeRule.waitForIdle()
 
         assertEquals(emptyList<CatchUpEvent>(), events)
+        assertEquals(emptyList<Any>(), haptics.played)
     }
 
     @Test

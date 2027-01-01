@@ -17,11 +17,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
@@ -52,7 +52,7 @@ internal fun EmojiSections(
             )
         }
     val gridState = rememberLazyGridState()
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val emojiStyle = emojiTextStyle(MaterialTheme.sizes.panelEmoji)
     // Shared by the cells: an emoji's layout is kept, so a cell that scrolls in again lays out nothing.
     val emojiLayouts = rememberTextMeasurer(cacheSize = EMOJI_LAYOUT_CACHE)

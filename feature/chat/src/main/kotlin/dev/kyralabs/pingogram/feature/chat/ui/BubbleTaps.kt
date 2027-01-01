@@ -18,9 +18,9 @@ import androidx.compose.ui.node.TraversableNode
 import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAction
 import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.node.traverseDescendants
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.toSize
 import dev.kyralabs.pingogram.core.domain.model.DoubleTapAction
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.trace.MessageMenuTrace
 import dev.kyralabs.pingogram.feature.chat.ui.effect.EffectEmoji
 import kotlinx.coroutines.Deferred
@@ -300,7 +300,7 @@ internal fun rememberDoubleTapReaction(
 ): (() -> Unit)? {
     val sent = bubble.status != OutgoingStatus.Pending && bubble.status != OutgoingStatus.Failed
     val doubleTap = LocalDoubleTapReaction.current
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     return when (doubleTap.on(bubble.isOutgoing).takeIf { sent }) {
         DoubleTapAction.React -> {
             doubleTap.reaction?.let { rememberReactionToggle(bubble, it, toggles, onEvent) }
@@ -329,7 +329,7 @@ private fun rememberReactionToggle(
     toggles: ReactionToggleState,
     onEvent: (ChatEvent) -> Unit,
 ): () -> Unit {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val messageId = bubble.reactionsMessageId
     val chip = bubble.reactions.firstOrNull { it.label == label }
     return remember(messageId, label, chip, toggles, onEvent, haptics) {

@@ -16,13 +16,10 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -30,19 +27,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import dev.kyralabs.pingogram.core.ui.theme.spacing
-import kotlinx.coroutines.flow.drop
+import dev.kyralabs.pingogram.feature.settings.ui.SwipeLine
+import dev.kyralabs.pingogram.feature.settings.ui.rememberSwipeLine
 import kotlinx.coroutines.launch
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
 /**
  * A reminder row that swipes both ways (the owner's board 29e): toward the end marks it done ([onDone], "Mark done" or
  * "Mark not done" after the check on `secondaryContainer`), toward the start deletes it ([onDelete], "Delete" after the
- * delete symbol on `errorContainer`), each revealed in the row's [shape], with a `TextHandleMove` haptic where letting
+ * delete symbol on `errorContainer`), each revealed in the row's [shape], with a `Threshold` haptic where letting
  * go would act. The row springs back after each; screen readers reach both through the row's custom actions, so the
  * revealed labels are left out of the semantics. Mirrored right to left, as the swipe's directions are.
  */
@@ -60,7 +57,7 @@ internal fun ReminderSwipe(
     val scope = rememberCoroutineScope()
     val currentOnDone by rememberUpdatedState(onDone)
     val currentOnDelete by rememberUpdatedState(onDelete)
-    ThresholdHaptic(state)
+    val line = rememberSwipeLine(state, threshold)
     val colors = MaterialTheme.colorScheme
     SwipeToDismissBox(
         state = state,
@@ -69,6 +66,7 @@ internal fun ReminderSwipe(
                 SwipeToDismissBoxValue.StartToEnd -> {
                     Reveal(
                         state,
+                        line,
                         shape,
                         RevealSide(colors.secondaryContainer, colors.onSecondaryContainer, labels.done, DONE_ICON),
                     )
@@ -77,6 +75,7 @@ internal fun ReminderSwipe(
                 SwipeToDismissBoxValue.EndToStart -> {
                     Reveal(
                         state,
+                        line,
                         shape,
                         RevealSide(colors.errorContainer, colors.onErrorContainer, labels.delete, DELETE_ICON),
                     )
@@ -85,27 +84,12 @@ internal fun ReminderSwipe(
                 SwipeToDismissBoxValue.Settled -> {}
             }
         },
+        modifier = Modifier.onSizeChanged { line.width = it.width },
         onDismiss = { direction ->
             scope.launch { state.reset() }
             if (direction == SwipeToDismissBoxValue.StartToEnd) currentOnDone() else currentOnDelete()
         },
     ) { content() }
-}
-
-/** A `TextHandleMove` haptic each time the user's own swipe crosses the point where letting go acts, either way. */
-@Composable
-private fun ThresholdHaptic(state: SwipeToDismissBoxState) {
-    val haptics by rememberUpdatedState(LocalHapticFeedback.current)
-    LaunchedEffect(state) {
-        snapshotFlow { state.targetValue }
-            .drop(1)
-            .collect {
-                // Dragged across by the user: springing back after a swipe starts from the dismissed value.
-                if (state.currentValue == SwipeToDismissBoxValue.Settled) {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-            }
-    }
 }
 
 /**
@@ -115,14 +99,14 @@ private fun ThresholdHaptic(state: SwipeToDismissBoxState) {
 @Composable
 private fun Reveal(
     state: SwipeToDismissBoxState,
+    line: SwipeLine,
     shape: Shape,
     side: RevealSide,
 ) {
     val direction = state.dismissDirection
-    val past by remember(state) { derivedStateOf { state.targetValue != SwipeToDismissBoxValue.Settled } }
     val iconScale =
         animateFloatAsState(
-            targetValue = if (past) 1f else ICON_RESTING_SCALE,
+            targetValue = if (line.isPast) 1f else ICON_RESTING_SCALE,
             animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
             label = "ReminderSwipeIcon",
         )

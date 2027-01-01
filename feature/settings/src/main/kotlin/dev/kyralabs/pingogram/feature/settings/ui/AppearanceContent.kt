@@ -24,6 +24,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,7 +41,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -46,6 +50,8 @@ import androidx.compose.ui.text.withStyle
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
+import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.isDark
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -53,14 +59,15 @@ import dev.kyralabs.pingogram.core.ui.theme.themeColorScheme
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
-// The Appearance page's groups (docs/DESIGN_SYSTEM.md §13.10, owner decision 2026-11-19): only how the app and its
-// chats look; how chats behave is on the Chats page.
+// The Appearance page's groups (docs/DESIGN_SYSTEM.md §13.10, owner decision 2026-11-19): how the app and its chats
+// look and feel under the finger; how chats behave is on the Chats page.
 
 /**
  * The page's groups: the sample conversation ([ChatPreview]), "Light and dark" with the three
  * modes as cards ([ThemeModeCards]) and AMOLED black, "Colors" with every color theme as a chip in a row that scrolls
- * sideways ([ColorThemeRow]) and the contrast, "Chat list" ([ChatListGroup]), and "Chats" with the rows of
- * the Chat appearance page and of the wallpaper's ([ChatAppearanceItem], [ChatWallpaperItem]).
+ * sideways ([ColorThemeRow]) and the contrast, "Chat list" ([ChatListGroup]), "Chats" with the rows of
+ * the Chat appearance page and of the wallpaper's ([ChatAppearanceItem], [ChatWallpaperItem]), and "Vibration" with
+ * the switch for every vibration under the finger.
  */
 @Composable
 internal fun AppearanceContent(
@@ -116,6 +123,43 @@ internal fun AppearanceContent(
             ChatWallpaperItem(settings.chat.wallpaper, state.wallpapers, shapes, pages.onOpenWallpaper)
         }
     }
+    SettingsGroup(title = stringResource(R.string.settings_section_vibration)) {
+        item { shapes ->
+            TouchVibrationItem(settings.touchVibration, shapes) { onEvent(AppearanceEvent.SetTouchVibration(it)) }
+        }
+    }
+}
+
+/**
+ * The switch for every vibration under the finger, its own too: turned on, its row asks for the tick while everything
+ * is still silent. So that tick comes once the theme plays again, as a sign that it works; only after a tap here, not
+ * as the page opens with the switch on.
+ */
+@Composable
+private fun TouchVibrationItem(
+    checked: Boolean,
+    shapes: ListItemShapes,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val haptics = LocalAppHaptics.current
+    val playsAgain = haptics.isOn
+    var owesTick by remember { mutableStateOf(false) }
+    LaunchedEffect(playsAgain) {
+        if (playsAgain && owesTick) {
+            owesTick = false
+            haptics.performToggle(checked = true)
+        }
+    }
+    SwitchItem(
+        title = stringResource(R.string.settings_touch_vibration),
+        summary = stringResource(R.string.settings_touch_vibration_summary),
+        checked = checked,
+        shapes = shapes,
+        onCheckedChange = {
+            owesTick = it && !haptics.isOn
+            onCheckedChange(it)
+        },
+    )
 }
 
 /** "Reset" at the end of the page's top bar: a tonal button, with Undo in its snackbar. */

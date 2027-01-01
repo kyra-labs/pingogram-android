@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import java.time.Instant
@@ -56,16 +57,23 @@ internal fun SearchDateDialog(
         },
     ) {
         val spacing = MaterialTheme.spacing
-        DatePicker(
-            state = state,
-            title = {
-                Text(
-                    text = stringResource(R.string.search_date_title),
-                    // Where DatePickerDefaults.DatePickerTitle places its title.
-                    modifier = Modifier.padding(start = spacing.extraLarge, end = spacing.medium, top = spacing.large),
-                )
-            },
-        )
+        WindowHaptics {
+            DatePicker(
+                state = state,
+                title = {
+                    Text(
+                        text = stringResource(R.string.search_date_title),
+                        // Where DatePickerDefaults.DatePickerTitle places its title.
+                        modifier =
+                            Modifier.padding(
+                                start = spacing.extraLarge,
+                                end = spacing.medium,
+                                top = spacing.large,
+                            ),
+                    )
+                },
+            )
+        }
     }
 }
 

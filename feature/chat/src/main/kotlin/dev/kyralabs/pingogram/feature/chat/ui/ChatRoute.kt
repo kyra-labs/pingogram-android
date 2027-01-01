@@ -21,7 +21,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -35,6 +34,7 @@ import dev.kyralabs.pingogram.core.ui.component.LocalWebViewUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.component.SecureWindow
 import dev.kyralabs.pingogram.core.ui.file.ExternalFileResult
 import dev.kyralabs.pingogram.core.ui.file.viewTdlibFile
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.photoedit.LocalPhotoEditorLauncher
 import dev.kyralabs.pingogram.core.ui.sticker.CustomEmojiRenderer
 import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
@@ -490,8 +490,8 @@ internal fun ConversationRoute(
  * opens through [onPickReplacement], or a snackbar says that no app can. The sheet of who saw a group message and who
  * reacted to it opens through [onOpenInteractions], the photo editor on a photo of the attach preview through
  * `core:ui`'s `LocalPhotoEditorLauncher`. A message that failed to send while the screen is shown gets a `Reject`
- * haptic on Android 14 and later (`docs/DESIGN_SYSTEM.md` §5), and a quiz's answer once Telegram took it a `Confirm`
- * (right) or `Reject` (wrong).
+ * haptic (`docs/DESIGN_SYSTEM.md` §5), and a quiz's answer once Telegram took it a `Confirm` (right) or `Reject`
+ * (wrong).
  */
 @Suppress(
     // One branch per effect, all in one place: the compiler sees none is missed.
@@ -529,7 +529,7 @@ internal fun ChatEffects(
     val resources = LocalResources.current
     val showErrorDetails = isDebuggable()
     val noticeActions = rememberNoticeActions(onOpenChat, NoticeFiles(openFile, copyText), showErrorDetails, onEvent)
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val openPollStatistics by rememberUpdatedState(LocalPollStatisticsLauncher.current)
     val currentOnOpenStickerSet by rememberUpdatedState(onOpenStickerSet)
     val openPinnedMessages by rememberUpdatedState(LocalPinnedMessagesLauncher.current)

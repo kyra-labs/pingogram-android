@@ -68,7 +68,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -92,6 +91,7 @@ import dev.kyralabs.pingogram.core.domain.model.ReactionType
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
@@ -108,10 +108,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * Below the frame, as tall as the composer's pill whether or not it shows anything, so pages line up as they slide:
  * the reply field ("Reply privately…", the rounded tonal field in `extraLarge` corners as the composer's, user
- * content), which pauses the story while it has the keyboard, with its send button once it holds text; and the
- * reaction button with the row of reactions above it ([StoryReactionsRow]), then the share button where the story may
- * be sent to chats ([canShare], board 26). The user's own story shows its views pill ([StoryViewsPill]) across the bar
- * instead.
+ * content), which pauses the story while it has the keyboard, with its send button once it holds text (a `Confirm`
+ * haptic as it sends, by the keyboard too); and the reaction button with the row of reactions above it
+ * ([StoryReactionsRow]), then the share button where the story may be sent to chats ([canShare], board 26). The user's
+ * own story shows its views pill ([StoryViewsPill]) across the bar instead.
  */
 @Composable
 internal fun StoryBottomBar(
@@ -123,6 +123,11 @@ internal fun StoryBottomBar(
     canShare: Boolean = false,
 ) {
     val spacing = MaterialTheme.spacing
+    val haptics = LocalAppHaptics.current
+    val sendReply = {
+        if (replyText.text.isNotBlank()) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        onEvent(StoryViewerEvent.SendReply)
+    }
     Column(Modifier.fillMaxWidth()) {
         val motionScheme = MaterialTheme.motionScheme
         AnimatedVisibility(
@@ -148,19 +153,14 @@ internal fun StoryBottomBar(
             if (views != null) {
                 StoryViewsPill(views, onClick = { onEvent(StoryViewerEvent.ViewersOpen(true)) }, Modifier.weight(1f))
             } else if (reply != null) {
-                StoryReplyField(replyText, reply, onEvent, Modifier.weight(1f))
-                if (replyText.text.isNotBlank()) {
-                    FilledIconButton(
-                        onClick = { onEvent(StoryViewerEvent.SendReply) },
-                        enabled = !reply.isSending,
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            painter = painterResource(UiR.drawable.ic_send_filled),
-                            contentDescription = stringResource(R.string.story_send),
-                        )
-                    }
-                }
+                StoryReplyField(
+                    replyText = replyText,
+                    enabled = !reply.isSending,
+                    onFocus = { onEvent(StoryViewerEvent.ReplyFocused(it)) },
+                    onSend = sendReply,
+                    modifier = Modifier.weight(1f),
+                )
+                if (replyText.text.isNotBlank()) SendReplyButton(enabled = !reply.isSending, onClick = sendReply)
             } else {
                 Spacer(Modifier.weight(1f))
             }
@@ -179,18 +179,34 @@ internal fun StoryBottomBar(
     }
 }
 
+/** The reply field's send button. */
+@Composable
+private fun SendReplyButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    FilledIconButton(onClick = onClick, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
+        Icon(
+            painter = painterResource(UiR.drawable.ic_send_filled),
+            contentDescription = stringResource(R.string.story_send),
+        )
+    }
+}
+
 @Composable
 private fun StoryReplyField(
     replyText: TextFieldState,
-    reply: StoryReplyUi,
-    onEvent: (StoryViewerEvent) -> Unit,
+    enabled: Boolean,
+    onFocus: (Boolean) -> Unit,
+    onSend: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val currentOnEvent by rememberUpdatedState(onEvent)
+    val currentOnFocus by rememberUpdatedState(onFocus)
+    val currentOnSend by rememberUpdatedState(onSend)
     TextField(
         state = replyText,
-        modifier = modifier.onFocusChanged { currentOnEvent(StoryViewerEvent.ReplyFocused(it.isFocused)) },
-        enabled = !reply.isSending,
+        modifier = modifier.onFocusChanged { currentOnFocus(it.isFocused) },
+        enabled = enabled,
         textStyle = MaterialTheme.typography.bodyLarge.userContent,
         placeholder = {
             // Pingogram's own words, in the layout's direction, unlike what is typed.
@@ -202,7 +218,7 @@ private fun StoryReplyField(
             )
         },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-        onKeyboardAction = { currentOnEvent(StoryViewerEvent.SendReply) },
+        onKeyboardAction = { currentOnSend() },
         lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = REPLY_MAX_LINES),
         shape = MaterialTheme.shapes.extraLarge,
         colors = TextFieldDefaults.tonalColors(),
@@ -255,7 +271,7 @@ private fun StoryReactionsRow(
     reactions: StoryReactionsUi,
     onReact: (ReactionType.Emoji) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val colors =
         IconButtonDefaults.iconToggleButtonColors(
             checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,

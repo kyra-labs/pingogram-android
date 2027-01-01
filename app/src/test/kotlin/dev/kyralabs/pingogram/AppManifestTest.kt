@@ -48,7 +48,8 @@ import org.xmlpull.v1.XmlPullParser
  * MODIFY_AUDIO_SETTINGS (the audio mode without Telecom) and WAKE_LOCK on every version (the proximity wake lock); the
  * call screen and the call service are private, Telecom optional. FOREGROUND_SERVICE_MEDIA_PLAYBACK keeps voice
  * messages and music playing in the background, in their media session's private service of type mediaPlayback
- * (approved 2026-12-11, NA-01 of `docs/audit/m3-expressive-full-audit-2026-12.md`).
+ * (approved 2026-12-11, NA-01 of `docs/audit/m3-expressive-full-audit-2026-12.md`). VIBRATE, in the manifest of
+ * core:ui, plays the app's own touch vibrations (approved 2026-12-31, docs/adr/0057-touch-vibration.md).
  * WorkManager starts on demand, not through App Startup. The launcher icon is adaptive, with the monochrome layer of
  * themed icons. The locale config lists the shipped languages for Android 13+'s per-app language settings.
  * Telegram links (`tg:`, `t.me`, `telegram.me`, `telegram.dog`) open in the single-task main activity through browsable
@@ -105,6 +106,8 @@ class AppManifestTest {
                 Manifest.permission.BLUETOOTH_CONNECT,
                 Manifest.permission.MODIFY_AUDIO_SETTINGS,
                 Manifest.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK,
+                // The app's own touch vibrations (docs/adr/0057-touch-vibration.md).
+                Manifest.permission.VIBRATE,
                 Manifest.permission.WAKE_LOCK,
             ) + FlavorManifest.requestedPermissions,
             requested,
@@ -150,6 +153,8 @@ class AppManifestTest {
                 Manifest.permission.MODIFY_AUDIO_SETTINGS to "",
                 // Voice messages and music playing on in the background, on every version.
                 Manifest.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK to "",
+                // The app's own touch vibrations, on every version.
+                Manifest.permission.VIBRATE to "",
                 // WorkManager's, kept on every version for the call's proximity wake lock.
                 Manifest.permission.WAKE_LOCK to "",
                 Manifest.permission.WRITE_EXTERNAL_STORAGE to "28",

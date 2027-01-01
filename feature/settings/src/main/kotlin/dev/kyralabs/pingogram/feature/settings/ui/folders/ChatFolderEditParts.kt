@@ -41,6 +41,8 @@ import dev.kyralabs.pingogram.core.domain.model.ChatFolderExcludedType
 import dev.kyralabs.pingogram.core.domain.model.ChatFolderSettings
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -113,6 +115,7 @@ internal fun FolderIconGroup(
             checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         )
     val chosen = FolderIcon.of(state.iconName)
+    val haptics = LocalAppHaptics.current
     SettingsGroup(
         title = stringResource(R.string.settings_chat_folder_section_icon),
         rowsModifier = Modifier.selectableGroup(),
@@ -137,7 +140,10 @@ internal fun FolderIconGroup(
                         val checked = icon == chosen
                         IconToggleButton(
                             checked = checked,
-                            onCheckedChange = { onEvent(ChatFolderEditEvent.SelectIcon(icon.tdlibName)) },
+                            onCheckedChange = {
+                                haptics.performChoice(isChosen = checked)
+                                onEvent(ChatFolderEditEvent.SelectIcon(icon.tdlibName))
+                            },
                             enabled = !state.isBusy,
                             shapes = IconButtonDefaults.toggleableShapes(),
                             colors = colors,

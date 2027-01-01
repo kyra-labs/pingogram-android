@@ -71,8 +71,8 @@ sealed interface PollEvent : ChatEvent {
 /** One-off effects of polls. */
 sealed interface PollEffect : ChatEffect {
     /**
-     * Telegram took the user's answer to a quiz, [correct] or not: a `Confirm` or `Reject` haptic on Android 14 and
-     * later; the bubble shows the rest.
+     * Telegram took the user's answer to a quiz, [correct] or not: a `Confirm` or `Reject` haptic; the bubble shows
+     * the rest.
      */
     data class QuizAnswered(
         val correct: Boolean,

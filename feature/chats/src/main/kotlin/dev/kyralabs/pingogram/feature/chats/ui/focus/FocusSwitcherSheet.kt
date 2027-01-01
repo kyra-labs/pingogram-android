@@ -35,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -47,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.ui.component.FocusBadge
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.text.userContent
@@ -128,7 +128,7 @@ private fun FocusChoices(
     state: FocusSwitchUiState,
     onEvent: (FocusSwitchEvent) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val count = state.profiles.size + 1
     val noneOn = state.profiles.none { it.isOn }
     Column(
@@ -246,7 +246,7 @@ private fun KeepChips(
     onEvent: (FocusSwitchEvent) -> Unit,
 ) {
     val time = rememberFocusTime()
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val options =
         buildList {
             state.scheduleChangeAt?.let {

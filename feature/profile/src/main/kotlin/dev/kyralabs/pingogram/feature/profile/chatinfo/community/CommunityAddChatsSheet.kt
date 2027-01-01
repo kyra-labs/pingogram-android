@@ -40,6 +40,8 @@ import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -217,13 +219,17 @@ private fun HiddenRow(
     sheet: AddChatsSheet,
     onEvent: (CommunityEvent) -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     ListItem(
         modifier =
             Modifier.toggleable(
                 value = sheet.isHidden,
                 enabled = !sheet.isSending,
                 role = Role.Switch,
-                onValueChange = { onEvent(CommunityEvent.HiddenChanged(it)) },
+                onValueChange = { hidden ->
+                    haptics.performToggle(hidden)
+                    onEvent(CommunityEvent.HiddenChanged(hidden))
+                },
             ),
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         supportingContent = { Text(stringResource(R.string.community_add_hidden_text)) },

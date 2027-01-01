@@ -30,7 +30,6 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -46,6 +45,7 @@ import dev.kyralabs.pingogram.account.AccountMenuItem
 import dev.kyralabs.pingogram.account.AccountMenuSource
 import dev.kyralabs.pingogram.account.AccountMenuState
 import dev.kyralabs.pingogram.core.ui.component.Avatar
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
@@ -98,7 +98,7 @@ internal fun rememberAccountMenuTrigger(
     onSwitch: (slot: Int) -> Unit,
     onAdd: () -> Unit,
 ): AccountMenuTrigger {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val resources = LocalResources.current
     val currentMenu = rememberUpdatedState(menu)
     val currentOnSwitch = rememberUpdatedState(onSwitch)

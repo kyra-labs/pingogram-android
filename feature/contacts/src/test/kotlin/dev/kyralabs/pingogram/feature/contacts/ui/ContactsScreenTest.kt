@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -26,7 +28,9 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.contactsync.ContactSyncEvent
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.contacts.R
 import dev.kyralabs.pingogram.feature.contacts.ui.preview.ContactsPreviewData
@@ -66,6 +70,7 @@ class ContactsScreenTest {
     private val syncEvents = mutableListOf<ContactSyncEvent>()
     private var added = 0
     private val edited = mutableListOf<Long>()
+    private val haptics = RecordingHaptics()
     private lateinit var listState: LazyListState
 
     @Test
@@ -165,6 +170,23 @@ class ContactsScreenTest {
     }
 
     @Test
+    fun `each letter the finger passes on the index is a small step`() {
+        setScreen(ContactsPreviewData.long)
+
+        composeRule.onNodeWithContentDescription(string(R.string.contacts_index)).performTouchInput {
+            for (section in 0..2) {
+                val at = percentOffset(0.5f, (section + 0.5f) / SECTIONS)
+                if (section == 0) down(at) else moveTo(at)
+                moveBy(Offset(0f, 1f))
+            }
+            up()
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(List(3) { AppHapticEffect.Step }, haptics.played)
+    }
+
+    @Test
     fun `screen readers hear the index as an adjustable letter and can move it`() {
         setScreen(ContactsPreviewData.long)
         val index = composeRule.onNodeWithContentDescription(string(R.string.contacts_index))
@@ -251,15 +273,17 @@ class ContactsScreenTest {
         composeRule.setContent {
             listState = rememberLazyListState()
             PingogramTheme(dynamicColor = false) {
-                ContactsScreen(
-                    state = state,
-                    onEvent = { events += it },
-                    onAddContact = { added++ },
-                    onEditContact = { edited += it },
-                    onSyncEvent = { syncEvents += it },
-                    listState = listState,
-                    onOpenBirthdays = onOpenBirthdays,
-                )
+                CompositionLocalProvider(*haptics.provided()) {
+                    ContactsScreen(
+                        state = state,
+                        onEvent = { events += it },
+                        onAddContact = { added++ },
+                        onEditContact = { edited += it },
+                        onSyncEvent = { syncEvents += it },
+                        listState = listState,
+                        onOpenBirthdays = onOpenBirthdays,
+                    )
+                }
             }
         }
     }

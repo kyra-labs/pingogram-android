@@ -12,9 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
@@ -38,6 +35,7 @@ import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.domain.model.StickerFormat
 import dev.kyralabs.pingogram.core.testing.FakeEmojiEffectRepository
 import dev.kyralabs.pingogram.core.testing.FakeTypingStatusRepository
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.sticker.AnimatedStickers
 import dev.kyralabs.pingogram.core.ui.sticker.LocalAnimatedStickers
 import dev.kyralabs.pingogram.core.ui.sticker.StickerAnimation
@@ -85,7 +83,6 @@ internal class EmojiEffectScreen(
     val actions = FakeChatActionRepository()
     val typingStatus = FakeTypingStatusRepository()
     val events = mutableListOf<ChatEvent>()
-    val haptics = mutableListOf<HapticFeedbackType>()
     val still = MutableStateFlow(false)
 
     /** Whether something covers the chat, as a menu or the media viewer does. */
@@ -102,12 +99,10 @@ internal class EmojiEffectScreen(
             override fun read() = rule.mainClock.currentTime
         }
 
-    private val haptic =
-        object : HapticFeedback {
-            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                haptics += hapticFeedbackType
-            }
-        }
+    private val haptic = RecordingHaptics()
+
+    /** What the chat played so far. */
+    val haptics: List<Any> get() = haptic.played
 
     /** How many effects are laid out over the chat. */
     val playing: Int get() = rule.onAllNodesWithTag(EMOJI_EFFECT_TEST_TAG).fetchSemanticsNodes().size
@@ -145,7 +140,7 @@ internal class EmojiEffectScreen(
             CompositionLocalProvider(
                 LocalAnimatedStickers provides stickers,
                 LocalEmojiEffectViewModel provides viewModel,
-                LocalHapticFeedback provides haptic,
+                *haptic.provided(),
                 LocalAnimationsPaused provides { covered },
                 LocalDoubleTapReaction provides
                     DoubleTapReaction(ReactionLabel.Emoji("❤"), DoubleTapAction.React, DoubleTapAction.Reply),

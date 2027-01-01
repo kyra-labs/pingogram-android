@@ -50,7 +50,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -60,6 +59,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.domain.model.CallProblem
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -116,7 +117,7 @@ internal fun CallRatingContent(
 ) {
     var stars by rememberSaveable { mutableIntStateOf(initialStars) }
     var problems by rememberSaveable(stateSaver = ProblemsSaver) { mutableStateOf(initialProblems) }
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val spacing = MaterialTheme.spacing
     Column(
         modifier
@@ -133,8 +134,8 @@ internal fun CallRatingContent(
         Stars(
             stars = stars,
             onChoose = {
+                haptics.performChoice(isChosen = it == stars)
                 stars = it
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
             },
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = spacing.medium),
         )

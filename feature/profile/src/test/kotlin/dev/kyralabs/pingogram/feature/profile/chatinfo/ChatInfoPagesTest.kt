@@ -4,9 +4,11 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -19,10 +21,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import dev.kyralabs.pingogram.core.domain.model.MemberFilter
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.component.PhotoTask
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.profile.R
 import dev.kyralabs.pingogram.feature.profile.chatinfo.preview.ChatInfoPreviewData
+import dev.kyralabs.pingogram.feature.profile.chatinfo.settings.ChatSettingsPreviewData
+import dev.kyralabs.pingogram.feature.profile.chatinfo.settings.ChatSettingsScreen
 import dev.kyralabs.pingogram.feature.profile.ui.COMPACT
 import dev.kyralabs.pingogram.feature.profile.ui.ComponentActivityRegistration
 import dev.kyralabs.pingogram.feature.profile.ui.SharedMediaActions
@@ -151,6 +156,38 @@ class ChatInfoPagesTest {
             listOf(MemberRightsEvent.Toggle(AdminRight.DeleteMessages.key, on = false), MemberRightsEvent.Save),
             events,
         )
+    }
+
+    @Test
+    fun `a choice of a link's settings ticks, tapping the chosen one again does not`() {
+        val haptics = RecordingHaptics()
+        setContent {
+            CompositionLocalProvider(*haptics.provided()) {
+                EditInviteLinkScreen(EditInviteLinkUiState.Content(isNew = true), onEvent = {}, onBack = {})
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.chat_info_link_never)).performScrollTo().performClick()
+        assertEquals(emptyList<HapticFeedbackType>(), haptics.played)
+
+        composeRule.onNodeWithText(string(R.string.chat_info_link_in_day)).performScrollTo().performClick()
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), haptics.played)
+    }
+
+    @Test
+    fun `a choice of a group's reactions ticks, tapping the chosen one again does not`() {
+        val haptics = RecordingHaptics()
+        setContent {
+            CompositionLocalProvider(*haptics.provided()) {
+                ChatSettingsScreen(ChatSettingsPreviewData.supergroup, onEvent = {}, onBack = {})
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.chat_settings_reactions_all)).performScrollTo().performClick()
+        assertEquals(emptyList<HapticFeedbackType>(), haptics.played)
+
+        composeRule.onNodeWithText(string(R.string.chat_settings_reactions_none)).performScrollTo().performClick()
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), haptics.played)
     }
 
     @Test

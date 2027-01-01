@@ -32,11 +32,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.unit.IntOffset
@@ -44,6 +42,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.PasskeyAssertion
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.link.rememberAppUriHandler
 import dev.kyralabs.pingogram.core.ui.passkey.PasskeyCredentials
 import dev.kyralabs.pingogram.core.ui.passkey.PasskeyResult
@@ -78,7 +77,7 @@ fun AuthRoute(
     val resources = LocalResources.current
     val context = LocalContext.current
     val showErrorDetails = isDebuggable()
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val currentOnAuthorized by rememberUpdatedState(onAuthorized)
     val credentials = rememberPasskeyCredentials()
     val currentCredentials by rememberUpdatedState(credentials)
@@ -104,11 +103,11 @@ fun AuthRoute(
                 }
 
                 AuthEffect.InputAccepted -> {
-                    haptics.performFeedbackFromApi34(HapticFeedbackType.Confirm)
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 }
 
                 AuthEffect.InputRejected -> {
-                    haptics.performFeedbackFromApi34(HapticFeedbackType.Reject)
+                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
                 }
 
                 is AuthEffect.GetPasskey -> {
@@ -175,14 +174,6 @@ private val PasskeyProblem.message: Int
             PasskeyProblem.Unavailable -> R.string.auth_passkey_unavailable
             PasskeyProblem.Failed -> R.string.auth_passkey_failed
         }
-
-/**
- * `Confirm` and `Reject` haptics exist from Android 14 (`docs/DESIGN_SYSTEM.md` §5); earlier versions get none rather
- * than a substitute.
- */
-private fun HapticFeedback.performFeedbackFromApi34(type: HapticFeedbackType) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) performHapticFeedback(type)
-}
 
 /**
  * Every login step in one edge-to-edge [Scaffold]: back navigation and the connection status in the top bar, offline

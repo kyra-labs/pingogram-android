@@ -53,7 +53,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -78,6 +77,8 @@ import dev.kyralabs.pingogram.core.domain.model.Sticker
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.sticker.LocalCustomEmoji
@@ -149,7 +150,8 @@ internal enum class PanelTab {
 
 /**
  * The tabs as a connected button group in the middle of a 56 dp row (the buttons' 48 dp touch targets), the selected
- * label `labelLargeEmphasized`; on the emoji tab, the backspace key at the end, which deletes on each tap.
+ * label `labelLargeEmphasized`; on the emoji tab, the backspace key at the end, which deletes on each tap, with a
+ * keyboard tap haptic as the emoji.
  */
 @Composable
 private fun PanelTabBar(
@@ -159,6 +161,7 @@ private fun PanelTabBar(
     onBackspace: () -> Unit,
 ) {
     val spacing = MaterialTheme.spacing
+    val haptics = LocalAppHaptics.current
     Box(
         Modifier
             .fillMaxWidth()
@@ -174,10 +177,14 @@ private fun PanelTabBar(
                 tabs.forEachIndexed { index, entry ->
                     val selected = entry == tab
                     val label = stringResource(entry.label)
-                    Box(Modifier.panelTab(label, selected, onSelect = { onSelect(entry) })) {
+                    val select = {
+                        haptics.performChoice(isChosen = selected)
+                        onSelect(entry)
+                    }
+                    Box(Modifier.panelTab(label, selected, onSelect = select)) {
                         ToggleButton(
                             checked = selected,
-                            onCheckedChange = { onSelect(entry) },
+                            onCheckedChange = { select() },
                             shapes =
                                 when (index) {
                                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
@@ -199,7 +206,10 @@ private fun PanelTabBar(
         }
         if (tab == PanelTab.Emoji) {
             IconButton(
-                onClick = onBackspace,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.KeyboardTap)
+                    onBackspace()
+                },
                 modifier = Modifier.align(Alignment.CenterEnd),
                 shapes = IconButtonDefaults.shapes(),
             ) {

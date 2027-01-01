@@ -25,9 +25,7 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -44,6 +42,8 @@ import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
 import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
@@ -114,13 +114,8 @@ internal fun <T> ChoiceRow(
     enabled: Boolean = true,
 ) {
     val labels = options.map { label(it) }
-    val haptics = LocalHapticFeedback.current
-    val select = { option: T ->
-        if (option != selected) {
-            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            onSelect(option)
-        }
-    }
+    val haptics = LocalAppHaptics.current
+    val select = { option: T -> if (option != selected) onSelect(option) }
     val textMeasurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelLargeEmphasized
     val layoutDirection = LocalLayoutDirection.current
@@ -137,7 +132,11 @@ internal fun <T> ChoiceRow(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val buttonWidth = with(density) { ((maxWidth - rowPadding) / options.size - buttonChrome).roundToPx() }
         if (widestLabel <= buttonWidth) {
-            ConnectedChoices(options, selected, labels, select, enabled, Modifier.padding(contentPadding))
+            val tickAndSelect = { option: T ->
+                haptics.performChoice(isChosen = option == selected)
+                select(option)
+            }
+            ConnectedChoices(options, selected, labels, tickAndSelect, enabled, Modifier.padding(contentPadding))
         } else {
             // Inset in the segment, so a selected or pressed option's own container shows as a shape of its own.
             Column(
@@ -210,11 +209,12 @@ private fun <T> ConnectedChoices(
 
 /**
  * One of several options in a `selectableGroup`: Material 3 Expressive's single-selection [SegmentedListItem], with a
- * [RadioButton] and [label], an optional [summary] and [trailingContent]. The whole row selects it, screen readers hear
- * it as a radio button, and the selected one takes the list item's selected container (`secondaryContainer`) and its
- * rounder selected shape. [shapes] places it in its group ([SettingsGroup]); in a [ChoiceRow], [colors] leave the
- * segment's container to show while it is not selected. A [labelLanguage] (a BCP 47 tag) marks [label] as text in that
- * language, a language's own name: it takes its own direction and screen readers read it in that language.
+ * [RadioButton] and [label], an optional [summary] and [trailingContent]. The whole row selects it with a `SegmentTick`
+ * haptic ([performChoice]), screen readers hear it as a radio button, and the selected one takes the list item's
+ * selected container (`secondaryContainer`) and its rounder selected shape. [shapes] places it in its group
+ * ([SettingsGroup]); in a [ChoiceRow], [colors] leave the segment's container to show while it is not selected. A
+ * [labelLanguage] (a BCP 47 tag) marks [label] as text in that language, a language's own name: it takes its own
+ * direction and screen readers read it in that language.
  */
 @Composable
 internal fun RadioItem(
@@ -228,9 +228,13 @@ internal fun RadioItem(
     colors: ListItemColors = settingsRowColors(),
     labelLanguage: String? = null,
 ) {
+    val haptics = LocalAppHaptics.current
     SettingsListItem(
         selected = selected,
-        onClick = onClick,
+        onClick = {
+            haptics.performChoice(isChosen = selected)
+            onClick()
+        },
         shapes = shapes,
         enabled = enabled,
         leadingContent = { RadioButton(selected = selected, onClick = null, enabled = enabled) },
@@ -274,7 +278,7 @@ internal fun SwitchItem(
     preview: (@Composable () -> Unit)? = null,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     SettingsListItem(
         onClick = {
             haptics.performToggle(!checked)

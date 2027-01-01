@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.SemanticsActions
@@ -19,15 +20,18 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.SendOptions
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
@@ -65,6 +69,8 @@ class InlineResultsUiTest {
 
     private val allEvents = mutableListOf<InlineBotEvent>()
 
+    private val haptics = RecordingHaptics()
+
     /** What the user did; the next page the list asks for as it shows its end is left out. */
     private val events get() = allEvents.filterNot { it == InlineBotEvent.LoadMore }
 
@@ -78,7 +84,7 @@ class InlineResultsUiTest {
         val text = ComposerText(FormattedText(typed, persistentListOf()))
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                CompositionLocalProvider(LocalInspectionMode provides true) {
+                CompositionLocalProvider(LocalInspectionMode provides true, *haptics.provided()) {
                     PreviewImages {
                         ChatBottomBar(
                             composer = ComposerUiState.Available(canSchedule = true),
@@ -105,6 +111,17 @@ class InlineResultsUiTest {
         composeRule.onNodeWithContentDescription("GIF, Cat 1").performClick()
 
         assertEquals(listOf(InlineBotEvent.Send(1, "gif1")), events)
+    }
+
+    @Test
+    fun `a long press opens the send menu and vibrates once`() {
+        setComposer(InlinePreviewData.gifResults)
+
+        composeRule.onNodeWithContentDescription("GIF, Cat 1").performTouchInput { longClick() }
+
+        composeRule.onNodeWithText("Send without sound").assertIsDisplayed()
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics.played)
+        assertEquals(emptyList<InlineBotEvent>(), events)
     }
 
     @Test

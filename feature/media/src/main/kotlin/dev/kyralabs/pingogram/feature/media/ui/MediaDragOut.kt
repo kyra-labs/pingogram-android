@@ -13,13 +13,13 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputScope
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.ui.file.DraggedFile
 import dev.kyralabs.pingogram.core.ui.file.rememberDragShadowStyle
 import dev.kyralabs.pingogram.core.ui.file.startFileDrag
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.feature.media.R
 
 /**
@@ -68,7 +68,7 @@ internal fun MediaDragOut?.forPage(
 internal fun rememberMediaDragOut(): MediaDragOut {
     val view = LocalView.current
     val resources = LocalResources.current
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val shadow = rememberDragShadowStyle()
     return remember(view, resources, haptics, shadow) {
         MediaDragOut(

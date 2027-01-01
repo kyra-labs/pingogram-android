@@ -41,7 +41,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -49,6 +48,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.DrawingInk
 import dev.kyralabs.pingogram.core.ui.theme.rememberMorphShape
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -72,7 +72,7 @@ internal fun DrawOptions(
     modifier: Modifier = Modifier,
 ) {
     val drawing = state.drawing
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -159,7 +159,7 @@ private fun SizeSlider(
     enabled: Boolean,
     onEvent: (PhotoEditorEvent) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val name = stringResource(R.string.photo_editor_size)
     val value = stringResource(R.string.photo_editor_size_value, drawing.size + 1, DrawSettings.SIZES)
     val largest = DrawingInk.Sizes.last()

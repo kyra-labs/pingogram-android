@@ -46,7 +46,6 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -63,6 +62,7 @@ import androidx.window.core.layout.WindowSizeClass
 import dev.kyralabs.pingogram.core.domain.model.PasscodeType
 import dev.kyralabs.pingogram.core.ui.component.ButtonPair
 import dev.kyralabs.pingogram.core.ui.component.ButtonPairLabel
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.durationText
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.theme.rememberMorphShape
@@ -221,7 +221,7 @@ private fun EntryPane(
 /** Buzzes once for every rejected entry after the first composition ([HapticFeedbackType.Reject], §5). */
 @Composable
 private fun RejectionHaptics(rejections: Int) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val composedWith = remember { rejections }
     LaunchedEffect(rejections) {
         if (rejections != composedWith) haptics.performHapticFeedback(HapticFeedbackType.Reject)

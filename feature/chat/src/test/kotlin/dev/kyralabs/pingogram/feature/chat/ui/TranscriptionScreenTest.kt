@@ -1,6 +1,8 @@
 package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -9,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
@@ -37,15 +40,18 @@ class TranscriptionScreenTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val allEvents = mutableListOf<ChatEvent>()
+    private val haptics = RecordingHaptics()
 
     /** What transcription was sent; the list's own events (visible messages) are left out. */
     private val events get() = allEvents.filterIsInstance<TranscriptionEvent>()
 
     private fun setScreen(state: ChatUiState) {
         composeRule.setContent {
-            PingogramTheme(
-                dynamicColor = false,
-            ) { ChatScreen(state = state, onEvent = { allEvents += it }, onBack = {}) }
+            PingogramTheme(dynamicColor = false) {
+                CompositionLocalProvider(*haptics.provided()) {
+                    ChatScreen(state = state, onEvent = { allEvents += it }, onBack = {})
+                }
+            }
         }
     }
 
@@ -61,6 +67,7 @@ class TranscriptionScreenTest {
         composeRule
             .onAllNodesWithContentDescription(string(R.string.transcription_transcribe), useUnmergedTree = true)[0]
             .performClick()
+        assertEquals("the button ticks", listOf(HapticFeedbackType.ToggleOn), haptics.played)
         composeRule.onNodeWithText(string(R.string.transcription_hide), useUnmergedTree = true).performClick()
 
         assertEquals(listOf(TranscriptionEvent.Transcribe(2), TranscriptionEvent.Hide(3)), events)

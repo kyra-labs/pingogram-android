@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -53,6 +52,8 @@ import dev.kyralabs.pingogram.core.domain.model.FocusIcon
 import dev.kyralabs.pingogram.core.ui.component.performToggle
 import dev.kyralabs.pingogram.core.ui.component.shape
 import dev.kyralabs.pingogram.core.ui.component.symbol
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.settings.R
@@ -109,7 +110,7 @@ internal fun FocusIconGroup(
     enabled: Boolean,
     onEvent: (FocusEditEvent) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     // Every symbol on its own shape (board 31b), the chosen one filled in `primary`.
     val colors =
         IconButtonDefaults.iconToggleButtonColors(
@@ -171,7 +172,7 @@ internal fun FocusFoldersGroup(
     onEvent: (FocusEditEvent) -> Unit,
 ) {
     val folders = state.folders ?: return
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     SettingsGroup(
         title = stringResource(R.string.settings_focus_allow_folders),
         footer = stringResource(R.string.settings_focus_allow_folders_footer),
@@ -256,7 +257,7 @@ private fun FocusDays(
     onEvent: (FocusEditEvent) -> Unit,
 ) {
     val locale = appLocale()
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     // One row of the days' narrow names sharing the width (board 31b); from large font scales their short names wrap.
     val large = LocalDensity.current.fontScale >= LARGE_FONT_SCALE
     // Unchecked days as an unselected segment, above the row's `surfaceBright`, not in the page's tone (§2.2).
@@ -419,7 +420,7 @@ internal fun FocusTimeDialog(
             )
         },
     ) {
-        TimePicker(state = state)
+        WindowHaptics { TimePicker(state = state) }
     }
 }
 

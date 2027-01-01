@@ -30,7 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -39,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import dev.kyralabs.pingogram.core.domain.model.ExportFormat
 import dev.kyralabs.pingogram.core.domain.model.ExportMediaKind
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -139,7 +139,7 @@ private fun FormatButtons(
     format: ExportFormat,
     onSelect: (ExportFormat) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest)
     Row(
         Modifier
@@ -225,7 +225,7 @@ internal fun SizeLimitSegment(
 ) {
     val title = stringResource(R.string.chat_export_size_limit)
     val limit = sizeLimitText(step)
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     // One step per limit. The state follows the form while the finger does not hold it.
     val sliderState =
         remember {

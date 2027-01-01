@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -28,6 +27,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import dev.kyralabs.pingogram.core.domain.model.OwnershipTransferCheck
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.durationText
 import dev.kyralabs.pingogram.core.ui.text.errorText
@@ -50,7 +51,7 @@ internal fun TransferOwnershipDialog(
 ) {
     // Isolated, so a name in another script keeps its direction inside the sentence (`docs/DESIGN_SYSTEM.md` §9).
     val name = dialog.name.resolve().bidiIsolated()
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     // The password is what the dialog asks for: its field takes the focus, and the keyboard comes up.
     val focus = remember { FocusRequester() }
     LaunchedEffect(focus) { focus.requestFocus() }
@@ -66,23 +67,20 @@ internal fun TransferOwnershipDialog(
                 val text =
                     if (dialog.isChannel) R.string.chat_info_transfer_text_channel else R.string.chat_info_transfer_text
                 Text(stringResource(text, name))
-                SecureTextField(
-                    state = password,
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                    enabled = !dialog.isTransferring,
-                    label = { Text(stringResource(R.string.chat_info_transfer_password)) },
-                    isError = dialog.error != null,
-                    supportingText =
-                        dialog.error?.let { error ->
-                            {
-                                Text(
-                                    errorText(error),
-                                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                )
-                            }
-                        },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                )
+                WindowHaptics {
+                    SecureTextField(
+                        state = password,
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                        enabled = !dialog.isTransferring,
+                        label = { Text(stringResource(R.string.chat_info_transfer_password)) },
+                        isError = dialog.error != null,
+                        supportingText =
+                            dialog.error?.let { error ->
+                                { Text(errorText(error), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+                            },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    )
+                }
                 SavingIndicator(dialog.isTransferring)
             }
         },

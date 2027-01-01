@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The app's own touch vibrations (haptics/TouchMotor, docs/adr/0057-touch-vibration.md, approved by the owner on
+         2026-12-31): faint steps, the line of a swipe, a row put down. Android's standard effects need no permission. A
+         normal permission: Android grants it at install, and the phone's setting for touch feedback still decides. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+</manifest>

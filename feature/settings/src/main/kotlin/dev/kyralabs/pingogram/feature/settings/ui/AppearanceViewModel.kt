@@ -56,6 +56,11 @@ sealed interface AppearanceEvent {
         val contrast: Contrast,
     ) : AppearanceEvent
 
+    /** "Touch vibration" turned on or off. */
+    data class SetTouchVibration(
+        val enabled: Boolean,
+    ) : AppearanceEvent
+
     /** "Show stories" turned on or off. */
     data class SetShowStories(
         val show: Boolean,
@@ -129,7 +134,7 @@ class AppearanceViewModel
             }
         }
 
-        /** Saves an [event] that changes how the app looks, or answers null for one that does not. */
+        /** Saves an [event] that changes how the app looks or feels, or answers null for one that does not. */
         private suspend fun saveLook(event: AppearanceEvent): Outcome<Unit>? =
             when (event) {
                 AppearanceEvent.Reset -> reset()
@@ -137,6 +142,7 @@ class AppearanceViewModel
                 is AppearanceEvent.SetThemeMode -> appearanceRepository.setThemeMode(event.themeMode)
                 is AppearanceEvent.SetAmoled -> appearanceRepository.setAmoled(event.enabled)
                 is AppearanceEvent.SetContrast -> appearanceRepository.setContrast(event.contrast)
+                is AppearanceEvent.SetTouchVibration -> appearanceRepository.setTouchVibration(event.enabled)
                 is AppearanceEvent.SetColorTheme -> saveColorTheme(event.option)
                 else -> null
             }

@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import dagger.hilt.android.EntryPointAccessors
 import dev.kyralabs.pingogram.core.domain.model.MiniAppUrl
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.feature.miniapp.bridge.MiniAppEvent
 
 /**
@@ -34,6 +35,7 @@ internal fun MiniAppWebView(
     val events by rememberUpdatedState(onEvent)
     val lost by rememberUpdatedState(onLost)
     val files = rememberMiniAppFiles()
+    val haptics = LocalAppHaptics.current
     AndroidView(
         factory = { viewContext ->
             WebView(viewContext).also { webView ->
@@ -44,6 +46,8 @@ internal fun MiniAppWebView(
             }
         },
         modifier = modifier,
+        // A long press in the page vibrates by itself.
+        update = { it.isHapticFeedbackEnabled = haptics.isOn },
         onRelease = { webView ->
             onWebView(null)
             webView.destroy()

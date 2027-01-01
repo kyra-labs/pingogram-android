@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import java.time.Instant
@@ -48,20 +49,22 @@ internal fun SinceDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.chat_export_date_cancel)) }
         },
     ) {
-        DatePicker(
-            state = state,
-            title = {
-                Text(
-                    text = stringResource(R.string.chat_export_since_dialog),
-                    modifier =
-                        Modifier.padding(
-                            start = MaterialTheme.spacing.extraLarge,
-                            end = MaterialTheme.spacing.medium,
-                            top = MaterialTheme.spacing.large,
-                        ),
-                )
-            },
-        )
+        WindowHaptics {
+            DatePicker(
+                state = state,
+                title = {
+                    Text(
+                        text = stringResource(R.string.chat_export_since_dialog),
+                        modifier =
+                            Modifier.padding(
+                                start = MaterialTheme.spacing.extraLarge,
+                                end = MaterialTheme.spacing.medium,
+                                top = MaterialTheme.spacing.large,
+                            ),
+                    )
+                },
+            )
+        }
     }
 }
 

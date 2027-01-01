@@ -1,13 +1,16 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -15,6 +18,9 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewData
 import kotlinx.collections.immutable.toImmutableList
@@ -44,6 +50,8 @@ class ChatRowSwipeTest {
 
     private val actions = mutableListOf<ChatListEvent.RowAction>()
 
+    private val haptics = RecordingHaptics()
+
     private var state by mutableStateOf(ChatListPreviewData.contentWithFolders.copy(selectedFolderId = 1))
 
     @Test
@@ -54,6 +62,59 @@ class ChatRowSwipeTest {
         composeRule.waitForIdle()
 
         assertEquals(listOf(ChatListEvent.RowAction(ADA_ID, ChatRowAction.Archive)), actions)
+    }
+
+    /** `Confirm` exists from Android 11, and AndroidX has a substitute below it. */
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.R])
+    fun `a swipe that commits confirms on Android 11 too`() {
+        setScreen()
+
+        row(ADA).performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+
+        assertEquals(1, haptics.played.count { it == HapticFeedbackType.Confirm })
+    }
+
+    @Test
+    fun `the finger feels the line and the release, and the row springs back in silence`() {
+        setScreen()
+
+        row(ADA).performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(AppHapticEffect.Threshold, HapticFeedbackType.Confirm), haptics.played)
+    }
+
+    /**
+     * Short of the line, 56 dp, but fast enough to act: the row flies across the line by itself, once the finger is off
+     * it.
+     */
+    @Test
+    fun `a flick that ends before the line is felt once, as it acts`() {
+        setScreen()
+
+        row(ADA).performTouchInput {
+            swipeLeft(startX = centerX, endX = centerX - FLICK.toPx(), durationMillis = FLICK_MILLIS)
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(ChatListEvent.RowAction(ADA_ID, ChatRowAction.Archive)), actions)
+        assertEquals(listOf<Any>(HapticFeedbackType.Confirm), haptics.played)
+    }
+
+    /** The box names the row's new place only from the middle of the row on. */
+    @Test
+    fun `a slow swipe let go between the line and the middle confirms too`() {
+        setScreen()
+
+        row(ADA).performTouchInput {
+            swipeLeft(startX = right - 1f, endX = right - 1f - SHORT_SWIPE.toPx(), durationMillis = SLOW_MILLIS)
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf(ChatListEvent.RowAction(ADA_ID, ChatRowAction.Archive)), actions)
+        assertEquals(listOf(AppHapticEffect.Threshold, HapticFeedbackType.Confirm), haptics.played)
     }
 
     @Test
@@ -120,17 +181,19 @@ class ChatRowSwipeTest {
         onAction: () -> Unit = {},
     ) {
         PingogramTheme(dynamicColor = false) {
-            ChatListScreen(
-                state = state,
-                onEvent = { event ->
-                    if (event is ChatListEvent.RowAction) {
-                        actions += event
-                        if (applyActions) state = state.applying(event)
-                        onAction()
-                    }
-                },
-                listState = listState,
-            )
+            CompositionLocalProvider(*haptics.provided()) {
+                ChatListScreen(
+                    state = state,
+                    onEvent = { event ->
+                        if (event is ChatListEvent.RowAction) {
+                            actions += event
+                            if (applyActions) state = state.applying(event)
+                            onAction()
+                        }
+                    },
+                    listState = listState,
+                )
+            }
         }
     }
 
@@ -147,6 +210,14 @@ class ChatRowSwipeTest {
         const val ADA_ID = 2L
         const val EXTRA_ROWS = 40
         const val LAST_ROW = 50
+
+        /** Shorter than the way to the line, 56 dp, and fast. */
+        val FLICK = 48.dp
+        const val FLICK_MILLIS = 48L
+
+        /** Past the line, and less than half of the row, too slow to act by its speed. */
+        val SHORT_SWIPE = 120.dp
+        const val SLOW_MILLIS = 1500L
     }
 }
 

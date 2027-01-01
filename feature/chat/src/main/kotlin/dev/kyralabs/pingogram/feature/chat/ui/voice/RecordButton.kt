@@ -33,7 +33,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -48,7 +47,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -66,6 +64,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.core.content.ContextCompat
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
+import dev.kyralabs.pingogram.core.ui.haptics.AppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.VideoNoteEvent
@@ -223,7 +224,7 @@ private fun RecordButtonFace(
 @Suppress("LongParameterList") // What it reads from the composition, the recording, the mode and its callbacks.
 private class RecordActions(
     private val context: Context,
-    private val haptics: HapticFeedback,
+    private val haptics: AppHaptics,
     private val focusManager: FocusManager,
     private val recording: State<VoiceRecordingUiState?>,
     private val mode: State<RecordModeUiState>,
@@ -275,7 +276,7 @@ private class RecordActions(
         }
 
     fun threshold(event: VoiceEvent) {
-        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        haptics.perform(AppHapticEffect.Threshold)
         onEvent.value(event)
     }
 
@@ -310,7 +311,7 @@ private fun rememberRecordActions(
     onSwitched: () -> Unit,
 ): RecordActions {
     val context = LocalContext.current
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val focusManager = LocalFocusManager.current
     val currentRecording = rememberUpdatedState(recording)
     val currentMode = rememberUpdatedState(mode)

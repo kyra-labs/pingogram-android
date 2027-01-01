@@ -25,7 +25,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -33,6 +32,8 @@ import dev.kyralabs.pingogram.core.domain.model.Birthdate
 import dev.kyralabs.pingogram.core.ui.R
 import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
 import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import java.time.Instant
 import java.time.LocalDate
@@ -87,23 +88,25 @@ fun BirthdateDialog(
             BirthdateDismissButtons(onRemove = onRemove?.takeIf { birthdate != null }, onDismiss)
         },
     ) {
-        DatePicker(
-            state = state,
-            title = { BirthdateTitle(title, showsYear = showsYear, onShowYearChange = { showsYear = it }) },
-            headline =
-                if (showsYear || selected == null) {
-                    {
-                        DatePickerDefaults.DatePickerHeadline(
-                            selectedDateMillis = state.selectedDateMillis,
-                            displayMode = state.displayMode,
-                            dateFormatter = remember { DatePickerDefaults.dateFormatter() },
-                            modifier = Modifier.padding(headlinePadding()),
-                        )
-                    }
-                } else {
-                    { YearlessHeadline(selected) }
-                },
-        )
+        WindowHaptics {
+            DatePicker(
+                state = state,
+                title = { BirthdateTitle(title, showsYear = showsYear, onShowYearChange = { showsYear = it }) },
+                headline =
+                    if (showsYear || selected == null) {
+                        {
+                            DatePickerDefaults.DatePickerHeadline(
+                                selectedDateMillis = state.selectedDateMillis,
+                                displayMode = state.displayMode,
+                                dateFormatter = remember { DatePickerDefaults.dateFormatter() },
+                                modifier = Modifier.padding(headlinePadding()),
+                            )
+                        }
+                    } else {
+                        { YearlessHeadline(selected) }
+                    },
+            )
+        }
     }
 }
 
@@ -154,7 +157,7 @@ private fun BirthdateTitle(
     onShowYearChange: (Boolean) -> Unit,
 ) {
     val spacing = MaterialTheme.spacing
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     Row(
         modifier =
             Modifier.fillMaxWidth().padding(

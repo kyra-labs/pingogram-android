@@ -6,9 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -26,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.domain.model.SwipeToReplyDirection
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.settings.R
@@ -52,19 +51,13 @@ class SwipeToReplyPageTest {
 
     private var direction by mutableStateOf(SwipeToReplyDirection.TowardEnd)
     private val events = mutableListOf<SwipeToReplyPageEvent>()
-    private val ticks = mutableListOf<HapticFeedbackType>()
-    private val haptics =
-        object : HapticFeedback {
-            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                ticks += hapticFeedbackType
-            }
-        }
+    private val haptics = RecordingHaptics()
 
     private fun setPage(layoutDirection: LayoutDirection = LayoutDirection.Ltr) =
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 CompositionLocalProvider(
-                    LocalHapticFeedback provides haptics,
+                    *haptics.provided(),
                     LocalLayoutDirection provides layoutDirection,
                 ) {
                     SwipeToReplyPage(
@@ -129,6 +122,6 @@ class SwipeToReplyPageTest {
 
         val picked = listOf(SwipeToReplyDirection.TowardStart, SwipeToReplyDirection.Off)
         assertEquals(picked.map { SwipeToReplyPageEvent.SetDirection(it) }, events)
-        assertEquals(List(picked.size) { HapticFeedbackType.SegmentTick }, ticks)
+        assertEquals(List(picked.size) { HapticFeedbackType.SegmentTick }, haptics.played)
     }
 }
