@@ -383,6 +383,7 @@ internal fun ChatList(
     val inset = listRowInset()
     val maxWidth = MaterialTheme.sizes.contentMaxWidth - inset * 2
     val rowMotion = MaterialTheme.motionScheme
+    val otherRow: LazyItemScope.() -> Modifier = { Modifier.listRow(this, maxWidth, rowMotion) }
     val moves = rememberPinnedMoves(items, pinnedCount, refusedPinnedOrders, listState, onEvent)
     LazyColumn(
         modifier = modifier.testTag(CHAT_LIST_TEST_TAG).rowFocusList(LocalChatRowFocus.current, listState, active),
@@ -391,9 +392,7 @@ internal fun ChatList(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val archiveRow = archive?.let { ArchiveRowSlot(it, enabled = selection == null) }
-        leadingRows(stories, archiveRow, hasPinned = pinnedCount > 0, onEvent) {
-            Modifier.listRow(this, maxWidth, rowMotion)
-        }
+        leadingRows(stories, archiveRow, hasPinned = pinnedCount > 0, onEvent, otherRow)
         val row: @Composable LazyItemScope.(
             ChatListItemModel,
             RowSegment?,
@@ -420,7 +419,7 @@ internal fun ChatList(
             communities = communities,
             enabled = selection == null,
             onEvent = onEvent,
-            rowModifier = { Modifier.listRow(this, maxWidth, rowMotion) },
+            rowModifier = otherRow,
             chatRows = { rows, firstIndex ->
                 itemsIndexed(rows, key = { _, item -> item.id }, contentType = { _, _ -> CHAT_ROW }) { offset, item ->
                     row(
@@ -434,7 +433,7 @@ internal fun ChatList(
                 row(item, segment, Modifier.groupGap(top = false, bottom = isLast).communityChatInset())
             },
         )
-        if (hasLockedChats) lockedChatsRow(selection == null) { Modifier.listRow(this, maxWidth, rowMotion) }
+        if (hasLockedChats) lockedChatsRow(selection == null, otherRow)
     }
     KeepTopShown(listState, firstRowKey(stories != null, archive != null, pinnedCount, items, communities))
     ReportNearEnd(listState, folderId, active, onEvent)
