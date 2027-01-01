@@ -78,6 +78,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   its name, its last message, its time and its icons.
 - With two accounts, a call you start now shows the right person and picture from its first moment, also if you
   switch accounts while it rings.
+- With two accounts, a voice chat's screen keeps showing the people, comments and contacts to invite of the account
+  you joined it from after you switch accounts, also when you open it from its notification.
 
 ## [2.10.0] - 2026-12-31
 
