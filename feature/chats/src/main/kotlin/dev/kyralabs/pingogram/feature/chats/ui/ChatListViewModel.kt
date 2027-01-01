@@ -112,6 +112,7 @@ import java.util.Locale
  * - **Archive row** (Chats tab only): full, compact or hidden as [ArchiveRowRepository] keeps it on the device; a
  *   hidden row leaves the archive to the top bar ([ChatListUiState.hiddenArchive]). Its style and the tabs' "Mark all
  *   as read" go through [ChatListActions].
+ * - **Pinned chats** in an order of the user's: [PinnedOrder].
  * - **Counts** (the header's, the tabs' and the archive row's) are TDLib's without locked chats, open or not, as the
  *   list leaves them out ([ChatCountRepository], `docs/adr/0029-locked-chats.md`, Counts).
  *
@@ -253,6 +254,7 @@ class ChatListViewModel internal constructor(
             shownArchive = { uiState.value.archive },
             effects = effectChannel,
         )
+    private val pinnedOrder = PinnedOrder(viewModelScope, chatRepository, effectChannel)
 
     private val communities =
         ChatListCommunities(
@@ -404,8 +406,13 @@ class ChatListViewModel internal constructor(
         }
 
     private val overlays: Flow<Overlays> =
-        combine(selection.ids, deleteDialog, sources.lockedChatIds) { ids, dialog, locked ->
-            Overlays(ids, dialog, hasLockedChats = kind == ChatListKind.Chats && locked.isNotEmpty())
+        combine(
+            selection.ids,
+            deleteDialog,
+            sources.lockedChatIds,
+            pinnedOrder.refused,
+        ) { ids, dialog, locked, refusedOrders ->
+            Overlays(ids, dialog, kind == ChatListKind.Chats && locked.isNotEmpty(), refusedOrders)
         }.sharedIn(viewModelScope, dispatcher)
 
     /** The lists of the folder tabs beside the selected one, if any; none in the archive. */
@@ -451,6 +458,7 @@ class ChatListViewModel internal constructor(
                 hiddenArchive = archive.hidden.takeIf { list.list == ChatListType.Main },
                 selection = selectionOf(list.content, overlays.selectedIds),
                 deleteDialog = overlays.deleteDialog,
+                refusedPinnedOrders = overlays.refusedPinnedOrders,
             )
         }.flowOn(dispatcher)
             .tracedUntilFirstValue(CloseChatTrace.LIST_RECOMPUTE)
@@ -611,11 +619,7 @@ class ChatListViewModel internal constructor(
             }
 
             is ChatListEvent.SelectionAction -> {
-                val selected =
-                    uiState.value.selection
-                        ?.chatIds
-                        .orEmpty()
-                runAction(event.action, uiState.value.rows.filter { it.id in selected }, endsSelection = true)
+                runAction(event.action, uiState.value.selectedRows, endsSelection = true)
             }
 
             is ChatListEvent.UndoArchive -> {
@@ -636,6 +640,10 @@ class ChatListViewModel internal constructor(
             ChatListEvent.MarkAllMentionsRead,
             -> {
                 listActions.onEvent(event)
+            }
+
+            is ChatListEvent.ReorderPinned -> {
+                pinnedOrder.set(currentList, event.chatIds)
             }
 
             is ChatListEvent.ConfirmDelete -> {
@@ -908,11 +916,12 @@ class ChatListViewModel internal constructor(
         }
     }
 
-    /** What shows over the rows: which of them are selected, and the delete dialog. */
+    /** What shows over the rows: which of them are selected, and the delete dialog; and orders that were refused. */
     private class Overlays(
         val selectedIds: Set<Long>,
         val deleteDialog: DeleteDialog?,
         val hasLockedChats: Boolean,
+        val refusedPinnedOrders: Int,
     )
 
     internal companion object {
@@ -930,6 +939,9 @@ class ChatListViewModel internal constructor(
 /** The rows shown, those in communities' entries too; none while the list loads, is empty or failed. */
 private val ChatListUiState.rows: List<ChatListItemModel>
     get() = (content as? ChatListContent.Content)?.allRows.orEmpty()
+
+private val ChatListUiState.selectedRows: List<ChatListItemModel>
+    get() = selection?.chatIds.orEmpty().let { selected -> rows.filter { it.id in selected } }
 
 private val ChatListUiState.shownChatIds: Set<Long>
     get() = rows.mapTo(HashSet()) { it.id }

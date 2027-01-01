@@ -54,6 +54,14 @@ sealed interface ChatListEvent {
         val action: ChatRowAction,
     ) : ChatListEvent
 
+    /**
+     * The user moved a pinned chat of the list shown: [chatIds] are its pinned chats in their new order. If it is
+     * refused, [ChatListUiState.refusedPinnedOrders] counts up, and a snackbar says so.
+     */
+    data class ReorderPinned(
+        val chatIds: ImmutableList<Long>,
+    ) : ChatListEvent
+
     /** [action] from the selection toolbar, on the chats it applies to among the selected ones. */
     data class SelectionAction(
         val action: ChatRowAction,

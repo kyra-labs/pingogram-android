@@ -159,6 +159,9 @@
     <string name="chat_list_clear_selection">Clear selection</string>
     <!-- What long-pressing a row does, for screen readers ("Double-tap and hold to select"). -->
     <string name="chat_list_select">Select</string>
+    <!-- A pinned chat's actions for screen readers: changes places with the pinned chat above it, or below it. -->
+    <string name="chat_list_move_up">Move up</string>
+    <string name="chat_list_move_down">Move down</string>
 
     <!-- The archive (FR-L3, FR-L9): its row at the top of the chat list, and its screen. -->
     <string name="chat_list_archived_chats">Archived chats</string>
