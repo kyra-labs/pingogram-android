@@ -24,6 +24,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +50,7 @@ import androidx.compose.ui.text.withStyle
 import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
+import dev.kyralabs.pingogram.core.ui.component.performToggle
 import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.isDark
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -119,15 +125,41 @@ internal fun AppearanceContent(
     }
     SettingsGroup(title = stringResource(R.string.settings_section_vibration)) {
         item { shapes ->
-            SwitchItem(
-                title = stringResource(R.string.settings_touch_vibration),
-                summary = stringResource(R.string.settings_touch_vibration_summary),
-                checked = settings.touchVibration,
-                shapes = shapes,
-                onCheckedChange = { onEvent(AppearanceEvent.SetTouchVibration(it)) },
-            )
+            TouchVibrationItem(settings.touchVibration, shapes) { onEvent(AppearanceEvent.SetTouchVibration(it)) }
         }
     }
+}
+
+/**
+ * The switch for every vibration under the finger, its own too: turned on, its row asks for the tick while everything
+ * is still silent. So that tick comes once the theme plays again, as a sign that it works; only after a tap here, not
+ * as the page opens with the switch on.
+ */
+@Composable
+private fun TouchVibrationItem(
+    checked: Boolean,
+    shapes: ListItemShapes,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    val haptics = LocalAppHaptics.current
+    val playsAgain = haptics.isOn
+    var owesTick by remember { mutableStateOf(false) }
+    LaunchedEffect(playsAgain) {
+        if (playsAgain && owesTick) {
+            owesTick = false
+            haptics.performToggle(checked = true)
+        }
+    }
+    SwitchItem(
+        title = stringResource(R.string.settings_touch_vibration),
+        summary = stringResource(R.string.settings_touch_vibration_summary),
+        checked = checked,
+        shapes = shapes,
+        onCheckedChange = {
+            owesTick = it && !haptics.isOn
+            onCheckedChange(it)
+        },
+    )
 }
 
 /** "Reset" at the end of the page's top bar: a tonal button, with Undo in its snackbar. */

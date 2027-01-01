@@ -23,7 +23,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -33,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
@@ -52,7 +52,6 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.zIndex
 import dev.kyralabs.pingogram.core.domain.model.TopicColor
 import dev.kyralabs.pingogram.core.ui.component.ContentSheet
-import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
 import dev.kyralabs.pingogram.core.ui.component.ListReorderState
 import dev.kyralabs.pingogram.core.ui.component.animateItem
@@ -70,7 +69,10 @@ import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.BarAction
+import dev.kyralabs.pingogram.feature.chat.ui.ChatLoading
+import dev.kyralabs.pingogram.feature.chat.ui.ChatLoadingBody
 import dev.kyralabs.pingogram.feature.chat.ui.ChatTopBar
+import dev.kyralabs.pingogram.feature.chat.ui.MoreLoading
 import dev.kyralabs.pingogram.feature.chat.ui.insetContentPadding
 import dev.kyralabs.pingogram.feature.chat.ui.preview.TopicsPreviewStates
 import dev.kyralabs.pingogram.feature.chat.ui.senderPreview
@@ -83,10 +85,10 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * top bar with the forum ([ChatTopBar]) on `surfaceContainer`, the topics on a rounded `surface` sheet below
  * ([ContentSheet]), rows inset like the chat list's ([TopicRowItem]).
  *
- * - **States**: a loading indicator once loading takes a moment ([DelayedLoadingIndicator]), an empty state, an error
- *   with "Try again" ([ForumTopicsEvent.Retry]).
+ * - **States**: loading as in a conversation, with "Try again" ([ForumTopicsEvent.Retry]) once it takes long
+ *   ([ChatLoading]), an empty state, an error with "Try again".
  * - **Pages**: the list reports when its last topic comes near ([ForumTopicsEvent.NearEndChanged]); below the last
- *   topic, a loading indicator while the next page loads, or its error with "Try again".
+ *   topic, the next page loading ([MoreLoading]), or its error with "Try again".
  * - A tap opens the topic's conversation through [onOpenTopic]; [onBack] is the top bar's back button, none beside the
  *   chat list.
  * - **Managing** (events to [onTopicEvent]): "New topic" in the top bar where the user may create one, a topic's menu
@@ -151,7 +153,7 @@ private fun TopicsBody(
     val bodyModifier = Modifier.fillMaxSize().padding(contentPadding)
     when (content) {
         TopicsContent.Loading -> {
-            Box(bodyModifier, contentAlignment = Alignment.Center) { DelayedLoadingIndicator() }
+            ChatLoading(isChatFound = true, onRetry = { onEvent(ForumTopicsEvent.Retry) }, modifier = bodyModifier)
         }
 
         TopicsContent.Empty -> {
@@ -241,7 +243,8 @@ private fun MoreTopics(
     val error = content.moreError
     Box(modifier.fillMaxWidth().padding(MaterialTheme.spacing.medium), contentAlignment = Alignment.Center) {
         if (error == null) {
-            LoadingIndicator()
+            // Each page has a wait of its own.
+            key(content.topics.size) { MoreLoading(onRetry) }
         } else {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
@@ -332,4 +335,15 @@ private fun ForumTopicsScreenPreview(
     @PreviewParameter(TopicsPreviewStates::class) state: ForumTopicsUiState,
 ) {
     PingogramPreview { ForumTopicsScreen(state = state, onEvent = {}, onOpenTopic = {}, onBack = {}) }
+}
+
+/** The sheet once the first page takes long. */
+@PingogramPreviews
+@Composable
+private fun ForumTopicsSlowPreview() {
+    PingogramPreview {
+        ContentSheet(PaddingValues()) { contentPadding ->
+            ChatLoadingBody(isSlow = true, onRetry = {}, modifier = Modifier.padding(contentPadding))
+        }
+    }
 }

@@ -1,7 +1,5 @@
 package dev.kyralabs.pingogram.feature.settings.ui.keywords
 
-import android.content.Intent
-import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,7 +72,7 @@ import dev.kyralabs.pingogram.feature.settings.ui.RadioItem
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsGroup
 import dev.kyralabs.pingogram.feature.settings.ui.SettingsRow
 import dev.kyralabs.pingogram.feature.settings.ui.SwitchItem
-import dev.kyralabs.pingogram.feature.settings.ui.openSystemSettings
+import dev.kyralabs.pingogram.feature.settings.ui.openChannelSettings
 import java.text.NumberFormat
 import dev.kyralabs.pingogram.core.ui.R as UiR
 
@@ -321,7 +319,7 @@ internal fun KeywordAlertGroup(
     onEvent: (KeywordAlertsEvent) -> Unit,
 ) {
     val context = LocalContext.current
-    val blocked = rememberChannelBlocked(PingogramChannel.KeywordAlerts.id)
+    val blocked = rememberChannelBlocked(PingogramChannel.KeywordAlerts)
     SettingsGroup(
         title = stringResource(R.string.settings_keyword_alerts_alert),
         footer = stringResource(R.string.settings_keyword_alerts_muted_note),
@@ -359,13 +357,7 @@ internal fun KeywordAlertGroup(
                     }
                 },
                 trailingContent = { Icon(painterResource(UiR.drawable.ic_open_in_new), contentDescription = null) },
-                onClick = {
-                    context.openSystemSettings(
-                        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                            .putExtra(Settings.EXTRA_CHANNEL_ID, PingogramChannel.KeywordAlerts.id),
-                    )
-                },
+                onClick = { context.openChannelSettings(PingogramChannel.KeywordAlerts) },
             )
         }
     }
@@ -417,15 +409,14 @@ internal fun KeywordFoldersContent(
 private const val TITLE = "title"
 private const val DONE = "done"
 
-/** Whether Android blocks notification channel [id], read again whenever the page resumes (the user may change it). */
+/** Whether Android blocks [channel], read again whenever the page resumes (the user may change it). */
 @Composable
-private fun rememberChannelBlocked(id: String): Boolean {
+private fun rememberChannelBlocked(channel: PingogramChannel): Boolean {
     val context = LocalContext.current
     var blocked by remember { mutableStateOf(false) }
-    LifecycleResumeEffect(context, id) {
-        blocked =
-            NotificationManagerCompat.from(context).getNotificationChannelCompat(id)?.importance ==
-            NotificationManagerCompat.IMPORTANCE_NONE
+    LifecycleResumeEffect(context, channel) {
+        val shown = NotificationManagerCompat.from(context).getNotificationChannelCompat(channel.idInUse(context))
+        blocked = shown?.importance == NotificationManagerCompat.IMPORTANCE_NONE
         onPauseOrDispose {}
     }
     return blocked

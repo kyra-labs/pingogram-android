@@ -110,11 +110,7 @@ internal fun NotificationSettingsRoute(
                 }
 
                 is NotificationSettingsEffect.OpenChannelSettings -> {
-                    context.openSystemSettings(
-                        Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                            .putExtra(Settings.EXTRA_CHANNEL_ID, PingogramChannel.of(effect.scope).idFor(effect.slot)),
-                    )
+                    context.openChannelSettings(PingogramChannel.of(effect.scope), effect.slot)
                 }
             }
         }
