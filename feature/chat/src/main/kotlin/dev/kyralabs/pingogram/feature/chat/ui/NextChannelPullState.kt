@@ -43,9 +43,8 @@ import androidx.compose.ui.unit.Velocity
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.gesture.SettlingOffset
-import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
-import dev.kyralabs.pingogram.core.ui.haptics.AppHaptics
-import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.PullHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.rememberPullHaptics
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -59,18 +58,17 @@ import kotlinx.coroutines.CoroutineScope
 /**
  * How far the conversation of a read channel is pulled up past its newest post ([pull], in pixels), toward [next], and
  * what the pull does: the list's [connection] takes what the list leaves of an upward drag at its newest post, at
- * [RESISTANCE], and gives it back first as the drag turns down; [isArmed] once past [threshold], with a
- * `Threshold` haptic as the finger crosses it; released there, [onOpen] opens the channel, and the
- * pull settles back on [settle] in [scope] either way, from the fling's speed. A fling of a pull goes nowhere else, and
- * a new pull takes the list where the settle has it. Read in the layout and draw phases ([pullAway],
- * [NextChannelIndicator]), so a pull recomposes nothing but the indicator's text as it arms. Previews start at
- * [initialPull].
+ * [RESISTANCE], and gives it back first as the drag turns down; [isArmed] once past [threshold]; the finger feels the
+ * pull and its threshold ([haptics]); released there, [onOpen] opens the channel, and the pull settles back on [settle]
+ * in [scope] either way, from the fling's speed. A fling of a pull goes nowhere else, and a new pull takes the list
+ * where the settle has it. Read in the layout and draw phases ([pullAway], [NextChannelIndicator]), so a pull
+ * recomposes nothing but the indicator's text as it arms. Previews start at [initialPull].
  */
 @Stable
 internal class NextChannelPullState(
     next: NextChannel,
     private val threshold: Float,
-    private val haptics: AppHaptics,
+    private val haptics: PullHaptics,
     private val settle: AnimationSpec<Float>,
     private val scope: CoroutineScope,
     private val onOpen: (NextChannel) -> Unit,
@@ -98,9 +96,9 @@ internal class NextChannelPullState(
 
     /** Moves the pull to [value], stopping a settle that runs: the finger takes the list where it is. */
     private fun pullTo(value: Float) {
-        val wasArmed = pull >= threshold
+        if (offset.isSettling) haptics.start(pull, threshold)
         offset.snapTo(value.coerceIn(0f, threshold * MAX_PULL))
-        if (!wasArmed && pull >= threshold) haptics.perform(AppHapticEffect.Threshold)
+        haptics.pulledTo(pull, threshold)
     }
 
     val connection: NestedScrollConnection =
@@ -133,6 +131,7 @@ internal class NextChannelPullState(
                 // Upward (negative) flings pull; the settle starts at the pull's speed and runs on its own.
                 offset.snapTo(pull)
                 offset.settle(scope, 0f, settle, velocity = -available.y * RESISTANCE)
+                haptics.start(0f, threshold)
                 return available
             }
         }
@@ -157,7 +156,7 @@ internal fun rememberNextChannelPull(
 ): NextChannelPullState? {
     if (next == null) return null
     val threshold = with(LocalDensity.current) { MaterialTheme.sizes.nextChatPullDistance.toPx() }
-    val haptics = LocalAppHaptics.current
+    val haptics = rememberPullHaptics()
     val settle = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val scope = rememberCoroutineScope()
     val currentOnEvent by rememberUpdatedState(onEvent)
@@ -275,7 +274,7 @@ private fun NextChannelIndicatorPreview() {
     PingogramTheme(dynamicColor = false) {
         val threshold = with(LocalDensity.current) { MaterialTheme.sizes.nextChatPullDistance.toPx() }
         val settle = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-        val haptics = LocalAppHaptics.current
+        val haptics = rememberPullHaptics()
         val scope = rememberCoroutineScope()
         Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium)) {
             listOf(threshold / 2, threshold).forEach { pull ->

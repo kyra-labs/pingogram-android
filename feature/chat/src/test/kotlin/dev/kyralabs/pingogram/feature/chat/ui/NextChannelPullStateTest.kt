@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Velocity
 import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
+import dev.kyralabs.pingogram.core.ui.haptics.PullHaptics
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.ui.preview.NextChannelPreviewData
 import kotlinx.coroutines.runBlocking
@@ -36,6 +37,7 @@ class NextChannelPullStateTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val haptics = RecordingHaptics()
+    private val pullHaptics = PullHaptics(haptics, step = STEP)
     private val opened = mutableListOf<NextChannel>()
     private lateinit var state: NextChannelPullState
 
@@ -45,7 +47,7 @@ class NextChannelPullStateTest {
                 val scope = rememberCoroutineScope()
                 val settle = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
                 state =
-                    NextChannelPullState(NextChannelPreviewData.next, THRESHOLD, haptics, settle, scope, {
+                    NextChannelPullState(NextChannelPreviewData.next, THRESHOLD, pullHaptics, settle, scope, {
                         opened += it
                     })
             }
@@ -133,6 +135,25 @@ class NextChannelPullStateTest {
 
         assertEquals(listOf(AppHapticEffect.Threshold), haptics.played)
         assertEquals(emptyList<NextChannel>(), opened)
+    }
+
+    @Test
+    fun `the grain gets stronger on the way, and a pull let go starts anew`() {
+        setState()
+
+        repeat(3) { pull(THRESHOLD / 2) }
+        assertEquals(
+            listOf(AppHapticEffect.Pull(0.25f), AppHapticEffect.Pull(0.5f), AppHapticEffect.Pull(0.75f)),
+            haptics.played,
+        )
+        pull(THRESHOLD / 2)
+        assertEquals(AppHapticEffect.Threshold, haptics.played.last())
+
+        release()
+        frames(SETTLE_FRAMES)
+        pull(THRESHOLD / 2)
+        assertEquals(AppHapticEffect.Pull(0.25f), haptics.played.last())
+        assertEquals(5, haptics.played.size)
     }
 
     private companion object {

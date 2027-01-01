@@ -506,8 +506,11 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
       picture); at most one in 100 ms, so a finger that trembles there does not rattle. A chat's row that flies across
       the line by itself, after a flick, gives its `Confirm` alone
     - `Pull`: the grain of a pull on its way to its line, stronger the nearer it is; at most one in 60 ms and only 3 dp
-      further than the last (`rememberPullHaptics`: the profile picture's pull)
+      further than the last (`rememberPullHaptics`: the profile picture's pull, the pull to the next channel)
     - `Landing`: a row or a story's tile that was moved is put down, not one that stays in its place
+    - `Heartbeat`: the user's own big heart, once as its effect starts: a strong beat and a soft one, three times in
+      under two seconds. It stops if the effect ends or leaves the screen first, and another heart's takes its place.
+      Where the phone can't play it, one `Confirm`, as every other big emoji's effect
   - Silent on purpose: play and pause, jump to bottom, opening a chat, "New chat", copy, undo, a tap that opens the
     message menu, skipping 10 seconds, the next story, a filter above a list, messages arriving, the other person's
     effects, a finished update download, pausing a recording or turning its camera, deleting after the question.
