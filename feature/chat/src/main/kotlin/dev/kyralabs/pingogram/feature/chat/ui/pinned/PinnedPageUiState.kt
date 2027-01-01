@@ -16,7 +16,8 @@ import kotlinx.collections.immutable.PersistentSet
  * ([reachedOldest]), or the list asks for older ones as it nears them; the search's [query] while it is open
  * ([searching]); the [content]; whether the user may unpin the chat's messages ([canUnpin], which "Unpin all" needs),
  * and the question before unpinning them all ([confirmUnpinAll]); whether the chat lets its messages be copied
- * ([canCopy]); the pin in the player, playing or paused ([playback]), null when none is.
+ * ([canCopy]); the pin in the player, playing or paused ([playback]), null when none is; whether a pin Pingogram cannot
+ * show offers "Update Pingogram" ([showsUpdateLink], as in the conversation).
  */
 @Immutable
 data class PinnedPageUiState(
@@ -30,6 +31,7 @@ data class PinnedPageUiState(
     val confirmUnpinAll: Boolean = false,
     val canCopy: Boolean = true,
     val playback: MessagePlayback? = null,
+    val showsUpdateLink: Boolean = false,
 )
 
 /** What the page's list shows. */

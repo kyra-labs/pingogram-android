@@ -48,7 +48,10 @@ class FakeForumTopicRepository : ForumTopicRepository {
 
     override fun topics(chatId: Long): Flow<ForumTopicList> = unused()
 
-    override suspend fun loadMore(chatId: Long): Outcome<Unit> = unused()
+    override suspend fun loadMore(
+        chatId: Long,
+        isRetry: Boolean,
+    ): Outcome<Unit> = unused()
 
     override fun topic(
         chatId: Long,

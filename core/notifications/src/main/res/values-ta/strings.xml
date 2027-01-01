@@ -42,8 +42,8 @@
         <item quantity="other">%d குறிப்பிடல்கள்</item>
     </plurals>
     <plurals name="daily_digest_reminders">
-        <item quantity="one">\'இன்று %d நினைவூட்டல்\'</item>
-        <item quantity="other">\'இன்று %d நினைவூட்டல்கள்\'</item>
+        <item quantity="one">இன்று %d நினைவூட்டல்</item>
+        <item quantity="other">இன்று %d நினைவூட்டல்கள்</item>
     </plurals>
     <string name="daily_digest_text">தெரிந்துகொள்ளத் தட்டவும்</string>
     <plurals name="daily_digest_more">
@@ -55,8 +55,8 @@
     <string name="keyword_alert_mark_as_read">படித்ததாகக் குறி</string>
     <string name="keyword_alert_group">முக்கியச்சொல் எச்சரிக்கைகள்</string>
     <plurals name="keyword_alert_group_count">
-        <item quantity="one">\'உங்கள் சொற்களுடன் %1$d செய்தி\'</item>
-        <item quantity="other">\'உங்கள் சொற்களுடன் %1$d செய்திகள்\'</item>
+        <item quantity="one">உங்கள் சொற்களுடன் %1$d செய்தி</item>
+        <item quantity="other">உங்கள் சொற்களுடன் %1$d செய்திகள்</item>
     </plurals>
     <string name="notification_new_message">புதிய செய்தி</string>
     <string name="notification_spoiler">ஸ்பாய்லர்</string>
