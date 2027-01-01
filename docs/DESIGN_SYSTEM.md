@@ -164,6 +164,7 @@ fun PingogramTheme(
   `LocalRippleThemeConfiguration`, material3 1.5): clearer on tablets and with a keyboard than the opacity
   focus layer. Per-ripple `RippleAlpha` overrides are deprecated since material3 1.5. No custom pressed
   colors.
+- A row carried by hand shows no state layer while it is in the hand (§5 "Carried rows").
 
 ## 3. Typography — Google Sans Flex (variable)
 
@@ -471,6 +472,9 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
     state by itself: corners `large`, elevation level 4, and its `draggedContainerColor` (`secondaryContainer`) on
     `defaultEffectsSpec`. The rows above and below the gap move 4 dp away from it on the same spring; the corners right
     beside it go from `extraSmall` to `large`.
+  - From the lift until it is down in its place, the row has no state layer and no ripple (`CarriedRowRipple`): with
+    Material's 16 % over the whole row, its text has only 3.7:1 at medium contrast in the light theme. Then a press, a
+    mouse and the focus show on it as on any row.
   - The finger moves the row 1:1 and it takes the place it is nearest to; past the first or the last one it gets heavy,
     46 dp · (1 − e^(−distance / 110 dp)). The others make way as in every list, with a `SegmentTick` each. The list
     stays where it is, also when its first row in sight moves. To the side the row follows only a little, by the same

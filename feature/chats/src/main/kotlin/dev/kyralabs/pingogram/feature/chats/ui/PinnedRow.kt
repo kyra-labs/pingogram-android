@@ -6,7 +6,9 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -164,7 +166,12 @@ internal fun pinnedSegment(
 /** A pinned chat in the hand. */
 @PingogramPreviews
 @Composable
-private fun PinnedRowPreview() {
+private fun PinnedRowPreview() =
+    // Without a ripple, as the list shows it (CarriedRowRipple).
+    CompositionLocalProvider(LocalRippleConfiguration provides null) { HeldRow() }
+
+@Composable
+private fun HeldRow() {
     val interactions = remember { MutableInteractionSource() }
     LaunchedEffect(interactions) { interactions.emit(DragInteraction.Start()) }
     PingogramPreview {
