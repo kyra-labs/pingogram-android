@@ -43,6 +43,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   connection" only while your phone is offline.
 - Swiping a reminder, or a session under Settings → Devices, now shows and vibrates right where letting go does
   something, not only halfway across.
+- With large text, the switch at the top of some settings pages, such as "Transcribe automatically", no longer cuts off
+  letters at its corners.
 
 ## [2.10.0] - 2026-12-31
 
