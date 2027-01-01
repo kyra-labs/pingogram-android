@@ -483,8 +483,8 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
       from Android 11, and AndroidX plays a substitute below it, so no version check. Auth gets them as view model
       effects once Telegram answers, never from guesses in the UI
     - `ToggleOn` / `ToggleOff`: switches and reactions
-    - `SegmentTick`: slider steps, choices in a connected button group, a voice message's trim handle taken. Nothing when
-      the option already chosen is tapped again
+    - `SegmentTick`: slider steps, one of several options (radio rows, connected buttons, colors, stars;
+      `performChoice`), a voice message's trim handle taken. Nothing when the option already chosen is tapped again
   - The app's own (`AppHapticEffect`), where those say too little. A phone whose motor can't play them gets the standard
     effect that comes closest, and `Pull` nothing:
     - `Step`: one of many small steps under a finger, fainter than a tick (the contacts' letters, each message a finger

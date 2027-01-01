@@ -21,9 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -31,6 +29,8 @@ import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
 import dev.kyralabs.pingogram.core.ui.component.GrowingVisibility
 import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.scheduledTime
@@ -179,7 +179,7 @@ private fun ClosingButtons(
     editor: PollEditor,
     actions: PollFormActions,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val choices = PollClosing.entries
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = MaterialTheme.spacing.large).selectableGroup(),
@@ -190,7 +190,7 @@ private fun ClosingButtons(
             ToggleButton(
                 checked = checked,
                 onCheckedChange = {
-                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    haptics.performChoice(isChosen = checked)
                     if (choice == PollClosing.Custom) actions.onPickCloseDate() else editor.closing = choice
                 },
                 modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
@@ -279,7 +279,7 @@ internal fun FormSwitchRow(
     enabled: Boolean = true,
     note: String? = null,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     ListItem(
         modifier =
             Modifier.toggleable(

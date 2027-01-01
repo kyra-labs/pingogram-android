@@ -12,8 +12,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -94,11 +92,6 @@ private fun Channels(
     state: PersonalChannelUiState.Content,
     onChoose: (Long) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
-    val choose = { chatId: Long ->
-        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-        onChoose(chatId)
-    }
     SettingsGroup(
         title = stringResource(R.string.settings_section_personal_channel),
         footer =
@@ -117,7 +110,7 @@ private fun Channels(
                 selected = state.chosen == 0L,
                 enabled = !state.isSaving,
                 shapes = shapes,
-                onClick = { choose(0L) },
+                onClick = { onChoose(0L) },
             )
         }
         state.channels.forEach { channel ->
@@ -127,7 +120,7 @@ private fun Channels(
                     selected = state.chosen == channel.id,
                     enabled = !state.isSaving,
                     shapes = shapes,
-                    onClick = { choose(channel.id) },
+                    onClick = { onChoose(channel.id) },
                 )
             }
         }

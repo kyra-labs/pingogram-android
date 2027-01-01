@@ -2,6 +2,8 @@ package dev.kyralabs.pingogram.feature.settings.ui
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -20,6 +22,7 @@ import dev.kyralabs.pingogram.core.domain.model.PrivacyChoice
 import dev.kyralabs.pingogram.core.domain.model.PrivacyExceptionSide
 import dev.kyralabs.pingogram.core.domain.model.PrivacyRules
 import dev.kyralabs.pingogram.core.domain.model.PrivacySetting
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.preview.SettingsPreviewData
@@ -46,18 +49,21 @@ class PrivacySettingScreenTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val events = mutableListOf<PrivacySettingEvent>()
+    private val haptics = RecordingHaptics()
 
     private val openedExceptions = mutableListOf<PrivacyExceptionSide>()
 
     private fun setScreen(state: PrivacySettingUiState = SettingsPreviewData.privacySetting) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                PrivacySettingScreen(
-                    state = state,
-                    onEvent = { events += it },
-                    onBack = {},
-                    onOpenExceptions = { openedExceptions += it },
-                )
+                CompositionLocalProvider(*haptics.provided()) {
+                    PrivacySettingScreen(
+                        state = state,
+                        onEvent = { events += it },
+                        onBack = {},
+                        onOpenExceptions = { openedExceptions += it },
+                    )
+                }
             }
         }
     }
@@ -81,6 +87,17 @@ class PrivacySettingScreenTest {
         choice(PrivacyChoice.Everybody).assertIsNotSelected()
         choice(PrivacyChoice.Contacts).assertIsSelected()
         choice(PrivacyChoice.Nobody).assertIsNotSelected()
+    }
+
+    @Test
+    fun `another option ticks, the one already chosen does not`() {
+        setScreen()
+
+        choice(PrivacyChoice.Contacts).performClick()
+        assertEquals(emptyList<Any>(), haptics.played)
+
+        choice(PrivacyChoice.Nobody).performClick()
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), haptics.played)
     }
 
     @Test
