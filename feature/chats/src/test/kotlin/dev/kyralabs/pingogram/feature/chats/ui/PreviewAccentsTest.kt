@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -45,8 +46,9 @@ class PreviewAccentsTest {
     }
 
     @Test
-    fun `accents turn onSecondaryContainer in the hand`() {
-        val (colors, scheme) = accentColors { rememberRowInk(isLifted = { true }) }
+    fun `accents turn onSecondaryContainer with the container of a row in the hand`() {
+        val (colors, scheme) =
+            accentColors { rememberRowInk().also { ink -> SideEffect { ink.isOnContainer = true } } }
 
         assertEquals(List(ACCENTS) { scheme.onSecondaryContainer }, colors)
     }
