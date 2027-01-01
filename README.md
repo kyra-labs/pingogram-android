@@ -339,9 +339,9 @@ Pingogram is built on the work of others. Thank you:
 
 ## License
 
-GPL-3.0-or-later — see [LICENSE](LICENSE), with an additional permission to combine Pingogram with Google's Play
-services and Firebase libraries, which the `gms` build uses for push notifications
-([LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md)). The components above keep their own licenses.
+GPL-3.0-or-later — see [LICENSE](LICENSE), with an additional permission to combine Pingogram with some of Google's
+and Huawei's libraries ([LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md)); the `gms` build uses Google's for push
+notifications. The components above keep their own licenses.
 
 "Telegram" is a trademark of Telegram FZ-LLC; Pingogram is an independent project, not affiliated with Telegram.
 Google Play and the Google Play logo are trademarks of Google LLC. HUAWEI and AppGallery are trademarks of Huawei

@@ -81,7 +81,8 @@ Telegram-HMS (github.com/xymeng16/Telegram-HMS), a fork of Telegram's app, runs 
 
 my.telegram.org's app page offers Huawei push credentials. The owner can see it at https://my.telegram.org/apps, logged
 in with the account that owns the `api_id`. Then the owner's order of work of 2026-10-29 picks up at its second step:
-1. the license text for Huawei's libraries, approved by the owner before any `hms` build is distributed;
+1. the license text for Huawei's libraries, approved by the owner before any `hms` build is distributed (since
+   2026-12-30 `LICENSE-EXCEPTION.md` names them, ADR 0010; Huawei's own terms still have to be read);
 2. the `hms` flavor (Push Kit, `deviceTokenHuaweiPush(token, encrypt = true)` for every account, its own messaging
    service, the classpath checks);
 3. the release workflow, which builds `hms` only when its secret is set.

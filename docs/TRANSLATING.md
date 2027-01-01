@@ -92,7 +92,7 @@ paths, and choose "Use existing repository: pingogram/settings" so they share on
 | Language code style | Android style (`values-pt-rBR`) |
 | Source language | English |
 | Translation license | GNU General Public License v3.0 or later (`GPL-3.0-or-later`) |
-| Contributor license agreement | "Translations are contributed under the project's license (GPL-3.0-or-later) and signed off under the Developer Certificate of Origin (https://developercertificate.org/)." |
+| Contributor license agreement | "Translations are contributed under the project's license (GPL-3.0-or-later with the additional permission in LICENSE-EXCEPTION.md) and signed off under the Developer Certificate of Origin (https://developercertificate.org/)." |
 | Push on commit | on |
 | Commit message when translating | `chore(i18n): translate {{ component_name }} into {{ language_name }}`, a blank line, then `Translation: {{ project_name }}/{{ component_name }}`, `Translate-URL: {{ url }}` and `Signed-off-by: {{ author }}` |
 | Version control parameters | Merge method `squash` (`merge_request_merge_method`); open a pull request on (`create_merge_request`) |
