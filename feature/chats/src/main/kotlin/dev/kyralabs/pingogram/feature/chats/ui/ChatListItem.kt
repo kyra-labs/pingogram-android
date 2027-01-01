@@ -88,8 +88,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * @param segment the row's place in the pinned chats' group (`docs/DESIGN_SYSTEM.md` §6 "Chat list row"; owner
  *   decision 2026-11-06): at rest it takes Material's segmented shapes (`large` corners at the group's ends,
  *   `extraSmall` between) on a tonal container a step above the sheet (`surfaceContainerLow`); null for the others.
- * @param isLifted whether the row is in the hand ([PinnedRow.isLifted]), read in the draw phase: what it shows is then in
- *   the colors of its `secondaryContainer` ([RowInk]).
+ * @param isLifted whether the row is in the hand ([PinnedRow.isLifted]), read in the draw phase: what it shows is then
+ *   in the color of its `secondaryContainer` ([RowInk]).
  * @param interactions the list item's, where the row can be moved ([PinnedRow]): while they say it is dragged, the list
  *   item takes Material's dragged shape (`large`) and elevation, on `secondaryContainer`.
  */

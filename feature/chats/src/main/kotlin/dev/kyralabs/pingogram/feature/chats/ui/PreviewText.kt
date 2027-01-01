@@ -134,9 +134,9 @@ private data class PreviewParts(
 }
 
 /**
- * One line, in `bodyMedium` and the row's [ink], with the sender inline: Material's two-line list item, 72 dp rows of one height
- * (`docs/DESIGN_SYSTEM.md` §6–7), after the kind of message ([contentIcon], §13.3). Screen
- * readers get the row's description instead.
+ * One line, in `bodyMedium` and the row's [ink], with the sender inline: Material's two-line list item, 72 dp rows of
+ * one height (`docs/DESIGN_SYSTEM.md` §6–7), after the kind of message ([contentIcon], §13.3). Screen readers get the
+ * row's description instead.
  */
 @Composable
 internal fun ChatPreviewText(
