@@ -129,6 +129,32 @@ class ChatListRecompositionTest {
     }
 
     @Test
+    fun `holding a pinned chat and moving it composes no row's texts again, and nothing in its frames`() {
+        setScreen(connection = ConnectionStatus.Ready)
+        val list = composeRule.onNodeWithTag(CHAT_LIST_TEST_TAG)
+        val places = listState.layoutInfo.visibleItemsInfo.filter { it.key == FIRST_ID || it.key == FIRST_ID + 1 }
+        val (first, second) = places.map { it.offset + it.size / 2f - listState.layoutInfo.viewportStartOffset }
+        list.performTouchInput { down(Offset(centerX, first)) }
+        repeat(HOLD_FRAMES) { frame() }
+
+        val frames =
+            (1..MOVE_FRAMES).count {
+                counter.reset()
+                list.performTouchInput { moveBy(Offset(0f, (second - first) / MOVE_FRAMES)) }
+                frame()
+                val recomposed = counter.recomposed
+                assertEquals(emptyList<String>(), recomposed.filter { name -> CONTENT_FILES.any { it in name } })
+                recomposed.isNotEmpty()
+            }
+
+        // Once, as the chats change places: the list, and their list items, whose corners are others then.
+        val order = listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? Long }
+        assertEquals(listOf(FIRST_ID + 1, FIRST_ID), order.take(2))
+        assertEquals(1, frames)
+        list.performTouchInput { up() }
+    }
+
+    @Test
     fun `dragging the list collapses the header without recomposing it`() {
         setScreen(connection = ConnectionStatus.Ready)
         val list = composeRule.onNodeWithTag(CHAT_LIST_TEST_TAG)
@@ -469,6 +495,10 @@ class ChatListRecompositionTest {
 
         const val SETTLE_FRAMES = 60
 
+        /** Past the long press, and until the row is lifted. */
+        const val HOLD_FRAMES = 60
+        const val MOVE_FRAMES = 30
+
         /** Part of the width, slowly: the neighbour shows, short of the third that would select it. */
         const val SIDE_DRAG = 0.15f
         const val SIDE_DRAG_MILLIS = 400L
@@ -490,6 +520,9 @@ class ChatListRecompositionTest {
 
         /** The chat rows' files. */
         val ROW_FILES = listOf("ChatRow", "ChatMetaKt", "ChatListItemKt", "PreviewTextKt", "HighlightedTextKt")
+
+        /** What a chat row's list item shows. */
+        val CONTENT_FILES = listOf("ChatMetaKt", "PreviewTextKt", "HighlightedTextKt", "AvatarKt")
 
         const val WORK = 1
         const val FAMILY = 2

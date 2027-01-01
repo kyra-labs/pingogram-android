@@ -4,11 +4,14 @@ import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -20,7 +23,10 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import dev.kyralabs.pingogram.core.ui.component.ListReorderState
 import dev.kyralabs.pingogram.core.ui.component.carriedRow
+import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
+import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.feature.chats.R
+import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewData
 import kotlinx.collections.immutable.toImmutableList
 
 /**
@@ -142,3 +148,19 @@ internal fun pinnedSegment(
     index: Int,
     count: Int,
 ): RowSegment? = if (index < count) RowSegment(index, count) else null
+
+/** A pinned chat in the hand. */
+@PingogramPreviews
+@Composable
+private fun PinnedRowPreview() {
+    val interactions = remember { MutableInteractionSource() }
+    LaunchedEffect(interactions) { interactions.emit(DragInteraction.Start()) }
+    PingogramPreview {
+        ChatListItem(
+            item = ChatListPreviewData.items.first(),
+            onClick = {},
+            segment = RowSegment(0, 2),
+            interactions = interactions,
+        )
+    }
+}

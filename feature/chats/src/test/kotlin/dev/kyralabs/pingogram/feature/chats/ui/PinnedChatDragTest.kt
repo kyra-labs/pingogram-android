@@ -8,12 +8,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.text.UiText
@@ -48,6 +54,8 @@ class PinnedChatDragTest {
     private var refuses = false
     private var state by mutableStateOf(pinned(PINNED))
     private var swipes by mutableStateOf(ChatSwipes())
+    private var fontScale by mutableStateOf(1f)
+    private var direction by mutableStateOf(LayoutDirection.Ltr)
 
     @Test
     fun `held and let go, a pinned chat is selected as the finger lifts`() {
@@ -131,6 +139,71 @@ class PinnedChatDragTest {
         assertEquals(listOf<Long>(1, ADA, 3, 4), shownRows().take(4))
     }
 
+    @Test
+    fun `without a finger a long press selects at once`() {
+        setScreen()
+
+        row(ADA).performSemanticsAction(SemanticsActions.OnLongClick)
+
+        assertEquals(listOf<ChatListEvent>(ChatListEvent.ChatLongClicked(ADA)), events)
+    }
+
+    @Test
+    fun `moved and brought back, nothing happens`() {
+        setScreen()
+
+        row(ADA).performTouchInput {
+            hold()
+            drag(Offset(0f, height.toFloat()))
+            drag(Offset(0f, -height.toFloat()))
+            advanceEventTime(STOP_MILLIS)
+            up()
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(emptyList<ChatListEvent>(), events)
+    }
+
+    @Test
+    fun `the first one moved down leaves the list where it is, scrolled to it or not`() {
+        setScreen()
+        listOf(0, 1).forEach { index ->
+            state = pinned(PINNED)
+            composeRule.runOnIdle { listState.requestScrollToItem(index) }
+            composeRule.waitForIdle()
+
+            carry(1, rows = 1f)
+
+            assertEquals(listOf<Long>(ADA, 1, 3, 4), shownRows().take(4))
+            assertEquals(index to 0, listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset)
+        }
+    }
+
+    @Test
+    fun `it moves in compact rows, at the largest font, right to left, and above communities`() {
+        val communities = (ChatListPreviewData.withCommunities.content as ChatListContent.Content).communities
+        setScreen()
+        val looks =
+            listOf(
+                { swipes = ChatSwipes(compact = true) },
+                { fontScale = 2f },
+                { direction = LayoutDirection.Rtl },
+                { state = state.copy(content = state.chats.copy(communities = communities.below(PINNED))) },
+            )
+        looks.forEach { look ->
+            events.clear()
+            state = pinned(PINNED)
+            look()
+            composeRule.waitForIdle()
+
+            carry(1, rows = PINNED.toFloat())
+
+            val order = persistentListOf<Long>(ADA, 3, 4, 1)
+            assertEquals(listOf<ChatListEvent>(ChatListEvent.ReorderPinned(order)), events)
+            assertEquals(order, shownRows().take(order.size))
+        }
+    }
+
     /** The chat list; a new order of the pinned chats shows, unless the list [refuses] it. */
     private fun setScreen() =
         composeRule.setContent {
@@ -138,6 +211,8 @@ class PinnedChatDragTest {
                 CompositionLocalProvider(
                     *haptics.provided(),
                     LocalChatSwipes provides swipes,
+                    LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                    LocalLayoutDirection provides direction,
                 ) {
                     ChatListScreen(
                         state = state,
@@ -161,6 +236,9 @@ class PinnedChatDragTest {
     }
 
     private val ChatListUiState.chats get() = content as ChatListContent.Content
+
+    /** These entries right below the [count] pinned chats. */
+    private fun List<CommunityEntry>.below(count: Int) = map { it.copy(before = count) }.toImmutableList()
 
     private fun row(chatId: Long): SemanticsNodeInteraction =
         composeRule.onNode(hasContentDescription("Chat $chatId,", substring = true) and hasClickAction())
