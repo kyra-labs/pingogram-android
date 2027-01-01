@@ -105,7 +105,10 @@ class PollScreenTest {
         composeRule.onNodeWithText(string(R.string.poll_vote)).performClick()
 
         assertEquals(listOf(PollAction.Toggle(1), PollAction.Toggle(2), PollAction.Submit), actions)
-        assertEquals(listOf(HapticFeedbackType.ToggleOn, HapticFeedbackType.ToggleOff), haptics.played)
+        assertEquals(
+            listOf(HapticFeedbackType.ToggleOn, HapticFeedbackType.ToggleOff, HapticFeedbackType.Confirm),
+            haptics.played,
+        )
     }
 
     @Test

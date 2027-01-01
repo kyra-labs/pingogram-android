@@ -31,6 +31,9 @@ internal class FakeAttachmentRepository : AttachmentRepository {
     val discarded = mutableListOf<Attachment>()
     val discardedCameraFiles = mutableListOf<String>()
 
+    /** The copies that are gone, by path. */
+    val missingPaths = mutableSetOf<String>()
+
     override suspend fun prepare(
         uri: String,
         kind: AttachmentKind,
@@ -91,7 +94,8 @@ internal class FakeAttachmentRepository : AttachmentRepository {
         discardedCameraFiles += path
     }
 
-    override suspend fun missing(attachments: List<Attachment>): List<Attachment> = emptyList()
+    override suspend fun missing(attachments: List<Attachment>): List<Attachment> =
+        attachments.filter { it.path in missingPaths }
 
     override fun discard(attachments: List<Attachment>) {
         discarded += attachments

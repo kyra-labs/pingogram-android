@@ -56,7 +56,8 @@ import kotlinx.coroutines.launch
  * - **Meter**: while it records, every [TICK_MILLIS] the recorder's level and the length (pauses left out, from
  *   [clock], milliseconds that only go forward) go into the [RecordingMeter], and the level into the levels a voice
  *   message's waveform is made of. This is a UI ticker while recording, not polling: nothing ticks while paused or
- *   idle. A video message is sent once it reaches [VideoNoteLimits.MAX_DURATION_MILLIS], as a release would.
+ *   idle. A video message is sent once it reaches [VideoNoteLimits.MAX_DURATION_MILLIS], as a release would, which the
+ *   finger feels ([VideoNoteEffect.LimitReached]).
  * - **Flipping** ([VideoNoteEvent.FlipCamera]) moves a video recording to the other camera, in the same file; a camera
  *   that cannot be opened keeps the one before, with [VideoNoteEffect.FlipFailed].
  * - **Sending** ([VoiceEvent.Send]) ends the recording at once and finishes its file; one shorter than
@@ -192,8 +193,13 @@ internal class ChatRecorder(
             is Command.Voice -> carryOut(command.event)
             Command.Flip -> flip()
             Command.ScreenStopped -> screenStopped()
-            Command.LimitReached -> if (session?.isVideo == true) finish()
+            Command.LimitReached -> if (session?.isVideo == true) finishAtLimit()
         }
+    }
+
+    private suspend fun finishAtLimit() {
+        onEffect(VideoNoteEffect.LimitReached)
+        finish()
     }
 
     private suspend fun carryOut(event: VoiceEvent) {

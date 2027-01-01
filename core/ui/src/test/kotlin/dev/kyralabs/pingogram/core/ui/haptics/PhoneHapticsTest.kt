@@ -46,6 +46,13 @@ class PhoneHapticsTest {
     }
 
     @Test
+    fun `a heartbeat is one Confirm, at its first beat`() {
+        repeat(6) { beat -> haptics.perform(AppHapticEffect.Heartbeat(beat)) }
+
+        assertEquals(listOf(HapticFeedbackType.Confirm), played)
+    }
+
+    @Test
     fun `a finger that trembles at the line feels one threshold in 100 ms`() {
         for (millis in listOf(0L, 40L, 99L, 100L, 150L, 200L)) {
             now = millis

@@ -80,6 +80,17 @@ internal class StoryPicks(
         set(rest, selected)
     }
 
+    /**
+     * Drops the items whose copy is gone, as of a story left for longer than copies are kept; whether there were any.
+     * An edited photo goes with its unedited copy, which editing again starts from.
+     */
+    suspend fun dropMissing(): Boolean {
+        val missing = attachments.missing(mutableItems.value.flatMap { it.copies }).toSet()
+        val dropped = mutableItems.value.filter { item -> item.copies.any { it in missing } }
+        dropped.forEach { remove(it.key) }
+        return dropped.isNotEmpty()
+    }
+
     /** Moves item [key] to position [to]. */
     fun move(
         key: String,

@@ -61,6 +61,10 @@ internal class TopicPageLoads(
         return load.outcome.await()
     }
 
+    /** Waits for the pages of forum [chatId] on their way now, whether they come or fail. */
+    suspend fun join(chatId: Long) =
+        loads.filterKeys { it.chatId == chatId }.values.forEach { load -> load.outcome.await() }
+
     /** Ends every request, as TDLib closed: an answer after that belongs to no list. */
     fun stop() = requestScope.coroutineContext.cancelChildren()
 

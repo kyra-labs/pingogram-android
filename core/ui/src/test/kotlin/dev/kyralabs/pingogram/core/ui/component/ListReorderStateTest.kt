@@ -1,13 +1,24 @@
 package dev.kyralabs.pingogram.core.ui.component
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -32,6 +43,7 @@ class ListReorderStateTest {
 
     private lateinit var reorder: ListReorderState<Int>
     private val drops = mutableListOf<List<Int>>()
+    private val haptics = RecordingHaptics()
 
     @Test
     fun `a drop is reported at once and the row settles into its place over several frames`() {
@@ -121,6 +133,41 @@ class ListReorderStateTest {
     }
 
     @Test
+    fun `a row put down in another place is felt, in the place it came from it is not`() {
+        setUp(withRows = true)
+        reorder.start(ROW)
+        reorder.drag(ROW_HEIGHT / 4f)
+        reorder.end()
+        assertFalse(AppHapticEffect.Landing in haptics.played)
+
+        // Past the middle of the next row, and there and back.
+        settle()
+        moveBy(ROW_HEIGHT * 0.6f)
+        reorder.end()
+        assertEquals(listOf(OTHER, ROW), reorder.order)
+        assertEquals(1, haptics.played.count { it == AppHapticEffect.Landing })
+
+        settle()
+        moveBy(-ROW_HEIGHT * 0.6f)
+        assertEquals(listOf(ROW, OTHER), reorder.order)
+        reorder.drag(ROW_HEIGHT * 0.6f)
+        reorder.end()
+        assertEquals(listOf(OTHER, ROW), reorder.order)
+        assertEquals(1, haptics.played.count { it == AppHapticEffect.Landing })
+    }
+
+    private fun moveBy(pixels: Float) {
+        reorder.start(ROW)
+        reorder.drag(pixels)
+        // The list lays the rows out in their new order.
+        composeRule.framesUntil(limit = 1) { false }
+    }
+
+    private fun settle() {
+        composeRule.framesUntil { reorder.draggedId == null }
+    }
+
+    @Test
     fun `new ids while a finger holds a row end the drag without a drop`() {
         var ids by mutableStateOf(IDS)
         setUp { ids }
@@ -137,11 +184,23 @@ class ListReorderStateTest {
         assertTrue(drops.isEmpty())
     }
 
-    private fun setUp(ids: () -> List<Int> = { IDS }) {
+    private fun setUp(
+        withRows: Boolean = false,
+        ids: () -> List<Int> = { IDS },
+    ) {
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                reorder = rememberListReorderState(rememberLazyListState(), ids(), rowKey = { it }) { drops += it }
+                CompositionLocalProvider(*haptics.provided()) {
+                    val rows = rememberLazyListState()
+                    reorder = rememberListReorderState(rows, ids(), rowKey = { it }) { drops += it }
+                    if (withRows) {
+                        val height = with(LocalDensity.current) { ROW_HEIGHT.toDp() }
+                        LazyColumn(state = rows) {
+                            items(reorder.order, key = { it }) { Box(Modifier.fillMaxWidth().height(height)) }
+                        }
+                    }
+                }
             }
         }
         composeRule.framesUntil(limit = 1) { false }
@@ -152,6 +211,7 @@ class ListReorderStateTest {
         const val OTHER = 2
         val IDS = listOf(ROW, OTHER)
         const val DRAG = 120f
+        const val ROW_HEIGHT = 100
         const val MORE = 15f
         const val STEPS = 6
         const val STEP = 40f

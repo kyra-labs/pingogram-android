@@ -9,19 +9,23 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import dev.kyralabs.pingogram.feature.media.ui.zoom.PinchLimits
 
 /**
  * Pinching and panning a photo, shared by the sticker maker and the photo editor: [onChange] with each step's zoom
  * and pan while the fingers are down, [onEnd] once they lift, whether anything changed. One finger pans only while
  * [oneFingerPans]; otherwise it is left to what lies under it. A gesture something above took (consumed) does nothing.
+ * [limits] are what a pinch feels where the photo zooms no further, for [onChange] to tell.
  */
 internal suspend fun PointerInputScope.pinchPanGestures(
     oneFingerPans: Boolean,
+    limits: PinchLimits,
     onChange: (zoom: Float, pan: Offset) -> Unit,
     onEnd: (changed: Boolean) -> Unit,
 ) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
+        limits.start()
         var changed = false
         var taken = false
         do {

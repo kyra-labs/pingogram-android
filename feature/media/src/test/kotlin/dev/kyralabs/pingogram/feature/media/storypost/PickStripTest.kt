@@ -1,7 +1,9 @@
 package dev.kyralabs.pingogram.feature.media.storypost
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.getBoundsInRoot
@@ -10,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.media.ui.COMPACT
 import dev.kyralabs.pingogram.feature.media.ui.ComponentActivityRegistration
@@ -61,6 +65,37 @@ class PickStripTest {
 
         repeat(SETTLE_FRAMES) { composeRule.mainClock.advanceTimeByFrame() }
         assertEquals(place.value, tile.getBoundsInRoot().left.value, NEAR.value)
+    }
+
+    @Test
+    fun `a tile put down in another place is felt, in its own place it is not`() {
+        val haptics = RecordingHaptics()
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                CompositionLocalProvider(*haptics.provided()) {
+                    PickStrip(state = NewStoryPreviewData.picked, onEvent = {})
+                }
+            }
+        }
+
+        fun dragFirst(widths: Float) {
+            composeRule.onNodeWithContentDescription("Photo 1 of 4").performTouchInput {
+                down(center)
+                advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+                moveBy(Offset(width * widths, 0f))
+                up()
+            }
+            composeRule.waitForIdle()
+        }
+
+        dragFirst(widths = 0.2f)
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics.played)
+
+        dragFirst(widths = 0.8f)
+        assertEquals(
+            listOf(HapticFeedbackType.LongPress, HapticFeedbackType.SegmentTick, AppHapticEffect.Landing),
+            haptics.played.drop(1),
+        )
     }
 
     @Test

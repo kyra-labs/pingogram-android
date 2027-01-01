@@ -311,6 +311,11 @@ class FakeChatRepository : ChatRepository {
         isPinned: Boolean,
     ): Outcome<Unit> = unused()
 
+    override suspend fun reorderPinned(
+        list: ChatListType,
+        chatIds: List<Long>,
+    ): Outcome<Unit> = unused()
+
     override suspend fun setMuted(
         chatId: Long,
         isMuted: Boolean,

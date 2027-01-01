@@ -115,6 +115,7 @@ fun PingogramTheme(
 | Top app bar (scrolled) | `surfaceContainer` |
 | Chat list, Contacts tab and conversation | top bar on `surfaceContainer` (the `Scaffold`'s container); content on a `surface` sheet with `extraLarge` top corners below it (`ContentSheet`, `core:ui`) |
 | Selected chat row | `secondaryContainer` / `onSecondaryContainer`, `large` shape (the expressive list's selected shape), inset `spacing.small` from the sheet's sides and `ListItemDefaults.SegmentedGap` apart. A selected or open row's accents (typing, "Draft:", a failed message and its icon, the read checks, an unread chat's time) take `onSecondaryContainer`, as `primary`, `tertiary` and `error` fall under 3:1 on `secondaryContainer` |
+| Chosen row's radio button | `primary`, as Material has it; in light high contrast the row's content color, as `primary` falls under 3:1 on the container roles there (`RowRadioButton`, `core:ui`: every radio button on a row with a container of its own while chosen) |
 | Pinned chats' group | rows at rest on `surfaceContainer`, two tones above the chat list's `surface` sheet, so the group shows in dark theme and with AMOLED (the old `surfaceContainerLow` tone, still apart from black); a selected or open row in it as any selected row |
 | Panes on expanded windows | each pane its own rounded container (`extraLarge`) on a `surfaceContainer` window, `surface` inside; Settings and the profile instead: the page's `surfaceContainer` inside, rows on `surfaceBright`, on a `surfaceDim` window (`surfaceContainer` with AMOLED; owner decision 2026-12-21); the empty detail pane shows its placeholder in the same container |
 | Settings pages | Owner decision 2026-12-21: page and its transparent top bar on `surfaceContainer` (`settingsPageColor()`, `feature:settings`), no `ContentSheet`; rows on `surfaceBright` (`settingsRowContainerColor()`), so rows sit above the page in both themes, and so do previews on the page (Profile color's name card); unchecked toggle buttons inside a row on `surfaceContainerHighest`, as an unselected segment, never the page's tone; the floating navigation bar's `surfaceContainerHigh` is one step above the page. With AMOLED the page is true black and the rows sit on `surfaceContainer`. Leading icons, filled symbols (§13.10), sit in a circle (`CategoryIconBadge`, `sizes.leadingIconContainer`, 40 dp, Material's leading avatar, so rows keep their heights), one category color per group (owner decision 2026-11-18, the owner's screenshots (2026-11-18)): Settings home's groups each their own (§13.9), a page's groups the next in turn down the page (§13.10); a destructive row's icon `errorContainer`. On a selected row (`secondaryContainer`) the circle is `primary` and its icon `onPrimary`, whatever the group's color, as avatar placeholders on selected rows. Selected radio row `secondaryContainer` (the list item's selected colors); destructive rows `error` content |
@@ -462,6 +463,18 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   messages above it (§5.1); swipe actions reveal icons with scale springs; pull/overscroll uses
   the stretch overscroll default. Only a user's profile doesn't stretch at its top: it pulls the header's picture open
   (§5.1).
+- Carried rows (`RowCarryTokens`, `rememberRowCarry`; owner decision 2027-01-01, from a preview): a list whose rows are
+  moved by holding them may carry them, which `rememberListReorderState` does only if it is given a `RowCarry`.
+  - Lift, at the long press, on `fastSpatialSpec`. The rows above and below the gap move 4 dp away from
+    it on the same spring.
+  - The finger moves the row 1:1 and it takes the place it is nearest to; past the first or the last one it gets heavy,
+    46 dp · (1 − e^(−distance / 110 dp)). The others make way as in every list, with a `SegmentTick` each. The list
+    stays where it is, also when its first row in sight moves.
+  - Let go, the row goes to the place nearest to where it would be after 0.16 s at its speed (up to 4200 dp in a
+    second), and settles there on `defaultSpatialSpec` with that speed.
+  - As it arrives in another place it is felt (`Landing`) and comes down. The next row in its direction gets a push of
+    0.35 · its speed (up to 260 dp in a second), and the one after that 0.45 of it, on `defaultSpatialSpec`.
+  - With Android's animations off nothing is lifted or moves aside. Rows at rest have no state of their own.
 - Loading: `LoadingIndicator` (morphing polygons) for indeterminate, `LinearWavyProgressIndicator`
   / `CircularWavyProgressIndicator` for determinate (uploads, downloads, voice playback, the login's flood wait and
   resend countdowns, beside their text and hidden from screen readers). A screen whose
@@ -479,25 +492,33 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   - Android's standard effects, so the app feels like the rest of the phone:
     - `LongPress`: selection, the message menu, starting a voice recording. Compose's `combinedClickable`, and every
       list item with an `onLongClick`, plays it by itself: never play another one there
-    - `Confirm`: sent, a code or password accepted
-    - `Reject`: failed send, wrong code or password, a voice recording too short to send, a call declined. `Confirm` and
-      `Reject` exist from Android 11, and AndroidX plays a substitute below it, so no version check. Auth gets them as view model
-      effects once Telegram answers, never from guesses in the UI
+    - `Confirm`: sent, the checked answers of a poll voted for, a video message that reached its minute, a code or
+      password accepted, a call that connects, the user hanging up or leaving a voice chat
+    - `Reject`: failed send, wrong code or password, a voice recording too short to send, a call declined, a call the
+      other person ends or that is lost (none of a call's own while the phone is at the ear, `CallMomentHaptics`).
+      `Confirm` and `Reject` exist from Android 11, and AndroidX plays a substitute below it, so no version check. Auth
+      gets them as view model effects once Telegram answers, never from guesses in the UI
     - `ToggleOn` / `ToggleOff`: switches, check boxes, icon toggles, reactions, and people, chats or messages picked in
       a list (`performToggle`)
     - `KeyboardTap`: the keys of the emoji panel and of the passcode
-    - `SegmentTick`: slider steps, one of several options (radio rows, connected buttons, tabs, colors, stars;
-      `performChoice`), a voice message's trim handle taken. Nothing when the option already chosen is tapped again
+    - `SegmentTick`: slider steps, one of several options (radio rows, connected buttons, tabs, colors, stars, a
+      playback speed; `performChoice`), a voice message's trim handle taken. Nothing when the option already chosen is
+      tapped again. A pinch gives one where the picture zooms no further, once for each end in a gesture
   - The app's own (`AppHapticEffect`), where those say too little. A phone whose motor can't play them gets the standard
     effect that comes closest, and `Pull` nothing:
-    - `Step`: one of many small steps under a finger, fainter than a tick (the contacts' letters, each message a finger
-      slides over to select it)
+    - `Step`: one of many small steps under a finger, fainter than a tick (each hour and minute of a time picker, the
+      contacts' letters, each message a finger slides over to select it)
     - `Threshold`: a swipe or pull passes the line where letting go does something, or no longer does (every swipe on a
       row, a card, a message or between folders, the answer slider of a call, a recording's slide to cancel or lock, the
-      pull to the next channel); at most one in 100 ms, so a finger that trembles there does not rattle. A chat's
-      row that flies across the line by itself, after a flick, gives its `Confirm` alone
-    - `Pull`: the grain of a pull on its way to its line, stronger the nearer it is; at most one in 60 ms
-    - `Landing`: a row that was moved is put down
+      pull to the next channel, the drag that closes a photo, a video or a story, the pull that opens a profile
+      picture); at most one in 100 ms, so a finger that trembles there does not rattle. A chat's row that flies across
+      the line by itself, after a flick, gives its `Confirm` alone
+    - `Pull`: the grain of a pull on its way to its line, stronger the nearer it is; at most one in 60 ms and only 3 dp
+      further than the last (`rememberPullHaptics`: the profile picture's pull, the pull to the next channel)
+    - `Landing`: a row or a story's tile that was moved is put down, not one that stays in its place
+    - `Heartbeat`: the user's own big heart, once as its effect starts: a strong beat and a soft one, three times in
+      under two seconds. It stops if the effect ends or leaves the screen first, and another heart's takes its place.
+      Where the phone can't play it, one `Confirm`, as every other big emoji's effect
   - Silent on purpose: play and pause, jump to bottom, opening a chat, "New chat", copy, undo, a tap that opens the
     message menu, skipping 10 seconds, the next story, a filter above a list, messages arriving, the other person's
     effects, a finished update download, pausing a recording or turning its camera, deleting after the question.

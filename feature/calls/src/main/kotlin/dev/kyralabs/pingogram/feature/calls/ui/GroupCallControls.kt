@@ -29,9 +29,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.theme.stateCrossfade
 import dev.kyralabs.pingogram.feature.calls.R
@@ -125,10 +127,15 @@ internal fun LeaveButton(
     onEvent: (GroupCallEvent) -> Unit,
     compact: Boolean = false,
 ) {
+    val haptics = LocalAppHaptics.current
+    val leave = { event: GroupCallEvent ->
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        onEvent(event)
+    }
     var menu by rememberSaveable { mutableStateOf(false) }
     var confirmEnd by rememberSaveable { mutableStateOf(false) }
     Box {
-        val onLeave = { if (canEnd) menu = true else onEvent(GroupCallEvent.Leave) }
+        val onLeave = { if (canEnd) menu = true else leave(GroupCallEvent.Leave) }
         if (compact) {
             RoundHangUpButton(
                 R.string.group_call_leave,
@@ -143,7 +150,7 @@ internal fun LeaveButton(
                     text = { Text(stringResource(R.string.group_call_leave)) },
                     onClick = {
                         menu = false
-                        onEvent(GroupCallEvent.Leave)
+                        leave(GroupCallEvent.Leave)
                     },
                     shape = MenuDefaults.itemShape(0, 2).shape,
                     leadingIcon = { Icon(painterResource(R.drawable.ic_call_end_filled), contentDescription = null) },
@@ -165,7 +172,7 @@ internal fun LeaveButton(
         }
     }
     if (confirmEnd) {
-        EndDialog(isStream, onDismiss = { confirmEnd = false }) { onEvent(GroupCallEvent.EndForEveryone) }
+        EndDialog(isStream, onDismiss = { confirmEnd = false }) { leave(GroupCallEvent.EndForEveryone) }
     }
 }
 

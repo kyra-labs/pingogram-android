@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import dev.kyralabs.pingogram.core.ui.component.performToggle
 import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -51,7 +52,8 @@ import dev.kyralabs.pingogram.feature.media.R
  * Crop's options (`docs/adr/0054-photo-editor.md` §7): the ratios as one horizontally scrolling connected group of
  * `ToggleButton`s, one chosen at a time (`ButtonGroupDefaults` connected shapes), "Portrait" for the ratios it swaps,
  * then Rotate and Flip and, at the end, Reset (`TextButton`); the icons are named in a `PlainTooltip`. A new ratio
- * ticks (`SegmentTick`), as a choice in a connected button group does (`docs/DESIGN_SYSTEM.md` §5).
+ * ticks (`SegmentTick`), as a choice in a connected button group does, and "Portrait" as every on/off button
+ * (`ToggleOn`, `ToggleOff`; `docs/DESIGN_SYSTEM.md` §5).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -86,7 +88,10 @@ internal fun CropOptions(
             WithTooltip(R.string.photo_editor_portrait) {
                 IconToggleButton(
                     checked = state.portrait,
-                    onCheckedChange = { onEvent(PhotoEditorEvent.TogglePortrait) },
+                    onCheckedChange = {
+                        haptics.performToggle(it)
+                        onEvent(PhotoEditorEvent.TogglePortrait)
+                    },
                     enabled = enabled && state.ratio.portraitSwaps,
                     shapes = IconButtonDefaults.toggleableShapes(),
                 ) { ToolIcon(R.drawable.ic_crop_portrait, R.string.photo_editor_portrait) }

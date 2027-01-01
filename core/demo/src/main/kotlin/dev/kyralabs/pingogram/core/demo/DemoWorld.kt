@@ -37,6 +37,9 @@ internal class DemoWorld(
     private var nextAlbumId = 1L
     private var nextPollId = DemoData.POLL_ID + 1
 
+    /** How often a chat was pinned: each goes above the ones before. */
+    private var pins = 0
+
     init {
         val requests = groups.requests[DemoData.CHANNEL_CHAT].orEmpty()
         chats[DemoData.CHANNEL_CHAT]?.pendingJoinRequests =
@@ -231,10 +234,9 @@ internal class DemoWorld(
         chats.values.mapNotNull { chat ->
             val list = TdApi.ChatListFolder(folderId)
             val inFolder = chat.positions.any { it.list.sameAs(list) }
-            val order = chat.positions.firstOrNull { it.list !is TdApi.ChatListFolder }?.order ?: 0
             when {
                 holds(chat) && !inFolder -> {
-                    val position = TdApi.ChatPosition(list, order, false, null)
+                    val position = TdApi.ChatPosition(list, orderByDate(chat), false, null)
                     chat.positions += position
                     TdApi.UpdateChatPosition(chat.id, position)
                 }
@@ -301,12 +303,7 @@ internal class DemoWorld(
         chat.lastReadOutboxMessageId = message.id
         // A chat in no list yet (a private chat opened from a profile) joins the main list with its first message.
         if (chat.positions.isEmpty()) chat.chatLists = arrayOf(TdApi.ChatListMain())
-        chat.positions =
-            chat.chatLists
-                .map { list ->
-                    val pinned = chat.positions.firstOrNull { it.list.sameAs(list) }?.isPinned == true
-                    TdApi.ChatPosition(list, orderOf(message.date), pinned, null)
-                }.toTypedArray()
+        chat.positions = chat.chatLists.map { chat.placeIn(it, message.date) }.toTypedArray()
         val updates =
             mutableListOf<TdApi.Update>(
                 TdApi.UpdateNewMessage(message),
@@ -445,7 +442,7 @@ internal class DemoWorld(
         discussion.lastMessage = copy
         discussion.positions =
             discussion.positions
-                .map { TdApi.ChatPosition(it.list, orderOf(copy.date), it.isPinned, null) }
+                .map { if (it.isPinned) it else TdApi.ChatPosition(it.list, orderOf(copy.date), false, null) }
                 .toTypedArray()
         return listOf(
             TdApi.UpdateMessageInteractionInfo(post.chatId, post.id, post.interactionInfo),
@@ -640,10 +637,26 @@ internal class DemoWorld(
         return listOf(TdApi.UpdateChatHasScheduledMessages(chatId, false))
     }
 
-    fun pinChat(
-        chatId: Long,
-        pinned: Boolean,
-    ): List<TdApi.Update> = reposition(chatId) { it.isPinned = pinned }
+    /** The pinned chats of [list], from the top. */
+    fun pinnedIn(list: TdApi.ChatList): List<Long> =
+        chatsIn(list).filter { chat -> chat.positions.any { it.list.sameAs(list) && it.isPinned } }.map { it.id }
+
+    /** The pinned chats of the list [function] pins a chat in, or unpins it from, once it did: a new one is first. */
+    fun pinnedAfter(function: TdApi.ToggleChatIsPinned): List<Long> {
+        val others = pinnedIn(function.chatList) - function.chatId
+        return if (function.isPinned) listOf(function.chatId) + others else others
+    }
+
+    /**
+     * Makes [chatIds] the pinned chats of [list], from the top, as TDLib does: each gets an order above all dates, in
+     * an update of its own, and a pinned chat that is not among them is unpinned.
+     */
+    fun setPinnedChats(
+        list: TdApi.ChatList,
+        chatIds: List<Long>,
+    ): List<TdApi.Update> =
+        (pinnedIn(list) - chatIds.toSet()).mapNotNull { place(it, list, pinned = false) } +
+            chatIds.asReversed().mapNotNull { place(it, list, pinned = true) }
 
     fun markUnread(
         chatId: Long,
@@ -671,8 +684,8 @@ internal class DemoWorld(
         val chat = chats[chatId] ?: return emptyList()
         val from: TdApi.ChatList = if (archived) TdApi.ChatListMain() else TdApi.ChatListArchive()
         val to: TdApi.ChatList = if (archived) TdApi.ChatListArchive() else TdApi.ChatListMain()
-        val old = chat.positions.firstOrNull { it.list.sameAs(from) } ?: return emptyList()
-        val moved = TdApi.ChatPosition(to, old.order, false, null)
+        if (chat.positions.none { it.list.sameAs(from) }) return emptyList()
+        val moved = TdApi.ChatPosition(to, orderByDate(chat), false, null)
         chat.positions = (chat.positions.filterNot { it.list.sameAs(from) } + moved).toTypedArray()
         chat.chatLists = chat.positions.map { it.list }.toTypedArray()
         return listOf(
@@ -681,15 +694,30 @@ internal class DemoWorld(
         )
     }
 
-    private fun reposition(
+    /** Puts a chat of [list] on top of it, [pinned], or back where its last message does. */
+    private fun place(
         chatId: Long,
-        change: (TdApi.ChatPosition) -> Unit,
-    ): List<TdApi.Update> {
-        val chat = chats[chatId] ?: return emptyList()
-        val position = chat.positions.firstOrNull { it.list !is TdApi.ChatListFolder } ?: return emptyList()
-        change(position)
-        return listOf(TdApi.UpdateChatPosition(chat.id, position))
+        list: TdApi.ChatList,
+        pinned: Boolean,
+    ): TdApi.Update? {
+        val chat = chats[chatId] ?: return null
+        val index = chat.positions.indexOfFirst { it.list.sameAs(list) }
+        if (index < 0) return null
+        val order = if (pinned) orderOf(FIRST_PINNED_DATE + pins++) else orderByDate(chat)
+        val position = TdApi.ChatPosition(list, order, pinned, null)
+        chat.positions = chat.positions.copyOf().also { it[index] = position }
+        return TdApi.UpdateChatPosition(chat.id, position)
     }
+
+    /** Where a message of [date] puts this chat in [list]; a pinned chat keeps its place. */
+    private fun TdApi.Chat.placeIn(
+        list: TdApi.ChatList,
+        date: Int,
+    ): TdApi.ChatPosition =
+        positions.firstOrNull { it.list.sameAs(list) && it.isPinned }
+            ?: TdApi.ChatPosition(list, orderOf(date), false, null)
+
+    private fun orderByDate(chat: TdApi.Chat) = orderOf(chat.lastMessage?.date ?: now)
 
     private fun orderOf(date: Int) = date.toLong() shl ORDER_SHIFT
 
@@ -715,6 +743,9 @@ internal class DemoWorld(
 
     private companion object {
         const val ORDER_SHIFT = 20
+
+        /** Later than any message: where TDLib puts pinned chats too. */
+        const val FIRST_PINNED_DATE = 2_147_000_000
         const val RECENT_REPLIERS = 3
 
         /** Sent files' ids start above [DemoFile]'s, as TDLib numbers a client's files. */

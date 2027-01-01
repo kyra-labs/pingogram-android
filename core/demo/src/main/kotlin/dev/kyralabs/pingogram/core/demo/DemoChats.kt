@@ -78,8 +78,13 @@ internal class DemoChats : DemoArea {
                 ok(TdApi.SponsoredMessages(emptyArray(), 0))
             }
 
+            // A folder's pinned chats are DemoFolders'.
             is TdApi.ToggleChatIsPinned -> {
-                okChanged(world.pinChat(function.chatId, function.isPinned))
+                okChanged(world.setPinnedChats(function.chatList, world.pinnedAfter(function)))
+            }
+
+            is TdApi.SetPinnedChats -> {
+                okChanged(world.setPinnedChats(function.chatList, function.chatIds.toList()))
             }
 
             is TdApi.ToggleChatIsMarkedAsUnread -> {

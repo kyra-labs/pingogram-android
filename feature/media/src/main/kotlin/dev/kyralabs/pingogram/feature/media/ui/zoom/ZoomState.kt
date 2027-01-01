@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.center
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -195,17 +196,19 @@ internal class ZoomState {
  * Pinch and pan for [state]: two fingers zoom and pan the photo; one finger pans it while zoomed, and released, the
  * photo glides on with the finger's velocity ([ZoomState.fling], in [scope]). Movements it handles are consumed, so the
  * pager and the swipe to close leave them alone; one finger on a fitted photo is left to them. A gesture another
- * handler consumed first (the pager turning the page) is not followed.
+ * handler consumed first (the pager turning the page) is not followed. A pinch feels its [limits].
  */
 internal suspend fun PointerInputScope.detectZoomGestures(
     state: ZoomState,
     scope: CoroutineScope,
+    limits: PinchLimits = PinchLimits(),
 ) {
     // A fling's decay, as scrollables glide: the one decay Compose has for a finger's release.
     @Suppress("PingogramMotionDefault")
     val decay = splineBasedDecay<Offset>(this)
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
+        limits.start()
         val tracker = VelocityTracker()
         var panned = false
         do {
@@ -214,8 +217,7 @@ internal suspend fun PointerInputScope.detectZoomGestures(
             val fingers = event.changes.count { it.pressed }
             // None left pressed: the gesture ends, with no centroid to zoom around.
             if (fingers >= 2 || (fingers == 1 && state.isZoomed)) {
-                val center = size.toSize().center
-                state.transform(event.calculateCentroid() - center, event.calculateZoom(), event.calculatePan())
+                state.follow(event, size.toSize().center, limits)
                 event.changes.forEach { if (it.positionChanged()) it.consume() }
             }
             // Only a one-finger pan glides on: a pinch's last finger lifting is no fling.
@@ -229,6 +231,17 @@ internal suspend fun PointerInputScope.detectZoomGestures(
         } while (event.changes.any { it.pressed })
         if (panned) state.fling(tracker.calculateVelocity(), decay, scope)
     }
+}
+
+/** Zooms and pans the photo as the fingers of [event] do, around the page's [center], and feels the [limits]. */
+private fun ZoomState.follow(
+    event: PointerEvent,
+    center: Offset,
+    limits: PinchLimits,
+) {
+    val before = zoom.scale
+    transform(event.calculateCentroid() - center, event.calculateZoom(), event.calculatePan())
+    bounds?.let { limits.zoomed(before, zoom.scale, MIN_SCALE..it.maxScale) }
 }
 
 /** [pan] in [from] moved to [to]: the same point of the photo in the page's middle, at the photo's new size. */

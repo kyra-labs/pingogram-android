@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -29,6 +30,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import dev.kyralabs.pingogram.core.domain.repository.PlaybackSpeed
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.feature.chat.R
@@ -40,8 +42,8 @@ import java.text.NumberFormat
  * "Playback speed"): "1.5×" in `labelLarge` with tabular figures on a tonal [SuggestionChip] in [containerColor] and
  * [contentColor], growing in and out with [visible] on the fast spatial spring. It keeps the chip's own height in the
  * layout, its 48 dp target reaching past it (the platform's minimum touch target, `touchTarget`), so the bubble grows
- * only by the chip. A tap ([onChange]) goes to the next speed. Screen readers hear "Playback speed, 1.5 times",
- * "Change speed".
+ * only by the chip. A tap ([onChange]) goes to the next speed with a `SegmentTick`. Screen readers hear "Playback
+ * speed, 1.5 times", "Change speed".
  */
 @Composable
 internal fun SpeedChip(
@@ -53,6 +55,11 @@ internal fun SpeedChip(
     modifier: Modifier = Modifier,
 ) {
     val motion = MaterialTheme.motionScheme
+    val haptics = LocalAppHaptics.current
+    val change = {
+        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        onChange()
+    }
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
@@ -72,11 +79,11 @@ internal fun SpeedChip(
         Box(
             Modifier.touchTarget(
                 Modifier
-                    .clickable(interactions, indication = null, role = Role.Button, onClick = onChange)
+                    .clickable(interactions, indication = null, role = Role.Button, onClick = change)
                     .semantics {
                         contentDescription = description
                         onClick(label = action) {
-                            onChange()
+                            change()
                             true
                         }
                     },
@@ -84,7 +91,7 @@ internal fun SpeedChip(
         ) {
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                 SuggestionChip(
-                    onClick = onChange,
+                    onClick = change,
                     label = {
                         Text(
                             text = stringResource(R.string.content_speed_value, speedNumber(speed)),

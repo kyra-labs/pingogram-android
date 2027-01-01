@@ -143,6 +143,7 @@ class GroupCallActivity : ComponentActivity() {
             IncognitoKeyboard(incognito) {
                 settings?.let { appearanceSettings ->
                     CallTheme(appearanceSettings, stillAnimations = still) {
+                        CallMomentHaptics(viewModel.moments)
                         GroupCallScreen(
                             state = state,
                             onEvent = viewModel::onEvent,

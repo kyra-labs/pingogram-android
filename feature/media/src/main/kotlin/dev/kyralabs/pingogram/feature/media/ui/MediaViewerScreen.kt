@@ -255,7 +255,7 @@ private fun DismissibleContent(
                     state = dismiss.draggableState,
                     orientation = Orientation.Vertical,
                     enabled = !zoomed && !dismiss.isDismissed && pull == null,
-                    onDragStarted = { dismiss.onDragStarted() },
+                    onDragStarted = { dismiss.onDragStarted(exits.height) },
                     onDragStopped = { velocity ->
                         dismiss.onDragStopped(
                             velocity,

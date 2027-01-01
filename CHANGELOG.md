@@ -13,6 +13,7 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 - Settings → Appearance has a new switch, "Touch vibration". Turn it off, and nothing vibrates under your finger any
   more. Calls and notifications still do.
+- Tap a big heart in a private chat, and you feel it beat. Pulling to the next channel can be felt too.
 - Settings → Chats → "Voice message transcription" now downloads a speech language at a tap. A voice message links there
   while no language is ready, and shows its text once you come back with one.
 
@@ -32,6 +33,12 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   for their notifications in Android's settings stays as it is. To turn the vibration off, open Settings →
   Notifications → "Sound and vibration". There you can also turn it on where it stays off after the update, for example
   because you picked a sound file that Pingogram can't open.
+- Pulling a photo, a video or a story away, opening a profile picture by pulling, and putting a moved row down vibrate
+  lightly.
+- The time picker, the playback speed and "Vote" in a poll vibrate lightly, as do a pinch at its limit and a video
+  message at its minute.
+- A call vibrates shortly when it connects, when you hang up, and when the other person ends it or the connection is
+  lost. Not while the phone is at your ear.
 
 ### Fixed
 
@@ -48,10 +55,16 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   busy group on a slow connection. Before, the group could stay without them until you restarted the app.
 - A group's topic list now tells you when loading takes longer than usual and offers "Try again". It says "No
   connection" only while your phone is offline.
+- Photos and videos you picked for a new story are no longer lost when Android closes Pingogram in the background. If
+  one can't be read any more, Pingogram tells you and keeps the rest of your story.
 - Swiping a reminder, or a session under Settings → Devices, now shows and vibrates right where letting go does
   something, not only halfway across.
+- In the light theme with high contrast, the radio button of the chosen option is easy to see, in Settings and in other
+  lists of options.
 - With large text, the switch at the top of some settings pages, such as "Transcribe automatically", no longer cuts off
   letters at its corners.
+- Pingogram no longer asks Telegram for the topics of your groups many times a second while it is open. That used data
+  and battery, and on a slow connection or a proxy it could hold up other chats until you restarted the app.
 
 ## [2.10.0] - 2026-12-31
 

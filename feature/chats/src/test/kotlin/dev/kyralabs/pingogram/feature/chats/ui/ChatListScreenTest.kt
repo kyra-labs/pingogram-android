@@ -188,10 +188,12 @@ class ChatListScreenTest {
                 R.string.chat_list_action_archive,
                 R.string.chat_list_action_unpin,
             ).plus(listOf(R.string.chat_list_action_mute, R.string.chat_list_action_delete))
+                // The last of the pinned chats.
+                .plus(R.string.chat_list_move_up)
                 .map(::string),
             actions.map { it.label },
         )
-        actions.last().action()
+        actions.single { it.label == string(R.string.chat_list_action_delete) }.action()
         assertEquals(listOf(ChatListEvent.RowAction(ADA_ID, ChatRowAction.Delete)), events)
     }
 

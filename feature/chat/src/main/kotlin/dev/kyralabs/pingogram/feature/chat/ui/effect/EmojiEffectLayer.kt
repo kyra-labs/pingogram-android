@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -22,11 +23,13 @@ import dev.kyralabs.pingogram.core.ui.sticker.LocalAnimatedStickers
 import dev.kyralabs.pingogram.core.ui.sticker.StickerEffect
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.feature.chat.ui.content.fitInSquare
+import kotlinx.coroutines.launch
 
 /**
  * The [effects] that play over the conversation's messages, below its bars, whose room [clear] leaves free: each
  * centred on its emoji, [EFFECT_SCALE] times as large, following it in the draw phase. Takes no touches, and screen
- * readers hear nothing of it. The user's own effect starts with a `Confirm` haptic, the other person's without one.
+ * readers hear nothing of it. The user's own effect starts with a `Confirm` haptic, their own heart with a heartbeat
+ * ([beat]); the other person's are not felt.
  */
 @Composable
 internal fun EmojiEffectLayer(
@@ -60,6 +63,7 @@ private fun EffectOverEmoji(
     stickers: AnimatedStickers,
 ) {
     val haptics = LocalAppHaptics.current
+    val scope = rememberCoroutineScope()
     val sticker = effect.sticker
     StickerEffect(
         stickers = stickers,
@@ -81,8 +85,12 @@ private fun EffectOverEmoji(
                 .testTag(EMOJI_EFFECT_TEST_TAG),
         over = effect.over,
         onStart = {
-            if (effect.isOwn) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
             effects.onStart(effect)
+            if (effect.isBeatingHeart) {
+                scope.launch { haptics.beat(isNewest = { effects.beating == effect }) }
+            } else if (effect.isOwn) {
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            }
         },
     )
 }

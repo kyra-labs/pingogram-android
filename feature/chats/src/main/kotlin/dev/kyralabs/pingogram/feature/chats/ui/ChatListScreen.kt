@@ -381,6 +381,7 @@ internal fun ChatList(
     val inset = listRowInset()
     val maxWidth = MaterialTheme.sizes.contentMaxWidth - inset * 2
     val rowMotion = MaterialTheme.motionScheme
+    val pinnedRows = remember(items, pinnedCount) { pinnedRows(items, pinnedCount) }
     LazyColumn(
         modifier = modifier.testTag(CHAT_LIST_TEST_TAG).rowFocusList(LocalChatRowFocus.current, listState, active),
         state = listState,
@@ -403,6 +404,7 @@ internal fun ChatList(
                 open = selection == null && item.id == openChatId,
                 onEvent = onEvent,
                 segment = segment,
+                pinned = pinnedRows[item.id],
                 modifier = Modifier.listRow(this, maxWidth, rowMotion).rowFocus(item.id).then(extra),
             )
         }
@@ -414,11 +416,9 @@ internal fun ChatList(
             rowModifier = { Modifier.listRow(this, maxWidth, rowMotion) },
             chatRows = { rows, firstIndex ->
                 itemsIndexed(rows, key = { _, item -> item.id }, contentType = { _, _ -> CHAT_ROW }) { offset, item ->
-                    val index = firstIndex + offset
-                    val segment = if (index < pinnedCount) RowSegment(index, pinnedCount) else null
                     row(
                         item,
-                        segment,
+                        pinnedSegment(firstIndex + offset, pinnedCount),
                         if (item.isSavedMessages) Modifier.testTag(SAVED_MESSAGES_TEST_TAG) else Modifier,
                     )
                 }

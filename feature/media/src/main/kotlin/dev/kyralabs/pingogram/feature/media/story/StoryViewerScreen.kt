@@ -150,7 +150,7 @@ private fun DismissibleStories(
                     enabled = !dismiss.isDismissed,
                     onDragStarted = {
                         onEvent(StoryViewerEvent.Hold(true))
-                        dismiss.onDragStarted()
+                        dismiss.onDragStarted(height, downOnly = true)
                     },
                     onDragStopped = { velocity ->
                         // Closes on a swipe down only (Q-24): an upward drag springs back.

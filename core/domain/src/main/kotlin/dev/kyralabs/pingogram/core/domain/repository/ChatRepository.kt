@@ -117,6 +117,19 @@ interface ChatRepository {
     ): Outcome<Unit>
 
     /**
+     * Puts pinned chats of [list] in the order of [chatIds], the pinned chats a screen shows, each once. A pinned chat
+     * that is missing from them, such as a locked one (`docs/adr/0029-locked-chats.md`), keeps its place: this never
+     * unpins a chat. [chatList] has the new order at once, and never one in between; the old one again if it fails.
+     *
+     * Works offline. Asks TDLib for nothing if the order is the same, and fails without asking while not every pinned
+     * chat of [list] is loaded, or if one of [chatIds] is not pinned there (any more).
+     */
+    suspend fun reorderPinned(
+        list: ChatListType,
+        chatIds: List<Long>,
+    ): Outcome<Unit>
+
+    /**
      * Mutes chat [chatId] forever, or unmutes it, whatever the default for its kind of chat; its other notification
      * settings (sound, preview, …) stay. The Saved Messages chat cannot be muted.
      */
