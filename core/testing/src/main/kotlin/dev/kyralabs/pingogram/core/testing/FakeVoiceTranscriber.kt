@@ -12,16 +12,18 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 
 /**
- * [VoiceTranscriber] answering [result] for every file ([transcribed] lists the paths asked for); [gate], when set,
- * holds each answer until it completes, so a test sees the transcription under way. Downloading a language tells what
- * [downloads] gives for it ([requested] lists the languages asked for).
+ * [VoiceTranscriber] answering [result] for every file ([transcribed] lists the paths asked for, [askedIn] the language
+ * of each); [gate], when set, holds each answer until it completes, so a test sees the transcription under way.
+ * Downloading a language tells what [downloads] gives for it ([requested] lists the languages asked for).
  */
 class FakeVoiceTranscriber(
     override var isAvailable: Boolean = true,
-    var result: TranscriptionResult = TranscriptionResult.Recognized("Hello from the voice message"),
+    var result: TranscriptionResult = TranscriptionResult.Recognized("Hello from the voice message", "en-US"),
     var languages: TranscriptionLanguages? = TranscriptionLanguages(ready = persistentListOf("en-US")),
 ) : VoiceTranscriber {
     val transcribed = mutableListOf<String>()
+
+    val askedIn = mutableListOf<String?>()
 
     var gate: CompletableDeferred<Unit>? = null
 
@@ -36,8 +38,10 @@ class FakeVoiceTranscriber(
     override suspend fun transcribe(
         path: String,
         durationSeconds: Int,
+        language: String?,
     ): TranscriptionResult {
         transcribed += path
+        askedIn += language
         gate?.await()
         return result
     }

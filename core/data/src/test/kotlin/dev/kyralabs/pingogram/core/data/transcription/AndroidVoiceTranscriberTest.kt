@@ -4,8 +4,10 @@ import android.Manifest
 import android.os.Bundle
 import android.os.Looper
 import android.speech.RecognitionSupport
+import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import dev.kyralabs.pingogram.core.domain.model.TranscriptionResult
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -45,19 +47,9 @@ class AndroidVoiceTranscriberTest {
     @Test
     fun `checks the languages and transcribes with one recognizer`() =
         runTest {
-            val transcriber =
-                AndroidVoiceTranscriber(context, StandardTestDispatcher(testScheduler)) { _, output ->
-                    output.close()
-                    true
-                }
-            // In the background scope, so a failed assertion ends the test instead of waiting for the main thread.
-            val result = backgroundScope.async { transcriber.transcribe(path = "voice.ogg", durationSeconds = 3) }
-            settle()
+            val result = transcribe(language = null)
             val recognizer = ShadowSpeechRecognizer.getLatestSpeechRecognizer()
-            recognizer.shadow.triggerSupportResult(
-                RecognitionSupport.Builder().setInstalledOnDeviceLanguages(listOf("en-US")).build(),
-            )
-            settle()
+            tellReady("en-US")
 
             assertSame(recognizer, ShadowSpeechRecognizer.getLatestSpeechRecognizer())
             assertFalse(recognizer.shadow.isDestroyed)
@@ -67,9 +59,53 @@ class AndroidVoiceTranscriberTest {
             )
             settle()
 
-            assertEquals(TranscriptionResult.Recognized("hello"), result.await())
+            assertEquals(TranscriptionResult.Recognized("hello", "en-US"), result.await())
             assertTrue(recognizer.shadow.isDestroyed)
         }
+
+    @Test
+    fun `transcribes in the language asked for`() =
+        runTest {
+            transcribe(language = "hi-IN")
+            tellReady("en-US", "hi-IN")
+
+            assertEquals("hi-IN", languageHeard())
+        }
+
+    @Test
+    fun `a language asked for that is gone makes way for one of the user's`() =
+        runTest {
+            transcribe(language = "ta-IN")
+            tellReady("hi-IN", "en-US")
+
+            assertEquals("en-US", languageHeard())
+        }
+
+    private fun TestScope.transcribe(language: String?): Deferred<TranscriptionResult> {
+        val transcriber =
+            AndroidVoiceTranscriber(context, StandardTestDispatcher(testScheduler)) { _, output ->
+                output.close()
+                true
+            }
+        // In the background scope, so a failed assertion ends the test instead of waiting for the main thread.
+        val result = backgroundScope.async { transcriber.transcribe("voice.ogg", durationSeconds = 3, language) }
+        settle()
+        return result
+    }
+
+    /** The recognizer answers that [languages] are ready. */
+    private fun TestScope.tellReady(vararg languages: String) {
+        ShadowSpeechRecognizer.getLatestSpeechRecognizer().shadow.triggerSupportResult(
+            RecognitionSupport.Builder().setInstalledOnDeviceLanguages(languages.toList()).build(),
+        )
+        settle()
+    }
+
+    private fun languageHeard(): String? =
+        ShadowSpeechRecognizer
+            .getLatestSpeechRecognizer()
+            .shadow.lastRecognizerIntent
+            .getStringExtra(RecognizerIntent.EXTRA_LANGUAGE)
 
     /** Runs the work waiting on the test dispatcher and on the main thread, where the recognizer is used. */
     private fun TestScope.settle() {
