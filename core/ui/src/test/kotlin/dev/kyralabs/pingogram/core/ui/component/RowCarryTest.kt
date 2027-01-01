@@ -184,6 +184,66 @@ class RowCarryTest {
     }
 
     @Test
+    fun `near the list's edge it scrolls by itself, until the end of the group is in sight`() {
+        setUp(firstVisible = 3)
+        reorder.start(4, grip = 50f)
+        // The finger goes from 150 to 30 px below the list's upper edge, and stays there.
+        reorder.drag(-120f)
+        assertEquals(listOf(1, 2, 4, 3), reorder.order)
+
+        frames(200)
+
+        assertEquals(listOf(4, 1, 2, 3), reorder.order)
+        assertEquals(1, list.firstVisibleItemIndex)
+        assertTrue("at ${reorder.offset}", reorder.offset in -46f..0f)
+        reorder.end()
+        settle()
+        assertEquals(listOf(listOf(4, 1, 2, 3)), drops)
+    }
+
+    @Test
+    fun `a row only held near the list's edge does not scroll it`() {
+        setUp(firstVisible = 3)
+        reorder.start(3, grip = 20f)
+        reorder.drag(-3f)
+        frames(40)
+        reorder.end()
+        settle()
+
+        assertEquals(3 to 0, list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset)
+        assertEquals(listOf(listOf(1, 2, 3, 4)), drops)
+    }
+
+    @Test
+    fun `to the side a row follows only a little, and comes back once let go`() {
+        setUp()
+        reorder.start(1)
+
+        reorder.drag(0f, sideways = 110f)
+        assertEquals(10.1f, carry.sideways.value, 0.1f)
+        reorder.drag(0f, sideways = -1_110f)
+        assertEquals(-16f, carry.sideways.value, 0.1f)
+
+        reorder.end()
+        frames(40)
+        assertEquals(0f, carry.sideways.value)
+    }
+
+    @Test
+    fun `a refused drop takes the list's own order back`() {
+        setUp()
+        reorder.start(1, isFelt = false)
+        reorder.drag(110f)
+        reorder.end()
+        assertEquals(listOf(2, 1, 3, 4), reorder.order)
+
+        reorder.takeBack()
+
+        assertEquals(listOf(1, 2, 3, 4), reorder.order)
+        assertFalse(HapticFeedbackType.LongPress in haptics.played)
+    }
+
+    @Test
     fun `with animations off nothing is lifted or moves aside, and the order changes`() {
         setAnimatorDurationScale(0f)
         durationScale.scaleFactor = 0f
