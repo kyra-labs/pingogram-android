@@ -269,7 +269,8 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   double-tap to react, swipe to reply, the message menu, snippets, which Enter sends, voice messages (transcription,
   raise to listen, skip silence), and the chat list's swipes and chats shown first. Below the look, "Touch vibration"
   (owner decision 2026-12-31): on by default, kept on this device and in its backup. Off, nothing vibrates under the
-  finger, whether the app, Compose or a Mini App asks for it; calls and notifications go on vibrating.
+  finger, whether the app, Compose or a Mini App asks for it; calls and notifications go on vibrating. Turned on, the
+  switch ticks once, as soon as it is on, as a sign that it works.
 - FR-S2a Must: Pingogram's look (`docs/DESIGN_SYSTEM.md` §13, `docs/adr/0035-experimental-ui.md`): first an opt-in
   "Experimental UI" (owner decision 2026-11-07), the app's only look since the owner's decision of 2026-11-08, with no
   switch.
