@@ -10,7 +10,6 @@ import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
+import dev.kyralabs.pingogram.core.ui.component.RowRadioButton
 import dev.kyralabs.pingogram.core.ui.component.performToggle
 import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.haptics.performChoice
@@ -132,7 +132,7 @@ internal fun ExportSwitchRow(
     }
 }
 
-/** One of several options: the selectable segmented list item with a [RadioButton], [label] and [supporting] text. */
+/** One of several options: the selectable segmented list item with a [RowRadioButton], [label], [supporting] text. */
 @Composable
 internal fun ExportRadioRow(
     label: String,
@@ -150,7 +150,7 @@ internal fun ExportRadioRow(
         },
         shapes = shapes,
         colors = exportRowColors(),
-        leadingContent = { RadioButton(selected = selected, onClick = null) },
+        leadingContent = { RowRadioButton(selected = selected) },
         supportingContent = supporting?.let { { Text(it) } },
     ) {
         Text(label)

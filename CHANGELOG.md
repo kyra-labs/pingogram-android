@@ -57,6 +57,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   one can't be read any more, Pingogram tells you and keeps the rest of your story.
 - Swiping a reminder, or a session under Settings → Devices, now shows and vibrates right where letting go does
   something, not only halfway across.
+- In the light theme with high contrast, the radio button of the chosen option is easy to see, in Settings and in other
+  lists of options.
 - With large text, the switch at the top of some settings pages, such as "Transcribe automatically", no longer cuts off
   letters at its corners.
 - Pingogram no longer asks Telegram for the topics of your groups many times a second while it is open. That used data
