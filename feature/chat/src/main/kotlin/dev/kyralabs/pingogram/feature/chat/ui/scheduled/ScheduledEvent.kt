@@ -45,7 +45,7 @@ sealed interface ScheduledEvent {
     /** "Try again" after the list failed to load. */
     data object Retry : ScheduledEvent
 
-    /** "Open link" in "Open this link?" or in a link's menu: [url] opens. */
+    /** "Open link" in "Open this link?" or in a link's menu, or "Update Pingogram": [url] opens. */
     data class OpenUrl(
         val url: String,
     ) : ScheduledEvent

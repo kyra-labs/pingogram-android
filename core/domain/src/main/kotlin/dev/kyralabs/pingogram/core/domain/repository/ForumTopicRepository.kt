@@ -33,10 +33,14 @@ interface ForumTopicRepository {
 
     /**
      * Loads the next page of the forum's topics, the first one when none is loaded; nothing once every topic is.
-     * Calls while a page loads share it. Fails with `DomainError.FloodWait`, `DomainError.Network`, … leaving the
-     * topics as they were.
+     * Calls while a page loads share it. TDLib may take minutes to answer, and the page still comes then, also after
+     * its callers have left; [isRetry], the user's "Try again", asks for it once more if it takes long. Fails with
+     * `DomainError.FloodWait`, … leaving the topics as they were.
      */
-    suspend fun loadMore(chatId: Long): Outcome<Unit>
+    suspend fun loadMore(
+        chatId: Long,
+        isRetry: Boolean = false,
+    ): Outcome<Unit>
 
     /**
      * The loaded topics of forum [chatId], the newest message first, from which the chat list counts the topics with

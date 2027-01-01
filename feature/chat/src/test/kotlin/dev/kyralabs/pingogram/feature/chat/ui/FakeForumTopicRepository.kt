@@ -23,6 +23,10 @@ class FakeForumTopicRepository : ForumTopicRepository {
     /** The forum of every [loadMore] call. */
     val loadRequests = mutableListOf<Long>()
 
+    /** How many of [loadRequests] were the user's "Try again". */
+    var retries = 0
+        private set
+
     var onLoadMore: suspend (Long) -> Outcome<Unit> = { Outcome.Success(Unit) }
 
     fun setTopics(
@@ -36,8 +40,12 @@ class FakeForumTopicRepository : ForumTopicRepository {
     override fun topics(chatId: Long): Flow<ForumTopicList> =
         forums.map { it[chatId] ?: ForumTopicList(persistentListOf(), reachedEnd = false) }.distinctUntilChanged()
 
-    override suspend fun loadMore(chatId: Long): Outcome<Unit> {
+    override suspend fun loadMore(
+        chatId: Long,
+        isRetry: Boolean,
+    ): Outcome<Unit> {
         loadRequests += chatId
+        if (isRetry) retries++
         return onLoadMore(chatId)
     }
 

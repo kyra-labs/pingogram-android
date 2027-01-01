@@ -63,7 +63,7 @@
     <string name="demo_rich_photo_caption">இந்த வாரத்தின் இரண்டாம் நிறங்கள்.</string>
     <string name="demo_rich_section_more">இன்னொன்று</string>
     <string name="demo_rich_more">படிக்கும்போது நீங்கள் விட்டுச் செல்லும் நிலையிலேயே பிரிவுகள் திறந்தோ மூடியோ இருக்கும்.</string>
-    <string name="demo_channel_tip">குறிப்பு: ஒரு செய்தியை அழுத்திப் பிடித்தால் அதற்கு எதிர்வினையாற்றலாம் அல்லது பதிலளிக்கலாம்.</string>
+    <string name="demo_channel_tip">குறிப்பு: ஒரு செய்தியைத் தட்டினால் அதற்கு எதிர்வினையாற்றலாம் அல்லது பதிலளிக்கலாம்.</string>
     <string name="demo_saved_ideas">வார இறுதிக்கான யோசனைகள்: சைக்கிள் ஓட்டம், ரொட்டி சுடுதல்.</string>
     <string name="demo_saved_note">இங்கே சேமிக்கும் குறிப்புகள் இந்த ஃபோனிலேயே இருக்கும்.</string>
     <string name="demo_dev_old">கடந்த மாத உதவிக்கு நன்றி!</string>
