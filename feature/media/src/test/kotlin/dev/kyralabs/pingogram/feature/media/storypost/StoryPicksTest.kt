@@ -9,7 +9,9 @@ import dev.kyralabs.pingogram.core.ui.photoedit.EDITS_ROOM
 import dev.kyralabs.pingogram.feature.media.storypost.FakeAttachmentRepository.Companion.photo
 import dev.kyralabs.pingogram.feature.media.storypost.FakeAttachmentRepository.Companion.video
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -79,6 +81,22 @@ class StoryPicksTest {
         assertEquals(kept, restored().items.value)
         assertEquals(listOf(photo("a.jpg"), photo("b.jpg")), repository.discarded)
     }
+
+    @Test
+    fun `an edited photo goes with either of its copies, the other one deleted`() =
+        runTest {
+            listOf("a.jpg", "b.jpg", "c.jpg").forEach { path ->
+                picks.add(photo(path))
+                picks.update(path) { PickedItem(photo("$path.edited"), source = photo(path), edit = TURNED) }
+            }
+            repository.missingPaths += listOf("a.jpg", "b.jpg.edited")
+
+            assertTrue(picks.dropMissing())
+
+            assertEquals(listOf("c.jpg"), picks.items.value.map { it.key })
+            assertTrue(repository.discarded.containsAll(listOf(photo("a.jpg.edited"), photo("b.jpg"))))
+            assertFalse(picks.dropMissing(), "nothing else is gone")
+        }
 
     private fun restored() =
         StoryPicks(SavedStateHandle(savedState.keys().associateWith { savedState.get<Any>(it) }), repository)

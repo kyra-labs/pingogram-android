@@ -1,13 +1,13 @@
-package dev.kyralabs.pingogram.feature.chat.ui
+package dev.kyralabs.pingogram.core.ui.memory
 
 import android.os.Bundle
 import androidx.lifecycle.SavedStateHandle
 
 /**
- * Tells a conversation whose view model is cleared whether it may come back: Android takes its saved state before it
+ * Tells a screen whose view model is cleared whether it may come back: Android takes its saved state before it
  * destroys a screen in the background ([isSaved]), and restores a new view model from it; the user leaving takes none.
  */
-internal class SavedInBackground(
+class SavedInBackground(
     savedState: SavedStateHandle,
 ) {
     /** Whether the saved state was taken since the screen last started: what it names may be needed again. */
@@ -28,6 +28,6 @@ internal class SavedInBackground(
 
     private companion object {
         /** Holds nothing: it is there to be asked for. */
-        const val KEY_SAVED = "chat.savedInBackground"
+        const val KEY_SAVED = "savedInBackground"
     }
 }

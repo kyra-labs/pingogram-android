@@ -679,7 +679,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   as Android requires once the app declares it, #497), and every pick is
   copied into the upload cache as it arrives (`AttachmentRepository.prepare` as media; anything but a photo or video is
   deleted and refused). The items, their order and the shown one are in its saved state; the copies are deleted when
-  the screen closes or its view model is cleared, unless posting took them. Composing (board 10b) is the same screen's
+  the user leaves the screen, unless posting took them, and not when Android destroys it in the background
+  (`SavedInBackground`). An item restored without its copy is dropped with a snackbar (`StoryPicks.dropMissing`); with
+  none left, the screen goes back to picking, the caption kept. Composing (board 10b) is the same screen's
   second step (`NewStoryStep`, in saved state): `StoryComposer`, a part of the view model, holds the caption
   (`CaptionText`, copied from `feature:chat`'s composer with its entity edits and formatting transformation, as features
   share no code), the audience and whether the user may post, and posts in the `@ApplicationScope`. "Selected people"
@@ -1931,9 +1933,9 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   A photo more than 20 times as long as wide (td_api.tl `inputPhoto`'s limit) goes as such a file either way.
 - What the attach menu holds unsent (the preview's copies, the poll's photo, the camera's file) is deleted once the user
   leaves the chat, not when Android destroys its screen in the background, which clears the view model too: the saved
-  state brings it back (`SavedInBackground`: the state was taken since the screen last started). What comes back without
-  its copy (`AttachmentRepository.missing`) is dropped with a snackbar; a preview with nothing left closes and gives its
-  caption back.
+  state brings it back (`core:ui`'s `SavedInBackground`: the state was taken since the screen last started). What comes
+  back without its copy (`AttachmentRepository.missing`) is dropped with a snackbar; a preview with nothing left closes
+  and gives its caption back.
 - One place, one saved state: `ChatPane`, and a conversation's topic tabs, keep the saved state of the one conversation
   they show (`rememberKeptConversation`, `KeptConversationViewModel`; `docs/PERFORMANCE.md` §3), so it is there again
   after process death and after the app lock or a page covered it. It is dropped, and the attach menu's files it names

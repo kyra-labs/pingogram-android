@@ -50,6 +50,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   busy group on a slow connection. Before, the group could stay without them until you restarted the app.
 - A group's topic list now tells you when loading takes longer than usual and offers "Try again". It says "No
   connection" only while your phone is offline.
+- Photos and videos you picked for a new story are no longer lost when Android closes Pingogram in the background. If
+  one can't be read any more, Pingogram tells you and keeps the rest of your story.
 - Swiping a reminder, or a session under Settings → Devices, now shows and vibrates right where letting go does
   something, not only halfway across.
 - With large text, the switch at the top of some settings pages, such as "Transcribe automatically", no longer cuts off
