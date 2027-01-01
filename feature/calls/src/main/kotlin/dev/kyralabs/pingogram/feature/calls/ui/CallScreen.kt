@@ -1172,12 +1172,16 @@ private class SliderState(
     }
 }
 
-/** Decline at the start, answer at the end, as round buttons: what screen readers get instead of the slider. */
+/**
+ * Decline at the start, answer at the end, as round buttons, with the slider's haptics: what screen readers get instead
+ * of it.
+ */
 @Composable
 private fun AnswerButtons(
     onAnswer: () -> Unit,
     onDecline: () -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         LabeledButton(stringResource(R.string.call_decline)) {
             HeroButton(
@@ -1185,7 +1189,10 @@ private fun AnswerButtons(
                 label = R.string.call_decline,
                 container = MaterialTheme.colorScheme.error,
                 content = MaterialTheme.colorScheme.onError,
-                onClick = onDecline,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                    onDecline()
+                },
             )
         }
         LabeledButton(stringResource(R.string.call_answer)) {
