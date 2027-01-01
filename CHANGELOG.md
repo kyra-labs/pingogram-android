@@ -43,6 +43,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- With two accounts, a voice chat's notification now shows the chat's name and picture from the account you joined
+  it from. After a switch of accounts it could show another chat's, or none.
 - With two accounts, a voice chat or group call now stays with the account you joined it from. After a switch of
   accounts, joining, muting, leaving and inviting could go to the other account.
 - Photos in the demo for the app stores' reviewers show again, in the chat and full screen; they stayed empty grey

@@ -2190,7 +2190,9 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   account (`CallerNames`, `CallUsers`, `CallNotificationBuilder`, "Message"). A voice chat, live story or conference
   call keeps the account it was joined from (`GroupCallAccount`, from `GroupCallAccounts`: the shown account or the
   demo then, or the account of the one-to-one call that became it) and asks only that one until it ends; it ends when
-  that account is signed out. `ActiveGroupCall.slot` names it.
+  that account is signed out. `ActiveGroupCall.slot` names it, and its notification reads the chat's title and photo
+  from that account (`CallPeople` over the account's repositories and its `AccountAvatars`); a call that names no
+  account, the demo's, reads what the screens show at that moment.
 - **Notifications**: `CallNotifications` posts `core:notifications`' `CallNotificationBuilder` (call style) as the call
   changes, with the service's id; "Decline" and "Hang up" go to `CallActionReceiver`, "Answer" and the full-screen
   intent to `CallActivity`. `NotificationRenderer` skips TDLib's call notification groups.
