@@ -67,6 +67,14 @@ class RunningCallAccountsTest {
     }
 
     @Test
+    fun `a voice chat to join is looked up in what the screens show, whatever call goes on`() {
+        callSlot = 0
+        graphs.active.value = 1
+
+        assertSame(shown.groupCalls, accounts.shown().groupCalls)
+    }
+
+    @Test
     fun `without a call, and for the demo's, they read what the screens show`() {
         val account = accounts.current()
 

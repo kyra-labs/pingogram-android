@@ -25,12 +25,15 @@ internal class CallScreenAccount(
 )
 
 /** The account of the call the user is in, for its screens; a seam for their tests. */
-internal fun interface CallScreenAccounts {
+internal interface CallScreenAccounts {
     /**
      * The account the voice chat or call going on belongs to, whichever account the screens show; with none going on,
      * or for the demo's, what the screens show now, which is where a call started here goes out from.
      */
     fun current(): CallScreenAccount
+
+    /** What the screens show now: the account of a voice chat to join, whatever call goes on in another account. */
+    fun shown(): CallScreenAccount
 }
 
 /** The slot of the account of the call going on; null without a call, and for the demo's. */
@@ -62,7 +65,7 @@ internal class RunningCallAccounts
     ) : CallScreenAccounts {
         /** The call's account; without a call, or once its account left the device, what the screens show now. */
         override fun current(): CallScreenAccount {
-            val account = call.slot()?.let(graphs::repositories) ?: return shown.get().account
+            val account = call.slot()?.let(graphs::repositories) ?: return shown()
             return CallScreenAccount(
                 account.groupCallRepository(),
                 account.conferenceCallRepository(),
@@ -71,6 +74,8 @@ internal class RunningCallAccounts
                 account.contactRepository(),
             )
         }
+
+        override fun shown(): CallScreenAccount = shown.get().account
     }
 
 /** The shown graph's parts as a [CallScreenAccount]: the demo's while the demo shows. Made anew at each use. */

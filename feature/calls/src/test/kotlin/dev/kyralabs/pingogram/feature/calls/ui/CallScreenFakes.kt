@@ -18,6 +18,16 @@ internal fun callScreenAccount(
     contacts: ContactRepository = notUsed(),
 ) = CallScreenAccount(groupCalls, conferences, chats, users, contacts)
 
+/** [CallScreenAccounts] whose call is [current]'s, while the screens show [shown]. */
+internal fun callScreenAccounts(
+    current: CallScreenAccount,
+    shown: CallScreenAccount = current,
+) = object : CallScreenAccounts {
+    override fun current() = current
+
+    override fun shown() = shown
+}
+
 /** An instance of [T] whose every method fails: for a part a test does not reach. */
 internal inline fun <reified T : Any> notUsed(): T =
     Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->

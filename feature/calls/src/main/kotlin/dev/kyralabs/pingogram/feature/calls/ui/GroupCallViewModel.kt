@@ -380,17 +380,15 @@ class GroupCallViewModel
         /** The voice chat's chat, as TDLib knows it. */
         private fun chat(): Flow<GroupCallChat?> =
             manager.call
-                .map { it?.chatId ?: startChatId }
+                .map { call -> (call?.chatId ?: startChatId) to (call != null) }
                 .distinctUntilChanged()
-                .flatMapLatest { chatId ->
+                .flatMapLatest { (chatId, inVoiceChat) ->
                     if (chatId == null) {
                         flowOf(null)
                     } else {
-                        accounts
-                            .current()
-                            .chats
-                            .chat(chatId)
-                            .map { it ?: GroupCallChat(chatId, "", null) }
+                        // A chat to join is the shown account's, also while a one-to-one call goes on in another.
+                        val account = if (inVoiceChat) accounts.current() else accounts.shown()
+                        account.chats.chat(chatId).map { it ?: GroupCallChat(chatId, "", null) }
                     }
                 }.distinctUntilChanged()
 

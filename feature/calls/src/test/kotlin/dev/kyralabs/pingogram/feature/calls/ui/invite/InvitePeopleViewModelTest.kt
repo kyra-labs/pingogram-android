@@ -9,8 +9,8 @@ import dev.kyralabs.pingogram.core.domain.model.EditableContact
 import dev.kyralabs.pingogram.core.domain.model.User
 import dev.kyralabs.pingogram.core.domain.model.UserType
 import dev.kyralabs.pingogram.core.domain.repository.ContactRepository
-import dev.kyralabs.pingogram.feature.calls.ui.CallScreenAccounts
 import dev.kyralabs.pingogram.feature.calls.ui.callScreenAccount
+import dev.kyralabs.pingogram.feature.calls.ui.callScreenAccounts
 import dev.kyralabs.pingogram.feature.calls.ui.user
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test
 class InvitePeopleViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val contacts = FakeContacts()
-    private val accounts = CallScreenAccounts { callScreenAccount(contacts = contacts) }
+    private val accounts = callScreenAccounts(callScreenAccount(contacts = contacts))
 
     init {
         Dispatchers.setMain(dispatcher)
