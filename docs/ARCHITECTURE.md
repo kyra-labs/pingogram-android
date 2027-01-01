@@ -2003,7 +2003,10 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   and removes the conversation shortcuts.
 - Channels (`PingogramChannel`, `NotificationChannels`): Private chats (secret chats too), Groups, Channels, Calls,
   Other, and Transfers (low importance, no badge: the progress of background transfers), created at every start; the one place that decides channels, except the `foss` flavor's "Connection" channel
-  of "Keep connected", which only that flavor creates, with its service.
+  of "Keep connected", which only that flavor creates, with its service. Private chats, Groups, Reminders and Keyword
+  alerts vibrate while the phone's sound is on. Their ids are new for that, and `FormerChannels` moves what the user set
+  on the earlier ones; one that cannot move stays in use, so whoever posts to these four or opens them in Android's
+  settings asks `PingogramChannel.idInUse` (`docs/adr/0058-notifications-that-vibrate.md`).
 - Android 11+: a long-lived conversation shortcut per chat (`ConversationShortcuts`), linked by `setShortcutId` and
   `LocusId`, so notifications show in the conversation section. Every one is a Direct Share target: it carries
   `NotificationIntents.SHARE_TARGET_CATEGORY`, which `:app`'s `res/xml/shortcuts.xml` `<share-target>` names for
@@ -2036,7 +2039,7 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
 - Every account (`docs/adr/0031-multiple-accounts.md`): `NotificationRenderer` follows `core:domain`'s `AccountGraphs`
   (`DefaultAccountGraphs`, `core:data`: each account's `AccountRepositories`, once the registry is read) and runs an
   `AccountNotificationRenderer` per account, from that account's repositories. An account's notifications have their
-  own tags (`group_1`), bundle and channels (`PingogramChannel.idFor`: `private_chats_1`), and its conversation
+  own tags (`group_1`), bundle and channels (`PingogramChannel.idFor`: `private_messages_1`), and its conversation
   shortcuts their own ids (`chat_1_<id>`); the first account's are as before there were several. While more than one
   account is signed in, each notification shows its account's first name as its subtext, and each account's channels
   are in a channel group named after it. An account that leaves the device takes its notifications, shortcuts and

@@ -186,7 +186,7 @@ class KeywordAlertNotifier
                     requestCode = idOf(slot, alert),
                 )
             return NotificationCompat
-                .Builder(context, PingogramChannel.KeywordAlerts.id)
+                .Builder(context, PingogramChannel.KeywordAlerts.idInUse(context))
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(ContextCompat.getColor(context, R.color.notification_accent))
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
@@ -208,7 +208,7 @@ class KeywordAlertNotifier
 
         private fun summary(count: Int): Notification =
             NotificationCompat
-                .Builder(context, PingogramChannel.KeywordAlerts.id)
+                .Builder(context, PingogramChannel.KeywordAlerts.idInUse(context))
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(ContextCompat.getColor(context, R.color.notification_accent))
                 .setContentTitle(context.getString(R.string.keyword_alert_group))
