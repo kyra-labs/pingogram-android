@@ -84,6 +84,7 @@ class CallManager
     internal constructor(
         // Every account's calls (`docs/adr/0031-multiple-accounts.md`), with ids that carry the account (CallIds).
         @param:AllAccounts private val callRepository: CallRepository,
+        private val startingAccount: StartingAccount,
         private val engine: CallEngine,
         private val system: CallSystem,
         private val foreground: CallForeground,
@@ -165,6 +166,7 @@ class CallManager
                 mutex.withLock {
                     if (live != null || line.isBusy) return
                     Live(userId, isOutgoing = true, scope = callScope()).also {
+                        it.startedSlot = startingAccount.slot()
                         it.wantsCamera = withVideo
                         start(it)
                     }
@@ -176,15 +178,7 @@ class CallManager
                 if (live !== call) {
                     // Hung up and gone from the screen before Telegram created it: end it there too.
                     if (result is Outcome.Success) {
-                        scope.launch {
-                            callRepository.discardCall(
-                                result.value,
-                                false,
-                                Duration.ZERO,
-                                false,
-                                0,
-                            )
-                        }
+                        scope.launch { callRepository.discardCall(result.value, false, Duration.ZERO, false, 0) }
                     }
                     return
                 }
@@ -441,7 +435,7 @@ class CallManager
             call.scope.launch {
                 val request =
                     SystemCallRequest.user(
-                        names.name(call.callId?.let(CallIds::slotOf), call.userId),
+                        names.name(call.callId?.let(CallIds::slotOf) ?: call.startedSlot, call.userId),
                         call.userId,
                         call.isOutgoing,
                     )
@@ -882,6 +876,7 @@ class CallManager
             val scope: CoroutineScope,
         ) {
             var callId: Int? = null
+            var startedSlot: Int? = null
             var phase: CallPhase = CallPhase.Requesting
             var emojis: ImmutableList<String> = persistentListOf()
             var muted = false
@@ -946,6 +941,7 @@ class CallManager
                     connectedAtMillis = connectedAt,
                     videoOffered = videoOffered,
                     canUpgrade = groupCallSupported && phase == CallPhase.Connected && !discarding,
+                    startedSlot = startedSlot,
                     isHungUpHere = hungUpHere,
                     video =
                         CallVideo(

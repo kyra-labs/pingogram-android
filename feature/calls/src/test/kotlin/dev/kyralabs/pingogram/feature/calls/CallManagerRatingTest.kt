@@ -32,6 +32,7 @@ class CallManagerRatingTest {
     private fun TestScope.manager() =
         CallManager(
             repository,
+            { 0 },
             engine,
             FakeCallSystem(),
             FakeCallForeground(),

@@ -8,6 +8,7 @@ import dev.kyralabs.pingogram.core.domain.repository.AccountGraph
 import dev.kyralabs.pingogram.core.domain.repository.AccountRepositories
 import dev.kyralabs.pingogram.core.testing.FakeAccountGraphs
 import dev.kyralabs.pingogram.core.testing.FakeDemoRepository
+import dev.kyralabs.pingogram.feature.calls.ui.FakeUserRepository
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -16,6 +17,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.lang.reflect.Proxy
@@ -34,6 +36,7 @@ class AllAccountsCallRepositoryTest {
     private val demo = FakeDemoRepository()
     private val demoCalls = FakeCallRepository()
     private val calls = AllAccountsCallRepository(graphs, demo) { demoCalls }
+    private val secondUsers = FakeUserRepository()
 
     /** An account's repositories that answer only its calls. */
     private fun repositories(calls: FakeCallRepository): AccountRepositories =
@@ -43,12 +46,38 @@ class AllAccountsCallRepositoryTest {
         ) { self, method, args ->
             when (method.name) {
                 "callRepository" -> calls
+                "userRepository" -> secondUsers.takeIf { calls === second } ?: error("Not used: userRepository")
                 "equals" -> self === args?.firstOrNull()
                 "hashCode" -> System.identityHashCode(self)
                 "toString" -> "AccountRepositories"
                 else -> error("Not used: ${method.name}")
             }
         } as AccountRepositories
+
+    @Test
+    fun `a new call goes out from the account the screens show, and from none while the demo shows`() =
+        runTest {
+            val starting = ShownStartingAccount(graphs, demo)
+            assertEquals(1, starting.slot())
+            graphs.active.value = 0
+            assertEquals(0, starting.slot())
+
+            demo.enter()
+            assertEquals(null, starting.slot())
+        }
+
+    @Test
+    fun `a call's people are its account's, and without an account what the screens show now`() {
+        var shown = FakeUserRepository()
+        val users = AccountCallUsers(graphs) { shown }
+
+        assertSame(secondUsers, users.of(1))
+        assertSame(shown, users.of(null))
+        shown = FakeUserRepository()
+        assertSame(shown, users.of(null))
+        // An account that left the device.
+        assertSame(shown, users.of(5))
+    }
 
     private fun ringing(id: Int) =
         Call(id, userId = 42, isOutgoing = false, isVideo = false, state = CallState.Pending(true, true))
