@@ -89,8 +89,8 @@ fun PingogramTheme(
             pingogramColors(colorScheme, dark, categories, amoledBlack)
         }
     val settings =
-        remember(dynamicColor, palette, contrast, amoled, dark, chat, chatWallpaperSeeds) {
-            ThemeSettings(dynamicColor, palette, contrast, amoled, dark && amoled, chat, dark, chatWallpaperSeeds)
+        remember(dynamicColor, palette, contrast, effectiveContrast, amoled, dark, chat, chatWallpaperSeeds) {
+            ThemeSettings(dynamicColor, palette, contrast, amoled, chat, dark, effectiveContrast, chatWallpaperSeeds)
         }
     val fontWeightAdjustment = LocalConfiguration.current.fontWeightAdjustmentOrZero()
     val tracking = rememberAppTracking()
@@ -154,19 +154,22 @@ fun PingogramDarkTheme(content: @Composable () -> Unit) {
 }
 
 /**
- * What [PingogramTheme] was given besides its theme mode, for [PingogramDarkTheme], whether its surfaces are true
- * black ([amoledBlack]: dark with AMOLED black on), and whether it is [dark].
+ * What [PingogramTheme] was given besides its theme mode, for [PingogramDarkTheme], whether it is [dark], whether its
+ * surfaces are true black ([amoledBlack]: dark with AMOLED black on), and the contrast it shows, the system's or its
+ * own ([effectiveContrast]).
  */
 internal data class ThemeSettings(
     val dynamicColor: Boolean,
     val palette: ThemePalette,
     val contrast: Contrast,
     val amoled: Boolean,
-    val amoledBlack: Boolean,
     val chat: ChatAppearance,
     val dark: Boolean = false,
+    val effectiveContrast: Contrast = contrast,
     val chatWallpaperSeeds: ChatWallpaperSeeds? = null,
-)
+) {
+    val amoledBlack: Boolean get() = dark && amoled
+}
 
 internal val LocalThemeSettings =
     staticCompositionLocalOf {
@@ -175,7 +178,6 @@ internal val LocalThemeSettings =
             palette = ThemePalette.Pingogram,
             contrast = Contrast.Standard,
             amoled = false,
-            amoledBlack = false,
             chat = ChatAppearance(),
         )
     }
@@ -196,6 +198,15 @@ fun isAmoledBlack(): Boolean = LocalThemeSettings.current.amoledBlack
 @Composable
 @ReadOnlyComposable
 fun isDarkTheme(): Boolean = LocalThemeSettings.current.dark
+
+/**
+ * Whether the enclosing [PingogramTheme] is light at high contrast right now, where `primary` is as dark as the
+ * container roles are (`docs/DESIGN_SYSTEM.md` §2.2).
+ */
+@Composable
+@ReadOnlyComposable
+internal fun isLightHighContrast(): Boolean =
+    LocalThemeSettings.current.let { !it.dark && it.effectiveContrast == Contrast.High }
 
 /** Whether this mode resolves to the dark theme right now. */
 @Composable

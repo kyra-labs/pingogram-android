@@ -14,7 +14,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHostState
@@ -36,6 +35,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.InviteLinkSettings
+import dev.kyralabs.pingogram.core.ui.component.RowRadioButton
 import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
@@ -231,7 +231,7 @@ private fun <T> ChoiceGroup(
     ProfileGroup(rows, Modifier.selectableGroup(), title = title)
 }
 
-/** One choice: the selectable segmented list item with a leading `RadioButton`, which screen readers hear as one. */
+/** One choice: the selectable segmented list item with a leading `RowRadioButton`, which screen readers hear as one. */
 @Composable
 internal fun RadioRow(
     label: String,
@@ -246,7 +246,7 @@ internal fun RadioRow(
         shapes = shapes,
         enabled = enabled,
         colors = profileRowColors(),
-        leadingContent = { RadioButton(selected = selected, onClick = null, enabled = enabled) },
+        leadingContent = { RowRadioButton(selected = selected, enabled = enabled) },
     ) {
         Text(label)
     }

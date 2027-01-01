@@ -17,7 +17,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -41,6 +40,7 @@ import androidx.compose.ui.text.withStyle
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
+import dev.kyralabs.pingogram.core.ui.component.RowRadioButton
 import dev.kyralabs.pingogram.core.ui.component.performToggle
 import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.haptics.performChoice
@@ -209,9 +209,9 @@ private fun <T> ConnectedChoices(
 
 /**
  * One of several options in a `selectableGroup`: Material 3 Expressive's single-selection [SegmentedListItem], with a
- * [RadioButton] and [label], an optional [summary] and [trailingContent]. The whole row selects it with a `SegmentTick`
- * haptic ([performChoice]), screen readers hear it as a radio button, and the selected one takes the list item's
- * selected container (`secondaryContainer`) and its rounder selected shape. [shapes] places it in its group
+ * [RowRadioButton] and [label], an optional [summary] and [trailingContent]. The whole row selects it with a
+ * `SegmentTick` haptic ([performChoice]), screen readers hear it as a radio button, and the selected one takes the
+ * list item's selected container (`secondaryContainer`) and its rounder selected shape. [shapes] places it in its group
  * ([SettingsGroup]); in a [ChoiceRow], [colors] leave the segment's container to show while it is not selected. A
  * [labelLanguage] (a BCP 47 tag) marks [label] as text in that language, a language's own name: it takes its own
  * direction and screen readers read it in that language.
@@ -237,7 +237,7 @@ internal fun RadioItem(
         },
         shapes = shapes,
         enabled = enabled,
-        leadingContent = { RadioButton(selected = selected, onClick = null, enabled = enabled) },
+        leadingContent = { RowRadioButton(selected = selected, enabled = enabled) },
         trailingContent = trailingContent,
         supportingContent = summary?.let { { Text(it) } },
         colors = colors,

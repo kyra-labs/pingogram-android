@@ -14,7 +14,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import dev.kyralabs.pingogram.core.ui.component.RowRadioButton
 import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.feature.chats.R
@@ -122,7 +122,7 @@ private fun ClearChoice(
                 },
                 shapes = ListItemDefaults.segmentedShapes(index, 2),
                 colors = colors,
-                leadingContent = { RadioButton(selected = choice == delete, onClick = null) },
+                leadingContent = { RowRadioButton(selected = choice == delete) },
                 supportingContent = {
                     Text(
                         if (choice) {
