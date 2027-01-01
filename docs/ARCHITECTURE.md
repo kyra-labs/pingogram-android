@@ -317,6 +317,11 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `ChatsShownFirstRoute` (`ChatsShownFirstViewModel`: removing, moving with screen readers' "Move up" / "Move down", a
   picker of the main list limited to the places left, its picks in saved state) sits above Appearance, whose Chats
   group opens it.
+- **Order of pinned chats** (FR-L4): `ChatRepository.reorderPinned` takes the pinned chats a list shows in their new
+  order and fills their places with it; every other pinned chat, such as a locked one (ADR 0029), keeps its place.
+  `setPinnedChats` unpins whatever it is not given, so it is sent only once all pinned chats are known: a folder's from
+  `getChatFolder`, those of the main list and the archive once a chat below them has come or the list has ended.
+  `ChatRepository.chatList` has the new order at once and keeps it until TDLib's `updateChatPosition`s are all in.
 - **Chat folders** (FR-L3): `ChatRepository` keeps the folders TDLib announces (`updateChatFolders`: the tabs above
   the chat list and the main list's place among them). TDLib sends that update for every edit of a folder, here or on
   another device, after it built the folder's list anew: `ChatRepository.folderReports` counts it, and the chat list
