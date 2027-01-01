@@ -162,8 +162,8 @@ private fun MemberText(
     )
 }
 
-/** The list item's selected colors in place of its resting ones, while the row's menu is open. */
-private fun ListItemColors.asSelected(): ListItemColors =
+/** The list item's selected colors in place of its resting ones: a row whose menu is open, or the chosen one. */
+internal fun ListItemColors.asSelected(): ListItemColors =
     copy(
         containerColor = selectedContainerColor,
         contentColor = selectedContentColor,
