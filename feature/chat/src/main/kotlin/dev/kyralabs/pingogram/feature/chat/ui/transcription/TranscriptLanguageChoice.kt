@@ -33,6 +33,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import dev.kyralabs.pingogram.core.ui.component.PausableLoadingIndicator
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.theme.BubbleColors
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -111,6 +113,7 @@ private fun LanguageMenu(
     onDismiss: () -> Unit,
     onChoose: (String) -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     val locale = LocalLocale.current.platformLocale
     val named =
         remember(ready, locale) {
@@ -122,7 +125,10 @@ private fun LanguageMenu(
         DropdownMenuGroup(shapes = MenuDefaults.groupShape(index = 0, count = 1)) {
             named.forEachIndexed { index, (language, name) ->
                 DropdownMenuItem(
-                    onClick = { onChoose(language) },
+                    onClick = {
+                        haptics.performChoice(isChosen = language == current)
+                        onChoose(language)
+                    },
                     text = { Text(name) },
                     modifier = Modifier.semantics { selected = language == current },
                     shape = MenuDefaults.itemShape(index, named.size).shape,

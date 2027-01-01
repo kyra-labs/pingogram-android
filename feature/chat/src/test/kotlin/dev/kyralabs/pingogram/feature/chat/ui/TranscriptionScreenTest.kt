@@ -7,6 +7,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -132,6 +134,18 @@ class TranscriptionScreenTest {
         composeRule.onNodeWithText("German (Germany)").performClick()
 
         assertEquals(listOf(TranscriptionEvent.ChooseLanguage(11, "de-DE")), events)
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), haptics.played)
+    }
+
+    @Test
+    fun `the language a text is in already doesn't tick when it is chosen again`() {
+        setScreen(TranscriptionPreviewData.languages)
+
+        composeRule.onNodeWithText("Hindi (India)", useUnmergedTree = true).performClick()
+        composeRule.onNode(hasText("Hindi (India)") and isSelected()).performClick()
+
+        assertEquals(listOf(TranscriptionEvent.ChooseLanguage(11, "hi-IN")), events)
+        assertEquals(emptyList<Any>(), haptics.played)
     }
 
     @Test
