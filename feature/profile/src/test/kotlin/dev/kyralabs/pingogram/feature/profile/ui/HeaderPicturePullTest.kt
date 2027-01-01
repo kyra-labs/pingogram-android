@@ -3,6 +3,9 @@ package dev.kyralabs.pingogram.feature.profile.ui
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.unit.Velocity
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
+import dev.kyralabs.pingogram.core.ui.haptics.PullHaptics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
@@ -16,8 +19,13 @@ class HeaderPicturePullTest {
     private var isAtTop = true
     private var hasPicture = true
     private var room: HeaderPictureRoom? = HeaderPictureRoom(way = WAY)
+    private val haptics = RecordingHaptics()
     private val pull =
-        HeaderPicturePull(CoroutineScope(Dispatchers.Unconfined), FLING) { isAtTop }.also {
+        HeaderPicturePull(
+            CoroutineScope(Dispatchers.Unconfined),
+            FLING,
+            PullHaptics(haptics, step = 10f),
+        ) { isAtTop }.also {
             it.measureRoom = { room }
             it.hasPicture = { hasPicture }
         }
@@ -54,6 +62,27 @@ class HeaderPicturePullTest {
     fun `at rest it opens from 40 percent of the way on`() {
         assertEquals(0f, letGoAt(WAY * 0.39f), 0f)
         assertEquals(WAY.toFloat(), letGoAt(WAY * 0.41f), 0f)
+    }
+
+    @Test
+    fun `the finger feels the pull, and the line from which letting go opens it`() {
+        pull.touch()
+        drag(WAY * 0.2f)
+        drag(WAY * 0.25f)
+        assertEquals(listOf(AppHapticEffect.Pull(0.5f), AppHapticEffect.Threshold), haptics.played)
+
+        drag(WAY * 0.3f)
+        drag(-WAY * 0.5f)
+        assertEquals(2, haptics.played.size)
+
+        // Neither its way back, nor a finger on the open picture that takes it nowhere.
+        pull.leave()
+        fling(0f)
+        assertEquals(WAY.toFloat(), letGoAt(WAY * 0.9f), 0f)
+        val felt = haptics.played.size
+        pull.touch()
+        drag(-WAY * 0.1f)
+        assertEquals(felt, haptics.played.size)
     }
 
     @Test

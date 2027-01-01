@@ -30,6 +30,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   for their notifications in Android's settings stays as it is. To turn the vibration off, open Settings →
   Notifications → "Sound and vibration". There you can also turn it on where it stays off after the update, for example
   because you picked a sound file that Pingogram can't open.
+- Pulling a photo, a video or a story away, opening a profile picture by pulling, and putting a moved row down vibrate
+  lightly.
 
 ### Fixed
 
