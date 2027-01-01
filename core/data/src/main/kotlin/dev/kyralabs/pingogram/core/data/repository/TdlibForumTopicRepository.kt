@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.drinkless.tdlib.TdApi
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlin.reflect.KClass
 
@@ -53,8 +54,10 @@ import kotlin.reflect.KClass
  * - **Updates** of loaded topics: `updateForumTopicInfo` (name, icon, closed, hidden), `updateForumTopic` (pinned,
  *   read, mentions), a new message (`updateNewMessage`: the topic's last message, one more unread if incoming), a sent
  *   one getting its final id (`updateMessageSendSucceeded`) and an edited last message (`updateMessageContent`).
- * - **Fetched again** (`getForumTopic`), where no update says it all: a topic whose read state changed (TDLib reports
- *   no unread count with it), one whose last message was deleted, and one TDLib reports that is not loaded (a new one).
+ * - **Fetched again** (`getForumTopic`), where no update says it all: a topic whose read state or pin changed (TDLib
+ *   reports no unread count and no order with it), one whose last message was deleted, and one TDLib reports that is
+ *   not loaded (a new one). TDLib also reports each topic it gets, changed or not, just before its answer: those
+ *   reports fetch nothing ([fetchIfOutdated]), or each answer would ask for the next, without an end.
  * - **Managing** (`createForumTopic`, `editForumTopic`, `toggleForumTopicIsClosed`, `toggleForumTopicIsPinned`,
  *   `setPinnedForumTopics`, `deleteForumTopic`, `toggleGeneralForumTopicIsHidden`): TDLib's updates carry most
  *   changes back; what no update says is applied once TDLib took it: a new topic fetched, the pinned topics' new
@@ -75,12 +78,15 @@ class TdlibForumTopicRepository
 
         private val pageLoads = TopicPageLoads(scope)
 
+        /** The single topics being fetched, by forum and topic, with what each was as it was asked for. */
+        private val fetches = ConcurrentHashMap<Pair<Long, Int>, TopicStand>()
+
         init {
             client.updateRouter(scope).onUpdates(setOf(TdApi.UpdateAuthorizationState::class)) { update ->
                 if (update.closesTdlib()) pageLoads.stop()
             }
             client.updateRouter(scope).onUpdates(REFETCH_UPDATES) { update ->
-                refetchesFor(update).forEach(::refetchLater)
+                refetchFor(update)
             }
         }
 
@@ -310,38 +316,55 @@ class TdlibForumTopicRepository
             scope.launch { refetch(target.first, target.second) }
         }
 
+        /**
+         * Fetches [target], a forum and its topic, if an update left it outdated ([TopicCache.outdated]), unless it is
+         * being fetched as it is now. One that is not loaded waits for its forum's page on the way, which may bring it.
+         */
+        private fun fetchIfOutdated(target: Pair<Long, Int>) {
+            val (chatId, topicId) = target
+            if (store.state.value.outdated(chatId, topicId) == null) return
+            scope.launch {
+                if (known(chatId, topicId) == null) pageLoads.join(chatId)
+                val stand = store.state.value.outdated(chatId, topicId)
+                if (stand != null && fetches.put(target, stand) != stand) refetch(chatId, topicId)
+            }
+        }
+
         /** `getForumTopic`, its answer kept if the forum is still observed; a failure keeps what was there. */
         private suspend fun refetch(
             chatId: Long,
             topicId: Int,
-        ): Outcome<Unit> =
-            client.request(TdApi.GetForumTopic(chatId, topicId)).map { answer ->
-                val topic = answer.toForumTopic()
-                store.update { cache -> cache.putting(topic) }
+        ): Outcome<Unit> {
+            val target = chatId to topicId
+            val stand = known(chatId, topicId)?.stand() ?: TopicStand.UNKNOWN
+            fetches[target] = stand
+            return try {
+                client.request(TdApi.GetForumTopic(chatId, topicId)).map { answer ->
+                    val topic = answer.toForumTopic()
+                    store.update { cache -> cache.putting(topic) }
+                }
+            } finally {
+                fetches.remove(target, stand)
             }
+        }
 
-        /** The loaded topics, and new ones, that [update] calls to fetch again, in observed forums only. */
-        private fun refetchesFor(update: TdApi.Update): List<Pair<Long, Int>> {
+        /** Fetches what [update] leaves outdated of the loaded topics, and new ones, in observed forums only. */
+        private fun refetchFor(update: TdApi.Update) {
             val forums = store.state.value.forums
-            return when (update) {
+            when (update) {
                 is TdApi.UpdateForumTopic -> {
-                    listOfNotNull((update.chatId to update.forumTopicId).takeIf { update.chatId in forums })
+                    fetchIfOutdated(update.chatId to update.forumTopicId)
                 }
 
                 is TdApi.UpdateForumTopicInfo -> {
                     val info = update.info
-                    val loaded = forums[info.chatId]?.topics?.containsKey(info.forumTopicId)
-                    listOfNotNull((info.chatId to info.forumTopicId).takeIf { loaded == false })
+                    if (known(info.chatId, info.forumTopicId) == null) fetchIfOutdated(info.chatId to info.forumTopicId)
                 }
 
                 is TdApi.UpdateDeleteMessages -> {
                     val topics = forums[update.chatId]?.topics?.values.orEmpty()
                     val deleted = update.messageIds.toSet()
-                    topics.filter { it.lastMessage?.id in deleted }.map { update.chatId to it.id }
-                }
-
-                else -> {
-                    emptyList()
+                    topics.filter { it.lastMessage?.id in deleted }.forEach { refetchLater(update.chatId to it.id) }
                 }
             }
         }
@@ -373,6 +396,19 @@ internal data class PageOffsets(
         val END = PageOffsets(-1, -1, -1)
     }
 }
+
+/** What a topic's unread count ([readUpTo], the last message read) and its order ([isPinned]) go with. */
+internal data class TopicStand(
+    val readUpTo: Long,
+    val isPinned: Boolean,
+) {
+    companion object {
+        /** Of a topic that is not loaded. */
+        val UNKNOWN = TopicStand(readUpTo = -1, isPinned = false)
+    }
+}
+
+private fun ForumTopic.stand() = TopicStand(lastReadInboxMessageId, isPinned)
 
 /** The forums someone observes, by chat id. */
 internal data class TopicCache(
@@ -498,7 +534,8 @@ internal data class TopicCache(
         val listed = merged.values.count { !it.isGeneral || it.id in ranks }
         val missing = if (topics.isEmpty()) 0 else (page.totalCount - listed).coerceAtLeast(0)
         val unknowns = forum.unknowns.copy(missing = missing)
-        val updated = forum.copy(topics = merged, next = next, ranks = ranks, unknowns = unknowns)
+        val wholes = forum.wholes.puttingAll(topics.associate { it.id to it.stand() })
+        val updated = forum.copy(topics = merged, next = next, ranks = ranks, unknowns = unknowns, wholes = wholes)
         return if (updated.observers == 0) {
             cacheUnobserved(chatId, updated)
         } else {
@@ -523,7 +560,26 @@ internal data class TopicCache(
     /** [topic], fetched, in its forum while it is observed. */
     fun putting(topic: ForumTopic): TopicCache {
         val forum = forums[topic.chatId] ?: return this
-        return copy(forums = forums.putting(topic.chatId, forum.copy(topics = forum.topics.putting(topic.id, topic))))
+        val topics = forum.topics.putting(topic.id, topic)
+        val wholes = forum.wholes.putting(topic.id, topic.stand())
+        return copy(forums = forums.putting(topic.chatId, forum.copy(topics = topics, wholes = wholes)))
+    }
+
+    /**
+     * What topic [topicId] of the observed forum [chatId] is now, if only TDLib can say the rest of it: it is not
+     * loaded, its read position moved, which leaves its unread count open unless it is 0, or its pin changed, which
+     * leaves its order open. Null if what is loaded of it holds.
+     */
+    fun outdated(
+        chatId: Long,
+        topicId: Int,
+    ): TopicStand? {
+        val forum = forums[chatId] ?: return null
+        val topic = forum.topics[topicId] ?: return TopicStand.UNKNOWN
+        val stand = topic.stand()
+        val whole = forum.wholes[topicId]
+        val isCounted = topic.unreadCount == 0 || whole?.readUpTo == stand.readUpTo
+        return stand.takeUnless { isCounted && whole?.isPinned == stand.isPinned }
     }
 
     /** The loaded pinned topics of forum [chatId] in the order of [topicIds], once TDLib took it. */
@@ -583,7 +639,7 @@ internal data class TopicCache(
  * One observed forum: its loaded [topics] by id, where the next page starts ([next], [PageOffsets.END] once every
  * topic is loaded; null before the first page), how many observe it, and where each topic stood in the pages
  * ([ranks], lower first; the pinned ones moved since, negative, in their new order). [unknowns] is what the loaded
- * topics may not show of its messages.
+ * topics may not show of its messages, [wholes] what each topic was when TDLib last gave all of it.
  */
 internal data class ForumState(
     val topics: PersistentMap<Int, ForumTopic> = persistentMapOf(),
@@ -591,6 +647,7 @@ internal data class ForumState(
     val observers: Int = 0,
     val ranks: PersistentMap<Int, Int> = persistentMapOf(),
     val unknowns: ForumUnknowns = ForumUnknowns(),
+    val wholes: PersistentMap<Int, TopicStand> = persistentMapOf(),
 ) {
     /**
      * The topics in the forum's order: General first (also when the administrators hid it, as Telegram shows it above

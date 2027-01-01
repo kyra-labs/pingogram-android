@@ -50,6 +50,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   something, not only halfway across.
 - With large text, the switch at the top of some settings pages, such as "Transcribe automatically", no longer cuts off
   letters at its corners.
+- Pingogram no longer asks Telegram for the topics of your groups over and over while it is open. That used data and
+  battery, and on a slow connection or a proxy it could hold up other chats until you restarted the app.
 
 ## [2.10.0] - 2026-12-31
 
