@@ -1,5 +1,6 @@
 package dev.kyralabs.pingogram.feature.profile.chatinfo
 
+import android.app.UiModeManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,6 +22,8 @@ import dev.kyralabs.pingogram.feature.profile.ui.ScreenshotVariant
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -45,6 +48,24 @@ class OwnerLeaveScreenshotTest {
     fun highContrast() = capture(ScreenshotVariant.HighContrast)
 
     @Test
+    fun mediumContrast() {
+        setSystemContrast(0.5f)
+        capture(ScreenshotVariant.Light)
+    }
+
+    @Test
+    fun mediumContrastDark() {
+        setSystemContrast(0.5f)
+        capture(ScreenshotVariant.Dark)
+    }
+
+    @Test
+    fun highContrastDark() {
+        setSystemContrast(1f)
+        capture(ScreenshotVariant.Dark)
+    }
+
+    @Test
     fun rtl() = capture(ScreenshotVariant.Rtl)
 
     @Test
@@ -66,6 +87,12 @@ class OwnerLeaveScreenshotTest {
 
     @Test
     fun noAdministrators() = capture(ScreenshotVariant.Light, ChatInfoPreviewData.ownerLeaveNoAdmins)
+
+    /** From Android 14 the theme follows the system's contrast: 0.5 is medium, 1 is high. */
+    private fun setSystemContrast(level: Float) {
+        val uiModeManager = RuntimeEnvironment.getApplication().getSystemService(UiModeManager::class.java)
+        shadowOf(uiModeManager).setContrast(level)
+    }
 
     private fun capture(
         variant: ScreenshotVariant,

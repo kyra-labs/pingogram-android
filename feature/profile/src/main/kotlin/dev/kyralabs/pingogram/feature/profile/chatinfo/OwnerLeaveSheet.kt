@@ -27,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SecureTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
@@ -61,6 +60,7 @@ import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.component.RowRadioButton
 import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
@@ -268,7 +268,6 @@ private fun ChoiceRow(
     isUserContent: Boolean,
     leading: @Composable () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     val body = MaterialTheme.typography.bodyLarge
     val textStyle = if (isUserContent) body.userContent else body
     val haptics = LocalAppHaptics.current
@@ -282,11 +281,13 @@ private fun ChoiceRow(
                 },
         supportingContent = supporting?.let { { Text(it) } },
         leadingContent = leading,
-        trailingContent = { RadioButton(selected = selected, onClick = null, enabled = enabled) },
+        trailingContent = { RowRadioButton(selected = selected, enabled = enabled) },
         colors =
-            ListItemDefaults.colors(
-                containerColor = if (selected) colors.secondaryContainer else Color.Transparent,
-            ),
+            if (selected) {
+                ListItemDefaults.colors().asSelected()
+            } else {
+                ListItemDefaults.colors(containerColor = Color.Transparent)
+            },
     ) {
         Text(headline, maxLines = 2, overflow = TextOverflow.Ellipsis, style = textStyle)
     }
