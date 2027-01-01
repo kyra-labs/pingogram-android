@@ -18,7 +18,7 @@ class TransfersControllerTest {
     private var starts = 0
 
     private fun TestScope.started() {
-        TransfersController(transfers, foreground, { starts++ }, backgroundScope).start()
+        TransfersController(transfers.transfers, foreground, { starts++ }, backgroundScope).start()
         runCurrent()
     }
 

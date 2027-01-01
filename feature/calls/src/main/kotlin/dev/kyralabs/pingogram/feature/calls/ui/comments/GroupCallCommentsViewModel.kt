@@ -11,13 +11,11 @@ import dev.kyralabs.pingogram.core.domain.model.GroupCallComment
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.User
 import dev.kyralabs.pingogram.core.domain.repository.GroupCallComments
-import dev.kyralabs.pingogram.core.domain.repository.GroupCallRepository
 import dev.kyralabs.pingogram.core.domain.repository.IncognitoKeyboardRepository
-import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.feature.calls.GroupCallManager
 import dev.kyralabs.pingogram.feature.calls.GroupCallPhase
+import dev.kyralabs.pingogram.feature.calls.ui.CallScreenAccounts
 import dev.kyralabs.pingogram.feature.calls.ui.GroupCallChat
-import dev.kyralabs.pingogram.feature.calls.ui.GroupCallChats
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -58,9 +56,7 @@ class GroupCallCommentsViewModel
     internal constructor(
         private val savedStateHandle: SavedStateHandle,
         private val manager: GroupCallManager,
-        private val repository: GroupCallRepository,
-        private val chats: GroupCallChats,
-        private val userRepository: UserRepository,
+        private val accounts: CallScreenAccounts,
         incognitoKeyboard: IncognitoKeyboardRepository,
     ) : ViewModel() {
         private val shown = MutableStateFlow(savedStateHandle[KEY_SHOWN] ?: true)
@@ -92,10 +88,10 @@ class GroupCallCommentsViewModel
                     flowOf(null)
                 } else {
                     combine(
-                        repository.groupCall(id),
-                        repository.comments(id),
+                        accounts.current().groupCalls.groupCall(id),
+                        accounts.current().groupCalls.comments(id),
                         selfSender(id),
-                        userRepository.profiles,
+                        accounts.current().users.profiles,
                     ) { info, comments, self, users -> Content(info, comments, self, users) }
                 }
             }
@@ -156,16 +152,16 @@ class GroupCallCommentsViewModel
                 }
 
                 is CommentEvent.Delete -> {
-                    act { repository.deleteComments(it, listOf(event.id), event.reportSpam) }
+                    act { accounts.current().groupCalls.deleteComments(it, listOf(event.id), event.reportSpam) }
                 }
 
                 is CommentEvent.DeleteAllFrom -> {
                     val sender = senderOf(event.senderKey) ?: return
-                    act { repository.deleteCommentsBy(it, sender, reportSpam = false) }
+                    act { accounts.current().groupCalls.deleteCommentsBy(it, sender, reportSpam = false) }
                 }
 
                 is CommentEvent.SetAllowed -> {
-                    act { repository.setCommentsAllowed(it, event.allowed) }
+                    act { accounts.current().groupCalls.setCommentsAllowed(it, event.allowed) }
                 }
             }
         }
@@ -173,7 +169,7 @@ class GroupCallCommentsViewModel
         private fun send(text: String) {
             val state = uiState.value as? GroupCallCommentsUiState.Available ?: return
             if (text.isEmpty() || !state.canComment || state.isPaid) return
-            act { repository.sendComment(it, FormattedText(text, persistentListOf())) }
+            act { accounts.current().groupCalls.sendComment(it, FormattedText(text, persistentListOf())) }
         }
 
         private fun act(action: suspend (Int) -> Outcome<Unit>) {
@@ -186,7 +182,9 @@ class GroupCallCommentsViewModel
 
         /** The user in the call, as TDLib marks them among the participants; null until announced. */
         private fun selfSender(id: Int): Flow<MessageSender?> =
-            repository
+            accounts
+                .current()
+                .groupCalls
                 .participants(id)
                 .map { list -> list.firstOrNull { it.isCurrentUser }?.participant }
                 .distinctUntilChanged()
@@ -235,7 +233,12 @@ class GroupCallCommentsViewModel
                     }
 
                     is MessageSender.Chat -> {
-                        val chat: GroupCallChat? = chats.chat(from.chatId).first()
+                        val chat: GroupCallChat? =
+                            accounts
+                                .current()
+                                .chats
+                                .chat(from.chatId)
+                                .first()
                         Triple(from.chatId, chat?.title.orEmpty(), chat?.photo)
                     }
                 }

@@ -57,9 +57,9 @@ internal fun rememberPinnedMoves(
     val slop = LocalViewConfiguration.current.touchSlop
     val currentOnEvent by rememberUpdatedState(onEvent)
     val rows =
-        remember(reorder, carry, slop) {
+        remember(reorder, slop) {
             val made = HashMap<Long, PinnedRow>()
-            val rowOf = { id: Long -> made.getOrPut(id) { PinnedRow(id, reorder, carry, slop) { currentOnEvent(it) } } }
+            val rowOf = { id: Long -> made.getOrPut(id) { PinnedRow(id, reorder, slop) { currentOnEvent(it) } } }
             rowOf
         }
     return remember(reorder, ids, rows) { PinnedMoves(reorder, ids, rows) }

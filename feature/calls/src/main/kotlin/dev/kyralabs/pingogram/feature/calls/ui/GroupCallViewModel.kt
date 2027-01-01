@@ -10,9 +10,6 @@ import dev.kyralabs.pingogram.core.domain.model.GroupCall
 import dev.kyralabs.pingogram.core.domain.model.GroupCallParticipant
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.domain.model.User
-import dev.kyralabs.pingogram.core.domain.repository.ConferenceCallRepository
-import dev.kyralabs.pingogram.core.domain.repository.GroupCallRepository
-import dev.kyralabs.pingogram.core.domain.repository.UserRepository
 import dev.kyralabs.pingogram.feature.calls.ActiveGroupCall
 import dev.kyralabs.pingogram.feature.calls.CallClock
 import dev.kyralabs.pingogram.feature.calls.CallMoment
@@ -62,15 +59,12 @@ import javax.inject.Inject
 @Suppress("TooManyFunctions") // The screen's events, its permission step, the joining and the flows it combines.
 class GroupCallViewModel
     @Inject
-    // Injected: the voice chat, its participants, chats, users, microphone, camera, clock.
+    // Injected: the voice chat, its account, microphone, camera, clock.
     @Suppress("LongParameterList")
     internal constructor(
         private val savedStateHandle: SavedStateHandle,
         private val manager: GroupCallManager,
-        private val repository: GroupCallRepository,
-        private val conferences: ConferenceCallRepository,
-        private val chats: GroupCallChats,
-        private val userRepository: UserRepository,
+        private val accounts: CallScreenAccounts,
         private val microphone: MicrophoneAccess,
         private val camera: CameraAccess,
         private val clock: CallClock,
@@ -386,13 +380,15 @@ class GroupCallViewModel
         /** The voice chat's chat, as TDLib knows it. */
         private fun chat(): Flow<GroupCallChat?> =
             manager.call
-                .map { it?.chatId ?: startChatId }
+                .map { call -> (call?.chatId ?: startChatId) to (call != null) }
                 .distinctUntilChanged()
-                .flatMapLatest { chatId ->
+                .flatMapLatest { (chatId, inVoiceChat) ->
                     if (chatId == null) {
                         flowOf(null)
                     } else {
-                        chats.chat(chatId).map { it ?: GroupCallChat(chatId, "", null) }
+                        // A chat to join is the shown account's, also while a one-to-one call goes on in another.
+                        val account = if (inVoiceChat) accounts.current() else accounts.shown()
+                        account.chats.chat(chatId).map { it ?: GroupCallChat(chatId, "", null) }
                     }
                 }.distinctUntilChanged()
 
@@ -406,11 +402,12 @@ class GroupCallViewModel
                     if (ids == null || ids.first == 0) {
                         flowOf(Details())
                     } else {
+                        val account = accounts.current()
                         combine(
-                            repository.groupCall(ids.first),
-                            participantRows(ids.first),
+                            account.groupCalls.groupCall(ids.first),
+                            participantRows(account, ids.first),
                             duration(ids.second),
-                            conferences.verification(ids.first),
+                            account.conferences.verification(ids.first),
                         ) { info, rows, duration, verification ->
                             Details(
                                 info?.participantCount,
@@ -423,18 +420,26 @@ class GroupCallViewModel
                     }
                 }
 
-        private fun participantRows(groupCallId: Int): Flow<ImmutableList<GroupCallParticipantUi>> =
-            combine(repository.participants(groupCallId), repository.groupCall(groupCallId), userRepository.profiles) {
+        private fun participantRows(
+            account: CallScreenAccount,
+            groupCallId: Int,
+        ): Flow<ImmutableList<GroupCallParticipantUi>> {
+            val calls = account.groupCalls
+            return combine(calls.participants(groupCallId), calls.groupCall(groupCallId), account.users.profiles) {
                 participants,
                 info,
                 users,
                 ->
                 Triple(participants, info, users)
-            }.mapLatest { (participants, info, users) -> participants.map { it.toRow(info, users) }.toImmutableList() }
+            }.mapLatest { (participants, info, users) ->
+                participants.map { it.toRow(info, users, account.chats) }.toImmutableList()
+            }
+        }
 
         private suspend fun GroupCallParticipant.toRow(
             info: GroupCall?,
             users: ImmutableMap<Long, User>,
+            chats: GroupCallChats,
         ): GroupCallParticipantUi {
             val speaking =
                 isSpeaking || info?.recentSpeakers?.any { it.participant == participant && it.isSpeaking } == true

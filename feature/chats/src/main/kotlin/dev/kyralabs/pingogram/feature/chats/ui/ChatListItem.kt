@@ -88,8 +88,6 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * @param segment the row's place in the pinned chats' group (`docs/DESIGN_SYSTEM.md` §6 "Chat list row"; owner
  *   decision 2026-11-06): at rest it takes Material's segmented shapes (`large` corners at the group's ends,
  *   `extraSmall` between) on a tonal container a step above the sheet (`surfaceContainerLow`); null for the others.
- * @param isLifted whether the row is in the hand ([PinnedRow.isLifted]), read in the draw phase: what it shows is then
- *   in the color of its `secondaryContainer` ([RowInk]).
  * @param interactions the list item's, where the row can be moved ([PinnedRow]): while they say it is dragged, the list
  *   item takes Material's dragged shape (`large`) and elevation, on `secondaryContainer`.
  */
@@ -105,12 +103,11 @@ internal fun ChatListItem(
     dragged: Boolean = false,
     segment: RowSegment? = null,
     interactions: MutableInteractionSource? = null,
-    isLifted: () -> Boolean = { false },
     onTopicClick: ((topicId: Int) -> Unit)? = null,
 ) {
     val title = item.title.resolve()
     val preview = previewText(item.preview, item.outgoingStatus == OutgoingStatus.Failed)
-    val ink = rememberRowInk(isHighlighted = selected || open, isLifted)
+    val ink = rememberRowInk(isHighlighted = selected || open)
     // Built in the semantics blocks, so only when something reads the semantics tree.
     val resources = LocalResources.current
     val compact = LocalChatSwipes.current.compact
@@ -126,9 +123,7 @@ internal fun ChatListItem(
         if (compact) {
             null
         } else {
-            @Composable {
-                RowSupporting(item, shownPreview, ink, onTopicClick.takeIf { onClick != null })
-            }
+            @Composable { RowSupporting(item, shownPreview, ink, onTopicClick.takeIf { onClick != null }) }
         }
     val headline = @Composable { RowHeadline(item, title, shownPreview, ink, compact) }
     val insets = rowInsets()
@@ -140,6 +135,7 @@ internal fun ChatListItem(
                 modifier
                     .padding(insets)
                     .draggedContainer(dragged)
+                    .turnsWithContainer(ink, isPinned = segment != null, interactions)
                     .semantics {
                         contentDescription = rowDescription(resources, item, title, preview.text)
                         if (open) this.selected = true
