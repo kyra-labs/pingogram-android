@@ -53,14 +53,16 @@ class CreateChatScreensTest {
     private fun setPicker(state: MemberPickerUiState) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                MemberPickerScreen(
-                    state = state,
-                    title = "New group",
-                    action = string(R.string.create_next),
-                    onEvent = { memberEvents += it },
-                    onAction = { actions++ },
-                    onBack = {},
-                )
+                CompositionLocalProvider(*haptics.provided()) {
+                    MemberPickerScreen(
+                        state = state,
+                        title = "New group",
+                        action = string(R.string.create_next),
+                        onEvent = { memberEvents += it },
+                        onAction = { actions++ },
+                        onBack = {},
+                    )
+                }
             }
         }
     }
@@ -75,6 +77,7 @@ class CreateChatScreensTest {
         composeRule.onNode(isToggleable() and hasText("Alan Turing")).assertIsOff().performClick()
 
         assertEquals(listOf(MemberPickerEvent.Toggle(11)), memberEvents)
+        assertEquals(listOf(HapticFeedbackType.ToggleOn), haptics.played)
     }
 
     @Test

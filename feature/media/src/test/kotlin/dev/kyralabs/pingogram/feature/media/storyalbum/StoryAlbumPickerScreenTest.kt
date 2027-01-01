@@ -2,6 +2,8 @@ package dev.kyralabs.pingogram.feature.media.storyalbum
 
 import android.content.ComponentName
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.media.ui.COMPACT
@@ -45,12 +48,15 @@ class StoryAlbumPickerScreenTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val events = mutableListOf<StoryAlbumPickerEvent>()
+    private val haptics = RecordingHaptics()
 
     private fun setPicker(state: StoryAlbumPickerUiState) =
         composeRule.setContent {
-            PingogramTheme(
-                dynamicColor = false,
-            ) { StoryAlbumPickerScreen(state, onEvent = { events += it }, onClose = {}) }
+            PingogramTheme(dynamicColor = false) {
+                CompositionLocalProvider(*haptics.provided()) {
+                    StoryAlbumPickerScreen(state, onEvent = { events += it }, onClose = {})
+                }
+            }
         }
 
     @Test
@@ -60,6 +66,7 @@ class StoryAlbumPickerScreenTest {
         composeRule.onNodeWithText("2 selected").assertExists()
         composeRule.onNodeWithContentDescription("Story from Oct 3").assertIsOn()
         composeRule.onNodeWithContentDescription("Video story from Oct 5").assertIsOff().performClick()
+        assertEquals(listOf(HapticFeedbackType.ToggleOn), haptics.played)
         composeRule.onNodeWithText("Create album").assertIsEnabled().performClick()
 
         assertEquals(listOf(StoryAlbumPickerEvent.Toggle(6), StoryAlbumPickerEvent.Confirm), events)

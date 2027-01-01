@@ -52,7 +52,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.ui.component.ContentSheet
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.EmptyState
+import dev.kyralabs.pingogram.core.ui.component.performToggle
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
@@ -216,12 +218,15 @@ private fun PickableStory(
         )
     val colors = MaterialTheme.colorScheme
     val overlay = MaterialTheme.pingogramColors
+    val haptics = LocalAppHaptics.current
     Box(
         Modifier
             .aspectRatio(STORY_RATIO)
             .clip(MaterialTheme.shapes.large)
-            .toggleable(value = isPicked, role = Role.Checkbox, onValueChange = { onToggle() })
-            .clearAndSetSemantics {
+            .toggleable(value = isPicked, role = Role.Checkbox) {
+                haptics.performToggle(it)
+                onToggle()
+            }.clearAndSetSemantics {
                 contentDescription = description
                 role = Role.Checkbox
                 toggleableState = ToggleableState(isPicked)

@@ -482,7 +482,8 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
     - `Reject`: failed send, wrong code or password, a voice recording too short to send. `Confirm` and `Reject` exist
       from Android 11, and AndroidX plays a substitute below it, so no version check. Auth gets them as view model
       effects once Telegram answers, never from guesses in the UI
-    - `ToggleOn` / `ToggleOff`: switches, check boxes, icon toggles and reactions (`performToggle`)
+    - `ToggleOn` / `ToggleOff`: switches, check boxes, icon toggles, reactions, and people, chats or messages picked in
+      a list (`performToggle`)
     - `SegmentTick`: slider steps, one of several options (radio rows, connected buttons, colors, stars;
       `performChoice`), a voice message's trim handle taken. Nothing when the option already chosen is tapped again
   - The app's own (`AppHapticEffect`), where those say too little. A phone whose motor can't play them gets the standard

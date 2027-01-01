@@ -59,8 +59,10 @@ import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
 import dev.kyralabs.pingogram.core.ui.component.animateItem
+import dev.kyralabs.pingogram.core.ui.component.performToggle
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
 import dev.kyralabs.pingogram.core.ui.component.selectionBackground
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -268,6 +270,7 @@ private fun CandidateRow(
     onToggle: () -> Unit,
 ) {
     val picked = candidate.isPicked
+    val haptics = LocalAppHaptics.current
     val name = candidate.name.ifBlank { stringResource(R.string.call_someone) }
     ListItem(
         leadingContent = {
@@ -287,7 +290,10 @@ private fun CandidateRow(
                 .padding(horizontal = MaterialTheme.spacing.small)
                 // The list item's selected shape and color, morphing in as it is picked (§4).
                 .selectionBackground(picked)
-                .toggleable(value = picked, role = Role.Checkbox, onValueChange = { onToggle() }),
+                .toggleable(value = picked, role = Role.Checkbox) {
+                    haptics.performToggle(it)
+                    onToggle()
+                },
     ) {
         Text(
             name,

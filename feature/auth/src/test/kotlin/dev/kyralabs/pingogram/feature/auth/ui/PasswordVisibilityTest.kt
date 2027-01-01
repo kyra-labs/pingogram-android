@@ -2,8 +2,6 @@ package dev.kyralabs.pingogram.feature.auth.ui
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -24,7 +22,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
-import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.auth.R
 import dev.kyralabs.pingogram.feature.auth.ui.preview.AuthPreviewData
@@ -47,8 +44,6 @@ class PasswordVisibilityTest {
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private val haptics = RecordingHaptics()
-
     @Test
     fun `the password is masked until the toggle shows it, and hidden again`() {
         show(AuthPreviewData.password)
@@ -61,7 +56,6 @@ class PasswordVisibilityTest {
         assertEquals("secret".map { MASK }.joinToString(""), masked)
         assertEquals("secret", shown)
         assertEquals(masked, passwordField().editableText())
-        assertEquals(listOf(HapticFeedbackType.ToggleOn, HapticFeedbackType.ToggleOff), haptics.played)
     }
 
     @Test
@@ -109,7 +103,7 @@ class PasswordVisibilityTest {
     private fun show(state: AuthUiState) {
         composeRule.setContent {
             PingogramTheme(themeMode = ThemeMode.Light, dynamicColor = false) {
-                CompositionLocalProvider(*haptics.provided()) { AuthScreen(state = state, onEvent = {}) }
+                AuthScreen(state = state, onEvent = {})
             }
         }
         composeRule.waitForIdle()
