@@ -36,12 +36,19 @@ class TdlibChatRepositoryReorderPinnedTest {
     private val taken = TdResult.Success(TdApi.Ok())
     private val refused = TdResult.Failure(TdError(400, "The chat can't be pinned"))
 
-    private fun TestScope.repository() =
-        TdlibChatRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), OpenChats())
+    /** The repository, with TDLib's [answer] to each `setPinnedChats`. */
+    private fun TestScope.repository(answer: suspend () -> TdResult<TdApi.Ok> = { taken }): TdlibChatRepository {
+        client.on(TdApi.SetPinnedChats::class) { answer() }
+        return TdlibChatRepository(client, backgroundScope, StandardTestDispatcher(testScheduler), OpenChats())
+    }
 
     /** The orders [list] shows, one after the other. */
     private fun TdlibChatRepository.ids(list: ChatListType = ChatListType.Main) =
         chatList(list).map { chats -> chats.map { it.id } }.distinctUntilChanged()
+
+    private suspend fun TdlibChatRepository.reorder(ids: List<Long>) = reorderPinned(ChatListType.Main, ids)
+
+    private fun failure(text: String) = Outcome.Failure(DomainError.Unknown(400, text))
 
     /** Announces chats [ids], pinned in [list] from the top, and under them chat [UNPINNED] unless [isCut]. */
     private suspend fun pin(
@@ -75,26 +82,10 @@ class TdlibChatRepositoryReorderPinnedTest {
     fun `a pinned chat the screen does not show keeps its place`() =
         runTest {
             val repository = repository()
-            client.on(TdApi.SetPinnedChats::class, taken)
             // Chat 2 is locked: the list shows 1, 3 and 4.
             pin(1, 2, 3, 4)
-
-            val result = repository.reorderPinned(ChatListType.Main, listOf(4, 1, 3))
-
-            assertEquals(Outcome.Success(Unit), result)
+            assertEquals(Outcome.Success(Unit), repository.reorder(listOf(4, 1, 3)))
             assertEquals(listOf("SetPinnedChats(Main, [4, 2, 1, 3])"), sent())
-        }
-
-    @Test
-    fun `the archive has an order of its own`() =
-        runTest {
-            val repository = repository()
-            client.on(TdApi.SetPinnedChats::class, taken)
-            pin(1, 2, list = TdApi.ChatListArchive())
-
-            repository.reorderPinned(ChatListType.Archive, listOf(2, 1))
-
-            assertEquals(listOf("SetPinnedChats(Archive, [2, 1])"), sent())
         }
 
     @Test
@@ -104,39 +95,29 @@ class TdlibChatRepositoryReorderPinnedTest {
             pin(1, 2, isCut = true)
             // A sponsored chat is not pinned, but above the pinned ones: it says nothing about those below.
             announce(UNPINNED, chatPosition(main, order = Long.MAX_VALUE))
-
-            val result = repository.reorderPinned(ChatListType.Main, listOf(2, 1))
-
-            val error = DomainError.Unknown(400, "Pinned chats must be loaded first")
-            assertEquals(Outcome.Failure(error), result)
+            assertEquals(failure("Pinned chats must be loaded first"), repository.reorder(listOf(2, 1)))
             assertEquals(emptyList<String>(), sent())
             assertEquals(listOf(UNPINNED, 1L, 2L), repository.ids().first())
         }
 
     @Test
-    fun `a list of pinned chats alone is known once TDLib said it ends`() =
+    fun `the archive has an order of its own, and with pinned chats alone it is known once TDLib said it ends`() =
         runTest {
             val repository = repository()
             client.on(TdApi.LoadChats::class, TdResult.Failure(TdError(404, "Not Found")))
-            client.on(TdApi.SetPinnedChats::class, taken)
-            pin(1, 2, isCut = true)
-            repository.loadChats(ChatListType.Main)
-
-            repository.reorderPinned(ChatListType.Main, listOf(2, 1))
-
-            assertEquals("SetPinnedChats(Main, [2, 1])", sent().last())
+            pin(1, 2, list = TdApi.ChatListArchive(), isCut = true)
+            repository.loadChats(ChatListType.Archive)
+            repository.reorderPinned(ChatListType.Archive, listOf(2, 1))
+            assertEquals("SetPinnedChats(Archive, [2, 1])", sent().last())
         }
 
     @Test
     fun `a folder's pinned chats come from TDLib, those not loaded and secret ones among them`() =
         runTest {
             val repository = repository()
-            client.on(TdApi.SetPinnedChats::class, taken)
             folderWithPinned(1, SECRET, 2, 3)
             pin(1, 2, list = folder, isCut = true)
-
             repository.reorderPinned(ChatListType.Folder(FOLDER_ID), listOf(2, 1))
-
             val set = "SetPinnedChats(Folder($FOLDER_ID), [2, $SECRET, 1, 3])"
             assertEquals(listOf("GetChatFolder($FOLDER_ID)", set), sent())
         }
@@ -147,10 +128,8 @@ class TdlibChatRepositoryReorderPinnedTest {
             val repository = repository()
             folderWithPinned(1)
             pin(1, 2, list = folder)
-
             val result = repository.reorderPinned(ChatListType.Folder(FOLDER_ID), listOf(2, 1))
-
-            assertEquals(Outcome.Failure(DomainError.Unknown(400, "Chat not in the list")), result)
+            assertEquals(failure("Chat not in the list"), result)
             assertEquals(listOf("GetChatFolder($FOLDER_ID)"), sent())
             assertEquals(listOf(1L, 2L, UNPINNED), repository.ids(ChatListType.Folder(FOLDER_ID)).first())
         }
@@ -160,10 +139,8 @@ class TdlibChatRepositoryReorderPinnedTest {
         runTest {
             val repository = repository()
             pin(1, 2)
-
-            assertEquals(Outcome.Success(Unit), repository.reorderPinned(ChatListType.Main, listOf(1, 2)))
-            repository.reorderPinned(ChatListType.Main, listOf(UNPINNED, 1))
-
+            assertEquals(Outcome.Success(Unit), repository.reorder(listOf(1, 2)))
+            assertEquals(failure("Chat not in the list"), repository.reorder(listOf(UNPINNED, 1)))
             assertEquals(emptyList<String>(), sent())
         }
 
@@ -172,15 +149,14 @@ class TdlibChatRepositoryReorderPinnedTest {
     @Test
     fun `the list has the new order at once and none in between, also when the answer comes first`() =
         runTest {
-            val repository = repository()
             val answer = CompletableDeferred<TdResult<TdApi.Ok>>()
-            client.on(TdApi.SetPinnedChats::class) { answer.await() }
+            val repository = repository(answer::await)
             pin(1, 2, 3)
 
             repository.ids().test {
                 assertEquals(listOf(1L, 2L, 3L, UNPINNED), awaitItem())
 
-                val result = async { repository.reorderPinned(ChatListType.Main, listOf(3, 2, 1)) }
+                val result = async { repository.reorder(listOf(3, 2, 1)) }
                 assertEquals(listOf(3L, 2L, 1L, UNPINNED), awaitItem())
 
                 move(2, step = 1)
@@ -197,39 +173,35 @@ class TdlibChatRepositoryReorderPinnedTest {
     @Test
     fun `a refusal brings the old order back`() =
         runTest {
-            val repository = repository()
             val answer = CompletableDeferred<TdResult<TdApi.Ok>>()
-            client.on(TdApi.SetPinnedChats::class) { answer.await() }
+            val repository = repository(answer::await)
             pin(1, 2)
 
             repository.ids().test {
                 assertEquals(listOf(1L, 2L, UNPINNED), awaitItem())
-                val result = async { repository.reorderPinned(ChatListType.Main, listOf(2, 1)) }
+                val result = async { repository.reorder(listOf(2, 1)) }
                 assertEquals(listOf(2L, 1L, UNPINNED), awaitItem())
 
                 answer.complete(refused)
-
                 assertEquals(listOf(1L, 2L, UNPINNED), awaitItem())
-                assertEquals(Outcome.Failure(DomainError.Unknown(400, "The chat can't be pinned")), result.await())
+                assertEquals(failure("The chat can't be pinned"), result.await())
             }
         }
 
     @Test
     fun `a second order stays when the first one is refused`() =
         runTest {
-            val repository = repository()
             val answers = List(2) { CompletableDeferred<TdResult<TdApi.Ok>>() }
-            client.on(TdApi.SetPinnedChats::class) { answers[client.sent.size - 1].await() }
+            val repository = repository { answers[client.sent.size - 1].await() }
             pin(1, 2, 3)
-            val first = async { repository.reorderPinned(ChatListType.Main, listOf(2, 1, 3)) }
+            val first = async { repository.reorder(listOf(2, 1, 3)) }
             runCurrent()
-            async { repository.reorderPinned(ChatListType.Main, listOf(2, 3, 1)) }
+            async { repository.reorder(listOf(2, 3, 1)) }
             runCurrent()
 
             answers[0].complete(refused)
             first.await()
             runCurrent()
-
             assertEquals(listOf(2L, 3L, 1L, UNPINNED), repository.ids().first())
             answers[1].complete(taken)
         }
@@ -238,10 +210,9 @@ class TdlibChatRepositoryReorderPinnedTest {
     fun `an order from another device wins over the taken one`() =
         runTest {
             val repository = repository()
-            client.on(TdApi.SetPinnedChats::class, taken)
             pin(1, 2, 3)
 
-            async { repository.reorderPinned(ChatListType.Main, listOf(2, 1, 3)) }
+            async { repository.reorder(listOf(2, 1, 3)) }
             runCurrent()
             move(3, step = 1)
             advanceUntilIdle()
