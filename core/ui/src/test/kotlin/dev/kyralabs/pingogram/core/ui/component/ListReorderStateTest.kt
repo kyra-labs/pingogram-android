@@ -12,8 +12,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -184,6 +187,28 @@ class ListReorderStateTest {
         assertTrue(drops.isEmpty())
     }
 
+    @Test
+    fun `a second finger that holds another row moves and drops nothing`() {
+        setUp(withRows = true)
+        composeRule.mainClock.autoAdvance = true
+
+        composeRule.onRoot().performTouchInput {
+            down(0, Offset(centerX, ROW_HEIGHT * 0.5f))
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 1)
+            move()
+            down(1, Offset(centerX, ROW_HEIGHT * 1.5f))
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 1)
+            move()
+            updatePointerBy(1, Offset(0f, MORE))
+            move()
+            up(1)
+        }
+
+        assertEquals(ROW, reorder.held)
+        assertEquals(0f, reorder.offset)
+        assertTrue(drops.isEmpty())
+    }
+
     private fun setUp(
         withRows: Boolean = false,
         ids: () -> List<Int> = { IDS },
@@ -197,7 +222,9 @@ class ListReorderStateTest {
                     if (withRows) {
                         val height = with(LocalDensity.current) { ROW_HEIGHT.toDp() }
                         LazyColumn(state = rows) {
-                            items(reorder.order, key = { it }) { Box(Modifier.fillMaxWidth().height(height)) }
+                            items(reorder.order, key = { it }) {
+                                Box(Modifier.fillMaxWidth().height(height).dragAfterLongPress(reorder, it))
+                            }
                         }
                     }
                 }

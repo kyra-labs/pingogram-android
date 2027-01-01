@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -103,6 +104,7 @@ internal fun ChatRow(
     modifier: Modifier = Modifier,
     segment: RowSegment? = null,
     pinned: PinnedRow? = null,
+    interactions: MutableInteractionSource? = null,
 ) {
     val swipes = LocalChatSwipes.current
     val onClick = withSelectionTick(selectionMode, selected, onEvent)
@@ -156,7 +158,8 @@ internal fun ChatRow(
             open = open,
             dragged = swipe.swiping,
             segment = segment,
-            interactions = pinned?.interactions,
+            interactions = interactions,
+            isLifted = pinned?.isLifted ?: NotLifted,
             onTopicClick = { onClick(ChatListEvent.ChatClicked(item.id, topicId = it)) },
         )
     }
@@ -531,3 +534,6 @@ private class SwipeThresholdFeedbackNode(
 
 /** The size of a swipe's icon before the threshold, against its full size past it. */
 internal const val SWIPE_ICON_RESTING_SCALE = 0.6f
+
+/** Of a chat that isn't moved by hand ([PinnedRow.isLifted]). */
+private val NotLifted = { false }

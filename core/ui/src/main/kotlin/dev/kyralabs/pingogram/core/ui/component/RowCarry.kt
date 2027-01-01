@@ -63,8 +63,8 @@ class RowCarry internal constructor(
     internal val isStill: Boolean,
     slop: Float,
 ) {
-    /** The row in the hand. */
-    internal var held: Any? by mutableStateOf(null)
+    /** The key of the row in the hand, or on its way from there, until it is in its place; null without one. */
+    var held: Any? by mutableStateOf(null)
         private set
 
     /** [held], or the last one until it is down. */

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -60,6 +61,9 @@ class CarriedRowTest {
     private val compositions = IntArray(5)
     private var enabled by mutableStateOf(true)
 
+    /** Whether the rows have the modifier. */
+    private var carries by mutableStateOf(true)
+
     @After
     fun turnAnimationsOn() = setAnimatorDurationScale(1f)
 
@@ -104,6 +108,19 @@ class CarriedRowTest {
         assertEquals(0, heard.count { it is DragInteraction.Stop })
         frames(60)
         assertEquals(atRest, boundsOf(2))
+        assertEquals(1, heard.count { it is DragInteraction.Stop })
+    }
+
+    @Test
+    fun `a held row that can't be moved anymore is not dragged anymore`() {
+        setUp()
+        reorder.start(2)
+        frames(2)
+        assertEquals(1, heard.count { it is DragInteraction.Start })
+
+        carries = false
+        frames(2)
+
         assertEquals(1, heard.count { it is DragInteraction.Stop })
     }
 
@@ -167,6 +184,12 @@ class CarriedRowTest {
         return composeRule.onNodeWithTag("list").captureToImage().toPixelMap()[place.x + x, place.y + y]
     }
 
+    @Composable
+    private fun Modifier.carried(
+        row: Int,
+        insets: PaddingValues,
+    ) = carriedRow(reorder, row, sources.getValue(row), insets, enabled)
+
     private fun frames(count: Int) {
         composeRule.framesUntil(limit = count) { false }
     }
@@ -186,7 +209,7 @@ class CarriedRowTest {
                             SideEffect { compositions[row]++ }
                             Box(
                                 Modifier
-                                    .carriedRow(reorder, row, sources.getValue(row), insets, enabled)
+                                    .then(if (carries) Modifier.carried(row, insets) else Modifier)
                                     .testTag("row$row")
                                     .padding(insets)
                                     .fillMaxWidth()

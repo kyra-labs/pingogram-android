@@ -16,6 +16,7 @@ import dev.kyralabs.pingogram.core.ui.component.AvatarShape
 internal fun ChatRowTitle(
     item: ChatListItemModel,
     title: String,
+    ink: RowInk,
 ) {
     ChatTitle(
         title = title,
@@ -25,6 +26,7 @@ internal fun ChatRowTitle(
         isUnread = item.isUnread,
         kindIcon = item.avatarShape.kindIcon().takeIf { LocalChatSwipes.current.chatTypeIcons },
         emojiStatusId = item.emojiStatusId,
+        ink = ink,
     )
 }
 

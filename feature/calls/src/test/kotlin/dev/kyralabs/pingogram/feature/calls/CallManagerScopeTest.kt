@@ -21,6 +21,7 @@ class CallManagerScopeTest {
     private fun TestScope.manager() =
         CallManager(
             repository,
+            { 0 },
             FakeCallEngine(),
             FakeCallSystem(),
             FakeCallForeground(),

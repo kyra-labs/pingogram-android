@@ -48,17 +48,18 @@ internal fun rememberPinnedMoves(
     onEvent: (ChatListEvent) -> Unit,
 ): PinnedMoves {
     val ids = remember(items, count) { items.subList(0, count).map { it.id } }
+    val carry = rememberRowCarry()
     val reorder =
-        rememberListReorderState(listState, ids, rowKey = { it }, carry = rememberRowCarry()) { order ->
+        rememberListReorderState(listState, ids, rowKey = { it }, carry) { order ->
             if (order != ids) onEvent(ChatListEvent.ReorderPinned(order.toImmutableList()))
         }
     LaunchedEffect(refusedOrders) { if (refusedOrders > 0) reorder.takeBack() }
     val slop = LocalViewConfiguration.current.touchSlop
     val currentOnEvent by rememberUpdatedState(onEvent)
     val rows =
-        remember(reorder, slop) {
+        remember(reorder, carry, slop) {
             val made = HashMap<Long, PinnedRow>()
-            val rowOf = { id: Long -> made.getOrPut(id) { PinnedRow(id, reorder, slop) { currentOnEvent(it) } } }
+            val rowOf = { id: Long -> made.getOrPut(id) { PinnedRow(id, reorder, carry, slop) { currentOnEvent(it) } } }
             rowOf
         }
     return remember(reorder, ids, rows) { PinnedMoves(reorder, ids, rows) }

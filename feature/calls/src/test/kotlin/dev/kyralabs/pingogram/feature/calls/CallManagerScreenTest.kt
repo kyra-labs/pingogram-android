@@ -28,6 +28,7 @@ class CallManagerScreenTest {
     private fun TestScope.manager() =
         CallManager(
             repository,
+            { 0 },
             engine,
             system,
             foreground,

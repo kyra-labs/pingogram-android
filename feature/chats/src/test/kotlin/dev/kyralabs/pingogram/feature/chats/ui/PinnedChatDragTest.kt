@@ -7,15 +7,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
@@ -29,6 +33,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -126,6 +131,45 @@ class PinnedChatDragTest {
         row(1).performTouchInput { hold() }
         assertEquals(ChatListEvent.ChatLongClicked(1), events.last())
         row(1).performTouchInput { up() }
+    }
+
+    @Test
+    fun `a second finger that holds another pinned chat leaves the first one in the hand`() {
+        setScreen()
+        val (ada, fourth) = listOf(ADA, 4L).map { row(it).fetchSemanticsNode().boundsInRoot }
+
+        composeRule.onRoot().performTouchInput {
+            down(0, ada.center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 1)
+            move()
+            down(1, fourth.center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 1)
+            move()
+            repeat(STEPS) {
+                updatePointerBy(0, Offset(0f, ada.height / STEPS))
+                move(STEP_MILLIS)
+            }
+            advanceEventTime(STOP_MILLIS)
+            up(0)
+            up(1)
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(listOf<ChatListEvent>(ChatListEvent.ReorderPinned(persistentListOf(1, 3, ADA, 4))), events)
+    }
+
+    @Test
+    fun `a chat unpinned while it is held looks as before`() {
+        setScreen()
+        state = pinned(1)
+        val unpinned = colorOf(ADA)
+        state = pinned(PINNED)
+        row(ADA).performTouchInput { hold() }
+        assertNotEquals(unpinned, colorOf(ADA))
+
+        state = pinned(1)
+
+        assertEquals(unpinned, colorOf(ADA))
     }
 
     @Test
@@ -243,6 +287,12 @@ class PinnedChatDragTest {
     private fun row(chatId: Long): SemanticsNodeInteraction =
         composeRule.onNode(hasContentDescription("Chat $chatId,", substring = true) and hasClickAction())
 
+    /** The color of the row of [chatId] between its edge and its picture. */
+    private fun colorOf(chatId: Long): Color {
+        composeRule.waitForIdle()
+        return row(chatId).captureToImage().toPixelMap().run { get(EDGE, height / 2) }
+    }
+
     /** The chats of the rows on screen, in their order. */
     private fun shownRows(): List<Long> = listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? Long }
 
@@ -276,6 +326,9 @@ class PinnedChatDragTest {
         const val ADA = 2L
         const val STEPS = 10
         const val STEP_MILLIS = 32L
+
+        /** In the row, before its picture. */
+        const val EDGE = 6
 
         /** Long enough that the finger has no speed left. */
         const val STOP_MILLIS = 200L

@@ -1,7 +1,6 @@
 package dev.kyralabs.pingogram.feature.calls
 
 import android.content.Context
-import dev.kyralabs.pingogram.core.domain.repository.GroupCallRepository
 import dev.kyralabs.pingogram.core.ui.component.VoiceChatSummary
 import dev.kyralabs.pingogram.core.ui.component.VoiceChats
 import dev.kyralabs.pingogram.feature.calls.ui.GroupCallActivity
@@ -14,10 +13,10 @@ import kotlinx.coroutines.flow.Flow
  */
 internal class GroupCallScreens(
     private val context: Context,
-    private val groupCalls: GroupCallRepository,
+    private val accounts: GroupCallAccounts,
     private val manager: GroupCallManager,
 ) : VoiceChats {
-    override fun voiceChat(chatId: Long): Flow<VoiceChatSummary?> = voiceChatSummary(chatId, groupCalls, manager.call)
+    override fun voiceChat(chatId: Long): Flow<VoiceChatSummary?> = shownVoiceChat(chatId, accounts, manager.call)
 
     override fun join(chatId: Long) = GroupCallActivity.open(context, chatId)
 

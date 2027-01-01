@@ -43,6 +43,10 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 
 ### Fixed
 
+- With two accounts, a chat's voice chat bar and the video call button now follow the account you switched to, and
+  a chat no longer says you joined its voice chat because of a call in your other account.
+- With two accounts, a voice chat's notification now shows the chat's name and picture from the account you joined
+  it from. After a switch of accounts it could show another chat's, or none.
 - With two accounts, a voice chat or group call now stays with the account you joined it from. After a switch of
   accounts, joining, muting, leaving and inviting could go to the other account.
 - Photos in the demo for the app stores' reviewers show again, in the chat and full screen; they stayed empty grey
@@ -64,10 +68,16 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   something, not only halfway across.
 - With medium or high contrast, the chosen option is easy to read in light and dark theme: its radio button in Settings
   and other lists, "Edit" in the keyword alerts, and its text when you leave a group you own.
+- In the Focus switcher, the chosen row's radio button now has the color of the row's text in every color theme. In
+  Monochrome and Coral it was hard to see.
 - With large text, the switch at the top of some settings pages, such as "Transcribe automatically", no longer cuts off
   letters at its corners.
 - Pingogram no longer asks Telegram for the topics of your groups many times a second while it is open. That used data
   and battery, and on a slow connection or a proxy it could hold up other chats until you restarted the app.
+- With medium or high contrast, a chat you selected, opened beside the list or hold is easy to read in the chat list:
+  its name, its last message, its time and its icons.
+- With two accounts, a call you start now shows the right person and picture from its first moment, also if you
+  switch accounts while it rings.
 
 ## [2.10.0] - 2026-12-31
 
