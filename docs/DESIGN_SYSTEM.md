@@ -469,7 +469,10 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
     it on the same spring.
   - The finger moves the row 1:1 and it takes the place it is nearest to; past the first or the last one it gets heavy,
     46 dp · (1 − e^(−distance / 110 dp)). The others make way as in every list, with a `SegmentTick` each. The list
-    stays where it is, also when its first row in sight moves.
+    stays where it is, also when its first row in sight moves. To the side the row follows only a little, by the same
+    rule with 16 dp.
+  - Near the list's edge (72 dp) the finger scrolls it, up to 720 dp in a second at the edge itself, until the end of
+    the group is in sight.
   - Let go, the row goes to the place nearest to where it would be after 0.16 s at its speed (up to 4200 dp in a
     second), and settles there on `defaultSpatialSpec` with that speed.
   - As it arrives in another place it is felt (`Landing`) and comes down. The next row in its direction gets a push of
