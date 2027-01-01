@@ -24,9 +24,11 @@ import dev.kyralabs.pingogram.feature.calls.GroupCallManager
 import dev.kyralabs.pingogram.feature.calls.SELF_ID
 import dev.kyralabs.pingogram.feature.calls.groupCall
 import dev.kyralabs.pingogram.feature.calls.groupCallAccounts
+import dev.kyralabs.pingogram.feature.calls.ui.CallScreenAccounts
 import dev.kyralabs.pingogram.feature.calls.ui.FakeUserRepository
 import dev.kyralabs.pingogram.feature.calls.ui.GroupCallChat
 import dev.kyralabs.pingogram.feature.calls.ui.GroupCallChats
+import dev.kyralabs.pingogram.feature.calls.ui.callScreenAccount
 import dev.kyralabs.pingogram.feature.calls.ui.user
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +57,7 @@ class GroupCallCommentsViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeGroupCallRepository()
     private val users = FakeUserRepository()
+    private val accounts = CallScreenAccounts { callScreenAccount(repository, chats = chats, users = users) }
     private val incognito = FakeIncognitoKeyboardRepository()
     private val created = mutableListOf<GroupCallCommentsViewModel>()
     private val chats = GroupCallChats { id -> flowOf(GroupCallChat(id, "Book club", null)) }
@@ -93,7 +96,7 @@ class GroupCallCommentsViewModelTest {
 
     private suspend fun TestScope.viewModel(handle: SavedStateHandle = SavedStateHandle()): GroupCallCommentsViewModel {
         val manager = joined()
-        return GroupCallCommentsViewModel(handle, manager, repository, chats, users, incognito).also { viewModel ->
+        return GroupCallCommentsViewModel(handle, manager, accounts, incognito).also { viewModel ->
             created += viewModel
             backgroundScope.launch { viewModel.uiState.collect {} }
             backgroundScope.launch { viewModel.announcement.collect {} }
@@ -152,7 +155,7 @@ class GroupCallCommentsViewModelTest {
             runCurrent()
             assertFalse(viewModel.available().isShown)
 
-            val restored = GroupCallCommentsViewModel(handle, joined(), repository, chats, users, incognito)
+            val restored = GroupCallCommentsViewModel(handle, joined(), accounts, incognito)
             created += restored
             backgroundScope.launch { restored.uiState.collect {} }
             runCurrent()

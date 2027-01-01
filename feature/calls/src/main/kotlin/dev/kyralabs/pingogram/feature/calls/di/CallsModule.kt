@@ -16,7 +16,6 @@ import dev.kyralabs.pingogram.feature.calls.engine.DemoAwareScreenCaptureConsent
 import dev.kyralabs.pingogram.feature.calls.engine.ScreenCaptureConsent
 import dev.kyralabs.pingogram.feature.calls.service.CallService
 import dev.kyralabs.pingogram.feature.calls.service.RepositoryChatTitles
-import dev.kyralabs.pingogram.feature.calls.service.RepositoryGroupCallChats
 import dev.kyralabs.pingogram.feature.calls.service.SystemCallClock
 import dev.kyralabs.pingogram.feature.calls.service.ToneGeneratorCallTones
 import dev.kyralabs.pingogram.feature.calls.service.UserCallerNames
@@ -24,9 +23,12 @@ import dev.kyralabs.pingogram.feature.calls.system.CallSystem
 import dev.kyralabs.pingogram.feature.calls.system.TelecomCallSystem
 import dev.kyralabs.pingogram.feature.calls.ui.AndroidCameraAccess
 import dev.kyralabs.pingogram.feature.calls.ui.AndroidMicrophoneAccess
+import dev.kyralabs.pingogram.feature.calls.ui.CallScreenAccounts
 import dev.kyralabs.pingogram.feature.calls.ui.CameraAccess
-import dev.kyralabs.pingogram.feature.calls.ui.GroupCallChats
+import dev.kyralabs.pingogram.feature.calls.ui.CurrentCallSlot
+import dev.kyralabs.pingogram.feature.calls.ui.ManagersCallSlot
 import dev.kyralabs.pingogram.feature.calls.ui.MicrophoneAccess
+import dev.kyralabs.pingogram.feature.calls.ui.RunningCallAccounts
 
 /** The call managers' parts on the device: the engine, Telecom, the service, the tones, the clock and the names. */
 @Module
@@ -52,7 +54,10 @@ internal interface CallsModule {
     fun callerNames(names: UserCallerNames): CallerNames
 
     @Binds
-    fun groupCallChats(chats: RepositoryGroupCallChats): GroupCallChats
+    fun callScreenAccounts(accounts: RunningCallAccounts): CallScreenAccounts
+
+    @Binds
+    fun currentCallSlot(slot: ManagersCallSlot): CurrentCallSlot
 
     @Binds
     fun microphoneAccess(access: AndroidMicrophoneAccess): MicrophoneAccess

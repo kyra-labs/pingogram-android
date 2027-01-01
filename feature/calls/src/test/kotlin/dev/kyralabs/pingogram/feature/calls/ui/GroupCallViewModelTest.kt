@@ -97,10 +97,7 @@ class GroupCallViewModelTest {
     ) = GroupCallViewModel(
         handle,
         manager,
-        repository,
-        conferences,
-        chats,
-        users,
+        { callScreenAccount(repository, conferences, chats, users) },
         { microphone },
         camera,
         clock,

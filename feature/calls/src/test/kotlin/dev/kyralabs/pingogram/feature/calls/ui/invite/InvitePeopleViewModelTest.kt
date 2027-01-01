@@ -9,6 +9,8 @@ import dev.kyralabs.pingogram.core.domain.model.EditableContact
 import dev.kyralabs.pingogram.core.domain.model.User
 import dev.kyralabs.pingogram.core.domain.model.UserType
 import dev.kyralabs.pingogram.core.domain.repository.ContactRepository
+import dev.kyralabs.pingogram.feature.calls.ui.CallScreenAccounts
+import dev.kyralabs.pingogram.feature.calls.ui.callScreenAccount
 import dev.kyralabs.pingogram.feature.calls.ui.user
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -30,6 +32,7 @@ import org.junit.jupiter.api.Test
 class InvitePeopleViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val contacts = FakeContacts()
+    private val accounts = CallScreenAccounts { callScreenAccount(contacts = contacts) }
 
     init {
         Dispatchers.setMain(dispatcher)
@@ -50,7 +53,7 @@ class InvitePeopleViewModelTest {
     @Test
     fun `offers the contacts not in the call, people only, and picks them`() =
         runTest(dispatcher) {
-            val viewModel = InvitePeopleViewModel(SavedStateHandle(), contacts, dispatcher)
+            val viewModel = InvitePeopleViewModel(SavedStateHandle(), accounts, dispatcher)
             viewModel.setExcluded(setOf(9L))
 
             viewModel.uiState.test {
@@ -70,7 +73,7 @@ class InvitePeopleViewModelTest {
     @Test
     fun `the query filters by the start of a name, and says when nobody matches`() =
         runTest(dispatcher) {
-            val viewModel = InvitePeopleViewModel(SavedStateHandle(), contacts, dispatcher)
+            val viewModel = InvitePeopleViewModel(SavedStateHandle(), accounts, dispatcher)
 
             viewModel.uiState.test {
                 skipItems(2)
@@ -88,13 +91,13 @@ class InvitePeopleViewModelTest {
     fun `the picks and the query survive process death, and reset and joining the call drop them`() =
         runTest(dispatcher) {
             val handle = SavedStateHandle()
-            InvitePeopleViewModel(handle, contacts, dispatcher).apply {
+            InvitePeopleViewModel(handle, accounts, dispatcher).apply {
                 toggle(7)
                 toggle(8)
                 setQuery("a")
             }
 
-            val restored = InvitePeopleViewModel(handle, contacts, dispatcher)
+            val restored = InvitePeopleViewModel(handle, accounts, dispatcher)
             assertEquals(listOf(7L, 8L), restored.picked)
             assertEquals("a", restored.query.value)
 
@@ -110,7 +113,7 @@ class InvitePeopleViewModelTest {
     fun `a failure to read the contacts says why`() =
         runTest(dispatcher) {
             contacts.users.value = Outcome.Failure(DomainError.Network)
-            val viewModel = InvitePeopleViewModel(SavedStateHandle(), contacts, dispatcher)
+            val viewModel = InvitePeopleViewModel(SavedStateHandle(), accounts, dispatcher)
 
             viewModel.uiState.test {
                 skipItems(1)

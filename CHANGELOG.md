@@ -76,6 +76,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
   and battery, and on a slow connection or a proxy it could hold up other chats until you restarted the app.
 - With medium or high contrast, a chat you selected, opened beside the list or hold is easy to read in the chat list:
   its name, its last message, its time and its icons.
+- With two accounts, a voice chat's screen keeps showing the people, comments and contacts to invite of the account
+  you joined it from after you switch accounts, also when you open it from its notification.
 
 ## [2.10.0] - 2026-12-31
 
