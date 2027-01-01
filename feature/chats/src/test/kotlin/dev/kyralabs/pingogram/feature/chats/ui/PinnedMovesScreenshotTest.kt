@@ -46,13 +46,30 @@ class PinnedMovesScreenshotTest {
     fun liftedFontScale200Light() =
         capture("liftedFontScale200Light", ScreenshotVariant.Light, fontScale = FONT_SCALE_200)
 
+    @Test
+    fun liftedMediumContrastLight() =
+        capture("liftedMediumContrastLight", ScreenshotVariant.Light, contrast = MEDIUM_CONTRAST)
+
+    @Test
+    fun liftedMediumContrastDark() =
+        capture("liftedMediumContrastDark", ScreenshotVariant.Dark, contrast = MEDIUM_CONTRAST)
+
+    @Test
+    fun liftedHighContrastLight() =
+        capture("liftedHighContrastLight", ScreenshotVariant.Light, contrast = HIGH_CONTRAST)
+
+    @Test
+    fun liftedHighContrastDark() = capture("liftedHighContrastDark", ScreenshotVariant.Dark, contrast = HIGH_CONTRAST)
+
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(
         name: String,
         variant: ScreenshotVariant,
         swipes: ChatSwipes = ChatSwipes(),
         fontScale: Float = 1f,
+        contrast: Float = 0f,
     ) {
+        setSystemContrast(contrast)
         val items =
             ChatListPreviewData.items.mapIndexed { index, item -> item.copy(isPinned = index < PINNED) }
         composeRule.setContent {
