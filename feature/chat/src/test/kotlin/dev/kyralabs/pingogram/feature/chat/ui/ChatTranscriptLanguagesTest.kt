@@ -33,14 +33,21 @@ import org.junit.jupiter.api.Test
 class ChatTranscriptLanguagesTest : ChatViewModelHarness() {
     private val ready = persistentListOf(ENGLISH, HINDI)
 
-    /** A conversation in front with voice messages 1 and 2, whose text [kept] holds; English and Hindi are ready. */
-    private fun TestScope.conversation(kept: Map<Long, Transcript> = emptyMap()): ChatViewModel {
+    /**
+     * A conversation in front with voice messages 1 and 2, whose text [kept] holds, those [visible] on screen; English
+     * and Hindi are ready.
+     */
+    private fun TestScope.conversation(
+        kept: Map<Long, Transcript> = emptyMap(),
+        visible: Set<Long> = setOf(1, 2),
+    ): ChatViewModel {
         transcriber.languages = TranscriptionLanguages(ready = ready)
         transcripts.saved.value = mapOf(PRIVATE_CHAT to kept)
         listOf(1, 2).forEach { files.setFile(FILE_BASE + it, FileState.Downloaded("/files/voice$it.ogg", size = 1)) }
         chats.setChats(chat())
         messages.setHistory(PRIVATE_CHAT, history(voice(1), voice(2)))
-        return viewModel(PRIVATE_CHAT, savedState).also { send(it, ChatEvent.Started) }
+        return viewModel(PRIVATE_CHAT, savedState)
+            .also { send(it, ChatEvent.Started, ChatEvent.MessagesVisible(visible)) }
     }
 
     private fun voice(id: Int) =
@@ -101,7 +108,7 @@ class ChatTranscriptLanguagesTest : ChatViewModelHarness() {
             transcriptionSettings.settings.value = TranscriptionSettings(automatic = true)
             transcripts.languages.value = mapOf(PRIVATE_CHAT to HINDI)
 
-            send(conversation(), ChatEvent.MessagesVisible(setOf(1)))
+            conversation(visible = setOf(1))
 
             assertEquals(listOf<String?>(HINDI), transcriber.askedIn)
         }
@@ -189,6 +196,21 @@ class ChatTranscriptLanguagesTest : ChatViewModelHarness() {
 
             send(viewModel, ChatEvent.Stopped, ChatEvent.Started)
             assertEquals(2, transcriber.languagesAsked)
+        }
+
+    @Test
+    fun `a text that is not on screen asks for no languages, scrolling to it asks once`() =
+        runViewModelTest {
+            val automatic = Transcript(TEXT, isAutomatic = true, language = ENGLISH)
+            val viewModel = conversation(kept = mapOf(1L to automatic), visible = setOf(2))
+            assertEquals(0, transcriber.languagesAsked)
+
+            send(viewModel, ChatEvent.MessagesVisible(setOf(1, 2)))
+            assertEquals(1, transcriber.languagesAsked)
+            assertEquals(TranscriptLanguages(ENGLISH, ready), viewModel.shown(1).languages)
+
+            send(viewModel, ChatEvent.MessagesVisible(setOf(2)), ChatEvent.MessagesVisible(setOf(1)))
+            assertEquals(1, transcriber.languagesAsked)
         }
 
     @Test

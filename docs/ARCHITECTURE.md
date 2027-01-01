@@ -933,7 +933,7 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   transcribes it, one message at a time; with the setting on, other people's voice and round video messages on screen
   (`ChatEvent.MessagesVisible`) are transcribed once each, never asking for the permission. Which bubbles show their
   text, hid it or show it whole are in the saved state. The languages ready, which a transcript offers where there are
-  two or more, are asked for once each time the chat comes to the front, from its first text on
+  two or more, are asked for once each time the chat comes to the front, as soon as a text shows on screen
   (`ChatSpeechLanguages`), and never beside a transcription. Where no speech language is ready, the bubble's link opens
   `feature:settings`' page of transcription (`TranscriptionSettingsRoute`) through `LocalTranscriptionSettingsLauncher`,
   which `:app` provides; its view model asks for the languages each time the page comes to the front, and for a download

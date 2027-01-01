@@ -95,9 +95,14 @@ internal class ChatTranscripts(
             .transcripts(chatId)
             .stateIn(scope, SharingStarted.Lazily, persistentMapOf())
 
-    /** Whether a message shows its text. */
+    /** The messages on screen. */
+    private val visible = MutableStateFlow<Set<Long>>(emptySet())
+
+    /** Whether a message on screen shows its text. */
     private val showsText: Flow<Boolean> =
-        combine(choices.state, saved) { choices, saved -> saved.any { (id, text) -> choices.shows(id, text) } }
+        combine(visible, choices.state, saved) { visible, choices, saved ->
+            visible.any { id -> saved[id]?.let { choices.shows(id, it) } == true }
+        }
 
     /** The request of each message in [pending]; only on the main thread. */
     private val jobs = mutableMapOf<Long, Job>()
@@ -115,9 +120,6 @@ internal class ChatTranscripts(
 
     /** Asks whether a language is ready, after [onStarted]. */
     private var languageCheck: Job? = null
-
-    /** The messages on screen. */
-    private var visible: Collection<Long> = emptyList()
 
     /** What the bubbles show, by message id: only the bubbles with something to show. */
     val bubbles: Flow<ImmutableMap<Long, BubbleTranscript>> =
@@ -169,8 +171,8 @@ internal class ChatTranscripts(
 
     /**
      * The chat is in front. The recognizer is asked once for its languages: at once where messages say that none is
-     * ready, and the one that led to the languages' page is transcribed if one is now; else as soon as a text shows,
-     * which offers them.
+     * ready, and the one that led to the languages' page is transcribed if one is now; else as soon as a text shows on
+     * screen, which offers them, so that a chat opens without the recognizer.
      */
     fun onStarted() {
         if (!isAvailable) return
@@ -186,7 +188,7 @@ internal class ChatTranscripts(
                 awaitingLanguage = null
                 // Automatic transcription found no language for these either: it may ask for them again.
                 attempted -= waiting
-                onVisible(visible)
+                onVisible(visible.value)
             }
     }
 
@@ -199,8 +201,8 @@ internal class ChatTranscripts(
      * Messages [ids] show on screen: with automatic transcription on, other people's voice and round video messages
      * among them that have no transcript are transcribed, once each.
      */
-    fun onVisible(ids: Collection<Long>) {
-        visible = ids
+    fun onVisible(ids: Set<Long>) {
+        visible.value = ids
         if (!isAvailable || ids.isEmpty()) return
         scope.launch {
             if (!repositories.settings.settings
