@@ -42,25 +42,25 @@ import kotlinx.coroutines.CoroutineScope
  */
 @Suppress("LongParameterList") // The list, its rows and their keys, haptics, and where and how a drop settles.
 @Stable
-class ListReorderState<K : Any>(
-    private val listState: LazyListState,
-    private val haptics: AppHaptics,
+open class ListReorderState<K : Any>(
+    protected val listState: LazyListState,
+    protected val haptics: AppHaptics,
     ids: List<K>,
-    private val rowKey: (K) -> Any,
+    protected val rowKey: (K) -> Any,
     private val scope: CoroutineScope,
     private val settleSpec: AnimationSpec<Float>,
     private val onDrop: (List<K>) -> Unit,
 ) {
     var order: List<K> by mutableStateOf(ids)
-        private set
+        protected set
 
     var draggedId: K? by mutableStateOf(null)
         private set
 
-    private val settling = SettlingOffset()
+    protected val settling = SettlingOffset()
 
     /** How far the dragged (or settling) row is from its place in the list. */
-    val offset: Float get() = settling.value
+    open val offset: Float get() = settling.value
 
     /** The ids the list last gave, which [order] follows whenever no finger holds a row. */
     private var source = ids
@@ -83,6 +83,7 @@ class ListReorderState<K : Any>(
             dragging = false
             draggedId = null
             settling.snapTo(0f)
+            onLost()
         }
         order = ids
     }
@@ -99,7 +100,14 @@ class ListReorderState<K : Any>(
         orderAtStart = order
         velocity.resetTracking()
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        onTaken(id)
     }
+
+    /** What else happens as a finger takes row [id]. */
+    protected open fun onTaken(id: K) = Unit
+
+    /** What else happens as the list changes under the held row, which ends the drag. */
+    protected open fun onLost() = Unit
 
     /** Moves the dragged row by [delta]; [uptimeMillis], the event's time, gives the drop its velocity. */
     fun drag(
@@ -109,6 +117,11 @@ class ListReorderState<K : Any>(
         val id = draggedId?.takeIf { dragging } ?: return
         uptimeMillis?.let { velocity.addDataPoint(it, delta) }
         settling.dragBy(delta)
+        onDragged(id)
+    }
+
+    /** Gives the dragged row [id] the place it has come to. */
+    protected open fun onDragged(id: K) {
         val (dragged, target) = swapTarget(id) ?: return
         val from = order.indexOf(id)
         val to = order.indexOfFirst { rowKey(it) == target.key }
@@ -139,21 +152,32 @@ class ListReorderState<K : Any>(
     fun end() {
         val id = draggedId?.takeIf { dragging } ?: return
         dragging = false
-        val release = velocity.calculateVelocity()
+        onReleased(id, velocity.calculateVelocity())
+    }
+
+    /** Puts row [id] down, let go at [speed]. */
+    protected open fun onReleased(
+        id: K,
+        speed: Float,
+    ) {
         onDrop(order)
         if (order != orderAtStart) haptics.perform(AppHapticEffect.Landing)
-        settling.settle(scope, 0f, settleSpec, velocity = release) {
+        settling.settle(scope, 0f, settleSpec, velocity = speed) {
             if (draggedId == id) draggedId = null
         }
     }
 }
 
-/** A [ListReorderState] for the rows [ids] (keyed [rowKey] in the list), which follows them as they change. */
+/**
+ * A [ListReorderState] for the rows [ids] (keyed [rowKey] in the list), which follows them as they change; one whose
+ * rows are carried ([CarriedReorderState]) if it is given a [carry].
+ */
 @Composable
 fun <K : Any> rememberListReorderState(
     listState: LazyListState,
     ids: List<K>,
     rowKey: (K) -> Any,
+    carry: RowCarry? = null,
     onDrop: (List<K>) -> Unit,
 ): ListReorderState<K> {
     val haptics = LocalAppHaptics.current
@@ -162,8 +186,14 @@ fun <K : Any> rememberListReorderState(
     val currentOnDrop by rememberUpdatedState(onDrop)
     val currentRowKey by rememberUpdatedState(rowKey)
     val state =
-        remember(listState, haptics, settleSpec) {
-            ListReorderState(listState, haptics, ids, { currentRowKey(it) }, scope, settleSpec) { currentOnDrop(it) }
+        remember(listState, haptics, settleSpec, carry) {
+            val key: (K) -> Any = { currentRowKey(it) }
+            val drop: (List<K>) -> Unit = { currentOnDrop(it) }
+            if (carry == null) {
+                ListReorderState(listState, haptics, ids, key, scope, settleSpec, drop)
+            } else {
+                CarriedReorderState(listState, haptics, ids, key, scope, settleSpec, carry, drop)
+            }
         }
     state.update(ids)
     return state

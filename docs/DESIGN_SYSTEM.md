@@ -462,6 +462,11 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
   messages above it (§5.1); swipe actions reveal icons with scale springs; pull/overscroll uses
   the stretch overscroll default. Only a user's profile doesn't stretch at its top: it pulls the header's picture open
   (§5.1).
+- Carried rows (`RowCarryTokens`, `rememberRowCarry`; owner decision 2027-01-01, from a preview): a list whose rows are
+  moved by holding them may carry them, which `rememberListReorderState` does only if it is given a `RowCarry`. The
+  finger moves the row 1:1 and it takes the place it is nearest to; past the first or the last one it gets heavy,
+  46 dp · (1 − e^(−distance / 110 dp)). The others make way as in every list, with a `SegmentTick` each. The list stays
+  where it is, also when its first row in sight moves.
 - Loading: `LoadingIndicator` (morphing polygons) for indeterminate, `LinearWavyProgressIndicator`
   / `CircularWavyProgressIndicator` for determinate (uploads, downloads, voice playback, the login's flood wait and
   resend countdowns, beside their text and hidden from screen readers). A screen whose
