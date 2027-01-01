@@ -52,22 +52,25 @@ class SettlingOffset(
     }
 
     /**
-     * Springs to [target] on [spec], starting at [velocity] (units per second, the release's), in [scope]. [onSettled]
-     * runs once the spring has ended, only if nothing (a drag, a snap, another settle) cancelled it first.
+     * Springs to [target] on [spec], starting at [velocity] (units per second, the release's), in [scope]. [onStep]
+     * gets each frame's value and velocity. [onSettled] runs once the spring has ended, only if nothing (a drag, a
+     * snap, another settle) cancelled it first.
      */
     fun settle(
         scope: CoroutineScope,
         target: Float,
         spec: AnimationSpec<Float>,
         velocity: Float = 0f,
+        onStep: (value: Float, velocity: Float) -> Unit = { _, _ -> },
         onSettled: () -> Unit = {},
     ): Job {
         cancelSettle()
         isSettling = true
         val job =
             scope.launch {
-                animate(current, target, initialVelocity = velocity, animationSpec = spec) { value, _ ->
+                animate(current, target, initialVelocity = velocity, animationSpec = spec) { value, speed ->
                     current = value
+                    onStep(value, speed)
                 }
                 current = target
                 isSettling = false
