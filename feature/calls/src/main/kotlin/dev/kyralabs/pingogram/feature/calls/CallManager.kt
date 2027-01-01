@@ -261,7 +261,15 @@ class CallManager
             val callId = call.callId ?: return
             val duration = call.connectedAt?.let { (clock.elapsedRealtimeMillis() - it).milliseconds } ?: Duration.ZERO
             val conferences = groupCalls.get()
-            when (val started = conferences.startConference(from = this, muted = call.muted)) {
+            // The conference call is the call's own account's, whichever the screens show.
+            when (
+                val started =
+                    conferences.startConference(
+                        from = this,
+                        muted = call.muted,
+                        slot = accountSlot(callId),
+                    )
+            ) {
                 is Outcome.Success -> {
                     callRepository.discardCall(callId, false, duration, call.hadVideo, 0, inviteLink = started.value)
                     if (call.wantsCamera) conferences.setCameraOn(true)
@@ -780,6 +788,7 @@ class CallManager
                         ConferenceTarget.Link(link),
                         muted = call.muted,
                         from = this@CallManager,
+                        slot = accountSlot(call.callId),
                     )
                 if (joined == JoinResult.Joining) {
                     if (call.wantsCamera) conferences.setCameraOn(true)

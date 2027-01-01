@@ -52,9 +52,6 @@ internal interface CallsModule {
     fun callerNames(names: UserCallerNames): CallerNames
 
     @Binds
-    fun chatTitles(titles: RepositoryChatTitles): ChatTitles
-
-    @Binds
     fun groupCallChats(chats: RepositoryGroupCallChats): GroupCallChats
 
     @Binds

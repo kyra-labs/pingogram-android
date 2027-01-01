@@ -23,6 +23,7 @@ import dev.kyralabs.pingogram.feature.calls.FakeNetworkRepository
 import dev.kyralabs.pingogram.feature.calls.GroupCallManager
 import dev.kyralabs.pingogram.feature.calls.SELF_ID
 import dev.kyralabs.pingogram.feature.calls.groupCall
+import dev.kyralabs.pingogram.feature.calls.groupCallAccounts
 import dev.kyralabs.pingogram.feature.calls.ui.FakeUserRepository
 import dev.kyralabs.pingogram.feature.calls.ui.GroupCallChat
 import dev.kyralabs.pingogram.feature.calls.ui.GroupCallChats
@@ -75,13 +76,11 @@ class GroupCallCommentsViewModelTest {
     private suspend fun TestScope.joined(): GroupCallManager {
         val manager =
             GroupCallManager(
-                repository,
-                FakeConferenceCallRepository(),
+                groupCallAccounts(repository, FakeConferenceCallRepository(), ""),
                 FakeCallEngine(),
                 FakeCallSystem(),
                 FakeCallForeground(),
                 FakeCallClock(),
-                { "" },
                 CallLine(),
                 { FakeNetworkRepository() },
                 backgroundScope,

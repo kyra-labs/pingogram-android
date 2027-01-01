@@ -38,6 +38,8 @@ data class ActiveGroupCall(
     val video: GroupCallVideo = GroupCallVideo(),
     /** The user left, or ended it for everyone: its end is no news to them. */
     val isLeftHere: Boolean = false,
+    /** The slot of the account it was joined from, whichever the screens show now; null for the demo's. */
+    val slot: Int? = null,
 )
 
 /** The user's camera in a voice chat (`docs/adr/0024-video-in-voice-chats.md`). */
