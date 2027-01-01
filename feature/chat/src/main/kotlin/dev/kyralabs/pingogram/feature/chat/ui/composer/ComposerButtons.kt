@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -34,6 +33,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpSize
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.attach.AttachOption
@@ -61,7 +61,7 @@ internal fun SendButton(
     size: DpSize = IconButtonDefaults.mediumContainerSize(),
 ) {
     var menuOpen by rememberSaveable { mutableStateOf(false) }
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val actions = sendActions(canSchedule, onSendSound, onSchedule, onSuggestPost)
     // The same lambda across recompositions, so the long-press gesture is not restarted.
     val openMenu =

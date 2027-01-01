@@ -35,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
@@ -43,6 +42,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import dev.kyralabs.pingogram.core.ui.component.revealHorizontally
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackScale
@@ -218,7 +218,7 @@ internal fun rememberSelectionToggle(
     isSelected: Boolean,
     onEvent: (ChatEvent) -> Unit,
 ): () -> Unit {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     return remember(messageId, isSelected, onEvent, haptics) {
         {
             haptics.performHapticFeedback(if (isSelected) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)

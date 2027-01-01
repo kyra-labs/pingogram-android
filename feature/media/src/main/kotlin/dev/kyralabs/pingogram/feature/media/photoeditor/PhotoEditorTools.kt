@@ -36,13 +36,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.media.R
@@ -61,7 +61,7 @@ internal fun CropOptions(
     enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -119,7 +119,7 @@ internal fun ModeToggles(
     onEvent: (PhotoEditorEvent) -> Unit,
     vertical: Boolean,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     listOf(
         Triple(EditorMode.Crop, R.drawable.ic_crop, R.string.photo_editor_crop),
         Triple(EditorMode.Draw, R.drawable.ic_draw, R.string.photo_editor_draw),

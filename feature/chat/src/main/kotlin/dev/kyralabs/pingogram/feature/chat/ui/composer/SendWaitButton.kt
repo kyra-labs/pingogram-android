@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -34,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.DpSize
 import dev.kyralabs.pingogram.core.ui.component.CountdownIndicator
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.durationText
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.SendWait
@@ -63,7 +63,7 @@ internal fun SendWaitButton(
             stringResource(R.string.composer_slow_mode_wait, durationText(spoken))
         }
     var menuOpen by rememberSaveable { mutableStateOf(false) }
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val schedule = stringResource(R.string.composer_schedule)
     val actions = listOfNotNull(onSchedule?.let { CustomAccessibilityAction(schedule) { it().let { true } } })
     val openMenu =

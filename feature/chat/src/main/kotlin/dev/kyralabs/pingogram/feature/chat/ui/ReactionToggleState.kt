@@ -12,7 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -96,7 +96,7 @@ internal fun rememberReactionToggle(
     toggles: ReactionToggleState,
     onEvent: (ChatEvent) -> Unit,
 ): (ReactionChip) -> Unit {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val messageId = bubble.reactionsMessageId
     return remember(messageId, toggles, onEvent, haptics) {
         { chip ->

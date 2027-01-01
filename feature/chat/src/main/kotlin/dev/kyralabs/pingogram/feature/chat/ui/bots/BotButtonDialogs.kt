@@ -39,7 +39,6 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -237,7 +236,7 @@ internal fun BotPasswordContent(
     onEvent: (BotButtonEvent) -> Unit,
 ) {
     val spacing = MaterialTheme.spacing
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(focus) { focus.requestFocus() }
     LaunchedEffect(dialog.error) {
