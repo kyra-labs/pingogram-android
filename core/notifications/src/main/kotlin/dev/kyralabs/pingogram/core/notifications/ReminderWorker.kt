@@ -54,7 +54,7 @@ class ReminderWorker
             @Assisted parameters: WorkerParameters,
             graphs: AccountGraphs,
             notifications: ReminderNotificationBuilder,
-            avatars: AvatarIcons,
+            avatars: AccountAvatars,
         ) : this(
             context = context,
             parameters = parameters,
@@ -66,10 +66,7 @@ class ReminderWorker
                     ?.let { ReminderAccountParts(it, context.resources) }
             },
             notifications = notifications,
-            // Another account's photos are not the shown account's files: its avatars are initials.
-            iconOf = { slot, chat ->
-                avatars.icon(chat.photo.takeIf { slot == graphs.activeSlot.value }, chat.id, chat.title)
-            },
+            iconOf = { slot, chat -> avatars.of(slot)?.icon(chat.photo, chat.id, chat.title) },
         )
 
         override suspend fun doWork(): Result {

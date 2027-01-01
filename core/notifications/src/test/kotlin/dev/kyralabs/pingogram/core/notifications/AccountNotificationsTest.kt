@@ -74,7 +74,7 @@ class AccountNotificationsTest {
             val ada = checkNotNull(first.posted(7, slot = 0))
             val grace = checkNotNull(first.posted(7, slot = 1))
             assertEquals(PingogramChannel.PrivateChats.id, ada.channelId)
-            assertEquals("private_chats_1", grace.channelId)
+            assertEquals("private_messages_1", grace.channelId)
             assertEquals("Ada", NotificationCompat.getSubText(ada))
             assertEquals("Grace", NotificationCompat.getSubText(grace))
             assertTrue(ada.group != grace.group)
@@ -89,7 +89,7 @@ class AccountNotificationsTest {
 
             val groups = first.manager.notificationChannelGroups.associate { it.id to it.name.toString() }
             assertEquals(mapOf("account_0" to "Ada Lovelace", "account_1" to "Grace Hopper"), groups)
-            assertEquals("account_1", first.manager.getNotificationChannel("private_chats_1").group)
+            assertEquals("account_1", first.manager.getNotificationChannel("private_messages_1").group)
             assertEquals("account_0", first.manager.getNotificationChannel(PingogramChannel.PrivateChats.id).group)
         }
 
@@ -145,7 +145,7 @@ class AccountNotificationsTest {
             assertNull(first.posted(7, slot = 1))
             assertNull(first.summary(slot = 1))
             assertNotNull(first.posted(7, slot = 0))
-            assertNull(first.manager.getNotificationChannel("private_chats_1"))
+            assertNull(first.manager.getNotificationChannel("private_messages_1"))
         }
 
     @Test

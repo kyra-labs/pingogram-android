@@ -266,6 +266,7 @@ class ForumTopicsViewModelTest {
             runCurrent()
 
             assertEquals(listOf(3), viewModel.rows.map { it.id })
+            assertEquals(1, topics.retries)
         }
 
     @Test
@@ -294,12 +295,12 @@ class ForumTopicsViewModelTest {
             chats.setChats(forumChat)
             topics.setTopics(FORUM_CHAT, forumTopic(1), reachedEnd = false)
             val viewModel = viewModel()
-            topics.onLoadMore = { Outcome.Failure(DomainError.Network) }
+            topics.onLoadMore = { Outcome.Failure(DomainError.FloodWait(30)) }
 
             viewModel.onEvent(ForumTopicsEvent.NearEndChanged(true))
             runCurrent()
 
-            assertEquals(DomainError.Network, (viewModel.content as TopicsContent.Content).moreError)
+            assertEquals(DomainError.FloodWait(30), (viewModel.content as TopicsContent.Content).moreError)
         }
 
     private fun TestScope.managedForum(

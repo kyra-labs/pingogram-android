@@ -62,8 +62,9 @@ internal class ConversationNotificationBuilder
                 )
             }
             val count = conversation.totalCount
+            val channelId = conversation.channel.idInUse(context, conversation.slot)
             return NotificationCompat
-                .Builder(context, conversation.channel.idFor(conversation.slot))
+                .Builder(context, channelId)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(ContextCompat.getColor(context, R.color.notification_accent))
                 .setSubText(accountName)
@@ -81,7 +82,7 @@ internal class ConversationNotificationBuilder
                 .setGroupAlertBehavior(
                     if (alert) NotificationCompat.GROUP_ALERT_ALL else NotificationCompat.GROUP_ALERT_SUMMARY,
                 ).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                .setPublicVersion(publicVersion(conversation.channel.idFor(conversation.slot), count, accountName))
+                .setPublicVersion(publicVersion(channelId, count, accountName))
                 .apply {
                     if (shortcutId != null) {
                         setShortcutId(shortcutId)
@@ -104,7 +105,7 @@ internal class ConversationNotificationBuilder
             accountName: String? = null,
         ): Notification =
             NotificationCompat
-                .Builder(context, PingogramChannel.PrivateChats.idFor(slot))
+                .Builder(context, PingogramChannel.PrivateChats.idInUse(context, slot))
                 .setSmallIcon(R.drawable.ic_notification)
                 .setColor(ContextCompat.getColor(context, R.color.notification_accent))
                 .setSubText(accountName)
