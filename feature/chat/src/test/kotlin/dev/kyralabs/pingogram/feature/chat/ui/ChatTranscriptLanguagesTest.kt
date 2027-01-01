@@ -154,6 +154,24 @@ class ChatTranscriptLanguagesTest : ChatViewModelHarness() {
         }
 
     @Test
+    fun `a language chosen while a first text is still being saved leaves no message loading`() =
+        runViewModelTest {
+            val viewModel = conversation()
+            transcriptionSettings.gate = CompletableDeferred()
+            send(viewModel, TranscriptionEvent.Transcribe(1), TranscriptionEvent.Transcribe(2))
+            assertEquals(BubbleTranscript.Transcribing, viewModel.bubble(1).transcript)
+            assertEquals(BubbleTranscript.Transcribing, viewModel.bubble(2).transcript)
+
+            send(viewModel, TranscriptionEvent.ChooseLanguage(1, ENGLISH))
+            assertEquals(TEXT, viewModel.shown(1).text)
+
+            transcriber.gate = CompletableDeferred()
+            send(viewModel, TranscriptionEvent.ChooseLanguage(2, HINDI))
+            assertEquals(TEXT, viewModel.shown(2).text)
+            assertEquals(HINDI, viewModel.shown(2).languages?.working)
+        }
+
+    @Test
     fun `the language a text is in already is kept for the chat without making it again`() =
         runViewModelTest {
             val viewModel = conversation(kept = mapOf(1L to english(TEXT)))

@@ -236,7 +236,9 @@ internal class ChatTranscripts(
     ) {
         scope.launch {
             languages.choose(language)
+            // No longer in [jobs], a request under way leaves [pending] to this.
             jobs.remove(messageId)?.cancel()
+            pending.update { it.removing(messageId) }
             languages.settle(messageId)
             val message = history.first().messages.findById(messageId)
             if (message?.isTranscribable == true && saved.value[messageId]?.language != language) {
