@@ -2,6 +2,8 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.kyralabs.pingogram.feature.chat.ui.preview.TranscriptionPreviewData
@@ -49,7 +51,7 @@ class TranscriptionScreenshotTest(
 
     @Test
     fun rtl() {
-        assumeTrue(stateName == "states" || stateName == "roundVideos")
+        assumeTrue(stateName in setOf("states", "roundVideos", "languages"))
         capture(ScreenshotVariant.Rtl)
     }
 
@@ -57,17 +59,37 @@ class TranscriptionScreenshotTest(
     @Test
     @Config(fontScale = FONT_SCALE_200)
     fun fontScale200() {
-        assumeTrue(stateName == "states" || stateName == "transcribing")
+        assumeTrue(stateName != "roundVideos")
         capture(ScreenshotVariant.Light, "fontScale200")
+    }
+
+    /** The menu of the ready languages, open on the received message. */
+    @Test
+    fun menuLight() = captureMenu(ScreenshotVariant.Light, "menu.light")
+
+    @Test
+    fun menuDark() = captureMenu(ScreenshotVariant.Dark, "menu.dark")
+
+    private fun captureMenu(
+        variant: ScreenshotVariant,
+        name: String,
+    ) {
+        assumeTrue(stateName == "languages")
+        capture(variant, name) {
+            composeRule.onNodeWithText("Hindi (India)", useUnmergedTree = true).performClick()
+        }
     }
 
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(
         variant: ScreenshotVariant,
         name: String = variant.goldenName,
+        before: () -> Unit = {},
     ) {
         val state = STATES.getValue(stateName)
         composeRule.setContent { ScreenshotTheme(variant) { ChatScreen(state = state, onEvent = {}, onBack = {}) } }
+        composeRule.waitForIdle()
+        before()
         composeRule.waitForIdle()
         captureScreenRoboImage(goldenPath(javaClass, "$stateName.$name"))
     }
@@ -78,6 +100,9 @@ class TranscriptionScreenshotTest(
                 "transcribing" to TranscriptionPreviewData.transcribing,
                 "states" to TranscriptionPreviewData.states,
                 "roundVideos" to TranscriptionPreviewData.roundVideos,
+                "languages" to TranscriptionPreviewData.languages,
+                "languageStates" to TranscriptionPreviewData.languageStates,
+                "languageVideo" to TranscriptionPreviewData.languageVideo,
             )
 
         @JvmStatic

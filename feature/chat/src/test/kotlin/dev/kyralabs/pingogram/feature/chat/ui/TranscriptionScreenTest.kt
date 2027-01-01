@@ -7,6 +7,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -121,6 +123,60 @@ class TranscriptionScreenTest {
         val transcribe = actions.first { it.label == string(R.string.transcription_transcribe) }
         transcribe.action.invoke()
         assertEquals(listOf(TranscriptionEvent.Transcribe(2)), events)
+    }
+
+    @Test
+    fun `the language opens those that are ready, and choosing one asks for the text in it`() {
+        setScreen(TranscriptionPreviewData.languages)
+
+        composeRule.onNodeWithText("Hindi (India)", useUnmergedTree = true).performClick()
+        composeRule.assertAccessible()
+        composeRule.onNodeWithText("German (Germany)").performClick()
+
+        assertEquals(listOf(TranscriptionEvent.ChooseLanguage(11, "de-DE")), events)
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), haptics.played)
+    }
+
+    @Test
+    fun `the language a text is in already doesn't tick when it is chosen again`() {
+        setScreen(TranscriptionPreviewData.languages)
+
+        composeRule.onNodeWithText("Hindi (India)", useUnmergedTree = true).performClick()
+        composeRule.onNode(hasText("Hindi (India)") and isSelected()).performClick()
+
+        assertEquals(listOf(TranscriptionEvent.ChooseLanguage(11, "hi-IN")), events)
+        assertEquals(emptyList<Any>(), haptics.played)
+    }
+
+    @Test
+    fun `screen readers hear the text's language and can ask for another`() {
+        setScreen(TranscriptionPreviewData.languages)
+
+        val message =
+            composeRule
+                .onNode(hasContentDescription(string(R.string.transcription_a11y_text_in, "Hindi (India)", ""), true))
+                .fetchSemanticsNode()
+        val actions = message.config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+        val others = listOf("English (India)", "German (Germany)")
+        assertEquals(
+            others.map { string(R.string.transcription_transcribe_in, it) },
+            actions.map { it.label }.filter { it.startsWith(string(R.string.transcription_transcribe_in, "")) },
+        )
+
+        actions.first { it.label == string(R.string.transcription_transcribe_in, "English (India)") }.action.invoke()
+        assertEquals(listOf(TranscriptionEvent.ChooseLanguage(11, "en-IN")), events)
+    }
+
+    @Test
+    fun `screen readers hear that the text is made again, and that it failed`() {
+        setScreen(TranscriptionPreviewData.languageStates)
+
+        listOf(
+            string(R.string.transcription_a11y_transcribing_in, "Hindi (India)"),
+            string(R.string.transcription_failed_in, "German (Germany)"),
+            string(R.string.transcription_a11y_text, "See you on Saturday then."),
+        ).forEach { composeRule.onNode(hasContentDescription(it, substring = true)).assertExists(it) }
+        composeRule.assertAccessible()
     }
 
     @Test

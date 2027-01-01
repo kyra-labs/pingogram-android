@@ -224,61 +224,6 @@ private fun TranscriptText(
     }
 }
 
-@Composable
-private fun TranscriptActions(
-    messageId: Long,
-    transcript: BubbleTranscript.Shown,
-    showsMore: Boolean,
-    colors: BubbleColors,
-    onEvent: (ChatEvent) -> Unit,
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val tag =
-            when {
-                transcript.isAutomatic -> R.string.transcription_automatic
-                transcript.showsNotice -> R.string.transcription_on_this_phone
-                else -> null
-            }
-        Box(Modifier.weight(1f)) {
-            if (tag != null) {
-                Text(
-                    text = stringResource(tag),
-                    color = colors.secondaryContent,
-                    style = MaterialTheme.typography.labelSmall,
-                )
-            }
-        }
-        TextButton(
-            onClick = { onEvent(TranscriptionEvent.Hide(messageId)) },
-            shapes = ButtonDefaults.shapes(),
-            colors = ButtonDefaults.textButtonColors(contentColor = colors.content),
-        ) {
-            Text(stringResource(R.string.transcription_hide))
-        }
-        if (showsMore) {
-            FilledTonalButton(
-                onClick = { onEvent(TranscriptionEvent.ShowMore(messageId)) },
-                shapes = ButtonDefaults.shapes(),
-                colors =
-                    ButtonDefaults.filledTonalButtonColors(
-                        containerColor = colors.block,
-                        contentColor = colors.blockContent,
-                    ),
-            ) {
-                Text(stringResource(R.string.transcription_show_more))
-                Icon(
-                    painter = painterResource(UiR.drawable.ic_keyboard_arrow_down),
-                    contentDescription = null,
-                    modifier = Modifier.padding(start = ButtonDefaults.IconSpacing).size(ButtonDefaults.IconSize),
-                )
-            }
-        }
-    }
-}
-
 /** No speech language is ready: that, and a link to the page that downloads one. */
 @Composable
 private fun LanguageUnavailable(
