@@ -18,7 +18,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * Voice message transcription for previews and screenshot tests (`docs/DESIGN_SYSTEM.md` §6, the owner's board 28):
  * the Transcribe button, a transcript with "On this phone" and one being made ([transcribing]); a long transcript cut
- * with "Show more", no language ready, and a failure ([states]); round video messages ([roundVideos]).
+ * with "Show more", no language ready, and a failure ([states]); round video messages ([roundVideos]); long automatic
+ * ones, without and with the language's button ([longAutomatic], [longLanguages]).
  */
 internal object TranscriptionPreviewData {
     private val ada = UiText.Plain("Meera")
@@ -118,6 +119,28 @@ internal object TranscriptionPreviewData {
                 canTranscribe = true,
             )
 
+    /** Long transcripts made automatically, of a voice and a round video message, where one language is ready. */
+    val longAutomatic: ChatUiState
+        get() = longTexts(languages = null)
+
+    /** The same where the language can be chosen. */
+    val longLanguages: ChatUiState
+        get() = longTexts(TranscriptLanguages("en-IN", ready))
+
+    private fun longTexts(languages: TranscriptLanguages?): ChatUiState {
+        val transcript = BubbleTranscript.Shown(LONG, isAutomatic = true, languages = languages)
+        return chat(
+            voice(LONG_VOICE, "5:46 PM"),
+            bubble(
+                id = LONG_VIDEO,
+                text = "",
+                time = "5:40 PM",
+                sender = ada,
+                content = ContentPreviewData.videoNote(minithumbnail = null, isViewed = false),
+            ),
+        ).withTranscripts(persistentMapOf(LONG_VOICE to transcript, LONG_VIDEO to transcript), canTranscribe = true)
+    }
+
     private val ready = persistentListOf("en-IN", "hi-IN", "de-DE")
 
     /** Two languages or more ready: a received and a sent voice message name theirs. */
@@ -189,6 +212,8 @@ internal object TranscriptionPreviewData {
             )
 
     private const val CHAT = 404L
+    private const val LONG_VOICE = 18L
+    private const val LONG_VIDEO = 17L
 
     private const val LONG =
         "Okay so here’s the plan for Saturday. We leave at six from Yeshwantpur, breakfast at the usual place near " +
