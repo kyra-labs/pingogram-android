@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -11,10 +12,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.toSize
 import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.testing.assertAccessible
+import dev.kyralabs.pingogram.core.ui.theme.PingogramSpacing
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.preview.TranscriptionPreviewData
@@ -178,6 +182,36 @@ class TranscriptionScreenTest {
         ).forEach { composeRule.onNode(hasContentDescription(it, substring = true)).assertExists(it) }
         composeRule.assertAccessible()
     }
+
+    @Test
+    @Config(fontScale = 2f)
+    fun `with large text a round video's time is clear of its length`() {
+        setScreen(TranscriptionPreviewData.roundVideos)
+
+        assertTrue(roundVideoTimes().none { time -> roundVideoLengths().any { time.overlaps(it) } })
+    }
+
+    @Test
+    fun `at normal text size a round video's time stays on its circle, beside its length`() {
+        setScreen(TranscriptionPreviewData.roundVideos)
+
+        assertTrue(roundVideoTimes().none { time -> roundVideoLengths().any { time.overlaps(it) } })
+        // The circle ends this far below its length.
+        val margin = PingogramSpacing().large.value * composeRule.density.density
+        assertTrue(roundVideoTimes().all { time -> roundVideoLengths().any { time.top in it.top..it.bottom + margin } })
+    }
+
+    private fun roundVideoTimes() = bounds("6:30 AM") + bounds("6:41 PM")
+
+    private fun roundVideoLengths() = bounds("0:12")
+
+    /** Where each [text] on the screen is. */
+    private fun bounds(text: String): List<Rect> =
+        composeRule
+            .onAllNodesWithText(text, useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .map { Rect(it.positionInRoot, it.size.toSize()) }
+            .also { assertTrue(text, it.isNotEmpty()) }
 
     @Test
     fun `every control of the transcripts has a name and a touch target`() {

@@ -69,6 +69,7 @@ internal val LocalVideoNoteSurface = staticCompositionLocalOf<((Surface?) -> Uni
  * the [SpeedChip] ([onChangeSpeed]) takes its length's place.
  * Screen readers hear "Round video message, 0:12", and "Playing" or "Paused" when that changes, never the progress.
  *
+ * The bubble keeps its time clear of the [length] ([WithRoundVideoTime]).
  * Where the device can transcribe ([transcription]), the Transcribe button sits on the circle's top end; the
  * transcript shows in a bubble under it (`VideoNoteTranscript`).
  */
@@ -81,6 +82,7 @@ internal fun MessageVideoNote(
     transcription: MessageTranscription? = null,
     playback: Playback = Playback.Stopped,
     growsFromEnd: Boolean = false,
+    length: RoundVideoLength? = null,
 ) {
     val videoNote = content.videoNote
     val side = MaterialTheme.sizes.videoNote
@@ -129,7 +131,7 @@ internal fun MessageVideoNote(
                 modifier = Modifier.matchParentSize(),
             )
             if (playback.inPlayer && !private) VideoNoteSurface(Modifier.matchParentSize())
-            VideoNoteOverlay(playback, duration, isViewed = content.isViewed, onChangeSpeed)
+            VideoNoteOverlay(playback, duration, isViewed = content.isViewed, length, onChangeSpeed)
         }
         // The Transcribe button on the circle's top end, clear of the time at its bottom end (board 28c).
         if (transcription?.showsButton == true) {
@@ -164,6 +166,7 @@ private fun BoxScope.VideoNoteOverlay(
     playback: Playback,
     duration: String,
     isViewed: Boolean,
+    length: RoundVideoLength?,
     onChangeSpeed: () -> Unit,
 ) {
     Box(Modifier.matchParentSize().clearAndSetSemantics {}) {
@@ -171,7 +174,11 @@ private fun BoxScope.VideoNoteOverlay(
         if (!playback.inPlayer) {
             MediaLabel(
                 text = duration,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = MaterialTheme.spacing.large),
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = MaterialTheme.spacing.large)
+                        .then(length?.modifier ?: Modifier),
                 dot = !isViewed,
             )
         }

@@ -44,6 +44,8 @@ import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.bots.BotKeyboard
 import dev.kyralabs.pingogram.feature.chat.ui.bots.BotKeyboardButtons
 import dev.kyralabs.pingogram.feature.chat.ui.content.Playback
+import dev.kyralabs.pingogram.feature.chat.ui.content.RoundVideoLength
+import dev.kyralabs.pingogram.feature.chat.ui.content.WithRoundVideoTime
 import dev.kyralabs.pingogram.feature.chat.ui.effect.effectEmojiOf
 import dev.kyralabs.pingogram.feature.chat.ui.emoji.rememberEmojiPackLinks
 import dev.kyralabs.pingogram.feature.chat.ui.suggested.SuggestedPostCard
@@ -276,7 +278,8 @@ internal fun EmojiBubble(
 
 /**
  * Bare content: no bubble, the name, forward and reply above it, the meta on a pill over its bottom end where
- * [ChatItem.Bubble.showsTime] says. A round video message plays as [playback] says.
+ * [ChatItem.Bubble.showsTime] says. A round video message plays as [playback] says, its meta under it where large text
+ * leaves no room beside its length ([WithRoundVideoTime]).
  */
 @Composable
 internal fun BareBubble(
@@ -293,21 +296,29 @@ internal fun BareBubble(
         horizontalAlignment = if (bubble.isOutgoing) Alignment.End else Alignment.Start,
     ) {
         BubbleHeader(bubble, colors, onEvent)
-        Box {
-            MessageContentBody(
-                bubble,
-                fileState = null,
-                playback,
-                colors,
-                onEvent,
-                canTranscribe = canTranscribe,
-            )
-            if (bubble.showsTime) OverlayMeta(bubble, Modifier.align(Alignment.BottomEnd))
-        }
-        // A round video message's transcript, in a bubble of its own under the circle (§6).
         if (bubble.content is MessageContent.VideoNote) {
-            bubble.transcript?.let { transcript ->
-                VideoNoteTranscript(bubble.id, transcript, colors, onEvent)
+            val length = remember { RoundVideoLength() }
+            WithRoundVideoTime(
+                length = length,
+                isOutgoing = bubble.isOutgoing,
+                time = { if (bubble.showsTime) OverlayMeta(bubble) },
+            ) {
+                MessageContentBody(
+                    bubble,
+                    fileState = null,
+                    playback,
+                    colors,
+                    onEvent,
+                    canTranscribe = canTranscribe,
+                    roundVideoLength = length,
+                )
+            }
+            // Its transcript, in a bubble of its own under the circle (§6).
+            bubble.transcript?.let { VideoNoteTranscript(bubble.id, it, colors, onEvent) }
+        } else {
+            Box {
+                MessageContentBody(bubble, fileState = null, playback, colors, onEvent)
+                if (bubble.showsTime) OverlayMeta(bubble, Modifier.align(Alignment.BottomEnd))
             }
         }
     }
