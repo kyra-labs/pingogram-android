@@ -2179,4 +2179,17 @@
     <string name="backup_restored_other_account">Restored. Another account\'s data stays in the backup.</string>
     <string name="backup_restore_newer">This backup is from a newer Pingogram. Update the app to restore it.</string>
     <string name="backup_restore_not_backup">This file isn\'t a Pingogram backup, or it\'s damaged.</string>
+
+    <!-- Contributors -->
+    <string name="settings_contributors_title">Contributors</string>
+    <string name="settings_contributors_thanks">Pingogram is free and open source. Thank you to everyone who helps make it better!</string>
+    <string name="settings_contributors_section_code">Code</string>
+    <string name="settings_contributors_section_translations">Translations</string>
+    <string name="settings_contributors_role_creator">Creator of Pingogram</string>
+    <string name="settings_contributors_role_calls_topics_folder_tabs">Calls, topics and folder tabs</string>
+    <string name="settings_contributors_role_folder_bar_attach_video">Folder bar and video in the attach menu</string>
+    <string name="settings_contributors_role_folder_tabs">Folder tabs</string>
+    <!-- What someone translated: the README in a language, e.g. "Chinese README". %1$s is the language's name. -->
+    <string name="settings_contributors_role_readme">%1$s README</string>
+    <string name="settings_contributors_everyone_else">And everyone who reports problems and shares ideas.</string>
 </resources>
