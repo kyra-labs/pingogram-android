@@ -59,6 +59,8 @@ import dev.kyralabs.pingogram.R
 import dev.kyralabs.pingogram.core.ui.component.animateColorProducer
 import dev.kyralabs.pingogram.core.ui.component.floatingNavigationBarHeight
 import dev.kyralabs.pingogram.core.ui.component.revealHorizontally
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -233,6 +235,7 @@ private fun NavigationTabs(
 ) {
     val spacing = MaterialTheme.spacing
     val height = floatingNavigationBarHeight()
+    val haptics = LocalAppHaptics.current
     Row(
         Modifier
             .height(height)
@@ -265,7 +268,10 @@ private fun NavigationTabs(
                         selected = isSelected,
                         showLabel = showLabels || isSelected,
                         rippleRadius = rippleRadius,
-                        onClick = { onSelect(destination) },
+                        onClick = {
+                            haptics.performChoice(isSelected)
+                            onSelect(destination)
+                        },
                         modifier = Modifier.fillMaxHeight().then(trigger),
                     )
                 }

@@ -31,7 +31,8 @@ so keep headings exactly in the form `## [X.Y.Z] - YYYY-MM-DD`.
 - Every switch, check box and on/off button now vibrates lightly, also the scanner's torch and a chat's bell.
 - Picking people or chats in a list vibrates lightly for each one, as it already did for messages.
 - Declining a call with its button, deleting in the emoji panel and sending a reply to a story vibrate lightly too.
-- A tap on another tab gives a light tick: folders, search, shared media, saved chats and the emoji panel.
+- A tap on another tab gives a light tick: the main tabs (Chats, Contacts, Settings), folders, search, shared media,
+  saved chats and the emoji panel.
 - Private chats, groups, reminders and keyword alerts now also vibrate while your phone's sound is on. What you've set
   for their notifications in Android's settings stays as it is. To turn the vibration off, open Settings →
   Notifications → "Sound and vibration". There you can also turn it on where it stays off after the update, for example

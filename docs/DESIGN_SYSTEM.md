@@ -516,9 +516,10 @@ fun gsfFamily(weights: List<Int>, opsz: Float, rond: Float, grad: Int) = FontFam
     - `ToggleOn` / `ToggleOff`: switches, check boxes, icon toggles, reactions, and people, chats or messages picked in
       a list (`performToggle`)
     - `KeyboardTap`: the keys of the emoji panel and of the passcode
-    - `SegmentTick`: slider steps, one of several options (radio rows, connected buttons, tabs, colors, stars, a
-      playback speed; `performChoice`), a voice message's trim handle taken. Nothing when the option already chosen is
-      tapped again. A pinch gives one where the picture zooms no further, once for each end in a gesture
+    - `SegmentTick`: slider steps, one of several options (radio rows, connected buttons, tabs, those of the navigation
+      bar and the rail too, colors, stars, a playback speed; `performChoice`), a voice message's trim handle taken.
+      Nothing when the option already chosen is tapped again. A pinch gives one where the picture zooms no further, once
+      for each end in a gesture
   - The app's own (`AppHapticEffect`), where those say too little. A phone whose motor can't play them gets the standard
     effect that comes closest, and `Pull` nothing:
     - `Step`: one of many small steps under a finger, fainter than a tick (each hour and minute of a time picker, the

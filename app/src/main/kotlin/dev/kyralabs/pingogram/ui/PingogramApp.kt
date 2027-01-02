@@ -76,6 +76,8 @@ import dev.kyralabs.pingogram.core.ui.component.TabReselection
 import dev.kyralabs.pingogram.core.ui.component.floatingNavigationBarInsets
 import dev.kyralabs.pingogram.core.ui.component.isCompactWindow
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.navigation.OverlayHost
 import dev.kyralabs.pingogram.core.ui.navigation.rememberOverlayNavigator
 import dev.kyralabs.pingogram.core.ui.photoedit.LocalPhotoEditorLauncher
@@ -466,7 +468,7 @@ internal fun pingogramNavigationSuiteType(windowSizeClass: WindowSizeClass): Nav
  * Settings item opens it ([rememberAccountMenuTrigger], [AccountMenuPopup]).
  */
 @Composable
-private fun PingogramNavigationItems(
+internal fun PingogramNavigationItems(
     navController: NavController,
     navigationSuiteType: NavigationSuiteType,
     tabReselection: TabReselection,
@@ -474,6 +476,7 @@ private fun PingogramNavigationItems(
 ) {
     val currentEntry by navController.currentBackStackEntryAsState()
     val currentDestination = currentEntry?.destination
+    val haptics = LocalAppHaptics.current
     TopLevelDestination.entries.forEach { destination ->
         val selected = currentDestination.isInHierarchy(destination)
         // Not wrapped, which would change the rail's layout: the trigger goes on the item, the menu into its icon.
@@ -482,6 +485,7 @@ private fun PingogramNavigationItems(
         NavigationSuiteItem(
             selected = selected,
             onClick = {
+                haptics.performChoice(selected)
                 navController.selectTab(destination, currentDestination.topLevelDestination(), tabReselection)
             },
             icon = {

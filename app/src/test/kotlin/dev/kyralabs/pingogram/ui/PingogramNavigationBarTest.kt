@@ -6,7 +6,10 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
@@ -40,7 +44,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import dev.kyralabs.pingogram.R
+import dev.kyralabs.pingogram.core.navigation.ChatsRoute
+import dev.kyralabs.pingogram.core.navigation.ContactsRoute
+import dev.kyralabs.pingogram.core.navigation.SettingsRoute
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
+import dev.kyralabs.pingogram.core.ui.component.TabReselection
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.navigation.TopLevelDestination
@@ -219,6 +231,60 @@ class PingogramNavigationBarTest {
         labeledTab(R.string.nav_settings).performClick()
 
         assertEquals(listOf(TopLevelDestination.Settings), selections)
+    }
+
+    @Test
+    fun `a tab that changes ticks once and a tap on the selected tab stays silent`() {
+        val haptics = RecordingHaptics()
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                CompositionLocalProvider(*haptics.provided()) {
+                    PingogramNavigationBar(selected = TopLevelDestination.Chats, onSelect = { selections += it })
+                }
+            }
+        }
+
+        labeledTab(R.string.nav_chats).performClick()
+        assertEquals(emptyList<Any>(), haptics.played)
+
+        labeledTab(R.string.nav_settings).performClick()
+        assertEquals(listOf<Any>(HapticFeedbackType.SegmentTick), haptics.played)
+    }
+
+    @Test
+    fun `a rail item that changes the tab ticks once and a tap on the selected one stays silent`() {
+        val haptics = RecordingHaptics()
+        composeRule.setContent {
+            PingogramTheme(dynamicColor = false) {
+                CompositionLocalProvider(*haptics.provided()) {
+                    val navController = rememberNavController()
+                    NavigationSuiteScaffold(
+                        navigationItems = {
+                            PingogramNavigationItems(
+                                navController,
+                                NavigationSuiteType.NavigationRail,
+                                TabReselection(),
+                                null,
+                            )
+                        },
+                        navigationSuiteType = NavigationSuiteType.NavigationRail,
+                    ) {
+                        NavHost(navController, startDestination = ChatsRoute) {
+                            composable<ChatsRoute> {}
+                            composable<ContactsRoute> {}
+                            composable<SettingsRoute> {}
+                        }
+                    }
+                }
+            }
+        }
+
+        labeledTab(R.string.nav_chats).performClick()
+        assertEquals(emptyList<Any>(), haptics.played)
+
+        labeledTab(R.string.nav_settings).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf<Any>(HapticFeedbackType.SegmentTick), haptics.played)
     }
 
     @Test
