@@ -1,3 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="chat_menu_clear_history">Verlauf löschen</string>
+    <string name="chat_menu_leave_group">Gruppe verlassen</string>
+    <string name="chat_menu_leave_channel">Kanal verlassen</string>
+    <string name="chat_menu_delete">Chat löschen</string>
+    <string name="chat_menu_clear_history_title">Verlauf leeren?</string>
+    <string name="chat_menu_clear_history_text">Die Nachricht aus diesem Chat wird nur für dich gelöscht. Andere können sie immernoch sehen.</string>
+    <string name="chat_menu_clear_history_confirm">Leeren</string>
+    <string name="chat_menu_history_cleared">Verlauf geleert</string>
+    <plurals name="chat_subtitle_online">
+        <item quantity="one">%d online</item>
+        <item quantity="other">%d online</item>
+    </plurals>
+    <string name="chat_jump_to_mention">Springe zur Erwähnung</string>
+    <plurals name="chat_unread_posts_divider">
+        <item quantity="one">%d ungelesener Post</item>
+        <item quantity="other">%d ungelesene Posts</item>
+    </plurals>
+    <plurals name="chat_unread_messages_divider">
+        <item quantity="one">%d ungelesene Nachricht</item>
+        <item quantity="other">%d ungelesene Nachrichten</item>
+    </plurals>
+    <plurals name="chat_unread_mentions">
+        <item quantity="one">%d ungelesene Erwähnung</item>
+        <item quantity="other">%d ungelesene Erwähnungen</item>
+    </plurals>
+    <string name="chat_connecting_to_proxy">Verbinden zum Proxy…</string>
+    <string name="chat_connecting">Verbinden…</string>
+    <string name="chat_subtitle_bot">Bot</string>
+    <plurals name="chat_subtitle_members">
+        <item quantity="one">%,d Mitglied</item>
+        <item quantity="other">%,d Mitglieder</item>
+    </plurals>
+    <string name="chat_subtitle_group">Gruppe</string>
+    <string name="chat_subtitle_channel">Kanal</string>
+    <string name="chat_date_today">Heute</string>
+    <string name="chat_date_yesterday">Gestern</string>
+    <string name="chat_date_tomorrow">Morgen</string>
+    <string name="chat_unread_divider">Ungelesene Nachrichten</string>
+    <string name="chat_edited">bearbeitet</string>
+    <string name="chat_forwarded_from">Weitergeleitet von %1$s</string>
+    <string name="chat_forwarded_name_signed">%1$s (%2$s)</string>
+    <string name="chat_forward_open_source">Open-Source</string>
+    <string name="chat_reply_loading">Laden…</string>
+    <string name="chat_reply_deleted">Gelöschte Nachricht</string>
+    <string name="chat_reply_unavailable">Nachricht nicht verfügbar</string>
+    <string name="chat_reply_message">Nachricht</string>
 </resources>

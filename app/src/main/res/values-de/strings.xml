@@ -38,4 +38,7 @@
     <string name="widget_muted">Stummgeschaltet</string>
     <string name="widget_no_chats">Noch keine Chats</string>
     <string name="widget_reply_placeholder">Nachricht</string>
+    <string name="widget_unread_label">Ungelesen-Zähler</string>
+    <string name="widget_unread_all_read">Alles gelesen</string>
+    <string name="tile_new_message">Neue Nachricht</string>
 </resources>

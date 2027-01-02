@@ -1,3 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="demo_channel_welcome">Willkommen zum **Wöchentlichen Beispiel**, ein Kanal erfundener Neuigkeiten.</string>
+    <string name="demo_channel_colors">Farben der Woche.</string>
+    <string name="demo_rich_kicker">LANGER TEXT</string>
+    <string name="demo_rich_title">Wie dieser Post gemacht ist</string>
+    <string name="demo_rich_intro">Manche Kanäle Posten Artikel mit Überschriften, Abschnitten, Listen und Fotos. Drücke auf ein Abschnitt, um es zu öffnen.</string>
+    <string name="demo_rich_section_inside">Was ist drinnen</string>
+    <string name="demo_rich_item_headings">Überschriften und Absätze</string>
+    <string name="demo_rich_item_lists">Listen wie diese</string>
+    <string name="demo_rich_item_photos">Ein Foto, welches auf diesem Handy gemacht wurde</string>
+    <string name="demo_rich_photo_caption">Die zweite Farbe der Woche.</string>
+    <string name="demo_rich_section_more">Nich eine Sache</string>
+    <string name="demo_rich_more">Abschnitte bleiben beim Lesen so geöffnet oder geschlossen, wie du sie verlassen hast.</string>
+    <string name="demo_channel_tip">Tipp: drücke auf eine Nachricht, um darauf zu reagieren oder zu antworten.</string>
 </resources>
