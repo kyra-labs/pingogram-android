@@ -45,11 +45,9 @@ import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -61,6 +59,8 @@ import dev.kyralabs.pingogram.R
 import dev.kyralabs.pingogram.core.ui.component.animateColorProducer
 import dev.kyralabs.pingogram.core.ui.component.floatingNavigationBarHeight
 import dev.kyralabs.pingogram.core.ui.component.revealHorizontally
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -235,7 +235,7 @@ private fun NavigationTabs(
 ) {
     val spacing = MaterialTheme.spacing
     val height = floatingNavigationBarHeight()
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     Row(
         Modifier
             .height(height)
@@ -269,7 +269,7 @@ private fun NavigationTabs(
                         showLabel = showLabels || isSelected,
                         rippleRadius = rippleRadius,
                         onClick = {
-                            if (!isSelected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            haptics.performChoice(isSelected)
                             onSelect(destination)
                         },
                         modifier = Modifier.fillMaxHeight().then(trigger),

@@ -32,9 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
@@ -78,6 +76,8 @@ import dev.kyralabs.pingogram.core.ui.component.TabReselection
 import dev.kyralabs.pingogram.core.ui.component.floatingNavigationBarInsets
 import dev.kyralabs.pingogram.core.ui.component.isCompactWindow
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.navigation.OverlayHost
 import dev.kyralabs.pingogram.core.ui.navigation.rememberOverlayNavigator
 import dev.kyralabs.pingogram.core.ui.photoedit.LocalPhotoEditorLauncher
@@ -476,7 +476,7 @@ internal fun PingogramNavigationItems(
 ) {
     val currentEntry by navController.currentBackStackEntryAsState()
     val currentDestination = currentEntry?.destination
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     TopLevelDestination.entries.forEach { destination ->
         val selected = currentDestination.isInHierarchy(destination)
         // Not wrapped, which would change the rail's layout: the trigger goes on the item, the menu into its icon.
@@ -485,7 +485,7 @@ internal fun PingogramNavigationItems(
         NavigationSuiteItem(
             selected = selected,
             onClick = {
-                if (!selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                haptics.performChoice(selected)
                 navController.selectTab(destination, currentDestination.topLevelDestination(), tabReselection)
             },
             icon = {
