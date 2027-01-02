@@ -37,7 +37,7 @@ import org.junit.jupiter.api.Test
  * Giveaways and paid posts in [ChatViewModel] (`REQUIREMENTS.md` FR-C4): the details sheet asks TDLib only when it
  * opens, shows what it knows or why it failed, asks again on "Try again", closes, and opens again after process death;
  * the bubble names the channels and the winners; a channel's chip opens the chat; a paid post's media open in the
- * viewer; "Update Pingogram" opens the releases page and is left out of store builds.
+ * viewer; "Update Pingogram" opens the releases page, and only a build with the updater shows it, not from a store.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ChatGiveawaysTest : ChatViewModelHarness() {
@@ -221,21 +221,34 @@ class ChatGiveawaysTest : ChatViewModelHarness() {
 
             send(viewModel, ChatEvent.OpenUpdatePage)
 
-            assertTrue(viewModel.uiState.value.showsUpdateLink)
             assertEquals(listOf(ChatEffect.OpenUrl(ChatViewModel.LATEST_RELEASE_URL)), effects)
         }
 
     @Test
-    fun `store builds leave the update link out`() =
+    fun `a build with the updater shows the update link, installed by hand or by Obtainium, not by a store`() =
         runViewModelTest {
-            val store =
-                conversation(
-                    content = MessageContent.Unsupported,
-                    appInfo = AppInfo("1.0", installer = "com.android.vending"),
-                )
-
-            assertFalse(store.uiState.value.showsUpdateLink)
+            assertTrue(showsUpdateLink(installer = null, holdsUpdater = true))
+            assertTrue(showsUpdateLink(installer = "dev.imranr.obtainium", holdsUpdater = true))
+            assertFalse(showsUpdateLink(installer = "com.android.vending", holdsUpdater = true))
         }
+
+    @Test
+    fun `a build without the updater leaves the update link out, installed by hand, by adb or by a store`() =
+        runViewModelTest {
+            for (installer in listOf(null, "com.android.shell", "com.huawei.appmarket")) {
+                assertFalse(showsUpdateLink(installer, holdsUpdater = false), "$installer")
+            }
+        }
+
+    private fun TestScope.showsUpdateLink(
+        installer: String?,
+        holdsUpdater: Boolean,
+    ): Boolean {
+        val appInfo = AppInfo("1.0", installer = installer, holdsUpdater = holdsUpdater)
+        val viewModel = conversation(content = MessageContent.Unsupported, appInfo = appInfo)
+        return viewModel.uiState.value.showsUpdateLink
+            .also { clear(viewModel) }
+    }
 
     private companion object {
         const val CHANNEL = PaidPostSamples.CHANNEL

@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -45,6 +44,7 @@ import dev.kyralabs.pingogram.core.domain.model.FileRef
 import dev.kyralabs.pingogram.core.domain.model.InlineResult
 import dev.kyralabs.pingogram.core.domain.model.Minithumbnail
 import dev.kyralabs.pingogram.core.domain.model.Thumbnail
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.numericContent
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
@@ -118,7 +118,7 @@ private fun SendableResult(
     content: @Composable () -> Unit,
 ) {
     var menuOpen by rememberSaveable(entry.key) { mutableStateOf(false) }
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val description = spokenDescription(entry)
     val sendLabel = stringResource(R.string.inline_result_send)
     val sound = soundChoice()
@@ -132,10 +132,7 @@ private fun SendableResult(
         modifier
             .combinedClickable(
                 onClickLabel = sendLabel,
-                onLongClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    menuOpen = true
-                },
+                onLongClick = { menuOpen = true },
                 onClick = send,
             ).clearAndSetSemantics {
                 role = Role.Button

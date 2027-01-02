@@ -26,13 +26,11 @@ class GroupCallManagerVideoTest {
 
     private fun TestScope.manager() =
         GroupCallManager(
-            repository,
-            conferences,
+            groupCallAccounts(repository, conferences, "Book club"),
             engine,
             system,
             FakeCallForeground(),
             FakeCallClock(),
-            { "Book club" },
             CallLine(),
             { network },
             backgroundScope,

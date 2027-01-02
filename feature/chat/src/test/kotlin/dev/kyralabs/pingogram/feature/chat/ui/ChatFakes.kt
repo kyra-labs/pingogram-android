@@ -195,6 +195,11 @@ class FakeChatRepository : ChatRepository {
         isPinned: Boolean,
     ): Outcome<Unit> = unused()
 
+    override suspend fun reorderPinned(
+        list: ChatListType,
+        chatIds: List<Long>,
+    ): Outcome<Unit> = unused()
+
     /** The chats muted (true) or unmuted (false), in order. */
     val muteCalls = mutableListOf<Pair<Long, Boolean>>()
 

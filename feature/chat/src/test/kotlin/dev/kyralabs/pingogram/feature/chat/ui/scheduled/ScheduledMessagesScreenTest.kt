@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
+import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.testing.assertAccessible
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
@@ -17,6 +18,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
 import dev.kyralabs.pingogram.feature.chat.ui.ChatContent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.ChatScreen
+import dev.kyralabs.pingogram.feature.chat.ui.ChatViewModel
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
 import dev.kyralabs.pingogram.feature.chat.ui.composer.ComposerText
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
@@ -133,6 +135,21 @@ class ScheduledMessagesScreenTest {
 
         assertEquals(listOf<ScheduledEvent>(ScheduledEvent.OpenUrl(linkPreview.url)), events)
         composeRule.onNodeWithText(linkPreview.url).assertDoesNotExist()
+    }
+
+    @Test
+    fun `Update Pingogram below a message it cannot show opens the latest release`() {
+        val unsupported = withPreview.copy(content = MessageContent.Unsupported, linkPreview = null)
+        show(
+            ScheduledMessagesUiState(
+                content = ScheduledContent.Content(persistentListOf(unsupported)),
+                showsUpdateLink = true,
+            ),
+        )
+
+        composeRule.onNodeWithText("Update Pingogram", useUnmergedTree = true).performClick()
+
+        assertEquals(listOf<ScheduledEvent>(ScheduledEvent.OpenUrl(ChatViewModel.LATEST_RELEASE_URL)), events)
     }
 
     @Test

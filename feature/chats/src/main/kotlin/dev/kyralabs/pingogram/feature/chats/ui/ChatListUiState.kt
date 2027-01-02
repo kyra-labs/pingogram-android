@@ -32,6 +32,8 @@ import kotlinx.collections.immutable.persistentListOf
  *   opens it then; null otherwise.
  * @property selection the selected chats; null outside selection mode.
  * @property deleteDialog the confirmation of a delete the user asked for; null while none is shown.
+ * @property refusedPinnedOrders how many orders the user gave the pinned chats were refused
+ *   ([ChatListEvent.ReorderPinned]): one more, and the list shows its own order again.
  */
 @Immutable
 data class ChatListUiState(
@@ -46,6 +48,7 @@ data class ChatListUiState(
     val hiddenArchive: ArchiveEntry? = null,
     val selection: ChatSelection? = null,
     val deleteDialog: DeleteDialog? = null,
+    val refusedPinnedOrders: Int = 0,
 )
 
 /**

@@ -98,15 +98,26 @@ class SearchResultTapsTest {
         composeRule.onNode(hasSetTextAction()).performTextInput(QUERY)
         await("the newest result") { exists(hasText(position(1))) }
 
-        repeat(TAPS) { tap(hasContentDescription(string(ChatR.string.search_older)) and isEnabled()) }
+        val older = hasContentDescription(string(ChatR.string.search_older)) and isEnabled()
+        tap(older)
+        // Its load may start late on a busy machine, and one that has not started is dropped for the next tap's.
+        await("the request for the first result") { asked().isNotEmpty() }
+        repeat(TAPS - 1) { tap(older) }
 
         // While the first one loads.
         assertTrue(exists(hasText(position(TAPS + 1))))
         held.complete(Unit)
         await("the last result") { exists(hasContentDescription(textOf(found[TAPS]), substring = true)) }
-        val asked = tdlib.sentOf<TdApi.GetChatHistory>().map { it.fromMessageId }.filter { it in found }
-        assertEquals(listOf(found[1], found[TAPS]), asked.distinct())
+        assertEquals(listOf(found[1], found[TAPS]), asked())
     }
+
+    /** The found messages asked for so far, in order. */
+    private fun asked(): List<Long> =
+        tdlib
+            .sentOf<TdApi.GetChatHistory>()
+            .map { it.fromMessageId }
+            .filter { it in found }
+            .distinct()
 
     private fun tap(matcher: SemanticsMatcher) {
         await("a node to tap: ${matcher.description}") { exists(matcher) }

@@ -47,6 +47,7 @@ class CallManagerTest {
     private fun TestScope.manager() =
         CallManager(
             repository,
+            { 0 },
             engine,
             system,
             foreground,
@@ -203,16 +204,6 @@ class CallManagerTest {
             manager.answer()
             runCurrent()
             assertEquals(listOf(callId to ENGINE_PROTOCOL), repository.accepted)
-        }
-
-    @Test
-    fun `an outgoing call is named from the account it goes out from`() =
-        runTest {
-            val manager = manager()
-
-            callOut(manager)
-
-            assertEquals(0 to 42L, namesAsked.single())
         }
 
     @Test

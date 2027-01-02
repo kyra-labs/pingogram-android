@@ -35,6 +35,7 @@ import dev.kyralabs.pingogram.feature.calls.GroupCallManager
 import dev.kyralabs.pingogram.feature.calls.engine.CallMediaState
 import dev.kyralabs.pingogram.feature.calls.engine.VideoFrameSink
 import dev.kyralabs.pingogram.feature.calls.groupCall
+import dev.kyralabs.pingogram.feature.calls.groupCallAccounts
 import kotlinx.collections.immutable.ImmutableMap
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
@@ -79,13 +80,11 @@ class CallViewModelTest {
     /** The conference calls a call becomes, one per test. */
     private fun TestScope.groups(): GroupCallManager =
         groups ?: GroupCallManager(
-            groupRepository,
-            FakeConferenceCallRepository(),
+            groupCallAccounts(groupRepository, FakeConferenceCallRepository(), ""),
             engine,
             FakeCallSystem(),
             FakeCallForeground(),
             clock,
-            { "" },
             line,
             { FakeNetworkRepository() },
             backgroundScope,
@@ -105,6 +104,7 @@ class CallViewModelTest {
     private fun TestScope.manager() =
         CallManager(
             repository,
+            { 0 },
             engine,
             FakeCallSystem(),
             FakeCallForeground(),

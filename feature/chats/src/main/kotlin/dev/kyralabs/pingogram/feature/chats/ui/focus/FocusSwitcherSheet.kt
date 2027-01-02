@@ -21,8 +21,10 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemShapes
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -35,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -47,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.ui.component.FocusBadge
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.text.userContent
@@ -128,7 +130,7 @@ private fun FocusChoices(
     state: FocusSwitchUiState,
     onEvent: (FocusSwitchEvent) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val count = state.profiles.size + 1
     val noneOn = state.profiles.none { it.isOn }
     Column(
@@ -165,7 +167,10 @@ private fun FocusChoices(
     }
 }
 
-/** A choice's row: segmented, on `primaryContainer` while chosen, its radio button at the end for screen readers. */
+/**
+ * A choice's row: segmented, on `primaryContainer` while chosen, its radio button at the end for screen readers. The
+ * chosen button takes the color of the row's text in every theme: `primary` can fall under 3:1 on `primaryContainer`.
+ */
 @Composable
 private fun ChoiceRow(
     selected: Boolean,
@@ -183,11 +188,18 @@ private fun ChoiceRow(
             ListItemDefaults.segmentedColors(
                 selectedContainerColor = colors.primaryContainer,
                 selectedContentColor = colors.onPrimaryContainer,
+                selectedTrailingContentColor = colors.onPrimaryContainer,
                 selectedSupportingContentColor = colors.onPrimaryContainer,
             ),
         modifier = Modifier.semantics { role = Role.RadioButton },
         leadingContent = { leading(selected) },
-        trailingContent = { RadioButton(selected = selected, onClick = null) },
+        trailingContent = {
+            RadioButton(
+                selected = selected,
+                onClick = null,
+                colors = RadioButtonDefaults.colors(selectedColor = LocalContentColor.current),
+            )
+        },
         supportingContent = { Text(texts.summary) },
     ) {
         Text(
@@ -246,7 +258,7 @@ private fun KeepChips(
     onEvent: (FocusSwitchEvent) -> Unit,
 ) {
     val time = rememberFocusTime()
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val options =
         buildList {
             state.scheduleChangeAt?.let {

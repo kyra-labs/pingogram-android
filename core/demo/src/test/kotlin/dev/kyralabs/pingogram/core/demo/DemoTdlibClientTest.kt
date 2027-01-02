@@ -242,6 +242,54 @@ class DemoTdlibClientTest {
         }
 
     @Test
+    fun `pinned chats stand above the others in the order they are put in, and a new message moves none`() =
+        runTest {
+            val (client, _) = client()
+            val main = TdApi.ChatListMain()
+            val first = client.ask(TdApi.GetChats(main, 1)).chatIds.single()
+
+            client.ask(TdApi.ToggleChatIsPinned(main, DemoData.BEN_CHAT, true))
+            client.ask(TdApi.ToggleChatIsPinned(main, DemoData.GROUP_CHAT, true))
+            assertEquals(listOf(DemoData.GROUP_CHAT, DemoData.BEN_CHAT), client.pinnedIn(main))
+
+            client.ask(TdApi.SetPinnedChats(main, longArrayOf(DemoData.BEN_CHAT, DemoData.GROUP_CHAT)))
+            client.ask(TdApi.SendMessage(DemoData.GROUP_CHAT, null, null, null, null, text("Hi")))
+            assertEquals(listOf(DemoData.BEN_CHAT, DemoData.GROUP_CHAT), client.pinnedIn(main))
+            assertEquals(client.pinnedIn(main), client.ask(TdApi.GetChats(main, 2)).chatIds.toList())
+
+            client.ask(TdApi.ToggleChatIsPinned(main, DemoData.BEN_CHAT, false))
+            client.ask(TdApi.ToggleChatIsPinned(main, DemoData.GROUP_CHAT, false))
+            assertEquals(DemoData.GROUP_CHAT, client.ask(TdApi.GetChats(main, 1)).chatIds.single())
+            assertEquals(first, client.ask(TdApi.GetChats(main, 2)).chatIds.last())
+        }
+
+    @Test
+    fun `a folder's pinned chats have their own order, which the folder keeps`() =
+        runTest {
+            val (client, _) = client()
+            val work = TdApi.ChatListFolder(DemoData.WORK_FOLDER)
+            val (one, two) = client.ask(TdApi.GetChats(work, 2)).chatIds.toList()
+
+            client.ask(TdApi.SetPinnedChats(work, longArrayOf(two, one)))
+
+            assertEquals(listOf(two, one), client.pinnedIn(work))
+            assertEquals(emptyList<Long>(), client.pinnedIn(TdApi.ChatListMain()))
+            val folder = client.ask(TdApi.GetChatFolder(DemoData.WORK_FOLDER))
+            assertEquals(listOf(two, one), folder.pinnedChatIds.toList())
+
+            client.ask(TdApi.ToggleChatIsPinned(work, two, false))
+
+            assertEquals(listOf(one), client.pinnedIn(work))
+            assertTrue(two in client.ask(TdApi.GetChats(work, 10)).chatIds)
+        }
+
+    /** The chats pinned in [list], from the top, by the positions TDLib's chats have. */
+    private suspend fun DemoTdlibClient.pinnedIn(list: TdApi.ChatList): List<Long> =
+        ask(TdApi.GetChats(list, 100)).chatIds.filter { id ->
+            ask(TdApi.GetChat(id)).positions.any { it.list.sameAs(list) && it.isPinned }
+        }
+
+    @Test
     fun `files are made on the phone the first time they are downloaded`() =
         runTest {
             val (client, updates) = client()

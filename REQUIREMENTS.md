@@ -134,6 +134,11 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   archive, add to folder and delete. "Add to folder" (owner decision 2026-12-23), only for a user with folders, opens a
   sheet of them; a tap adds the selected chats the folder does not hold yet and ends selection, with "Undo". A folder
   that holds them all is shown as done, a full one as full; a limit is said plainly, never with a Premium offer.
+- FR-L8a Should: Moving pinned chats (owner decision 2027-01-01): hold a pinned chat and move it, in one gesture, in the
+  main list, each folder and the archive, each with its own order, from two pinned chats on. Let go without moving, it
+  is selected (FR-L8), so a pinned chat's selection starts as the finger lifts. Nothing moves in selection mode. Screen
+  readers get "Move up" and "Move down". The new order shows at once, also offline; refused, the old one comes back with
+  a snackbar. A locked chat, which the list does not show, keeps its place.
 - FR-L9 Should: Archived chats screen with the same list component.
 
 ### 5.3 Conversation screen [M2–M3]
@@ -267,7 +272,10 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
   header, group bubbles, shouts and wallpaper; owner decision 2026-12-28; the header and the group bubbles are each
   chosen by a drawn picture, as the message menu is). How chats behave is on its own page, Settings → Chats (owner decision 2026-11-19):
   double-tap to react, swipe to reply, the message menu, snippets, which Enter sends, voice messages (transcription,
-  raise to listen, skip silence), and the chat list's swipes and chats shown first.
+  raise to listen, skip silence), and the chat list's swipes and chats shown first. Below the look, "Touch vibration"
+  (owner decision 2026-12-31): on by default, kept on this device and in its backup. Off, nothing vibrates under the
+  finger, whether the app, Compose or a Mini App asks for it; calls and notifications go on vibrating. Turned on, the
+  switch ticks once, as soon as it is on, as a sign that it works.
 - FR-S2a Must: Pingogram's look (`docs/DESIGN_SYSTEM.md` §13, `docs/adr/0035-experimental-ui.md`): first an opt-in
   "Experimental UI" (owner decision 2026-11-07), the app's only look since the owner's decision of 2026-11-08, with no
   switch.
@@ -276,7 +284,9 @@ for that milestone; "Should" = do if cheap; "Later" = tracked, not scheduled.
 
 - FR-N1 Must: Push via TDLib's long-polling in a foreground-less model (TDLib keeps a
   connection); on Android 13+ request `POST_NOTIFICATIONS` with rationale.
-- FR-N2 Must: Notification channels: Private chats, Groups, Channels, Calls, Other. Conversation
+- FR-N2 Must: Notification channels: Private chats, Groups, Channels, Calls, Other. Private chats, groups,
+  reminders and keyword alerts also vibrate while the phone's sound is on, with the phone's own pattern, and an update
+  keeps what the user had set for them (`docs/adr/0058-notifications-that-vibrate.md`). Conversation
   style (`MessagingStyle`), shortcuts for top chats (direct share: [M4], owner 2026-10-21), reply/mark-read actions,
   bubbles opt-in, grouped per chat, respect mute/exceptions from TDLib.
 - FR-N3 Should: FCM push support (TDLib `registerDevice` with `deviceTokenFirebaseCloudMessaging`)
@@ -556,8 +566,10 @@ the typing status (FR-X17) and removing tracking from links (FR-X8) (owner decis
   swiped at all. "Reply" in a message's menu and for screen readers, and a double tap set to Reply (FR-X15), work
   whatever is chosen.
 - FR-X34 Should: **Updates in the app** for who installed Pingogram from GitHub (owner decision 2026-12-29,
-  `docs/adr/0056-in-app-updater.md`). Never in the Google Play build, the demo, or where an app store or another app
-  such as Obtainium or F-Droid looks after updates: there "Check for updates" opens GitHub's latest release.
+  `docs/adr/0056-in-app-updater.md`). Never in an app store's build, the demo, or where an app store or another app
+  such as Obtainium or F-Droid looks after updates.
+  - "Check for updates" and "Update Pingogram" (below) are only in the APKs on GitHub, and not where an app store
+    installed one. Where another app looks after the updates of such an APK, both open GitHub's latest release.
   - Settings → About → "Check for updates" opens the Update page: the newest version, what changed in it, and the one
     action that counts now: Download, then its progress with Cancel, then Install. "Update Pingogram" below a message
     this version cannot show opens it too. Nothing downloads before a tap, and Android asks before it installs, where it
@@ -680,7 +692,8 @@ Every screen must satisfy this list before merge:
       Photo Picker instead of storage permission
 - [ ] Foreground services declare `foregroundServiceType`
 - [ ] Per-app language, large-screen keyboard/mouse support, state restoration (rotation, process death)
-- [ ] Accessibility (§6.3), haptics via `HapticFeedbackType`, no custom vibration patterns > 50 ms
+- [ ] Accessibility (§6.3); touch vibration through `LocalAppHaptics` alone, as `docs/DESIGN_SYSTEM.md` §5 lists it
+      (`docs/adr/0057-touch-vibration.md`): no pattern, strength or `Vibrator` in a feature
 - [ ] No deprecated APIs; lint `NewApi`, `UnusedResources`, `ExtraTranslation` fatal (`MissingTranslation`
       informational: a language ships at 80% translated, `docs/adr/0020-translations-on-weblate.md`)
 - [ ] Performance budgets in `docs/PERFORMANCE.md` met for the screen

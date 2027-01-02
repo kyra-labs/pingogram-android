@@ -129,6 +129,57 @@ class ChatListRecompositionTest {
     }
 
     @Test
+    fun `holding a pinned chat and moving it composes no row's texts again, and nothing in its frames`() {
+        setScreen(connection = ConnectionStatus.Ready)
+        val list = composeRule.onNodeWithTag(CHAT_LIST_TEST_TAG)
+        val places = listState.layoutInfo.visibleItemsInfo.filter { it.key == FIRST_ID || it.key == FIRST_ID + 1 }
+        val (first, second) = places.map { it.offset + it.size / 2f - listState.layoutInfo.viewportStartOffset }
+        list.performTouchInput { down(Offset(centerX, first)) }
+        repeat(HOLD_FRAMES) { frame() }
+
+        val frames =
+            (1..MOVE_FRAMES).count {
+                counter.reset()
+                list.performTouchInput { moveBy(Offset(0f, (second - first) / MOVE_FRAMES)) }
+                frame()
+                val recomposed = counter.recomposed
+                assertEquals(emptyList<String>(), recomposed.filter { name -> CONTENT_FILES.any { it in name } })
+                recomposed.isNotEmpty()
+            }
+
+        // Once, as the chats change places: the list, and their list items, whose corners are others then.
+        val order = listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? Long }
+        assertEquals(listOf(FIRST_ID + 1, FIRST_ID), order.take(2))
+        assertEquals(1, frames)
+        list.performTouchInput { up() }
+    }
+
+    @Test
+    fun `lifting a pinned chat composes none of its texts again, but a preview with colors of its own`() {
+        setScreen(connection = ConnectionStatus.Ready)
+        // The counter sees a composable compose again only from its second time on: lift both once first.
+        listOf(FIRST_ID, FIRST_ID + 1).forEach(::contentOfLift)
+
+        assertEquals(emptyList<String>(), contentOfLift(FIRST_ID))
+        // "typing…", in `primary` at rest: its line alone.
+        assertEquals(listOf(PREVIEW_LINE), contentOfLift(FIRST_ID + 1).map { it.substringBefore('$') }.distinct())
+    }
+
+    /** What the pinned chat [id] shows that composes again as it is held until it is lifted; then it is let go. */
+    private fun contentOfLift(id: Long): List<String> {
+        val list = composeRule.onNodeWithTag(CHAT_LIST_TEST_TAG)
+        val row = listState.layoutInfo.visibleItemsInfo.first { it.key == id }
+        val middle = row.offset + row.size / 2f - listState.layoutInfo.viewportStartOffset
+        counter.reset()
+        list.performTouchInput { down(Offset(centerX, middle)) }
+        repeat(HOLD_FRAMES) { frame() }
+        val recomposed = counter.recomposed.filter { name -> CONTENT_FILES.any { it in name } }
+        list.performTouchInput { up() }
+        repeat(SETTLE_FRAMES) { frame() }
+        return recomposed
+    }
+
+    @Test
     fun `dragging the list collapses the header without recomposing it`() {
         setScreen(connection = ConnectionStatus.Ready)
         val list = composeRule.onNodeWithTag(CHAT_LIST_TEST_TAG)
@@ -469,6 +520,10 @@ class ChatListRecompositionTest {
 
         const val SETTLE_FRAMES = 60
 
+        /** Past the long press, and until the row is lifted. */
+        const val HOLD_FRAMES = 60
+        const val MOVE_FRAMES = 30
+
         /** Part of the width, slowly: the neighbour shows, short of the third that would select it. */
         const val SIDE_DRAG = 0.15f
         const val SIDE_DRAG_MILLIS = 400L
@@ -490,6 +545,19 @@ class ChatListRecompositionTest {
 
         /** The chat rows' files. */
         val ROW_FILES = listOf("ChatRow", "ChatMetaKt", "ChatListItemKt", "PreviewTextKt", "HighlightedTextKt")
+
+        /** What a chat row's list item shows. */
+        val CONTENT_FILES =
+            listOf(
+                "ChatMetaKt",
+                "RowBadgesKt",
+                "PreviewTextKt",
+                "HighlightedTextKt",
+                "AvatarKt",
+                "ChatTitle",
+                "InlineIcon",
+            )
+        const val PREVIEW_LINE = "dev.kyralabs.pingogram.feature.chats.ui.PreviewTextKt"
 
         const val WORK = 1
         const val FAMILY = 2

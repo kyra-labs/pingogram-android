@@ -97,30 +97,26 @@ internal class UserCallerNames
  * A chat's title from [ChatRepository]; "Voice chat" while TDLib has not announced the chat, "Group call" for a
  * conference call (chat 0, `docs/adr/0025-conference-calls.md`).
  */
-internal class RepositoryChatTitles
-    @Inject
-    constructor(
-        @param:ApplicationContext private val context: Context,
-        private val chatRepository: ChatRepository,
-    ) : ChatTitles {
-        override suspend fun title(chatId: Long): String =
-            if (chatId == 0L) context.getString(R.string.group_call) else chatTitle(chatId)
+internal class RepositoryChatTitles(
+    private val context: Context,
+    private val chatRepository: ChatRepository,
+) : ChatTitles {
+    override suspend fun title(chatId: Long): String =
+        if (chatId == 0L) context.getString(R.string.group_call) else chatTitle(chatId)
 
-        private suspend fun chatTitle(chatId: Long): String =
-            chatRepository
-                .chat(chatId)
-                .first()
-                ?.title
-                ?.takeIf { it.isNotBlank() }
-                ?: context.getString(R.string.voice_chat)
-    }
+    private suspend fun chatTitle(chatId: Long): String =
+        chatRepository
+            .chat(chatId)
+            .first()
+            ?.title
+            ?.takeIf { it.isNotBlank() }
+            ?: context.getString(R.string.voice_chat)
+}
 
 /** [GroupCallChats] from [ChatRepository]. */
-internal class RepositoryGroupCallChats
-    @Inject
-    constructor(
-        private val chatRepository: ChatRepository,
-    ) : GroupCallChats {
-        override fun chat(chatId: Long): Flow<GroupCallChat?> =
-            chatRepository.chat(chatId).map { chat -> chat?.let { GroupCallChat(chatId, it.title, it.photo) } }
-    }
+internal class RepositoryGroupCallChats(
+    private val chatRepository: ChatRepository,
+) : GroupCallChats {
+    override fun chat(chatId: Long): Flow<GroupCallChat?> =
+        chatRepository.chat(chatId).map { chat -> chat?.let { GroupCallChat(chatId, it.title, it.photo) } }
+}

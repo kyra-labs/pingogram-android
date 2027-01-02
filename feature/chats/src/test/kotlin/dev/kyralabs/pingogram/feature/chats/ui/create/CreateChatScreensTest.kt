@@ -2,9 +2,11 @@ package dev.kyralabs.pingogram.feature.chats.ui.create
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasSetTextAction
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chats.R
 import dev.kyralabs.pingogram.feature.chats.ui.COMPACT
@@ -44,19 +47,22 @@ class CreateChatScreensTest {
 
     private val memberEvents = mutableListOf<MemberPickerEvent>()
     private val typeEvents = mutableListOf<NewChannelTypeEvent>()
+    private val haptics = RecordingHaptics()
     private var actions = 0
 
     private fun setPicker(state: MemberPickerUiState) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                MemberPickerScreen(
-                    state = state,
-                    title = "New group",
-                    action = string(R.string.create_next),
-                    onEvent = { memberEvents += it },
-                    onAction = { actions++ },
-                    onBack = {},
-                )
+                CompositionLocalProvider(*haptics.provided()) {
+                    MemberPickerScreen(
+                        state = state,
+                        title = "New group",
+                        action = string(R.string.create_next),
+                        onEvent = { memberEvents += it },
+                        onAction = { actions++ },
+                        onBack = {},
+                    )
+                }
             }
         }
     }
@@ -71,6 +77,7 @@ class CreateChatScreensTest {
         composeRule.onNode(isToggleable() and hasText("Alan Turing")).assertIsOff().performClick()
 
         assertEquals(listOf(MemberPickerEvent.Toggle(11)), memberEvents)
+        assertEquals(listOf(HapticFeedbackType.ToggleOn), haptics.played)
     }
 
     @Test
@@ -118,7 +125,9 @@ class CreateChatScreensTest {
         var state by mutableStateOf(initial)
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                NewChannelTypeScreen(state, { typeEvents += it }, onCopyLink = {}, onShareLink = {})
+                CompositionLocalProvider(*haptics.provided()) {
+                    NewChannelTypeScreen(state, { typeEvents += it }, onCopyLink = {}, onShareLink = {})
+                }
             }
         }
         return { state = it }
@@ -130,6 +139,7 @@ class CreateChatScreensTest {
 
         composeRule.onNodeWithText(string(R.string.create_public)).performClick()
         assertEquals(listOf(NewChannelTypeEvent.TypeChanged(isPublic = true)), typeEvents)
+        assertEquals(listOf(HapticFeedbackType.SegmentTick), haptics.played)
 
         typeEvents.clear()
         update(CreateChatPreviewData.channelChecking.copy(username = "", usernameStatus = UsernameStatus.Empty))

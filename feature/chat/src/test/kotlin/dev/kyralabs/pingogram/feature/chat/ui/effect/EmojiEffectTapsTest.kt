@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import dev.kyralabs.pingogram.core.domain.model.ChatType
 import dev.kyralabs.pingogram.core.testing.assertAccessible
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ComponentActivityRegistration
@@ -273,6 +274,40 @@ class EmojiEffectTapsTest {
         assertEquals(3, screen.playing)
         assertEquals(emptyList<ChatEvent>(), screen.doubleTaps)
         assertEquals(List(3) { HapticFeedbackType.Confirm }, screen.haptics)
+    }
+
+    @Test
+    fun `the user's heart starts with a heartbeat, which stops where the effect ends first`() {
+        screen.effects.answer = { WITH_EFFECT }
+        screen.state = chatOf(emoji(NEWEST, emoji = "❤️"))
+        screen.show()
+
+        screen.tap(NEWEST)
+        screen.drawUntil { screen.haptics.isNotEmpty() }
+        assertEquals(listOf(AppHapticEffect.Heartbeat(0)), screen.haptics)
+        // The effect here lasts half a second, so only the first two beats are in it.
+        screen.drawUntil { screen.playing == 0 }
+        screen.draw(SOME_FRAMES * 4)
+
+        assertEquals(List(2) { AppHapticEffect.Heartbeat(it) }, screen.haptics)
+    }
+
+    @Test
+    fun `a second heart's beat takes the place of the first's, and the other person's has none`() {
+        screen.effects.answer = { WITH_EFFECT }
+        screen.state = chatOf(emoji(NEWEST, emoji = "❤"))
+        screen.show()
+
+        screen.tapByOther(NEWEST)
+        screen.drawUntil { screen.playing == 1 }
+        screen.drawUntil { screen.playing == 0 }
+        assertEquals(emptyList<Any>(), screen.haptics)
+
+        screen.tap(NEWEST, times = 2)
+        screen.drawUntil { screen.playing == 2 }
+        screen.drawUntil { screen.playing == 0 }
+
+        assertEquals(1, screen.haptics.count { it == AppHapticEffect.Heartbeat(1) })
     }
 
     @Test

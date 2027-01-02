@@ -8,7 +8,6 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.animation.rememberSplineBasedDecay
@@ -81,10 +80,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.InfiniteAnimationPolicy
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -104,18 +101,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
-import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.gesture.SettlingOffset
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.effectsEnter
 import dev.kyralabs.pingogram.core.ui.theme.effectsExit
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
-import dev.kyralabs.pingogram.core.ui.theme.rememberMorphShape
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.theme.stateCrossfade
-import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import dev.kyralabs.pingogram.feature.calls.AudioRoute
 import dev.kyralabs.pingogram.feature.calls.AudioRouteType
 import dev.kyralabs.pingogram.feature.calls.CallEndReason
@@ -689,69 +685,6 @@ internal fun KeyEmojis(
 }
 
 /**
- * The avatar clipped to a cookie (`docs/DESIGN_SYSTEM.md` §4): [MaterialShapes.Cookie9Sided] while the call rings,
- * turning a lobe at a time on the default spatial spring with the photo kept upright, morphing to the calmer
- * [MaterialShapes.Cookie12Sided] once it is answered. An incoming call shows it at [size]; otherwise it shrinks to
- * [IN_CALL_SCALE] of it, in its graphics layer, so nothing is measured again. Still with reduced motion.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun CallAvatar(
-    person: CallPerson,
-    size: Dp,
-    ringing: Boolean,
-    large: Boolean,
-) {
-    val shape = rememberMorphShape(MaterialShapes.Cookie12Sided, MaterialShapes.Cookie9Sided, morphed = ringing)
-    val turn = rememberRingTurn(ringing)
-    val scale = animateFloatAsState(if (large) 1f else IN_CALL_SCALE, MaterialTheme.motionScheme.defaultSpatialSpec())
-    val name = person.name.ifBlank { stringResource(R.string.call_someone) }
-    Box(
-        Modifier
-            .size(size)
-            .graphicsLayer {
-                scaleX = scale.value
-                scaleY = scale.value
-                rotationZ = turn()
-            }.clip(shape),
-    ) {
-        Avatar(
-            photo = person.photo,
-            name = name,
-            id = person.userId,
-            size = size,
-            modifier = Modifier.graphicsLayer { rotationZ = -turn() },
-        )
-    }
-}
-
-/**
- * The avatar's angle while [ringing]: a ninth of a turn (one lobe of the cookie) every [RING_TURN_MILLIS], read in the
- * draw phase. It stays where it is once the call is answered, at 0 with reduced motion or power saving
- * ([LocalStillCallAnimations]), and where infinite animations are off (UI tests).
- */
-@Composable
-private fun rememberRingTurn(ringing: Boolean): () -> Float {
-    val rotation = remember { Animatable(0f) }
-    val animate = ringing && !isReducedMotion() && !LocalStillCallAnimations.current
-    val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    LaunchedEffect(animate, spec) {
-        if (!animate) return@LaunchedEffect
-        val turn: suspend () -> Unit = {
-            while (true) {
-                delay(RING_TURN_MILLIS)
-                // Kept within a turn, so the angle never grows without bound.
-                rotation.snapTo(rotation.value % FULL_TURN)
-                rotation.animateTo(rotation.value + FULL_TURN / RING_LOBES, spec)
-            }
-        }
-        val policy = coroutineContext[InfiniteAnimationPolicy]
-        if (policy != null) policy.onInfiniteOperation(turn) else turn()
-    }
-    return remember(rotation) { { rotation.value } }
-}
-
-/**
  * The call's stage, or its timer and the connection's quality once connected. A polite live region that says the
  * stage and the connection, never the timer (board 27: "not announced every second"): "Connected" once as the call
  * connects, then nothing until the stage or the connection changes.
@@ -902,7 +835,7 @@ private fun IncomingControls(
     onEvent: (CallEvent) -> Unit,
     onMessage: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val answer = {
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         onEvent(CallEvent.Answer)
@@ -942,7 +875,7 @@ private fun IncomingControls(
 /**
  * A pill with "Decline" at its start and "Answer" at its end and a handle between them, which the user slides toward
  * either (mirrored right to left), on the gesture in the layout phase. Past [COMMIT_FRACTION] of the way a
- * `TextHandleMove` haptic says it will take; releasing there, or flinging so the handle would land there, answers or
+ * `Threshold` haptic says it will take; releasing there, or flinging so the handle would land there, answers or
  * declines at once, with its haptic, while the handle finishes the way on the fast spatial spring. Anywhere else it
  * springs back on the default spatial spring from the release's velocity, and a new drag takes the handle from the
  * spring wherever it is; while power saving holds the call screens still, the handle takes its place at once. Its
@@ -954,7 +887,7 @@ private fun AnswerSlider(
     onAnswer: () -> Unit,
     onDecline: () -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val scope = rememberCoroutineScope()
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
     val handleWidth = with(LocalDensity.current) { SliderHandleSize.width.toPx() }
@@ -966,7 +899,7 @@ private fun AnswerSlider(
     val slider = remember(direction) { SliderState(direction) }
     val dragState =
         rememberDraggableState { delta ->
-            if (slider.drag(delta)) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            if (slider.drag(delta)) haptics.perform(AppHapticEffect.Threshold)
         }
     Box(
         modifier =
@@ -1171,12 +1104,16 @@ private class SliderState(
     }
 }
 
-/** Decline at the start, answer at the end, as round buttons: what screen readers get instead of the slider. */
+/**
+ * Decline at the start, answer at the end, as round buttons, with the slider's haptics: what screen readers get instead
+ * of it.
+ */
 @Composable
 private fun AnswerButtons(
     onAnswer: () -> Unit,
     onDecline: () -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         LabeledButton(stringResource(R.string.call_decline)) {
             HeroButton(
@@ -1184,7 +1121,10 @@ private fun AnswerButtons(
                 label = R.string.call_decline,
                 container = MaterialTheme.colorScheme.error,
                 content = MaterialTheme.colorScheme.onError,
-                onClick = onDecline,
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                    onDecline()
+                },
             )
         }
         LabeledButton(stringResource(R.string.call_answer)) {
@@ -1224,6 +1164,7 @@ private fun CallControlsPanel(
     docked: Boolean,
     onEvent: (CallEvent) -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     val canHold = state.stage == CallStage.Connected || state.stage == CallStage.Reconnecting
     val shape =
         if (docked) {
@@ -1266,7 +1207,10 @@ private fun CallControlsPanel(
                 CallMoreButton(state.isOnHold, canHold, state.canAddPeople, onEvent)
             }
             Spacer(Modifier.height(MaterialTheme.spacing.extraLarge))
-            HangUpButton { onEvent(CallEvent.HangUp) }
+            HangUpButton {
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                onEvent(CallEvent.HangUp)
+            }
         }
     }
 }
@@ -1347,17 +1291,6 @@ internal const val SELF_VIEW_ASPECT_LANDSCAPE = 4f / 3f
 
 /** The avatar's largest width against the window's, as the system's dialer shows an incoming caller. */
 private const val AVATAR_WIDTH_FRACTION = 0.6f
-
-/** The avatar during a call and while calling, against an incoming call's. */
-private const val IN_CALL_SCALE = 0.72f
-
-/** How long the avatar rests between its turns while ringing; the spring of a turn takes about half of it. */
-private const val RING_TURN_MILLIS = 1_200L
-
-/** The lobes of the ringing cookie ([MaterialShapes.Cookie9Sided]): each turn moves one lobe on. */
-private const val RING_LOBES = 9
-
-private const val FULL_TURN = 360f
 
 /** How far the handle goes before releasing answers or declines, and how far a tap nudges it. */
 private const val COMMIT_FRACTION = 0.7f

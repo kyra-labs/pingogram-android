@@ -9,14 +9,14 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.kyralabs.pingogram.core.common.result.DomainError
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.component.LocalMiniAppSettingsLauncher
+import dev.kyralabs.pingogram.core.ui.component.LocalTranscriptionSettingsLauncher
 import dev.kyralabs.pingogram.core.ui.component.LocalWebViewUpdateLauncher
 import dev.kyralabs.pingogram.core.ui.file.ExternalFileResult
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -57,16 +57,11 @@ class ChatEffectsTest {
     private val copied = mutableListOf<String>()
     private val composerFocus = ComposerFocusState()
     private val openedUris = mutableListOf<String>()
-    private val performedHaptics = mutableListOf<HapticFeedbackType>()
-    private val haptics =
-        object : HapticFeedback {
-            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                performedHaptics += hapticFeedbackType
-            }
-        }
+    private val haptics = RecordingHaptics()
 
     private var miniAppSettingsOpened = 0
     private var webViewUpdates = 0
+    private var transcriptionSettingsOpened = 0
 
     private fun setEffects(
         result: ExternalFileResult = ExternalFileResult.Started,
@@ -76,9 +71,10 @@ class ChatEffectsTest {
             PingogramTheme(dynamicColor = false) {
                 val snackbarHostState = remember { SnackbarHostState() }
                 CompositionLocalProvider(
-                    LocalHapticFeedback provides haptics,
+                    *haptics.provided(),
                     LocalMiniAppSettingsLauncher provides { miniAppSettingsOpened++ },
                     LocalWebViewUpdateLauncher provides { webViewUpdates++ },
+                    LocalTranscriptionSettingsLauncher provides { transcriptionSettingsOpened++ },
                 ) {
                     ChatEffects(
                         effects = remember { effects.receiveAsFlow() },
@@ -175,8 +171,7 @@ class ChatEffectsTest {
         effects.trySend(ChatEffect.SendFailed)
         composeRule.waitForIdle()
 
-        // Robolectric runs Android 14, where the haptic is.
-        assertEquals(listOf(HapticFeedbackType.Reject), performedHaptics)
+        assertEquals(listOf(HapticFeedbackType.Reject), haptics.played)
         composeRule.onNodeWithText(string(R.string.chat_not_sent)).assertDoesNotExist()
     }
 
@@ -188,7 +183,7 @@ class ChatEffectsTest {
         effects.trySend(PollEffect.QuizAnswered(correct = false))
         composeRule.waitForIdle()
 
-        assertEquals(listOf(HapticFeedbackType.Confirm, HapticFeedbackType.Reject), performedHaptics)
+        assertEquals(listOf(HapticFeedbackType.Confirm, HapticFeedbackType.Reject), haptics.played)
     }
 
     @Test
@@ -300,6 +295,16 @@ class ChatEffectsTest {
         composeRule.waitForIdle()
 
         assertEquals(listOf(1, 0), listOf(webViewUpdates, miniAppSettingsOpened))
+    }
+
+    @Test
+    fun `without a ready speech language, the page of transcription opens`() {
+        setEffects()
+
+        effects.trySend(TranscriptionEffect.OpenLanguages)
+        composeRule.waitForIdle()
+
+        assertEquals(1, transcriptionSettingsOpened)
     }
 
     @Test

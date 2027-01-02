@@ -12,7 +12,6 @@ import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +30,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.ProxyKind
 import dev.kyralabs.pingogram.core.domain.model.SavedProxy
 import dev.kyralabs.pingogram.core.ui.component.ConfirmationDialog
+import dev.kyralabs.pingogram.core.ui.component.RowRadioButton
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.illustration.Illustrations
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
@@ -214,12 +216,16 @@ private fun ProxyRow(
 ) {
     val proxy = item.proxy
     val title = proxyTitle(proxy)
+    val haptics = LocalAppHaptics.current
     SettingsListItem(
         selected = proxy.isEnabled,
-        onClick = onUse,
+        onClick = {
+            haptics.performChoice(isChosen = proxy.isEnabled)
+            onUse()
+        },
         shapes = shapes,
         enabled = enabled,
-        leadingContent = { RadioButton(selected = proxy.isEnabled, onClick = null, enabled = enabled) },
+        leadingContent = { RowRadioButton(selected = proxy.isEnabled, enabled = enabled) },
         supportingContent = { Text(proxyDetails(item)) },
         trailingContent = { ProxyMenu(title, onEdit, onDelete) },
         colors = settingsRowColors(),

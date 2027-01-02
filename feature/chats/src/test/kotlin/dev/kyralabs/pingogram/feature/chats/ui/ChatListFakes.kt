@@ -162,6 +162,10 @@ class FakeChatRepository : ChatRepository {
     /** The answer to each action; succeeds by default. */
     var onCall: suspend (ChatCall) -> Outcome<Unit> = { Outcome.Success(Unit) }
 
+    /** The orders [reorderPinned] was asked for, and what it answers. */
+    val pinnedOrders = mutableListOf<Pair<ChatListType, List<Long>>>()
+    var pinnedOrderAnswer: Outcome<Unit> = Outcome.Success(Unit)
+
     /** The answer to [deleteOptions]: deleting the conversation for the current user only, by default. */
     var onDeleteOptions: suspend (Long) -> Outcome<DeleteChatOptions> = {
         Outcome.Success(DeleteChatOptions(DeleteChatAction.Delete, canDeleteForEveryone = false))
@@ -177,6 +181,14 @@ class FakeChatRepository : ChatRepository {
         list: ChatListType,
         isPinned: Boolean,
     ): Outcome<Unit> = record(ChatCall.SetPinned(chatId, list, isPinned))
+
+    override suspend fun reorderPinned(
+        list: ChatListType,
+        chatIds: List<Long>,
+    ): Outcome<Unit> {
+        pinnedOrders += list to chatIds
+        return pinnedOrderAnswer
+    }
 
     override suspend fun setMuted(
         chatId: Long,

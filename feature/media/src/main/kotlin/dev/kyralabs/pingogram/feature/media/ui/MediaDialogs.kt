@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -130,12 +132,16 @@ private fun ForEveryoneCheckbox(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .minimumInteractiveComponentSize()
-                .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange),
+                .toggleable(value = checked, role = Role.Checkbox) {
+                    haptics.performToggle(it)
+                    onCheckedChange(it)
+                },
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {

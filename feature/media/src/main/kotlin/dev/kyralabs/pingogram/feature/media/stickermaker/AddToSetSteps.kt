@@ -23,7 +23,6 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,6 +49,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import dev.kyralabs.pingogram.core.domain.model.StickerSetNameCheck
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
+import dev.kyralabs.pingogram.core.ui.component.RowRadioButton
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.sticker.StickerCover
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.numericContent
@@ -245,15 +247,19 @@ private fun SetRow(
     leading: @Composable () -> Unit,
     onClick: () -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     SegmentedListItem(
         selected = selected,
-        onClick = onClick,
+        onClick = {
+            haptics.performChoice(isChosen = selected)
+            onClick()
+        },
         shapes = ListItemDefaults.segmentedShapes(index, count),
         modifier = Modifier.semantics { role = Role.RadioButton },
         colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         leadingContent = leading,
         supportingContent = { Text(supporting) },
-        trailingContent = { RadioButton(selected = selected, onClick = null) },
+        trailingContent = { RowRadioButton(selected = selected) },
     ) {
         Text(
             title,

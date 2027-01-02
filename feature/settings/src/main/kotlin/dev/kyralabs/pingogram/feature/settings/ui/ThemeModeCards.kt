@@ -41,8 +41,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -53,6 +51,8 @@ import dev.kyralabs.pingogram.core.domain.model.AppearanceSettings
 import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.GroupBubbles
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.theme.isDark
 import dev.kyralabs.pingogram.core.ui.theme.popIn
 import dev.kyralabs.pingogram.core.ui.theme.popOut
@@ -110,7 +110,7 @@ private fun ThemeModeCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.largeIncreased
     val motion = MaterialTheme.motionScheme
@@ -119,7 +119,7 @@ private fun ThemeModeCard(
     Column(
         modifier =
             modifier.selectable(selected = selected, role = Role.RadioButton) {
-                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                haptics.performChoice(isChosen = selected)
                 onClick()
             },
         horizontalAlignment = Alignment.CenterHorizontally,

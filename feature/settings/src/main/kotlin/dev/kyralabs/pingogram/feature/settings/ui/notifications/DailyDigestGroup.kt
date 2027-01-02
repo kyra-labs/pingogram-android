@@ -19,6 +19,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import dev.kyralabs.pingogram.core.domain.repository.DailyDigestSettings
+import dev.kyralabs.pingogram.core.ui.haptics.TimeSteps
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
@@ -97,7 +99,8 @@ private fun DigestTimeDialog(
         },
         title = { Text(stringResource(R.string.settings_daily_digest_time)) },
     ) {
-        TimePicker(state = state)
+        TimeSteps(state)
+        WindowHaptics { TimePicker(state = state) }
     }
 }
 

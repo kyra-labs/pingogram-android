@@ -5,11 +5,11 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.core.ui.theme.isAmoledBlack
 import org.junit.Assert.assertEquals
@@ -58,18 +58,12 @@ class CheckSwitchTest {
 
     @Test
     fun `turning on buzzes ToggleOn and turning off ToggleOff`() {
-        val performed = mutableListOf<HapticFeedbackType>()
-        val haptics =
-            object : HapticFeedback {
-                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                    performed += hapticFeedbackType
-                }
-            }
+        val haptics = RecordingHaptics()
 
         haptics.performToggle(checked = true)
         haptics.performToggle(checked = false)
 
-        assertEquals(listOf(HapticFeedbackType.ToggleOn, HapticFeedbackType.ToggleOff), performed)
+        assertEquals(listOf(HapticFeedbackType.ToggleOn, HapticFeedbackType.ToggleOff), haptics.played)
     }
 
     @Test

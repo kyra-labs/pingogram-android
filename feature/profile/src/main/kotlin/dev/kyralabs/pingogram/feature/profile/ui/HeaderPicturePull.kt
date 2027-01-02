@@ -30,6 +30,8 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Velocity
+import dev.kyralabs.pingogram.core.ui.haptics.PullHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.rememberPullHaptics
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import dev.kyralabs.pingogram.core.ui.transition.maxThrow
@@ -45,12 +47,14 @@ import kotlin.math.roundToInt
  * Pulls a profile down at its top: the header's picture grows to the page's width and takes everything under it along
  * (`docs/DESIGN_SYSTEM.md` §5.1), and scrolling up gives the way back before the bar collapses. Only a finger or a
  * stylus that came down with the page [atTop] pulls. Let go, it goes to either end on [spring], at once without one,
- * and where it was thrown if that was faster than [flingSpeed].
+ * and where it was thrown if that was faster than [flingSpeed]. The finger feels the pull and the line from which
+ * letting go opens the picture ([haptics]).
  */
 @Stable
 internal class HeaderPicturePull(
     private val scope: CoroutineScope,
     private val flingSpeed: Float,
+    private val haptics: PullHaptics? = null,
     private val atTop: () -> Boolean,
 ) : NestedScrollConnection {
     /**
@@ -85,6 +89,9 @@ internal class HeaderPicturePull(
     /** How far open the picture is: 0 at rest, 1 as wide as the page; a little past both as it springs. */
     val progress: Float get() = if (way > 0) shift.toFloat() / way else 0f
 
+    /** The [distance] from which letting go opens the picture. */
+    private val openingLine: Float get() = way * OPENS_FROM
+
     private var isTouched = false
     private var isHeld = false
     private var settling: Job? = null
@@ -94,6 +101,7 @@ internal class HeaderPicturePull(
         val isAtTop = atTop()
         if (isAtTop && !isLifted) room = measureRoom().takeIf { hasPicture() } ?: HeaderPictureRoom()
         isTouched = isAtTop && way > 0
+        haptics?.start(distance, openingLine)
     }
 
     /** The last finger left the page. */
@@ -139,7 +147,7 @@ internal class HeaderPicturePull(
 
     override suspend fun onPreFling(available: Velocity): Velocity {
         if (!isHeld) return Velocity.Zero
-        val open = if (abs(available.y) > flingSpeed) available.y > 0f else distance >= way * OPENS_FROM
+        val open = if (abs(available.y) > flingSpeed) available.y > 0f else distance >= openingLine
         settle(open, available.y)
         return Velocity(0f, available.y)
     }
@@ -152,6 +160,7 @@ internal class HeaderPicturePull(
         distance = if (to > way) way + (to - way) * RESISTED else to
         isLifted = to != 0f
         isHeld = isLifted
+        haptics?.pulledTo(distance, openingLine)
         return to - from
     }
 
@@ -186,10 +195,11 @@ internal fun rememberHeaderPicturePull(
     val density = LocalDensity.current
     val flingSpeed = with(density) { MaterialTheme.sizes.profilePictureFling.toPx() }
     val spring = if (isReducedMotion()) null else MaterialTheme.motionScheme.profilePictureSpec<Float>()
+    val haptics = rememberPullHaptics()
     // Another density is another layout: the picture starts at rest in it.
     val pull =
-        remember(gridState, scrollBehavior, scope, density, flingSpeed) {
-            HeaderPicturePull(scope, flingSpeed) {
+        remember(gridState, scrollBehavior, scope, density, flingSpeed, haptics) {
+            HeaderPicturePull(scope, flingSpeed, haptics) {
                 !gridState.canScrollBackward && scrollBehavior.state.collapsedFraction < NEARLY_EXPANDED
             }
         }

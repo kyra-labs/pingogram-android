@@ -16,7 +16,6 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.kyralabs.pingogram.core.common.ApplicationScope
-import dev.kyralabs.pingogram.core.domain.repository.AccountGraphs
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileFetcher
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImage
 import dev.kyralabs.pingogram.core.ui.image.TdlibFileImageKeyer
@@ -37,26 +36,28 @@ object ImageLoaderModule {
     @Singleton
     fun imageLoader(
         @ApplicationContext context: Context,
-        graphs: AccountGraphs,
+        shown: ShownAccount,
         @ApplicationScope scope: CoroutineScope,
     ): ImageLoader =
-        tdlibImageLoader(
-            context,
-            TdlibFileFetcher.Factory(
-                filesOf = { slot -> graphs.repositories(slot)?.fileRepository() },
-                activeSlot = { graphs.activeSlot.value },
-            ),
-        ).also { imageLoader ->
-            imageLoader.clearMemoryCacheOn(graphs.staleAccountFiles(), scope)
+        tdlibImageLoader(context, shown.fileFetcher()).also { imageLoader ->
+            imageLoader.clearMemoryCacheOn(shown.staleFiles(), scope)
             context.trimWhenUiHidden(imageLoader::trimMemoryCache)
         }
 }
 
 /**
+ * Fetches an image from the account it names, and one that names none from the account the screens show as it starts,
+ * the demo's while the demo is on; that one fails if another account shows once its file is there.
+ */
+internal fun ShownAccount.fileFetcher(): TdlibFileFetcher.Factory =
+    TdlibFileFetcher.Factory(filesOf = { slot -> files(slot) }, activeSlot = { slot })
+
+/**
  * Loads [TdlibFileImage]s from TDLib's files ([TdlibFileFetcher]) and keeps decoded images in memory only:
  *
  * - a memory cache of two full-screen pictures ([memoryCacheBytes]), keyed by file id and, for another account's
- *   images, its slot ([TdlibFileImageKeyer]); the active account's are dropped on a switch ([clearMemoryCacheOn]),
+ *   images, its slot ([TdlibFileImageKeyer]); the shown account's are dropped on a switch and as the demo turns on or
+ *   off ([clearMemoryCacheOn]),
  *   and once the app's screens are out of sight it keeps its most recently used quarter ([trimMemoryCache]); Coil
  *   empties it itself when the app goes to the background;
  * - no disk cache: TDLib keeps the files, and a second copy would only take storage;
@@ -80,7 +81,7 @@ internal fun tdlibImageLoader(
         .serviceLoaderEnabled(false)
         .build()
 
-/** Empties the memory cache each time [stale] emits: the active account's file ids now name other files. */
+/** Empties the memory cache each time [stale] emits: the shown account's file ids now name other files. */
 internal fun ImageLoader.clearMemoryCacheOn(
     stale: Flow<Unit>,
     scope: CoroutineScope,

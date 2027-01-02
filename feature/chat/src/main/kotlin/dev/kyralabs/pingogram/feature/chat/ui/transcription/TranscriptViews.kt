@@ -41,6 +41,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.ui.component.PausableLoadingIndicator
+import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.BubbleColors
 import dev.kyralabs.pingogram.core.ui.theme.chatStyle
@@ -80,9 +82,11 @@ internal fun TranscribeButton(
                 else -> R.string.transcription_transcribe
             },
         )
+    val haptics = LocalAppHaptics.current
     FilledTonalIconToggleButton(
         checked = checked,
         onCheckedChange = { open ->
+            haptics.performToggle(open)
             val id = transcription.messageId
             transcription.onEvent(if (open) TranscriptionEvent.Transcribe(id) else TranscriptionEvent.Hide(id))
         },
@@ -110,7 +114,7 @@ internal fun TranscribeButton(
 /**
  * The transcript under a voice message's waveform, after a divider in the bubble's block color: tonal lines and
  * "Transcribing on this phone…" while the recognizer works; the text ([TranscriptText]); that no speech language is
- * ready, with a link to Android's settings; or that it failed, with "Try again" (an assertive live region).
+ * ready, with a link to the page that downloads one; or that it failed, with "Try again" (an assertive live region).
  */
 @Composable
 internal fun TranscriptBlock(
@@ -138,7 +142,7 @@ private fun TranscriptContent(
     when (transcript) {
         BubbleTranscript.Transcribing -> Transcribing(colors)
         is BubbleTranscript.Shown -> TranscriptText(messageId, transcript, colors, onEvent)
-        BubbleTranscript.LanguageUnavailable -> LanguageUnavailable(colors, onEvent)
+        BubbleTranscript.LanguageUnavailable -> LanguageUnavailable(messageId, colors, onEvent)
         BubbleTranscript.Failed -> TranscriptionFailed(messageId, colors, onEvent)
     }
 }
@@ -220,64 +224,10 @@ private fun TranscriptText(
     }
 }
 
-@Composable
-private fun TranscriptActions(
-    messageId: Long,
-    transcript: BubbleTranscript.Shown,
-    showsMore: Boolean,
-    colors: BubbleColors,
-    onEvent: (ChatEvent) -> Unit,
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val tag =
-            when {
-                transcript.isAutomatic -> R.string.transcription_automatic
-                transcript.showsNotice -> R.string.transcription_on_this_phone
-                else -> null
-            }
-        Box(Modifier.weight(1f)) {
-            if (tag != null) {
-                Text(
-                    text = stringResource(tag),
-                    color = colors.secondaryContent,
-                    style = MaterialTheme.typography.labelSmall,
-                )
-            }
-        }
-        TextButton(
-            onClick = { onEvent(TranscriptionEvent.Hide(messageId)) },
-            shapes = ButtonDefaults.shapes(),
-            colors = ButtonDefaults.textButtonColors(contentColor = colors.content),
-        ) {
-            Text(stringResource(R.string.transcription_hide))
-        }
-        if (showsMore) {
-            FilledTonalButton(
-                onClick = { onEvent(TranscriptionEvent.ShowMore(messageId)) },
-                shapes = ButtonDefaults.shapes(),
-                colors =
-                    ButtonDefaults.filledTonalButtonColors(
-                        containerColor = colors.block,
-                        contentColor = colors.blockContent,
-                    ),
-            ) {
-                Text(stringResource(R.string.transcription_show_more))
-                Icon(
-                    painter = painterResource(UiR.drawable.ic_keyboard_arrow_down),
-                    contentDescription = null,
-                    modifier = Modifier.padding(start = ButtonDefaults.IconSpacing).size(ButtonDefaults.IconSize),
-                )
-            }
-        }
-    }
-}
-
-/** No speech language for the message is ready: why, and a link to Android's speech language settings. */
+/** No speech language is ready: that, and a link to the page that downloads one. */
 @Composable
 private fun LanguageUnavailable(
+    messageId: Long,
     colors: BubbleColors,
     onEvent: (ChatEvent) -> Unit,
 ) {
@@ -294,16 +244,16 @@ private fun LanguageUnavailable(
         )
         Column {
             Text(
-                text = stringResource(R.string.transcription_unavailable),
+                text = stringResource(R.string.transcription_no_language_ready),
                 color = colors.content,
                 style = MaterialTheme.typography.bodyMedium,
             )
             TextButton(
-                onClick = { onEvent(TranscriptionEvent.OpenLanguageSettings) },
+                onClick = { onEvent(TranscriptionEvent.OpenLanguages(messageId)) },
                 shapes = ButtonDefaults.shapes(),
                 colors = ButtonDefaults.textButtonColors(contentColor = colors.accent),
             ) {
-                Text(stringResource(R.string.transcription_language_settings))
+                Text(stringResource(R.string.transcription_download_language))
             }
         }
     }

@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import dev.kyralabs.pingogram.core.ui.component.windowMargin
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.numericContent
@@ -44,8 +45,10 @@ internal fun OpenLinkDialog(
         },
         title = { Text(stringResource(R.string.bot_link_title)) },
         text = {
-            SelectionContainer(Modifier.verticalScroll(rememberScrollState())) {
-                Text(text = url, style = MaterialTheme.typography.bodyMedium.numericContent)
+            WindowHaptics {
+                SelectionContainer(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(text = url, style = MaterialTheme.typography.bodyMedium.numericContent)
+                }
             }
         },
     )

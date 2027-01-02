@@ -1,15 +1,16 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
@@ -21,7 +22,9 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -85,6 +88,8 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
  * @param segment the row's place in the pinned chats' group (`docs/DESIGN_SYSTEM.md` §6 "Chat list row"; owner
  *   decision 2026-11-06): at rest it takes Material's segmented shapes (`large` corners at the group's ends,
  *   `extraSmall` between) on a tonal container a step above the sheet (`surfaceContainerLow`); null for the others.
+ * @param interactions the list item's, where the row can be moved ([PinnedRow]): while they say it is dragged, the list
+ *   item takes Material's dragged shape (`large`) and elevation, on `secondaryContainer`.
  */
 @Composable
 internal fun ChatListItem(
@@ -97,10 +102,12 @@ internal fun ChatListItem(
     open: Boolean = false,
     dragged: Boolean = false,
     segment: RowSegment? = null,
+    interactions: MutableInteractionSource? = null,
     onTopicClick: ((topicId: Int) -> Unit)? = null,
 ) {
     val title = item.title.resolve()
-    val preview = previewText(item.preview, item.outgoingStatus == OutgoingStatus.Failed, selected || open)
+    val preview = previewText(item.preview, item.outgoingStatus == OutgoingStatus.Failed)
+    val ink = rememberRowInk(isHighlighted = selected || open)
     // Built in the semantics blocks, so only when something reads the semantics tree.
     val resources = LocalResources.current
     val compact = LocalChatSwipes.current.compact
@@ -110,18 +117,15 @@ internal fun ChatListItem(
     val shownPreview = if (timeOnPreviewLine) remember(preview, item.time) { preview.after(item.time) } else preview
     // The row of docs/DESIGN_SYSTEM.md §13.3: the kind of chat before its name, the mute icon only while nothing is
     // unread, the time in `primary` while unread and not muted, the kind of message before its text.
-    val trailing = @Composable { ChatMeta(item, showTime = !timeOnPreviewLine, highlighted = selected || open) }
+    val trailing = @Composable { ChatMeta(item, showTime = !timeOnPreviewLine, ink) }
     // Compact, the preview follows the title on its one line (CompactRowHeadline).
     val supporting =
         if (compact) {
             null
         } else {
-            @Composable {
-                RowSupporting(item, shownPreview, onTopicClick.takeIf { onClick != null })
-            }
+            @Composable { RowSupporting(item, shownPreview, ink, onTopicClick.takeIf { onClick != null }) }
         }
-    val headline =
-        @Composable { if (compact) CompactRowHeadline(item, title, shownPreview) else ChatRowTitle(item, title) }
+    val headline = @Composable { RowHeadline(item, title, shownPreview, ink, compact) }
     val insets = rowInsets()
     val contentPadding = insetContentPadding(insets)
     if (onClick != null) {
@@ -131,6 +135,7 @@ internal fun ChatListItem(
                 modifier
                     .padding(insets)
                     .draggedContainer(dragged)
+                    .turnsWithContainer(ink, isPinned = segment != null, interactions)
                     .semantics {
                         contentDescription = rowDescription(resources, item, title, preview.text)
                         if (open) this.selected = true
@@ -143,6 +148,7 @@ internal fun ChatListItem(
             shapes = listItemShapes(rounded = selected || open || dragged, segment = segment),
             colors = listItemColors(selected || open, grouped = segment != null),
             contentPadding = contentPadding,
+            interactionSource = interactions,
             content = headline,
         )
     } else {
@@ -202,6 +208,7 @@ internal fun listItemColors(
         selected -> {
             colors.copy(
                 containerColor = colors.selectedContainerColor,
+                draggedContainerColor = colors.selectedContainerColor,
                 contentColor = colors.selectedContentColor,
                 leadingContentColor = colors.selectedLeadingContentColor,
                 trailingContentColor = colors.selectedTrailingContentColor,
@@ -213,7 +220,11 @@ internal fun listItemColors(
         // visible in dark theme and vanished with AMOLED, which moves the container ladder down one tone (owner
         // decision 2026-11-07).
         grouped -> {
-            colors.copy(containerColor = MaterialTheme.colorScheme.surfaceContainer, contentColor = colors.contentColor)
+            colors.copy(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = colors.contentColor,
+                draggedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+            )
         }
 
         else -> {
@@ -279,7 +290,8 @@ private fun ChatAvatar(
 /**
  * The lock of a secret chat ([isSecret]), the kind of chat ([kindIcon]: a group's people, a channel's megaphone), the
  * name ([title]), its [badge], the user's emoji status ([emojiStatusId], 0 for none) in the name's color, and the mute
- * icon ([isMuted]); the name in the emphasized style if [isUnread]. Also the title of a search result.
+ * icon ([isMuted]); the name in the emphasized style if [isUnread]; all in the row's [ink]. Also the title of a search
+ * result.
  */
 @Composable
 internal fun ChatTitle(
@@ -290,19 +302,19 @@ internal fun ChatTitle(
     isUnread: Boolean,
     @DrawableRes kindIcon: Int? = null,
     emojiStatusId: Long = 0,
+    ink: RowInk = rememberRowInk(),
 ) {
-    val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier.clearAndSetSemantics {},
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (isSecret) InlineIcon(UiR.drawable.ic_lock, colors.primary, MaterialTheme.sizes.inlineIcon)
-        if (kindIcon != null) InlineIcon(kindIcon, colors.onSurfaceVariant, MaterialTheme.sizes.inlineIconSmall)
+        if (isSecret) InlineIcon(UiR.drawable.ic_lock, ink.accent, MaterialTheme.sizes.inlineIcon)
+        if (kindIcon != null) InlineIcon(kindIcon, ink.text, MaterialTheme.sizes.inlineIconSmall)
         Text(
             text = title,
             modifier = Modifier.weight(1f, fill = false),
-            color = colors.onSurface,
+            color = ink.title,
             overflow = TextOverflow.Ellipsis,
             maxLines = 1,
             style =
@@ -312,50 +324,56 @@ internal fun ChatTitle(
         )
         when (badge) {
             TitleBadge.Verified -> {
-                InlineIcon(
-                    UiR.drawable.ic_verified_filled,
-                    colors.primary,
-                    MaterialTheme.sizes.inlineIcon,
-                )
+                InlineIcon(UiR.drawable.ic_verified_filled, ink.accent, MaterialTheme.sizes.inlineIcon)
             }
 
             TitleBadge.Scam -> {
-                WarningLabel(stringResource(R.string.chat_list_badge_scam))
+                WarningLabel(stringResource(R.string.chat_list_badge_scam), ink)
             }
 
             TitleBadge.Fake -> {
-                WarningLabel(stringResource(R.string.chat_list_badge_fake))
+                WarningLabel(stringResource(R.string.chat_list_badge_fake), ink)
             }
 
             null -> {}
         }
-        val nameColor = colors.onSurface
-        EmojiStatus(emojiStatusId, color = { nameColor })
+        EmojiStatus(emojiStatusId, color = ink.title)
         if (isMuted) {
-            InlineIcon(UiR.drawable.ic_notifications_off, colors.onSurfaceVariant, MaterialTheme.sizes.inlineIconSmall)
+            InlineIcon(UiR.drawable.ic_notifications_off, ink.text, MaterialTheme.sizes.inlineIconSmall)
         }
     }
 }
 
 /** "Scam" or "Fake" in the error role, as Telegram's warning badges. */
 @Composable
-private fun WarningLabel(text: String) {
+private fun WarningLabel(
+    text: String,
+    ink: RowInk,
+) {
     Text(
         text = text,
-        color = MaterialTheme.colorScheme.error,
+        color = ink.warning,
         maxLines = 1,
         style = MaterialTheme.typography.labelSmallEmphasized,
     )
 }
 
-/** A decorative icon within a line of text: the row's description says what it means. */
+/**
+ * A decorative icon within a line of text: the row's description says what it means. Its [tint] is read in the draw
+ * phase, without the graphics layer each of Material's icons gets for that.
+ */
 @Composable
 internal fun InlineIcon(
     @DrawableRes icon: Int,
-    tint: Color,
+    tint: ColorProducer,
     size: Dp,
 ) {
-    Icon(painter = painterResource(icon), contentDescription = null, modifier = Modifier.size(size), tint = tint)
+    val painter = painterResource(icon)
+    Spacer(
+        Modifier.size(size).drawBehind {
+            with(painter) { draw(this@drawBehind.size, colorFilter = ColorFilter.tint(tint())) }
+        },
+    )
 }
 
 @PingogramPreviews

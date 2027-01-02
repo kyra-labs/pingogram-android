@@ -74,6 +74,9 @@ class DataStoreAppearanceRepository
         override suspend fun setContrast(contrast: Contrast) = dataStore.saveAppearance { it[CONTRAST] = contrast.name }
 
         override suspend fun setAmoled(enabled: Boolean) = dataStore.saveAppearance { it[AMOLED] = enabled }
+
+        override suspend fun setTouchVibration(enabled: Boolean) =
+            dataStore.saveAppearance { it[TOUCH_VIBRATION] = enabled }
     }
 
 /**
@@ -102,6 +105,7 @@ private fun Preferences.toAppearanceSettings(): AppearanceSettings {
         amoled = this[AMOLED] ?: defaults.amoled,
         chat = toChatAppearance(defaults.chat),
         chatWallpaperSeeds = ChatWallpaperSeeds(light = this[LIGHT_SEED], dark = this[DARK_SEED]),
+        touchVibration = this[TOUCH_VIBRATION] ?: defaults.touchVibration,
     )
 }
 
@@ -142,6 +146,7 @@ internal val DARK_SEED = intPreferencesKey("appearance.chat_wallpaper_seeds.dark
 private val PALETTE = stringPreferencesKey("appearance.palette")
 private val CONTRAST = stringPreferencesKey("appearance.contrast")
 private val AMOLED = booleanPreferencesKey("appearance.amoled")
+private val TOUCH_VIBRATION = booleanPreferencesKey("appearance.touch_vibration")
 internal val CHAT_TEXT_SCALE = floatPreferencesKey("appearance.chat.text_scale")
 internal val BUBBLE_CORNERS = stringPreferencesKey("appearance.chat.bubble_corners")
 internal val CHAT_WALLPAPER = stringPreferencesKey("appearance.chat.wallpaper")

@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -92,19 +93,21 @@ private fun PasswordField(
     isNew: Boolean,
     error: String? = null,
 ) {
-    SecureTextField(
-        state = state,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .semantics { contentType = if (isNew) ContentType.NewPassword else ContentType.Password },
-        label = { Text(label) },
-        supportingText = error?.let { { Text(it) } },
-        isError = error != null,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-        shape = TextFieldDefaults.roundedShape,
-        colors = TextFieldDefaults.tonalColors(),
-    )
+    WindowHaptics {
+        SecureTextField(
+            state = state,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .semantics { contentType = if (isNew) ContentType.NewPassword else ContentType.Password },
+            label = { Text(label) },
+            supportingText = error?.let { { Text(it) } },
+            isError = error != null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            shape = TextFieldDefaults.roundedShape,
+            colors = TextFieldDefaults.tonalColors(),
+        )
+    }
 }
 
 @PingogramPreviews

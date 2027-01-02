@@ -47,20 +47,21 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 internal fun RowSupporting(
     item: ChatListItemModel,
     preview: PreviewText,
+    ink: RowInk,
     onTopicClick: ((topicId: Int) -> Unit)? = null,
 ) {
     val contentIcon = (item.preview as? ChatPreview.Message)?.contentIcon
     val topics = item.topics
     if (topics != null) {
-        ForumRowPreview(topics, preview, contentIcon, onTopicClick)
+        ForumRowPreview(topics, preview, contentIcon, ink, onTopicClick)
     } else {
         val keyword = item.keyword?.takeIf { timeOnPreviewLine() }
         if (keyword == null) {
-            RowPreviewText(item, preview)
+            RowPreviewText(item, preview, ink)
         } else {
             // At large font scales a keyword alert's word goes under the preview (board 30), not beside the title.
             Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall)) {
-                RowPreviewText(item, preview)
+                RowPreviewText(item, preview, ink)
                 KeywordChip(keyword, capped = false)
             }
         }
@@ -72,7 +73,8 @@ internal fun RowSupporting(
  * Telegram's apps show forums): its newest topics, the newest first, then the [preview] of its last message. The newest
  * topic and the preview share one tonal container (`surfaceContainerHighest`), the topic's tab above the preview's
  * pill, which ends in a chevron, so the message reads as that topic's; the other topics follow the tab, separated by
- * commas, those with unread messages in `onSurface` and the emphasized weight.
+ * commas, those with unread messages in `onSurface` and the emphasized weight, all in the row's [ink] as they lie on
+ * the row itself.
  *
  * One layout measures the three parts once, without intrinsics or subcomposition (`docs/PERFORMANCE.md` §4): the tab
  * takes at most [TAB_SHARE] of the width, the other topics what is left of its line, and the pill the whole width,
@@ -87,14 +89,16 @@ internal fun ForumRowPreview(
     topics: ImmutableList<RowTopic>,
     preview: PreviewText,
     @DrawableRes contentIcon: Int?,
+    ink: RowInk = rememberRowInk(),
     onTopicClick: ((topicId: Int) -> Unit)? = null,
 ) {
-    val colors = MaterialTheme.colorScheme
     val style = MaterialTheme.typography.bodyMedium.userContent
     val emphasized = MaterialTheme.typography.bodyMediumEmphasized.fontWeight
     val others = topics.drop(1)
-    val othersText =
-        remember(others, colors.onSurface, emphasized) { othersText(others, colors.onSurface, emphasized) }
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    // As a preview's own colors ([shownIn]): asked only where there are some.
+    val unreadColor = if (others.any { it.isUnread } && ink.isOnContainer) Color.Unspecified else onSurface
+    val othersText = remember(others, unreadColor, emphasized) { othersText(others, unreadColor, emphasized) }
     val gap = MaterialTheme.spacing.extraSmall
     val newest = topics.first()
     // Read only by a tap, to find the name under it: never state, so laying the text out invalidates nothing.
@@ -110,8 +114,8 @@ internal fun ForumRowPreview(
             NewestTopicTab(newest, style, emphasized, newestTap)
             Text(
                 text = othersText,
+                color = ink.text,
                 modifier = othersTap.padding(vertical = MaterialTheme.spacing.extraSmall),
-                color = colors.onSurfaceVariant,
                 overflow = TextOverflow.Ellipsis,
                 maxLines = 1,
                 style = style,
@@ -187,7 +191,7 @@ private fun PreviewPill(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (contentIcon != null) {
-            InlineIcon(contentIcon, colors.onSurfaceVariant, MaterialTheme.sizes.inlineIconSmall)
+            InlineIcon(contentIcon, { colors.onSurfaceVariant }, MaterialTheme.sizes.inlineIconSmall)
         }
         Text(
             text = preview.styled,
@@ -197,7 +201,7 @@ private fun PreviewPill(
             maxLines = 1,
             style = style,
         )
-        InlineIcon(UiR.drawable.ic_chevron_right, colors.onSurfaceVariant, MaterialTheme.sizes.inlineIconSmall)
+        InlineIcon(UiR.drawable.ic_chevron_right, { colors.onSurfaceVariant }, MaterialTheme.sizes.inlineIconSmall)
     }
 }
 
@@ -206,7 +210,7 @@ private fun PreviewPill(
 private fun TopicSymbol(color: TopicColor?) {
     val tint = if (color == null) MaterialTheme.colorScheme.onSurfaceVariant else topicHue(color).ink
     val icon = if (color == null) UiR.drawable.ic_tag else UiR.drawable.ic_mode_comment_filled
-    InlineIcon(icon, tint, MaterialTheme.sizes.inlineIconSmall)
+    InlineIcon(icon, { tint }, MaterialTheme.sizes.inlineIconSmall)
 }
 
 /**

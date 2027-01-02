@@ -26,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -39,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -57,7 +57,7 @@ import dev.kyralabs.pingogram.core.ui.R as UiR
 /**
  * One chat: its avatar and name (a lock first for a secret chat) in a list item inset in the sheet, toggled by a tap.
  * Picked ([selected]), the row takes the list item's selected colors and shape (`large`) and its avatar morphs into a
- * check.
+ * check. A tap vibrates with `ToggleOn` or `ToggleOff`.
  */
 @Composable
 internal fun ForwardTargetRow(
@@ -69,9 +69,13 @@ internal fun ForwardTargetRow(
     val title = target.title.resolve()
     val insets = sheetRowInsets()
     val shapes = ListItemDefaults.shapes()
+    val haptics = LocalAppHaptics.current
     ListItem(
         checked = selected,
-        onCheckedChange = { onToggle() },
+        onCheckedChange = {
+            haptics.performToggle(it)
+            onToggle()
+        },
         modifier = modifier.padding(insets),
         leadingContent = {
             Avatar(
@@ -190,7 +194,7 @@ private fun OptionChip(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     FilterChip(
         selected = checked,
         onClick = {

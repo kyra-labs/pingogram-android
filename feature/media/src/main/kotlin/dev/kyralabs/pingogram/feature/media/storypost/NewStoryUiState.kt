@@ -64,6 +64,9 @@ internal data class StoryPick(
 
 /** What the user does on the picking screen. */
 internal sealed interface NewStoryEvent {
+    /** The screen shows, for the first time or again. */
+    data object Started : NewStoryEvent
+
     /** The photo picker returned [uris], in the order picked; none when it was cancelled. */
     data class Picked(
         val uris: List<String>,

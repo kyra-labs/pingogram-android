@@ -24,6 +24,9 @@ import dev.kyralabs.pingogram.core.domain.model.Contrast
 import dev.kyralabs.pingogram.core.domain.model.ThemeMode
 import dev.kyralabs.pingogram.core.domain.model.ThemePalette
 import dev.kyralabs.pingogram.core.ui.component.LocalScreenTopInset
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.rememberAppHaptics
 
 /**
  * Root theme of every Pingogram screen (`docs/DESIGN_SYSTEM.md` §1): Material 3 Expressive with the
@@ -42,6 +45,8 @@ import dev.kyralabs.pingogram.core.ui.component.LocalScreenTopInset
  * Expressive's inset focus ring rather than a 10% focus layer (`docs/DESIGN_SYSTEM.md` §2.3).
  * Compose scales every animation, springs included, by the system animator duration scale, and a scale of 0 makes them
  * finish immediately; shape morphs and container transforms also step aside then (`isReducedMotion`).
+ *
+ * It also provides the app's touch vibrations ([LocalAppHaptics]).
  *
  * @param dynamicColor Material You colors on Android 12+; the colors of [palette] otherwise or when false.
  * @param palette the color theme used without the wallpaper's colors (`docs/DESIGN_SYSTEM.md` §2.1).
@@ -62,6 +67,7 @@ fun PingogramTheme(
     amoled: Boolean = false,
     chat: ChatAppearance = ChatAppearance(),
     chatWallpaperSeeds: ChatWallpaperSeeds? = null,
+    touchVibration: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val dark = themeMode.isDark()
@@ -83,8 +89,8 @@ fun PingogramTheme(
             pingogramColors(colorScheme, dark, categories, amoledBlack)
         }
     val settings =
-        remember(dynamicColor, palette, contrast, amoled, dark, chat, chatWallpaperSeeds) {
-            ThemeSettings(dynamicColor, palette, contrast, amoled, dark && amoled, chat, dark, chatWallpaperSeeds)
+        remember(dynamicColor, palette, contrast, effectiveContrast, amoled, dark, chat, chatWallpaperSeeds) {
+            ThemeSettings(dynamicColor, palette, contrast, amoled, chat, dark, effectiveContrast, chatWallpaperSeeds)
         }
     val fontWeightAdjustment = LocalConfiguration.current.fontWeightAdjustmentOrZero()
     val tracking = rememberAppTracking()
@@ -119,7 +125,9 @@ fun PingogramTheme(
             LocalExperimentalTypography provides experimentalTypography,
             LocalScriptTypographies provides typographies,
             LocalScreenTopInset provides screenTopInset,
-            content = content,
+            LocalAppHaptics provides rememberAppHaptics(touchVibration),
+            // Compose's own vibrations, a long press and the selection of text, go through the same place.
+            content = { WindowHaptics(content) },
         )
     }
 }
@@ -146,19 +154,22 @@ fun PingogramDarkTheme(content: @Composable () -> Unit) {
 }
 
 /**
- * What [PingogramTheme] was given besides its theme mode, for [PingogramDarkTheme], whether its surfaces are true
- * black ([amoledBlack]: dark with AMOLED black on), and whether it is [dark].
+ * What [PingogramTheme] was given besides its theme mode, for [PingogramDarkTheme], whether it is [dark], whether its
+ * surfaces are true black ([amoledBlack]: dark with AMOLED black on), and the contrast it shows, the system's or its
+ * own ([effectiveContrast]).
  */
 internal data class ThemeSettings(
     val dynamicColor: Boolean,
     val palette: ThemePalette,
     val contrast: Contrast,
     val amoled: Boolean,
-    val amoledBlack: Boolean,
     val chat: ChatAppearance,
     val dark: Boolean = false,
+    val effectiveContrast: Contrast = contrast,
     val chatWallpaperSeeds: ChatWallpaperSeeds? = null,
-)
+) {
+    val amoledBlack: Boolean get() = dark && amoled
+}
 
 internal val LocalThemeSettings =
     staticCompositionLocalOf {
@@ -167,7 +178,6 @@ internal val LocalThemeSettings =
             palette = ThemePalette.Pingogram,
             contrast = Contrast.Standard,
             amoled = false,
-            amoledBlack = false,
             chat = ChatAppearance(),
         )
     }
@@ -188,6 +198,14 @@ fun isAmoledBlack(): Boolean = LocalThemeSettings.current.amoledBlack
 @Composable
 @ReadOnlyComposable
 fun isDarkTheme(): Boolean = LocalThemeSettings.current.dark
+
+/**
+ * Whether the enclosing [PingogramTheme] shows medium or high contrast right now, where `primary` comes close to the
+ * container roles (`docs/DESIGN_SYSTEM.md` §2.2).
+ */
+@Composable
+@ReadOnlyComposable
+internal fun isRaisedContrast(): Boolean = LocalThemeSettings.current.effectiveContrast != Contrast.Standard
 
 /** Whether this mode resolves to the dark theme right now. */
 @Composable

@@ -14,7 +14,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -32,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import dev.kyralabs.pingogram.core.domain.model.DoubleTapAction
 import dev.kyralabs.pingogram.core.domain.model.FormattedText
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.text.UiText
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
@@ -67,18 +67,13 @@ class BubbleTapsTest {
 
     /** What asked for the actions ahead, or dropped them: nothing the user sees. */
     private val ahead = mutableListOf<ChatEvent>()
-    private val haptics = mutableListOf<HapticFeedbackType>()
+    private val haptics = RecordingHaptics()
     private val lift = MessageLiftState()
     private val opener =
         ActionsOpener(
             messageId = MESSAGE,
             onEvent = { if (it in listOf(prepared, forgotten)) ahead += it else events += it },
-            haptics =
-                object : HapticFeedback {
-                    override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                        haptics += hapticFeedbackType
-                    }
-                },
+            haptics = haptics,
             lift = lift,
             press = BubblePress(tween(FADE_MILLIS)),
         )
@@ -129,7 +124,7 @@ class BubbleTapsTest {
         assertTrue(row.bounds.top < bubble.top)
         assertEquals(bubble.center.y, checkNotNull(row.pressedAt), 1f)
         // The haptic belongs to a long press.
-        assertEquals(emptyList<HapticFeedbackType>(), haptics)
+        assertEquals(emptyList<Any>(), haptics.played)
     }
 
     @Test
@@ -277,7 +272,7 @@ class BubbleTapsTest {
         letPass(SETTLE_MILLIS)
 
         assertEquals(opened, events)
-        assertEquals(listOf(HapticFeedbackType.LongPress), haptics)
+        assertEquals(listOf(HapticFeedbackType.LongPress), haptics.played)
         assertEquals(0, doubleTaps)
     }
 

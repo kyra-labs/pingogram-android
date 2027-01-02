@@ -130,7 +130,8 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
     the demo. Files a function names (photos, voice and video messages) are copied into `filesDir/demo/files/sent`
     first and the copies named instead, so they outlive the upload cache; nothing leaves the phone.
   - **Pictures and the voice message** are made on the phone at their first download (`DemoFile`), never stock or
-    Telegram's.
+    Telegram's. Each is written under another name and renamed once complete, one at a time, so a file that is there
+    is whole, whoever else asks for it meanwhile.
   - **The graph**: `Accounts` keeps the demo's graph beside the accounts, under `AccountSlot.Demo`, made with the demo's
     client (`DemoClients`, through `AccountFactory.demoClient`), never one of `TdlibClientFactory`'s.
   - **Calls**: `feature:calls` runs the demo's calls with the real call screens, Telecom and service: while the demo shows,
@@ -142,7 +143,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   - **On and off**: while the demo is on (`noBackupFilesDir/demo`, `Accounts.isDemo`), `Accounts.active` is its graph,
     so `ActiveAccountModule` hands its repositories to the screens. `registry`, `all()` and `AccountGraphs` never list
     it, so notifications, push, widgets, shortcuts, Direct Share, the storage clean-up, the call managers and the
-    accounts limit never see it.
+    accounts limit never see it. The app-wide loaders of the screens' pictures and stickers outlive the change, so
+    they ask `:app`'s `ShownAccount` whose files to read, the demo's while it is on, and empty their caches as it turns
+    on or off: its file ids are its own.
   - **Entering and leaving**: `core:domain`'s `DemoRepository` (`DefaultDemoRepository`) enters and leaves. Leaving
     cancels the graph's scope and deletes the demo's folder and marker.
   - **On screen**: `feature:auth`'s Welcome opens the question (`DemoDialog`, `AuthViewModel.demoDialog` in the saved
@@ -195,6 +198,14 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `tools/theme` generates into `core:ui` (`themeColorScheme`) and whose splash screens into `:app`
   (`SplashPaletteThemes.kt`); `feature:settings`' Theme page (`ColorThemeRoute`, `ColorThemeViewModel`) picks one,
   saving it and dynamic color in one write (`AppearanceRepository.setPalette`).
+- **Touch vibration** (`docs/adr/0057-touch-vibration.md`): `PingogramTheme` provides `core:ui`'s `AppHaptics` as
+  `LocalAppHaptics`, one for all windows, which Compose's `LocalHapticFeedback` is not: each dialog, menu and sheet sets
+  that one back to its own window's. Compose's own components play through it too: the theme hands it to the app's
+  window, `PingogramBottomSheet` to each sheet, and `WindowHaptics` to a dialog with a text field or a long press. It is
+  Compose's `HapticFeedback` for Android's standard effects, and
+  `perform(AppHapticEffect)` for the app's own, which `TouchMotor` plays where the phone can and `PhoneHaptics` replaces
+  by the standard effect that comes closest where it can't. `AppearanceSettings.touchVibration` turns it all off. Tests provide `core:testing`'s `RecordingHaptics` in its
+  place.
 - **Pingogram's look** (FR-S2a, `docs/adr/0035-experimental-ui.md`): first an opt-in "Experimental UI", the only look
   since the owner's decision of 2026-11-08, without a switch or a composition local: the other look's code is gone
   (`docs/DESIGN_SYSTEM.md` §13). What it shows comes through the view models as data: the conversation's
@@ -306,6 +317,11 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `ChatsShownFirstRoute` (`ChatsShownFirstViewModel`: removing, moving with screen readers' "Move up" / "Move down", a
   picker of the main list limited to the places left, its picks in saved state) sits above Appearance, whose Chats
   group opens it.
+- **Order of pinned chats** (FR-L4): `ChatRepository.reorderPinned` takes the pinned chats a list shows in their new
+  order and fills their places with it; every other pinned chat, such as a locked one (ADR 0029), keeps its place.
+  `setPinnedChats` unpins whatever it is not given, so it is sent only once all pinned chats are known: a folder's from
+  `getChatFolder`, those of the main list and the archive once a chat below them has come or the list has ended.
+  `ChatRepository.chatList` has the new order at once and keeps it until TDLib's `updateChatPosition`s are all in.
 - **Chat folders** (FR-L3): `ChatRepository` keeps the folders TDLib announces (`updateChatFolders`: the tabs above
   the chat list and the main list's place among them). TDLib sends that update for every edit of a folder, here or on
   another device, after it built the folder's list anew: `ChatRepository.folderReports` counts it, and the chat list
@@ -663,7 +679,9 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   as Android requires once the app declares it, #497), and every pick is
   copied into the upload cache as it arrives (`AttachmentRepository.prepare` as media; anything but a photo or video is
   deleted and refused). The items, their order and the shown one are in its saved state; the copies are deleted when
-  the screen closes or its view model is cleared, unless posting took them. Composing (board 10b) is the same screen's
+  the user leaves the screen, unless posting took them, and not when Android destroys it in the background
+  (`SavedInBackground`). An item restored without its copy is dropped with a snackbar (`StoryPicks.dropMissing`); with
+  none left, the screen goes back to picking, the caption kept. Composing (board 10b) is the same screen's
   second step (`NewStoryStep`, in saved state): `StoryComposer`, a part of the view model, holds the caption
   (`CaptionText`, copied from `feature:chat`'s composer with its entity edits and formatting transformation, as features
   share no code), the audience and whether the user may post, and posts in the `@ApplicationScope`. "Selected people"
@@ -886,23 +904,40 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
 - **Voice message transcription** (`docs/DESIGN_SYSTEM.md` §6 "Voice message transcription", the owner's board 28): on
   the device only. `core:domain`'s `VoiceTranscriber` (`AndroidVoiceTranscriber`, `core:data`'s `transcription/`, a
   singleton of `DeviceModule`) is Android's own on-device speech recognizer (`SpeechRecognizer.createOnDeviceSpeechRecognizer`,
-  Android 13 and later; `isAvailable` false before, where the Transcribe button is not shown): the message's file is decoded
+  Android 13 and later; `isAvailable` false before, where the Transcribe button is not shown; from Android 17 on, Android
+  tells an app of a recognizer only if its manifest declares `android.speech.RecognitionService` in `<queries>`, as
+  `core:data`'s does): the message's file is decoded
   on the IO dispatcher (`SpeechAudioDecoder`: `MediaExtractor` and `MediaCodec`, Ogg Opus and the AAC of round videos) into
   16-bit mono PCM at 16 kHz (`SpeechPcm`) and written into a pipe the recognizer reads (`RecognizerIntent.EXTRA_AUDIO_SOURCE`,
   a segmented session), so the microphone is never opened. Pingogram bundles no model and sends nothing anywhere; Android
-  downloads and manages the speech languages (`languages()`, from `checkRecognitionSupport`). Android's recognition service
-  checks that its caller holds `RECORD_AUDIO` also for audio it is handed, so without the grant the transcriber answers
+  downloads and keeps the speech languages (`languages()`, from `checkRecognitionSupport`), also those the user asks for
+  (`download()`, from `triggerModelDownload`; `SpeechLanguages`). Android 14 may tell how a download goes, Android 13 does
+  not, and a recognizer that answers `ERROR_CANNOT_LISTEN_TO_DOWNLOAD_EVENTS` has not begun it either, so it is asked again
+  without a listener. After `onScheduled` a listener hears nothing more, not even a failure, so the language only waits
+  (`LanguageDownload.Scheduled`), as does every one Android lists as pending. The languages are asked for right after
+  the request, on the same recognizer: the answer says where the language stands and shows that the request got there,
+  and none within 10 seconds is a failure (a recognizer that could not be bound tells the listener nothing). The
+  recognizer is kept until the download listened to ends or its page closes, which leaves the download itself to
+  Android. Android's recognition service checks that its caller holds `RECORD_AUDIO` also for audio it is handed, so
+  without the grant the transcriber answers
   `TranscriptionResult.NeedsMicrophonePermission` and asks nothing of the recognizer. The transcripts are an account's,
   kept on the device only: `TranscriptRepository` (`FileTranscriptRepository`, account-scoped, `transcripts.txt` in the
   account's TDLib directory, which `AccountStorage` deletes with it; a `TdlibUpdateCache` only to delete them at logout;
-  the demo's in memory). Whether others' messages are transcribed as they show, and whether a transcript said "On this
-  phone" yet, are `TranscriptionSettingsRepository` (`DataStoreTranscriptionSettingsRepository`, the settings file).
+  the demo's in memory). The file also keeps the language of each transcript and the one chosen for a chat; the
+  transcriber uses the language it is asked for where it is ready, else one that fits the user. Whether others'
+  messages are transcribed as they show, and whether a transcript said "On this phone" yet, are
+  `TranscriptionSettingsRepository` (`DataStoreTranscriptionSettingsRepository`, the settings file).
   `feature:chat`'s `ChatTranscripts` (a part of `ChatViewModel`, `transcription/`, given them through
   `TranscriptionRepositories`) copies each bubble's `BubbleTranscript` into it (`withTranscripts`, as translations are)
   and `ChatUiState.canTranscribe` into the bubbles' resources: a tap downloads the file at visible priority and
   transcribes it, one message at a time; with the setting on, other people's voice and round video messages on screen
   (`ChatEvent.MessagesVisible`) are transcribed once each, never asking for the permission. Which bubbles show their
-  text, hid it or show it whole are in the saved state.
+  text, hid it or show it whole are in the saved state. The languages ready, which a transcript offers where there are
+  two or more, are asked for once each time the chat comes to the front, as soon as a text shows on screen
+  (`ChatSpeechLanguages`), and never beside a transcription. Where no speech language is ready, the bubble's link opens
+  `feature:settings`' page of transcription (`TranscriptionSettingsRoute`) through `LocalTranscriptionSettingsLauncher`,
+  which `:app` provides; its view model asks for the languages each time the page comes to the front, and for a download
+  at a tap, listened to until the page closes.
 - **Search in a chat** (§5.9): `core:domain`'s `ChatSearchRepository` (`TdlibChatSearchRepository`, `core:data`, no
   cache) pages a chat's messages that a `ChatSearchQuery` finds (`searchChatMessages` with the words, the sender and
   the topic, by `next_from_message_id`; a secret chat's, which only the device has, with `searchSecretMessages`, by its
@@ -1053,7 +1088,8 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   `ForumTopicRepository` holds it, else from `getForumTopic`, and a new message joins the windows of the topics it is in
   (`HistoryKey.holds`; General also takes messages without a topic).
   `ForumTopicRepository` (`TdlibForumTopicRepository`, `core:data`: an `UpdateStore` of the forums someone observes,
-  dropped with their last observer, so no `TdlibUpdateCache`) pages `getForumTopics`, follows `updateForumTopicInfo`,
+  dropped with their last observer, so no `TdlibUpdateCache`) pages `getForumTopics`, one request per page for everyone
+  who waits (`TopicPageLoads`, `docs/PERFORMANCE.md` §3), follows `updateForumTopicInfo`,
   `updateForumTopic` and new messages, and fetches a topic again (`getForumTopic`) where no update says all (its unread
   count). `topicOrError` also says why a topic could not be fetched: without an answer its conversation offers "Try
   again", and only one that is gone is not found. `recentTopics` gives a forum's loaded topics, the newest message
@@ -1264,9 +1300,10 @@ Composable ──events──▶ ViewModel ──▶ UseCase / Repository ──
   chat whose administrators do not take part; a channel's chip is `ChatEvent.OpenChat` → `ChatEffect.OpenChat`, a
   winner's tile `ChatEvent.OpenProfile`. Nothing enters or buys.
 - **Unsupported messages**: `MessageContent.Unsupported` shows `feature:chat`'s `MessageUnsupported`, with "Update
-  Pingogram" (`ChatEvent.OpenUpdatePage` → `ChatEffect.OpenUrl` of the latest GitHub release) unless the build came
-  from an app store: `ChatViewModel` takes `AppInfo` and puts `!isFromAppStore` into `ChatUiState.showsUpdateLink`,
-  which the bubbles read through `BubbleResources`.
+  Pingogram" (`ChatEvent.OpenUpdatePage` → `ChatEffect.OpenUrl` of the latest GitHub release) in a build that holds the
+  in-app updater and that no app store installed: `ChatViewModel` takes `AppInfo` and puts `offersUpdates` into
+  `ChatUiState.showsUpdateLink`, which the bubbles read through `BubbleResources`; so do the pinned and the scheduled
+  messages pages.
 - **Dates in messages** (td_api.tl `textEntityTypeDateTime`, `TextEntityType.DateTime`): `feature:chat`'s bubble
   mapping words each date for its reader before anything else marks the text (`withReaderDates`, `dates/`):
   `ChatTimeFormatter.dateTimeText` in the reader's zone, language and clock, relative ones through `core:ui`'s
@@ -1848,11 +1885,12 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   its deletion, progress from `updateFile`), the stories being posted that TDLib has not given up on
   (`StoryPostRepository.uploads`), and the downloads asked for with `DownloadPriority.Requested` (a document
   or a photo tapped in a bubble, files saved from a selection), which `TdlibFileRepository` hands it. Automatic downloads
-  (prefetch) and what is on screen (visible) never count. `:app`'s `TransfersController` starts `core:notifications`'
-  `TransfersWorker` (unique expedited work) as transfers begin while the app is in the foreground, or when the user
-  comes back to them; the worker runs in WorkManager's foreground service with type `dataSync`, shows their progress
-  in the "Transfers" channel (`TransferNotificationBuilder`, `ProgressStyle` on Android 16) with "Cancel"
-  (`TransferCancelReceiver` → `cancelAll`: `cancelDownloadFile`, `deleteMessages` of the messages being sent,
+  (prefetch) and what is on screen (visible) never count. `core:notifications`' `AccountTransfers` adds up every
+  account's (and the demo's while it shows): `:app`'s `TransfersController` starts `TransfersWorker` (unique expedited
+  work) as any of them begin while the app is in the foreground, or when the user comes back to them; the worker runs
+  in WorkManager's foreground service with type `dataSync`, shows their progress in the "Transfers" channel
+  (`TransferNotificationBuilder`, `ProgressStyle` on Android 16) with "Cancel" (`TransferCancelReceiver` →
+  `AccountTransfers.cancelAll`, in every account: `cancelDownloadFile`, `deleteMessages` of the messages being sent,
   `StoryPostRepository.cancel` of the stories), and ends 2 s after the last one. Android 15's daily `dataSync` limit reaches it through WorkManager's `onTimeout`.
 - Downloads (`REQUIREMENTS.md` "Downloads", issue #1010): `core:domain`'s `DownloadsRepository`
   (`TdlibDownloadsRepository`, `core:data`, no cache) is TDLib's own downloads list, which TDLib keeps across
@@ -1905,9 +1943,9 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   A photo more than 20 times as long as wide (td_api.tl `inputPhoto`'s limit) goes as such a file either way.
 - What the attach menu holds unsent (the preview's copies, the poll's photo, the camera's file) is deleted once the user
   leaves the chat, not when Android destroys its screen in the background, which clears the view model too: the saved
-  state brings it back (`SavedInBackground`: the state was taken since the screen last started). What comes back without
-  its copy (`AttachmentRepository.missing`) is dropped with a snackbar; a preview with nothing left closes and gives its
-  caption back.
+  state brings it back (`core:ui`'s `SavedInBackground`: the state was taken since the screen last started). What comes
+  back without its copy (`AttachmentRepository.missing`) is dropped with a snackbar; a preview with nothing left closes
+  and gives its caption back.
 - One place, one saved state: `ChatPane`, and a conversation's topic tabs, keep the saved state of the one conversation
   they show (`rememberKeptConversation`, `KeptConversationViewModel`; `docs/PERFORMANCE.md` §3), so it is there again
   after process death and after the app lock or a page covered it. It is dropped, and the attach menu's files it names
@@ -1984,21 +2022,26 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   and removes the conversation shortcuts.
 - Channels (`PingogramChannel`, `NotificationChannels`): Private chats (secret chats too), Groups, Channels, Calls,
   Other, and Transfers (low importance, no badge: the progress of background transfers), created at every start; the one place that decides channels, except the `foss` flavor's "Connection" channel
-  of "Keep connected", which only that flavor creates, with its service.
+  of "Keep connected", which only that flavor creates, with its service. Private chats, Groups, Reminders and Keyword
+  alerts vibrate while the phone's sound is on. Their ids are new for that, and `FormerChannels` moves what the user set
+  on the earlier ones; one that cannot move stays in use, so whoever posts to these four or opens them in Android's
+  settings asks `PingogramChannel.idInUse` (`docs/adr/0058-notifications-that-vibrate.md`).
 - Android 11+: a long-lived conversation shortcut per chat (`ConversationShortcuts`), linked by `setShortcutId` and
   `LocusId`, so notifications show in the conversation section. Every one is a Direct Share target: it carries
   `NotificationIntents.SHARE_TARGET_CATEGORY`, which `:app`'s `res/xml/shortcuts.xml` `<share-target>` names for
   `MainActivity`, and `ShareTargetShortcuts` (started by `PingogramApplication`) publishes the 8 most recent chats of
-  the main chat list where the user can write, Saved Messages left out, 5 s after they last changed (Direct share,
-  below), leaving the targets Android already has unchanged (their key and rank in the shortcut's extras, read once
-  per process), so a start does not push them all again. Privacy and security's "Chats in the share sheet" turns that
-  off (`core:domain`'s `DirectShareRepository`, `DataStoreDirectShareRepository`, the settings file, on by default):
-  `ConversationShortcuts` then pushes shortcuts without the category, reading the setting at each push, and
-  `ShareTargetShortcuts` publishes nothing and withdraws the shortcuts that carry it, of every account, dynamic and
-  cached (`withdrawShareTargets`), as it turns off and at each start while off; a notification's chat gets its shortcut
-  again, without the category, with its next update. `MainActivity`'s share filters stay, so the share sheet still
-  lists Pingogram, whose own chat picker takes the share. No bubbles yet (they need a resizable chat activity of their
-  own).
+  the shown account's main chat list where the user can write, Saved Messages left out, 5 s after they last changed
+  (Direct share, below), leaving the targets Android already has unchanged (their key and rank in the shortcut's
+  extras, read once per process), so a start does not push them all again. A switch of accounts keeps the process, so
+  it follows `AccountGraphs.activeSlot`: the account left loses its targets. Avatars are each account's own
+  (`AccountAvatars`, one `AvatarIcons` per account over its files; none is injected). Privacy and security's "Chats in
+  the share sheet" turns that off (`core:domain`'s `DirectShareRepository`, `DataStoreDirectShareRepository`, the
+  settings file, on by default): `ConversationShortcuts` then pushes shortcuts without the category, reading the
+  setting at each push, and `ShareTargetShortcuts` publishes nothing and withdraws the shortcuts that carry it, of
+  every account, dynamic and cached (`withdrawShareTargets`), as it turns off and at each start while off; a
+  notification's chat gets its shortcut again, without the category, with its next update. `MainActivity`'s share
+  filters stay, so the share sheet still lists Pingogram, whose own chat picker takes the share. No bubbles yet (they
+  need a resizable chat activity of their own).
 - Wear OS takes these notifications as they are (`docs/ANDROID_AUTO.md`): the `MessagingStyle`, Reply and Mark as read
   follow Android Auto's rules for messaging apps (`AndroidAutoNotificationTest`). Android Auto itself is not declared
   since 2.5.1 (owner, 2026-12-02: Play's Android Auto review asks for two accounts a Telegram client cannot give). No
@@ -2015,7 +2058,7 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
 - Every account (`docs/adr/0031-multiple-accounts.md`): `NotificationRenderer` follows `core:domain`'s `AccountGraphs`
   (`DefaultAccountGraphs`, `core:data`: each account's `AccountRepositories`, once the registry is read) and runs an
   `AccountNotificationRenderer` per account, from that account's repositories. An account's notifications have their
-  own tags (`group_1`), bundle and channels (`PingogramChannel.idFor`: `private_chats_1`), and its conversation
+  own tags (`group_1`), bundle and channels (`PingogramChannel.idFor`: `private_messages_1`), and its conversation
   shortcuts their own ids (`chat_1_<id>`); the first account's are as before there were several. While more than one
   account is signed in, each notification shows its account's first name as its subtext, and each account's channels
   are in a channel group named after it. An account that leaves the device takes its notifications, shortcuts and
@@ -2148,8 +2191,17 @@ FR-P5 (`docs/adr/0012-camerax-and-zxing-qr-scanner.md`, `docs/adr/0013-deep-link
   `CallsModule`, so its tests run on the JVM. Every account's one-to-one calls (`docs/adr/0031-multiple-accounts.md`):
   `CallManager` runs `AllAccountsCallRepository` (`@AllAccounts`), every account's `CallRepository` as one, whose call
   ids carry the account's slot above TDLib's (`CallIds`), so a call to an account in the background rings, answers and
-  ends in that account; new calls go out from the shown account. Its caller's name, picture and chat come from that
-  account (`CallerNames`, `CallUsers`, `CallNotificationBuilder`, "Message"). Voice chats stay the shown account's.
+  ends in that account; new calls go out from the shown account, which the call keeps from the tap on
+  (`StartingAccount`, `ActiveCall.startedSlot`) until its id names it. Its caller's name, picture and chat come from that
+  account (`CallerNames`, `CallUsers`, `CallNotificationBuilder`, "Message"). A voice chat, live story or conference
+  call keeps the account it was joined from (`GroupCallAccount`, from `GroupCallAccounts`: the shown account or the
+  demo then, or the account of the one-to-one call that became it) and asks only that one until it ends; it ends when
+  that account is signed out. `ActiveGroupCall.slot` names it, and its notification reads the chat's title and photo
+  from that account (`CallPeople` over the account's repositories and its `AccountAvatars`); a call that names no
+  account, the demo's, reads what the screens show at that moment.
+  Its screens read that account's group calls, chats, users and contacts whichever account shows
+  (`CallScreenAccounts`); a voice chat still to join is looked up in the shown account. A call's screens name the
+  call's account for their people's pictures while another account shows (`CallPictures`, `LocalCallPictureAccount`).
 - **Notifications**: `CallNotifications` posts `core:notifications`' `CallNotificationBuilder` (call style) as the call
   changes, with the service's id; "Decline" and "Hang up" go to `CallActionReceiver`, "Answer" and the full-screen
   intent to `CallActivity`. `NotificationRenderer` skips TDLib's call notification groups.

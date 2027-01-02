@@ -104,6 +104,7 @@ private fun LiveStoryHeader(
             name = state.chat.title,
             id = state.chat.chatId,
             size = MaterialTheme.sizes.avatarSmall,
+            account = LocalCallPictureAccount.current,
         )
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }) {
             Text(

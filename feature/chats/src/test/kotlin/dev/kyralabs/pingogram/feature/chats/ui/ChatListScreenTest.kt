@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -33,6 +34,7 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.LayoutDirection
 import dev.kyralabs.pingogram.core.navigation.ChatsRoute
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.component.LocalTabReselection
 import dev.kyralabs.pingogram.core.ui.component.TabReselection
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
@@ -63,6 +65,7 @@ class ChatListScreenTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val events = mutableListOf<ChatListEvent>()
+    private val haptics = RecordingHaptics()
 
     // Swipes
 
@@ -137,6 +140,25 @@ class ChatListScreenTest {
     }
 
     @Test
+    fun `while selecting, a tap vibrates as it picks a chat or drops it`() {
+        setScreen(ChatListPreviewData.selecting)
+
+        row(GRACE).performClick()
+        row(ADA).performClick()
+
+        assertEquals(listOf(HapticFeedbackType.ToggleOn, HapticFeedbackType.ToggleOff), haptics.played)
+    }
+
+    @Test
+    fun `a tap that opens a chat does not vibrate`() {
+        setScreen(ChatListPreviewData.content)
+
+        row(GRACE).performClick()
+
+        assertEquals(emptyList<Any>(), haptics.played)
+    }
+
+    @Test
     fun `a tap on the user's own Saved Messages says it is, and on another chat does not`() {
         val rows =
             ChatListPreviewData.items
@@ -166,10 +188,12 @@ class ChatListScreenTest {
                 R.string.chat_list_action_archive,
                 R.string.chat_list_action_unpin,
             ).plus(listOf(R.string.chat_list_action_mute, R.string.chat_list_action_delete))
+                // The last of the pinned chats.
+                .plus(R.string.chat_list_move_up)
                 .map(::string),
             actions.map { it.label },
         )
-        actions.last().action()
+        actions.single { it.label == string(R.string.chat_list_action_delete) }.action()
         assertEquals(listOf(ChatListEvent.RowAction(ADA_ID, ChatRowAction.Delete)), events)
     }
 
@@ -446,6 +470,7 @@ class ChatListScreenTest {
                 CompositionLocalProvider(
                     LocalLayoutDirection provides layoutDirection,
                     LocalTabReselection provides reselection,
+                    *haptics.provided(),
                 ) {
                     ChatListScreen(state = state, onEvent = ::record, listState = listState, openChatId = openChatId)
                 }

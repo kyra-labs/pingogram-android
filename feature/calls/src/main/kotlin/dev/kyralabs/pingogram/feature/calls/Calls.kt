@@ -5,7 +5,6 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.kyralabs.pingogram.core.common.ApplicationScope
 import dev.kyralabs.pingogram.core.common.result.Outcome
 import dev.kyralabs.pingogram.core.domain.repository.DemoRepository
-import dev.kyralabs.pingogram.core.domain.repository.GroupCallRepository
 import dev.kyralabs.pingogram.core.domain.repository.UserProfileRepository
 import dev.kyralabs.pingogram.core.ui.component.CallStarter
 import dev.kyralabs.pingogram.core.ui.component.VoiceChatSummary
@@ -25,6 +24,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 
 /**
@@ -43,14 +43,15 @@ class Calls
         @param:ApplicationContext private val context: Context,
         private val manager: CallManager,
         private val notifications: CallNotifications,
-        private val profiles: UserProfileRepository,
+        // The shown graph's, asked at each use: it changes with a switch of accounts and with the demo.
+        private val profiles: Provider<UserProfileRepository>,
         private val camera: CameraAccess,
-        groupCalls: GroupCallRepository,
+        groupCallAccounts: GroupCallAccounts,
         groupCallManager: GroupCallManager,
         private val demo: DemoRepository,
         @param:ApplicationScope private val scope: CoroutineScope,
     ) : CallStarter,
-        VoiceChats by GroupCallScreens(context, groupCalls, groupCallManager) {
+        VoiceChats by GroupCallScreens(context, groupCallAccounts, groupCallManager) {
         fun start() {
             manager.start()
             notifications.start()
@@ -66,7 +67,7 @@ class Calls
          */
         override fun videoCall(userId: Long) = CallActivity.startCall(context, userId, video = true)
 
-        override fun canVideoCall(userId: Long): Flow<Boolean> = videoCallable(userId, profiles, camera)
+        override fun canVideoCall(userId: Long): Flow<Boolean> = videoCallable(userId, profiles.get(), camera)
 
         /** Whether the user is in a call or a voice chat here, or one rings: what the updater must not end. */
         val isInCall: Flow<Boolean> = inCall(manager.call, groupCallManager.call)
@@ -80,16 +81,28 @@ class Calls
     }
 
 /**
- * Chat [chatId]'s voice chat as the chat's screens show it (`Calls.voiceChat`): its group call's count and kind, and
- * whether the user is in it here.
+ * [voiceChatSummary] in the account the screens show as the chat's screen asks, not the one shown at the app's start;
+ * none when that account just left the device.
+ */
+internal fun shownVoiceChat(
+    chatId: Long,
+    accounts: GroupCallAccounts,
+    current: Flow<ActiveGroupCall?>,
+): Flow<VoiceChatSummary?> = accounts.of(null)?.let { voiceChatSummary(chatId, it, current) } ?: flowOf(null)
+
+/**
+ * Chat [chatId]'s voice chat as the chat's screens show it (`Calls.voiceChat`), in [account], the one they show: its
+ * group call's count and kind, and whether the user is in it here, from this account. Another account's TDLib
+ * counts its group calls on its own, so its call with the same id is not this one.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun voiceChatSummary(
     chatId: Long,
-    groupCalls: GroupCallRepository,
+    account: GroupCallAccount,
     current: Flow<ActiveGroupCall?>,
-): Flow<VoiceChatSummary?> =
-    groupCalls
+): Flow<VoiceChatSummary?> {
+    val groupCalls = account.groupCalls
+    return groupCalls
         .videoChat(chatId)
         .map { it?.groupCallId }
         .distinctUntilChanged()
@@ -101,11 +114,12 @@ internal fun voiceChatSummary(
                     VoiceChatSummary(
                         participantCount = call?.participantCount,
                         isLiveStream = call?.isRtmpStream == true,
-                        isJoined = active?.groupCallId == id && !active.isOver(),
+                        isJoined = active?.groupCallId == id && active.slot == account.slot && !active.isOver(),
                     )
                 }
             }
         }.distinctUntilChanged()
+}
 
 /** Whether a [call] or a [groupCall] is under way, from its first ring or its joining to its end (`Calls.isInCall`). */
 internal fun inCall(

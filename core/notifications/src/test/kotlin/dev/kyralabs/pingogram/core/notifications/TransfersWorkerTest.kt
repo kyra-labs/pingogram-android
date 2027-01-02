@@ -10,7 +10,11 @@ import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.TestListenableWorkerBuilder
 import dev.kyralabs.pingogram.core.domain.model.Transfers
+import dev.kyralabs.pingogram.core.testing.FakeAccountGraphs
+import dev.kyralabs.pingogram.core.testing.FakeDemoRepository
 import dev.kyralabs.pingogram.core.testing.FakeTransferRepository
+import dev.kyralabs.pingogram.core.testing.transfersAccount
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
@@ -37,6 +41,12 @@ class TransfersWorkerTest {
     private val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     private val transfers = FakeTransferRepository()
 
+    /** A second account's, which goes on after a switch. */
+    private val second = FakeTransferRepository()
+    private val graphs =
+        FakeAccountGraphs(persistentListOf(transfersAccount(0, transfers), transfersAccount(1, second)))
+    private val all = AccountTransfers(graphs, FakeDemoRepository()) { error("No demo") }
+
     @Before
     fun setUp() {
         context.registerLauncherActivity()
@@ -50,7 +60,7 @@ class TransfersWorkerTest {
                     appContext: Context,
                     workerClassName: String,
                     workerParameters: WorkerParameters,
-                ) = TransfersWorker(appContext, workerParameters, transfers, TransferNotificationBuilder(appContext))
+                ) = TransfersWorker(appContext, workerParameters, all, TransferNotificationBuilder(appContext))
             }
         return TestListenableWorkerBuilder<TransfersWorker>(context).setWorkerFactory(factory).build()
     }
@@ -104,5 +114,25 @@ class TransfersWorkerTest {
             transfers.cancelAll()
             advanceTimeBy(TransfersWorker.UPDATE_INTERVAL + TransfersWorker.LINGER + 1.milliseconds)
             assertTrue(result.isCompleted)
+        }
+
+    @Test
+    fun `it shows both accounts' files together and stays until the second account's are over`() =
+        runTest {
+            transfers.transfers.value = Transfers(uploads = 1, transferredSize = 100, totalSize = 1_000)
+            second.transfers.value = Transfers(downloads = 1, transferredSize = 200, totalSize = 1_000)
+            val result = async { worker().doWork() }
+            runCurrent()
+            // 300 of 2,000 bytes.
+            assertEquals(150, shownProgress())
+
+            transfers.transfers.value = Transfers.None
+            advanceTimeBy(TransfersWorker.LINGER * 2)
+            assertFalse(result.isCompleted)
+
+            all.cancelAll()
+            advanceTimeBy(TransfersWorker.UPDATE_INTERVAL + TransfersWorker.LINGER + 1.milliseconds)
+            assertTrue(result.isCompleted)
+            assertEquals(1, second.cancelled)
         }
 }

@@ -63,6 +63,10 @@
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_amoled">AMOLED black</string>
     <string name="settings_amoled_summary">Pure black backgrounds in dark theme</string>
+    <!-- The group with the switch for the small vibrations under the finger. Calls and notifications don't follow it. -->
+    <string name="settings_section_vibration">Vibration</string>
+    <string name="settings_touch_vibration">Touch vibration</string>
+    <string name="settings_touch_vibration_summary">Small vibrations when you swipe, hold or choose. Your phone\'s settings control the strength</string>
     <string name="settings_section_colors">Colors</string>
     <!-- Settings → Appearance → Theme (docs/adr/0016-color-themes.md): the color theme: wallpaper colors or a basic color. -->
     <!-- Settings → Appearance → Chat appearance (REQUIREMENTS.md FR-S1): how conversations look. The row on Appearance shows the
@@ -1960,15 +1964,28 @@
     <string name="settings_transcription_privacy">Pingogram bundles no model, asks for no new permission and sends nothing anywhere. Works offline.</string>
     <string name="settings_transcription_section_languages">Languages on this phone</string>
     <string name="settings_transcription_language_ready">Ready</string>
-    <string name="settings_transcription_language_downloading">Downloading</string>
-    <string name="settings_transcription_language_not_on_device">Not available on this device</string>
+    <!-- How much of a language is downloaded; %1$s is a percentage, such as 40%. -->
+    <string name="settings_transcription_language_downloading_percent">Downloading, %1$s</string>
+    <string name="settings_transcription_language_not_downloaded">Not downloaded. Tap to download.</string>
+    <!-- What a tap on a language that is not downloaded does, for screen readers. -->
+    <string name="settings_transcription_language_download">Download</string>
+    <!-- For a moment after that tap, before Android answers. -->
+    <string name="settings_transcription_language_asking">Asking Android to download it…</string>
+    <!-- Android was asked and has not begun: it may be asking the user first, or may have ignored it. -->
+    <string name="settings_transcription_language_requested">Android hasn’t started the download. Tap to ask again.</string>
+    <!-- Android will download the language at a time of its own, and does not tell when it has. A tap checks. -->
+    <string name="settings_transcription_language_waiting">Waiting for Android to download it. Tap to check.</string>
+    <!-- What a tap on such a language does, for screen readers. -->
+    <string name="settings_transcription_language_check">Check</string>
+    <string name="settings_transcription_language_failed">Android couldn’t download it. Tap to try again.</string>
+    <!-- Instead of “Waiting for Android…” and “Android couldn’t…” while the phone is offline. -->
+    <string name="settings_transcription_language_offline">No internet connection. Tap to try again.</string>
+    <!-- Below the list of speech languages: why one the user looks for may be missing from it. -->
+    <string name="settings_transcription_languages_offered">Only the languages Android offers to apps on this phone can be downloaded.</string>
     <string name="settings_transcription_no_languages">Android lists no speech languages yet</string>
-    <string name="settings_transcription_language_settings">Android language settings</string>
-    <string name="settings_transcription_language_settings_summary">Android downloads and manages speech languages</string>
     <string name="settings_transcription_footer">Needs Android 13 or newer; on older versions the Transcribe button isn’t shown. Telegram also offers transcription on its servers for Telegram Premium accounts. That’s separate.</string>
     <string name="settings_transcription_unavailable">This phone can’t transcribe</string>
     <string name="settings_transcription_unavailable_summary">Transcription needs Android 13 or newer with Android’s own speech recognition.</string>
-    <string name="settings_transcription_no_page">This phone has no page for speech languages</string>
 
     <!-- Focus profiles (board 31), kept on this phone only. -->
     <string name="settings_focus">Focus</string>

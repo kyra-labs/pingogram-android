@@ -2,6 +2,7 @@ package dev.kyralabs.pingogram.feature.settings.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -18,7 +19,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** About's "Check for updates": the Update page where Pingogram updates itself, else the newest release on GitHub. */
+/**
+ * About's "Check for updates": the Update page where Pingogram updates itself, the newest release on GitHub where
+ * another app updates it, and nothing in a build without the updater.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = COMPACT)
 class AboutRouteTest {
@@ -39,7 +43,7 @@ class AboutRouteTest {
     }
 
     @Test
-    fun `elsewhere it opens the newest release on GitHub`() {
+    fun `where another app updates it, it opens the newest release on GitHub`() {
         checkForUpdates(updatesItself = false)
 
         assertEquals(0, updatePages)
@@ -49,8 +53,26 @@ class AboutRouteTest {
         )
     }
 
+    @Test
+    fun `a build without the updater has What's new and Source code, but no Check for updates`() {
+        setAbout(AppInfo(versionName = "2.9.1"), updatesItself = false)
+
+        composeRule.onNodeWithText("Check for updates").assertDoesNotExist()
+        composeRule.onNodeWithText("What's new").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Source code").performScrollTo().assertIsDisplayed()
+    }
+
     private fun checkForUpdates(updatesItself: Boolean) {
-        val viewModel = AboutViewModel(AppInfo(versionName = "2.9.1"))
+        setAbout(AppInfo(versionName = "2.9.1", holdsUpdater = true), updatesItself)
+        composeRule.onNodeWithText("Check for updates").performScrollTo().performClick()
+        composeRule.waitForIdle()
+    }
+
+    private fun setAbout(
+        appInfo: AppInfo,
+        updatesItself: Boolean,
+    ) {
+        val viewModel = AboutViewModel(appInfo)
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
                 CompositionLocalProvider(LocalUpdateLauncher provides {}.takeIf { updatesItself }) {
@@ -63,7 +85,5 @@ class AboutRouteTest {
                 }
             }
         }
-        composeRule.onNodeWithText("Check for updates").performScrollTo().performClick()
-        composeRule.waitForIdle()
     }
 }

@@ -97,8 +97,13 @@ internal class EmojiEffects(
         if (emoji != null && mayPlay && hasRoom) show(emoji, tap.effect, isOwn = false)
     }
 
+    /** The newest heart of the user's own that started: only it beats, however many are on screen. */
+    var beating: EmojiEffect? = null
+        private set
+
     /** The first frame of [effect] is on screen. */
     fun onStart(effect: EmojiEffect) {
+        if (effect.isBeatingHeart) beating = effect
         if (!effect.isOwn) watch(effect.over.emoji)
     }
 

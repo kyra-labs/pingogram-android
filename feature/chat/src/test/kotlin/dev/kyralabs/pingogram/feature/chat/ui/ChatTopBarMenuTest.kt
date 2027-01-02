@@ -2,6 +2,8 @@ package dev.kyralabs.pingogram.feature.chat.ui
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.kyralabs.pingogram.core.domain.model.ChatHeaderStyle
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
@@ -45,6 +48,8 @@ class ChatTopBarMenuTest {
 
     private val events = mutableListOf<String>()
 
+    private val haptics = RecordingHaptics()
+
     @Test
     fun `a private chat's search is in More options, not a button`() {
         setTopBar(ChatPreviewData.privateChat.header)
@@ -71,7 +76,9 @@ class ChatTopBarMenuTest {
     fun `a channel keeps its notifications toggle beside More options, which has search and the channel's info`() {
         setTopBar(channel, ChatHeaderStyle.Detailed)
 
-        composeRule.onNodeWithContentDescription(string(R.string.chat_notifications)).assertExists()
+        composeRule.onNodeWithContentDescription(string(R.string.chat_notifications)).performClick()
+        assertEquals(listOf("muted true"), events)
+        assertEquals(listOf(HapticFeedbackType.ToggleOff), haptics.played)
         openMore()
         composeRule.onNodeWithText(string(R.string.search_open)).assertExists()
         composeRule.onNodeWithText(string(R.string.chat_channel_info)).assertExists()
@@ -130,6 +137,7 @@ class ChatTopBarMenuTest {
         composeRule.onNodeWithText(string(R.string.chat_unmute)).performClick()
 
         assertEquals(listOf("muted false"), events)
+        assertEquals(listOf(HapticFeedbackType.ToggleOn), haptics.played)
     }
 
     @Test
@@ -235,17 +243,19 @@ class ChatTopBarMenuTest {
     ) {
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                ChatTopBar(
-                    header = header,
-                    onBack = { events += "back" },
-                    onSecretChatEvent = { events += it.toString() },
-                    onSearch = { events += "search" },
-                    onOpenChatInfo = { events += "info" },
-                    topicAction = topicAction,
-                    onSetMuted = { events += "muted $it" },
-                    onOpenWallpaper = onOpenWallpaper,
-                    style = style,
-                )
+                CompositionLocalProvider(*haptics.provided()) {
+                    ChatTopBar(
+                        header = header,
+                        onBack = { events += "back" },
+                        onSecretChatEvent = { events += it.toString() },
+                        onSearch = { events += "search" },
+                        onOpenChatInfo = { events += "info" },
+                        topicAction = topicAction,
+                        onSetMuted = { events += "muted $it" },
+                        onOpenWallpaper = onOpenWallpaper,
+                        style = style,
+                    )
+                }
             }
         }
         composeRule.waitForIdle()

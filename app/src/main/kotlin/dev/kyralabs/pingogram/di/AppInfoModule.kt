@@ -32,6 +32,7 @@ object AppInfoModule {
             isDebug = BuildConfig.DEBUG,
             installer = installerOf(context),
             updateOwner = updateOwnerOf(context),
+            holdsUpdater = BuildConfig.SELF_UPDATE,
         )
 }
 

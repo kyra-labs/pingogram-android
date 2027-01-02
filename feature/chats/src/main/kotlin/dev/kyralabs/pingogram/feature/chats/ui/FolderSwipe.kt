@@ -9,12 +9,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
+import dev.kyralabs.pingogram.core.ui.haptics.AppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import kotlin.math.abs
 import kotlin.math.sign
 
@@ -85,7 +85,7 @@ internal fun Modifier.folderSwipe(
  * [onSelect] selects the neighbour's tab at once, and the two settle on the default spatial spring from the release's
  * speed, as a tab tap moves them (`docs/DESIGN_SYSTEM.md` §5.1, Q-07): the selected list takes the neighbour's place
  * without a frame between ([rememberShownList]), and a finger that catches it on its way keeps the folder it chose.
- * Otherwise they spring back on the default spatial spring. A `TextHandleMove` haptic marks each change of what a
+ * Otherwise they spring back on the default spatial spring. A `Threshold` haptic marks each change of what a
  * release would do, as the finger crosses the threshold and, for a fling that lands on the other side of it, at the
  * release. Screen readers and keyboards switch folders with the tabs.
  */
@@ -102,7 +102,7 @@ internal fun Modifier.folderSwipe(
     gesture.neighbours = neighbours
     gesture.neighbourLists = neighbourLists
     gesture.onSelect = onSelect
-    gesture.haptics = LocalHapticFeedback.current
+    gesture.haptics = LocalAppHaptics.current
     gesture.spec = MaterialTheme.motionScheme.defaultSpatialSpec()
     val dragState = rememberDraggableState(gesture::drag)
     return onSizeChanged { folderSwitch.width = it.width }
@@ -127,7 +127,7 @@ private class FolderSwipeGesture(
     var neighbours = FolderNeighbours()
     var neighbourLists: () -> FolderNeighbourLists = { FolderNeighbourLists() }
     var onSelect: (folderId: Int?) -> Unit = {}
-    var haptics: HapticFeedback? = null
+    var haptics: AppHaptics? = null
     var spec: AnimationSpec<Float>? = null
 
     /** Whether a release where the list is now would change the folder, as the last haptic said. */
@@ -138,9 +138,9 @@ private class FolderSwipeGesture(
     private fun commitsAt(position: Float): Boolean =
         targetAt(position) != null && position != 0f && abs(position) > folderSwitch.width * COMMIT_FRACTION
 
-    /** A `TextHandleMove` haptic whenever what a release would do changes. */
+    /** A `Threshold` haptic whenever what a release would do changes. */
     private fun signal(commits: Boolean) {
-        if (commits != armed) haptics?.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        if (commits != armed) haptics?.perform(AppHapticEffect.Threshold)
         armed = commits
     }
 

@@ -52,7 +52,9 @@ import dev.kyralabs.pingogram.core.ui.component.ItemMotion
 import dev.kyralabs.pingogram.core.ui.component.LoadMoreEffect
 import dev.kyralabs.pingogram.core.ui.component.StateCrossfade
 import dev.kyralabs.pingogram.core.ui.component.animateItem
+import dev.kyralabs.pingogram.core.ui.component.performToggle
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.sizes
@@ -260,9 +262,9 @@ internal fun PickerAvatarRow(
 }
 
 /**
- * A row to pick, inset from the sheet's sides: Material's toggleable list item, a checkbox to screen readers. While
- * [checked] it is `large`, in `secondaryContainer` if [filled]. The list item moves its shape on the theme's fast
- * spatial spring and its colors on the default effects spring by itself.
+ * A row to pick, inset from the sheet's sides: Material's toggleable list item, a checkbox to screen readers, with a
+ * `ToggleOn` or `ToggleOff` haptic. While [checked] it is `large`, in `secondaryContainer` if [filled]. The list item
+ * moves its shape on the theme's fast spatial spring and its colors on the default effects spring by itself.
  */
 @Composable
 internal fun PickerRow(
@@ -275,9 +277,13 @@ internal fun PickerRow(
     trailingContent: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     ListItem(
         checked = checked,
-        onCheckedChange = { onToggle() },
+        onCheckedChange = {
+            haptics.performToggle(it)
+            onToggle()
+        },
         modifier = modifier.fillMaxWidth().padding(horizontal = MaterialTheme.spacing.small),
         leadingContent = leadingContent,
         supportingContent = supportingContent,

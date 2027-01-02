@@ -27,6 +27,7 @@ import dev.kyralabs.pingogram.feature.calls.MuteRequest
 import dev.kyralabs.pingogram.feature.calls.SELF_ID
 import dev.kyralabs.pingogram.feature.calls.engine.CallMediaState
 import dev.kyralabs.pingogram.feature.calls.groupCall
+import dev.kyralabs.pingogram.feature.calls.groupCallAccounts
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -76,13 +77,11 @@ class GroupCallViewModelTest {
 
     private fun TestScope.manager() =
         GroupCallManager(
-            repository,
-            conferences,
+            groupCallAccounts(repository, conferences, ""),
             engine,
             FakeCallSystem(),
             FakeCallForeground(),
             clock,
-            { "" },
             line,
             { FakeNetworkRepository() },
             backgroundScope,
@@ -95,13 +94,11 @@ class GroupCallViewModelTest {
             SavedStateHandle(
                 mapOf(GroupCallActivity.EXTRA_ACTION to action, GroupCallActivity.EXTRA_CHAT_ID to CHAT_ID),
             ),
+        accounts: CallScreenAccounts = callScreenAccounts(callScreenAccount(repository, conferences, chats, users)),
     ) = GroupCallViewModel(
         handle,
         manager,
-        repository,
-        conferences,
-        chats,
-        users,
+        accounts,
         { microphone },
         camera,
         clock,
@@ -333,6 +330,25 @@ class GroupCallViewModelTest {
             )
             advanceTimeBy(2_500)
             assertEquals(GroupCallUiState.Closed, viewModel.uiState.value)
+        }
+
+    @Test
+    fun `a voice chat to join is the shown account's while a call goes on in another account`() =
+        runTest(dispatcher) {
+            // A one-to-one call in account 0, which does not know the chat; account 1 shows.
+            line.take(Any())
+            val accounts =
+                callScreenAccounts(
+                    current = callScreenAccount(chats = { flowOf(null) }),
+                    shown = callScreenAccount(repository, conferences, chats, users),
+                )
+
+            val viewModel = viewModel(manager(), GroupCallActivity.ACTION_JOIN, accounts = accounts)
+
+            assertEquals(
+                GroupCallUiState.Unavailable(GroupCallChat(CHAT_ID, "Book club", null), isBusy = true),
+                viewModel.uiState.value,
+            )
         }
 
     @Test

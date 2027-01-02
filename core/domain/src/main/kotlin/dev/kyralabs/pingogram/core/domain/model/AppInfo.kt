@@ -12,6 +12,8 @@ package dev.kyralabs.pingogram.core.domain.model
  *   Android names none (installed from a file, or by `adb`).
  * @property updateOwner the package of the app that Android 14 and later lets update Pingogram without asking, or null
  *   when there is none or it is Pingogram itself.
+ * @property holdsUpdater the build holds the in-app updater (`docs/adr/0056-in-app-updater.md`), as only the APKs on
+ *   GitHub do.
  */
 data class AppInfo(
     val versionName: String,
@@ -20,12 +22,20 @@ data class AppInfo(
     val isDebug: Boolean = false,
     val installer: String? = null,
     val updateOwner: String? = null,
+    val holdsUpdater: Boolean = false,
 ) {
     /**
      * Installed from an app store that updates Pingogram by itself: Google Play, Huawei AppGallery or Samsung's Galaxy
-     * Store (`docs/STORES.md`). About then leaves out "Check for updates", which points at GitHub's releases.
+     * Store (`docs/STORES.md`).
      */
     val isFromAppStore: Boolean get() = installer in APP_STORES
+
+    /**
+     * Whether About shows "Check for updates", and a message this version cannot show "Update Pingogram". A build
+     * without the updater shows neither, whoever installed it: it may be an app store's, and those forbid updates from
+     * elsewhere (`docs/STORES.md` §1). Nor does one that a store installed, as the store updates it.
+     */
+    val offersUpdates: Boolean get() = holdsUpdater && !isFromAppStore
 
     /**
      * Another app looks after Pingogram's updates: an app store, the update owner, or an app that updates what it

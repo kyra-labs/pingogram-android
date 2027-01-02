@@ -20,6 +20,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
+import dev.kyralabs.pingogram.core.ui.haptics.AppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackScale
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackShift
 import dev.kyralabs.pingogram.core.ui.trace.MediaViewerTrace
@@ -46,9 +49,13 @@ import kotlin.math.sign
  * flight as the finger's hold ([DismissFlight]), in the frame it happens, and the media's page follows the flight.
  *
  * A profile photo is pulled in every direction, not swiped: [photoPull] then has what [dragOffset] has for others.
+ *
+ * The finger feels the line from which letting go closes the viewer, or no longer does, as it passes it ([haptics]).
  */
 @Stable
-internal class DismissState {
+internal class DismissState(
+    private val haptics: AppHaptics? = null,
+) {
     var backProgress by mutableFloatStateOf(0f)
         private set
 
@@ -102,8 +109,21 @@ internal class DismissState {
     val draggableState =
         DraggableState { delta ->
             dragOffset += delta
+            goTo(isPast = swipe.closesFrom(dragOffset))
             moved()
         }
+
+    /** The swipe the finger is on, for where its line is. */
+    private var swipe = Swipe()
+
+    /** Whether letting go now, without a fling, closes the viewer. */
+    private var isPastLine = false
+
+    /** The finger is on one side of the line or, with [isPast], on the other. */
+    private fun goTo(isPast: Boolean) {
+        if (isPast != isPastLine) haptics?.perform(AppHapticEffect.Threshold)
+        isPastLine = isPast
+    }
 
     private var settling: Job? = null
 
@@ -113,9 +133,17 @@ internal class DismissState {
         return maxOf(backProgress, photoPull?.fraction ?: swiped).coerceIn(0f, 1f)
     }
 
-    /** A drag started: it takes over from a content springing back. */
-    fun onDragStarted() {
+    /**
+     * A drag started: it takes over from a content springing back. A swipe is on a page [height] pixels tall, and with
+     * [downOnly] closes on the way down alone, as [onDragStopped].
+     */
+    fun onDragStarted(
+        height: Float = 0f,
+        downOnly: Boolean = false,
+    ) {
         settling?.cancel()
+        swipe = Swipe(height, downOnly)
+        isPastLine = photoPull?.closesAt(velocity = Offset.Zero) ?: swipe.closesFrom(dragOffset)
     }
 
     /**
@@ -133,7 +161,7 @@ internal class DismissState {
         downOnly: Boolean = false,
         onDismiss: () -> Unit,
     ) {
-        val farEnough = abs(dragOffset) > height * DISMISS_HEIGHT_FRACTION
+        val farEnough = Swipe(height, downOnly).closesFrom(dragOffset)
         val flung = abs(velocity) > height * FLING_HEIGHTS_PER_SECOND && sign(velocity) == sign(dragOffset)
         val towardsClose = !downOnly || dragOffset > 0f
         if ((farEnough || flung) && towardsClose) {
@@ -157,7 +185,10 @@ internal class DismissState {
         height: Float,
     ) {
         if (isDismissed) return
-        photoPull?.follow(touch, delta, height)
+        photoPull?.let { pull ->
+            pull.follow(touch, delta, height)
+            goTo(isPast = pull.closesAt(velocity = Offset.Zero))
+        }
         moved()
     }
 
@@ -226,6 +257,16 @@ internal class DismissState {
             )
     }
 
+    /** A swipe on a page [height] pixels tall, which closes on the way down alone with [downOnly]. */
+    private class Swipe(
+        private val height: Float = 0f,
+        private val downOnly: Boolean = false,
+    ) {
+        /** Whether letting go at [offset] is far enough to close; never on a page without a height. */
+        fun closesFrom(offset: Float): Boolean =
+            height > 0f && (if (downOnly) offset else abs(offset)) > height * DISMISS_HEIGHT_FRACTION
+    }
+
     private companion object {
         /** A drag this far (of the page's height) or more closes the viewer. */
         const val DISMISS_HEIGHT_FRACTION = 0.15f
@@ -239,7 +280,10 @@ internal class DismissState {
 }
 
 @Composable
-internal fun rememberDismissState(): DismissState = remember { DismissState() }
+internal fun rememberDismissState(): DismissState {
+    val haptics = LocalAppHaptics.current
+    return remember(haptics) { DismissState(haptics) }
+}
 
 /**
  * The content following [state]: down to 90% of its size with a predictive back gesture, along Material's

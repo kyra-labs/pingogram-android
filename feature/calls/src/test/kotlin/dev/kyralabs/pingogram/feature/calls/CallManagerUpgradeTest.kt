@@ -28,22 +28,27 @@ class CallManagerUpgradeTest {
     private val line = CallLine()
     private lateinit var groups: GroupCallManager
 
+    /** The slots the conference calls were started or joined for. */
+    private val slots = mutableListOf<Int?>()
+
     private fun TestScope.managers(): CallManager {
         groups =
             GroupCallManager(
-                groupRepository,
-                conferences,
+                { slot ->
+                    slots += slot
+                    groupCallAccounts(groupRepository, conferences).of(slot)
+                },
                 engine,
                 FakeCallSystem(),
                 FakeCallForeground(),
                 FakeCallClock(),
-                { "" },
                 line,
                 { FakeNetworkRepository() },
                 backgroundScope,
             )
         return CallManager(
             repository,
+            { 0 },
             engine,
             FakeCallSystem(),
             FakeCallForeground(),
@@ -71,17 +76,20 @@ class CallManagerUpgradeTest {
             isGroupCallSupported = supported,
         )
 
-    private fun call(state: CallState) =
-        Call(FakeCallRepository.STARTED_CALL_ID, userId = 42, isOutgoing = true, isVideo = false, state = state)
+    private fun call(
+        state: CallState,
+        id: Int = FakeCallRepository.STARTED_CALL_ID,
+    ) = Call(id, userId = 42, isOutgoing = true, isVideo = false, state = state)
 
     /** A call to user 42, connected, that both sides can turn into a conference call where [supported]. */
     private fun TestScope.connected(
         manager: CallManager,
         supported: Boolean = true,
+        id: Int = FakeCallRepository.STARTED_CALL_ID,
     ) {
         backgroundScope.launchNow { manager.startCall(42) }
-        repository.update(call(CallState.Pending(isCreated = true, isReceived = true)))
-        repository.update(call(CallState.Ready(connection(supported))))
+        repository.update(call(CallState.Pending(isCreated = true, isReceived = true), id))
+        repository.update(call(CallState.Ready(connection(supported)), id))
         runCurrent()
         engine.sessions
             .single()
@@ -112,6 +120,41 @@ class CallManagerUpgradeTest {
             assertFalse(conference.isMuted)
             assertTrue(line.isBusy)
         }
+
+    @Test
+    fun `the conference call a call of the second account starts is the second account's`() =
+        runTest {
+            val manager = managers()
+            connected(manager, id = secondAccounts())
+
+            backgroundScope.launchNow { manager.upgradeToConference(listOf(7L)) }
+            runCurrent()
+
+            assertEquals(listOf<Int?>(1), slots)
+        }
+
+    @Test
+    fun `the conference call a call of the second account follows is the second account's`() =
+        runTest {
+            val manager = managers()
+            val id = secondAccounts()
+            connected(manager, id = id)
+
+            val discarded =
+                CallState.Discarded(
+                    CallDiscardReason.UpgradedToGroupCall,
+                    false,
+                    upgradeLink = CONFERENCE_LINK,
+                )
+            repository.update(call(discarded, id))
+            runCurrent()
+
+            assertEquals(listOf<Int?>(1), slots)
+        }
+
+    /** The id of a call the second account (slot 1) starts next. */
+    private fun secondAccounts(): Int =
+        CallIds.of(1, FakeCallRepository.STARTED_CALL_ID).also { repository.startResult = Outcome.Success(it) }
 
     @Test
     fun `adding people goes on when the call's screen closes while the conference call starts`() =

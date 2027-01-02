@@ -592,6 +592,12 @@ class SettingsAccessibilityChecksTest {
         }
 
     @Test
+    fun transcriptionDownloads() =
+        check {
+            TranscriptionSettingsScreen(TranscriptionSettingsPreviewData.downloads, onEvent = {}, onBack = {})
+        }
+
+    @Test
     fun activeSessions() = check { ActiveSessionsScreen(SettingsPreviewData.sessions, onEvent = {}, onBack = {}) }
 
     @Test

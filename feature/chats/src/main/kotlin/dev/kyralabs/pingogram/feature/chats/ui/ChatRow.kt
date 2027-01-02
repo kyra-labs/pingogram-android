@@ -1,12 +1,12 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
-import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -44,7 +44,6 @@ import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.LayoutAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -57,9 +56,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.IntSize
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chats.R
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -72,22 +74,25 @@ import kotlin.math.abs
  *   archives it, or unarchives it in the archive ([endSwipeAction]); a side set to nothing, or whose action the chat
  *   does not have (muting Saved Messages), does not swipe; while swiping changes the folder
  *   ([ChatSwipes.changesFolder]), no row swipes, as the whole list moves. Both mirror in right-to-left layouts. The
- *   row never stays dismissed: past the threshold the action runs, with a `Confirm` haptic on Android 14 and later,
- *   and the row springs back. An archived chat then leaves the list through TDLib's update and `animateItem`; in a
- *   folder that keeps archived chats it stays, its swipe turned to unarchive. One swipe runs one action
- *   ([rememberOnSwiped]), and a row that comes back to the list is at rest: its swipe state is not saved.
+ *   row never stays dismissed: past the threshold the action runs, with a `Confirm` haptic, and the row springs back.
+ *   An archived chat then leaves the list through TDLib's update and `animateItem`; in a folder that keeps archived
+ *   chats it stays, its swipe turned to unarchive. One swipe runs one action ([rememberOnSwiped]), and a row that comes
+ *   back to the list is at rest: its swipe state is not saved.
  * - **Behind the row**: the action's icon and label on its tonal container ([swipeColors]), drawn only while the row
  *   is away from its place. The row itself takes its `large` container meanwhile, as when pressed, so it never slides
  *   with a square edge past the action's rounded one. The icon grows to full size on the motion scheme's fast spatial
- *   spring as the swipe crosses the threshold, and back when it returns, with a `TextHandleMove` haptic each way
+ *   spring as the swipe crosses the threshold, and back when it returns, with a `Threshold` haptic each way
  *   ([swipeThresholdFeedback]). Everything moving is read in the draw phase, so a swipe never recomposes.
- * - **Selection**: in selection mode ([selectionMode]) swipes are off and a tap selects; a long press starts selection
- *   (the list item's long click gives the `LongPress` haptic). Screen readers hear the row as a check box then.
+ * - **Selection**: in selection mode ([selectionMode]) swipes are off and a tap selects, with a `ToggleOn` or
+ *   `ToggleOff` haptic; a long press starts selection (the list item's long click gives the `LongPress` haptic). Screen
+ *   readers hear the row as a check box then.
  * - **Topics**: a tap on a topic a forum's row names opens that topic ([ChatListEvent.ChatClicked]), or selects the
  *   forum in selection mode; screen readers get each topic as a custom action outside selection mode.
+ * - **Moving**: a long press on a [pinned] chat lifts its row to move it, and selects it only if it is let go where it
+ *   was ([PinnedRow]).
  * - **Open** ([open]): the chat's conversation shows beside the list; the list item looks and reads as selected.
  * - **Screen readers** get every action of the row as a custom action outside selection mode
- *   ([ChatListItemModel.actions]), so nothing depends on swiping.
+ *   ([ChatListItemModel.actions]), so nothing depends on swiping, and "Move up" and "Move down" on a [pinned] chat.
  */
 @Composable
 internal fun ChatRow(
@@ -98,8 +103,11 @@ internal fun ChatRow(
     onEvent: (ChatListEvent) -> Unit,
     modifier: Modifier = Modifier,
     segment: RowSegment? = null,
+    pinned: PinnedRow? = null,
+    interactions: MutableInteractionSource? = null,
 ) {
     val swipes = LocalChatSwipes.current
+    val onClick = withSelectionTick(selectionMode, selected, onEvent)
     val start = item.rowActionFor(swipes.start)
     val end = item.rowActionFor(swipes.end)
     val swipe = rememberRowSwipe()
@@ -111,7 +119,7 @@ internal fun ChatRow(
         backgroundContent = {
             SwipeBackground(swipe, start?.reveal, end?.reveal, SwipeFeedback(swipe.threshold, iconSpec))
         },
-        modifier = modifier.confirmOnCommit(state),
+        modifier = modifier.confirmOnCommit(swipe),
         enableDismissFromStartToEnd = start != null,
         enableDismissFromEndToStart = end != null,
         gesturesEnabled = !selectionMode && !swipes.changesFolder && (start != null || end != null),
@@ -119,7 +127,7 @@ internal fun ChatRow(
     ) {
         ChatListItem(
             item = item,
-            onClick = { onEvent(ChatListEvent.ChatClicked(item.id, savedMessages = item.isSavedMessages)) },
+            onClick = { onClick(ChatListEvent.ChatClicked(item.id, savedMessages = item.isSavedMessages)) },
             modifier =
                 Modifier.semantics {
                     if (selectionMode) {
@@ -133,6 +141,7 @@ internal fun ChatRow(
                                     true
                                 }
                             } +
+                            pinned?.actions(resources).orEmpty() +
                             item.topics.orEmpty().map { topic ->
                                 CustomAccessibilityAction(
                                     resources.getString(R.string.chat_list_open_topic, topic.name),
@@ -143,13 +152,14 @@ internal fun ChatRow(
                             }
                     }
                 },
-            onLongClick = { onEvent(ChatListEvent.ChatLongClicked(item.id)) },
+            onLongClick = { pinned?.onLongClick(selectionMode) ?: onEvent(ChatListEvent.ChatLongClicked(item.id)) },
             onLongClickLabel = if (selectionMode) null else stringResource(R.string.chat_list_select),
             selected = selected,
             open = open,
             dragged = swipe.swiping,
             segment = segment,
-            onTopicClick = { onEvent(ChatListEvent.ChatClicked(item.id, topicId = it)) },
+            interactions = interactions,
+            onTopicClick = { onClick(ChatListEvent.ChatClicked(item.id, topicId = it)) },
         )
     }
 }
@@ -167,6 +177,12 @@ internal class RowSwipe(
 
     /** Changes only when a swipe starts or ends, not in every frame of it. */
     val swiping by derivedStateOf { state.dismissDirection != SwipeToDismissBoxValue.Settled }
+
+    /** How far the row is from its place, to either side. Without a direction there may be no offset yet. */
+    val distance: Float get() = if (swiping) abs(state.requireOffset()) else 0f
+
+    /** Whether the finger let the row go, so that it moves by itself ([confirmOnCommit] keeps it). Nothing shows it. */
+    var letGo = false
 }
 
 /** A [RowSwipe] for the row's whole life, at rest, with the default threshold. */
@@ -216,30 +232,50 @@ private fun rememberOnSwiped(
 }
 
 /**
- * The `Confirm` haptic of a swipe that commits (`docs/DESIGN_SYSTEM.md` §5), on Android 14 and later, at the release
- * rather than once the row settled away (M-017): watching the row's touches without taking them, it reads where the
- * box sends the row once the finger lifts, a fling's speed included. It starts with the first touch, so a row that only
- * scrolls by costs nothing.
+ * The `Confirm` haptic of a swipe that commits (`docs/DESIGN_SYSTEM.md` §5), at the release rather than once the row
+ * settled away (M-017): watching the row's touches without taking them, it follows where the box sends the row once
+ * the finger lifts ([goesAway]). It starts with the first touch, so a row that only scrolls by costs nothing.
  */
 @Composable
-private fun Modifier.confirmOnCommit(state: SwipeToDismissBoxState): Modifier {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return this
-    val haptics by rememberUpdatedState(LocalHapticFeedback.current)
-    return pointerInput(state) {
-        while (true) {
-            awaitPointerEventScope {
-                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                do {
-                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                } while (event.changes.any { it.pressed })
-            }
-            // The box decides where the row goes as it handles the release, after this pass.
-            withFrameNanos {}
-            if (state.targetValue != SwipeToDismissBoxValue.Settled) {
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+private fun Modifier.confirmOnCommit(swipe: RowSwipe): Modifier {
+    val haptics by rememberUpdatedState(LocalAppHaptics.current)
+    return pointerInput(swipe) {
+        coroutineScope {
+            var released: Job? = null
+            while (true) {
+                awaitPointerEventScope {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    released?.cancel()
+                    swipe.letGo = false
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                    } while (event.changes.any { it.pressed })
+                    swipe.letGo = true
+                }
+                released =
+                    launch {
+                        if (swipe.goesAway(swipe.threshold(size.width.toFloat()))) {
+                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        }
+                    }
             }
         }
     }
+}
+
+/**
+ * Whether the row, just let go, leaves for its side: past the [line], and farther with a frame. The box decides it from
+ * the row's place and the finger's speed, but tells it late: its target turns only halfway across the row.
+ */
+private suspend fun RowSwipe.goesAway(line: Float): Boolean {
+    var now = distance
+    do {
+        val last = now
+        withFrameNanos {}
+        now = distance
+        val decided = if (now >= line) now > last else now < last
+    } while (!decided && now > 0f)
+    return now >= line
 }
 
 /**
@@ -299,7 +335,7 @@ internal fun SwipeBackground(
             // Measures the row's whole width, the distance of a full swipe, before the insets.
             .then(
                 if (iconScale != null) {
-                    Modifier.swipeThresholdFeedback(state, feedback.positionalThreshold, iconScale, feedback.iconSpec)
+                    Modifier.swipeThresholdFeedback(swipe, feedback.positionalThreshold, iconScale, feedback.iconSpec)
                 } else {
                     Modifier
                 },
@@ -411,8 +447,8 @@ private val ChatRowAction.swipeLabel: Int
         }
 
 /**
- * Follows a swipe of [state] across its [positionalThreshold] (the row's width being the swipe's distance): a
- * `TextHandleMove` haptic each time the user drags it across, and [iconScale] springs to full size past the threshold
+ * Follows a [swipe] across its [positionalThreshold] (the row's width being the swipe's distance): a
+ * `Threshold` haptic each time the user drags it across, and [iconScale] springs to full size past the threshold
  * on [animationSpec], back to its resting size before it.
  *
  * A modifier node rather than an effect in every row (`docs/PERFORMANCE.md` §4): it watches the offset in its own
@@ -421,26 +457,26 @@ private val ChatRowAction.swipeLabel: Int
  * without a haptic. With animations turned off, Compose ends the spring at once.
  */
 private fun Modifier.swipeThresholdFeedback(
-    state: SwipeToDismissBoxState,
+    swipe: RowSwipe,
     positionalThreshold: (Float) -> Float,
     iconScale: Animatable<Float, AnimationVector1D>,
     animationSpec: FiniteAnimationSpec<Float>,
-): Modifier = this then SwipeThresholdFeedbackElement(state, positionalThreshold, iconScale, animationSpec)
+): Modifier = this then SwipeThresholdFeedbackElement(swipe, positionalThreshold, iconScale, animationSpec)
 
 private data class SwipeThresholdFeedbackElement(
-    val state: SwipeToDismissBoxState,
+    val swipe: RowSwipe,
     val positionalThreshold: (Float) -> Float,
     val iconScale: Animatable<Float, AnimationVector1D>,
     val animationSpec: FiniteAnimationSpec<Float>,
 ) : ModifierNodeElement<SwipeThresholdFeedbackNode>() {
-    override fun create() = SwipeThresholdFeedbackNode(state, positionalThreshold, iconScale, animationSpec)
+    override fun create() = SwipeThresholdFeedbackNode(swipe, positionalThreshold, iconScale, animationSpec)
 
     override fun update(node: SwipeThresholdFeedbackNode) =
-        node.update(state, positionalThreshold, iconScale, animationSpec)
+        node.update(swipe, positionalThreshold, iconScale, animationSpec)
 }
 
 private class SwipeThresholdFeedbackNode(
-    private var state: SwipeToDismissBoxState,
+    private var swipe: RowSwipe,
     private var positionalThreshold: (Float) -> Float,
     private var iconScale: Animatable<Float, AnimationVector1D>,
     private var animationSpec: FiniteAnimationSpec<Float>,
@@ -453,13 +489,13 @@ private class SwipeThresholdFeedbackNode(
     private var watch: Job? = null
 
     fun update(
-        state: SwipeToDismissBoxState,
+        swipe: RowSwipe,
         positionalThreshold: (Float) -> Float,
         iconScale: Animatable<Float, AnimationVector1D>,
         animationSpec: FiniteAnimationSpec<Float>,
     ) {
-        val changed = state != this.state || iconScale != this.iconScale
-        this.state = state
+        val changed = swipe != this.swipe || iconScale != this.iconScale
+        this.swipe = swipe
         this.positionalThreshold = positionalThreshold
         this.iconScale = iconScale
         this.animationSpec = animationSpec
@@ -482,20 +518,17 @@ private class SwipeThresholdFeedbackNode(
                 snapshotFlow { pastThreshold() }.collect { past ->
                     if (past == isPastThreshold) return@collect
                     isPastThreshold = past
-                    // Dragged across by the user, not springing back after the action ran.
-                    if (state.currentValue == SwipeToDismissBoxValue.Settled) {
-                        currentValueOf(LocalHapticFeedback).performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    // Dragged across by the user, not flying across after a flick, nor springing back after the action
+                    // ran: a row that acted has settled away, and is settled again only once it is back.
+                    if (!swipe.letGo && swipe.state.settledValue == SwipeToDismissBoxValue.Settled) {
+                        currentValueOf(LocalAppHaptics).perform(AppHapticEffect.Threshold)
                     }
                     launch { iconScale.animateTo(if (past) 1f else SWIPE_ICON_RESTING_SCALE, animationSpec) }
                 }
             }
     }
 
-    private fun pastThreshold(): Boolean {
-        // Settled also stands for no offset yet (before the first layout), which requireOffset would refuse.
-        val offset = if (state.dismissDirection == SwipeToDismissBoxValue.Settled) 0f else abs(state.requireOffset())
-        return width > 0f && offset >= positionalThreshold(width)
-    }
+    private fun pastThreshold(): Boolean = width > 0f && swipe.distance >= positionalThreshold(width)
 }
 
 /** The size of a swipe's icon before the threshold, against its full size past it. */

@@ -19,7 +19,9 @@ stay on an old one, with its bugs.
    Huawei AppGallery (review guideline 3.9) and Samsung's Galaxy Store (distribution guide 1.1.8). Each gets a build
    without the updater. The check of who installed the app stays for people who already have an older version from
    there. The flag is a constant, and the real classes are created only behind it, so R8 removes them; the permission
-   and the receiver are in an overlay manifest that those builds do not have.
+   and the receiver are in an overlay manifest that those builds do not have. "Check for updates" in About and "Update
+   Pingogram" below a message that cannot be shown are missing there too, whoever installed the build, as both lead to
+   GitHub.
 3. **A small file, not GitHub's API.** Each release carries `update.json`: version, notes, and the name, size and
    SHA-256 of its eight APKs. The API allows 60 requests an hour per IP address, which many phones behind one address
    share; a release's file has no such limit. `releases/latest` never leads to a pre-release.

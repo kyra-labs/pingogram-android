@@ -14,6 +14,7 @@ import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import dev.kyralabs.pingogram.MainActivityUiState
 import dev.kyralabs.pingogram.PageToOpen
+import dev.kyralabs.pingogram.core.domain.model.AppInfo
 import dev.kyralabs.pingogram.core.navigation.AboutRoute
 import dev.kyralabs.pingogram.core.navigation.ChatsRoute
 import dev.kyralabs.pingogram.core.navigation.UpdateRoute
@@ -23,6 +24,7 @@ import dev.kyralabs.pingogram.core.tdlib.TdlibClient
 import dev.kyralabs.pingogram.core.tdlib.di.TdlibModule
 import dev.kyralabs.pingogram.core.testing.FakeTdlibClient
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
+import dev.kyralabs.pingogram.di.AppInfoModule
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -34,7 +36,7 @@ import dev.kyralabs.pingogram.feature.settings.R as SettingsR
 
 /** Where "Check for updates" and an update's notification lead (`REQUIREMENTS.md` FR-X34), and Back from there. */
 @HiltAndroidTest
-@UninstallModules(TdlibModule::class)
+@UninstallModules(TdlibModule::class, AppInfoModule::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(application = HiltTestApplication::class, qualifiers = "w411dp-h891dp-xxhdpi")
 class UpdatePageNavigationTest {
@@ -51,6 +53,11 @@ class UpdatePageNavigationTest {
     @JvmField
     val tdlibClient: TdlibClient =
         FakeTdlibClient(authState = AuthState.Ready, connectionState = ConnectionState.Ready).also(ChatsScript::install)
+
+    // As the APKs on GitHub, which alone hold the updater: the build tested here has no "Check for updates".
+    @BindValue
+    @JvmField
+    val appInfo = AppInfo(versionName = "2.10.0", holdsUpdater = true)
 
     private lateinit var navController: NavHostController
 

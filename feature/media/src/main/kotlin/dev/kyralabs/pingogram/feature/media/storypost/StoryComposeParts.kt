@@ -38,7 +38,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -49,6 +48,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import dev.kyralabs.pingogram.core.domain.model.StoryPostAbility
 import dev.kyralabs.pingogram.core.domain.model.TextEntityType
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.text.durationText
 import dev.kyralabs.pingogram.core.ui.text.numericContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -77,7 +78,7 @@ private enum class CaptionFormat(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun FormattingBar(caption: CaptionText) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     var linking by rememberSaveable { mutableStateOf(false) }
     val label = stringResource(R.string.new_story_formatting)
     Row(
@@ -128,15 +129,17 @@ private fun LinkDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.new_story_link_title)) },
         text = {
-            TextField(
-                state = address,
-                label = { Text(stringResource(R.string.new_story_link_address)) },
-                textStyle = MaterialTheme.typography.bodyLarge.numericContent,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                shape = TextFieldDefaults.roundedShape,
-                colors = TextFieldDefaults.tonalColors(),
-                lineLimits = TextFieldLineLimits.SingleLine,
-            )
+            WindowHaptics {
+                TextField(
+                    state = address,
+                    label = { Text(stringResource(R.string.new_story_link_address)) },
+                    textStyle = MaterialTheme.typography.bodyLarge.numericContent,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    shape = TextFieldDefaults.roundedShape,
+                    colors = TextFieldDefaults.tonalColors(),
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                )
+            }
         },
         confirmButton = {
             TextButton(

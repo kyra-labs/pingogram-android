@@ -16,6 +16,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.lerp
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import kotlinx.coroutines.launch
@@ -27,7 +29,7 @@ import kotlin.math.sign
  * [pagerState]'s pages, one [SearchFilter] each, across the header's whole width, the first tab starting where the
  * field does ([fieldInset]) and the row scrolling past it. The indicator follows the pager in the layout phase
  * ([indicatorSpan]), so a swipe moves it without recomposing the row; a tap scrolls the pager to the tab on the
- * motion scheme's default spatial spring.
+ * motion scheme's default spatial spring, with a light tick.
  */
 @Composable
 internal fun SearchTabRow(
@@ -35,6 +37,7 @@ internal fun SearchTabRow(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    val haptics = LocalAppHaptics.current
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val colors = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
@@ -75,7 +78,10 @@ internal fun SearchTabRow(
                 val selected = pagerState.currentPage == tab.ordinal
                 Tab(
                     selected = selected,
-                    onClick = { scope.launch { pagerState.animateScrollToPage(tab.ordinal, animationSpec = spatial) } },
+                    onClick = {
+                        haptics.performChoice(isChosen = selected)
+                        scope.launch { pagerState.animateScrollToPage(tab.ordinal, animationSpec = spatial) }
+                    },
                     text = {
                         Text(
                             text = stringResource(tab.label),

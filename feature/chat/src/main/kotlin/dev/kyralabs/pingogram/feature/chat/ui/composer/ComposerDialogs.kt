@@ -44,6 +44,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import dev.kyralabs.pingogram.core.ui.haptics.TimeSteps
+import dev.kyralabs.pingogram.core.ui.haptics.WindowHaptics
 import dev.kyralabs.pingogram.core.ui.theme.PingogramSpacing
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
@@ -85,14 +87,16 @@ internal fun LinkDialog(
                     color = AlertDialogDefaults.titleContentColor,
                     style = MaterialTheme.typography.headlineSmall,
                 )
-                OutlinedTextField(
-                    state = address,
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                    label = { Text(stringResource(R.string.composer_link_address)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                    onKeyboardAction = { save() },
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                )
+                WindowHaptics {
+                    OutlinedTextField(
+                        state = address,
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                        label = { Text(stringResource(R.string.composer_link_address)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                        onKeyboardAction = { save() },
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                    )
+                }
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(spacing.small, Alignment.End),
@@ -199,10 +203,12 @@ private fun DateStep(
     state: DatePickerState,
 ) {
     val spacing = MaterialTheme.spacing
-    DatePicker(
-        state = state,
-        title = { Text(stringResource(title), Modifier.titlePadding(spacing)) },
-    )
+    WindowHaptics {
+        DatePicker(
+            state = state,
+            title = { Text(stringResource(title), Modifier.titlePadding(spacing)) },
+        )
+    }
 }
 
 /**
@@ -229,7 +235,8 @@ private fun TimeStep(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelLarge,
         )
-        TimePicker(state = state, modifier = Modifier.padding(horizontal = spacing.extraLarge))
+        TimeSteps(state)
+        WindowHaptics { TimePicker(state = state, modifier = Modifier.padding(horizontal = spacing.extraLarge)) }
         if (inThePast) {
             Text(
                 text = stringResource(R.string.composer_schedule_past),

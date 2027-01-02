@@ -51,10 +51,28 @@ internal object CallIds {
 }
 
 /**
- * The account a call belongs to ([CallIds]); null while Telegram has not created an outgoing call yet, and for the
- * demo's calls, whose people are the shown graph's (the demo's).
+ * The account a call belongs to: the one its id names ([CallIds]), and before Telegram created an outgoing call the
+ * one shown when the user started it. Null for the demo's calls, whose people are the shown graph's (the demo's).
  */
-internal val ActiveCall.slot: Int? get() = callId?.let(CallIds::slotOf)?.takeUnless { it == CallIds.DEMO_SLOT }
+internal val ActiveCall.slot: Int? get() = if (callId != null) accountSlot(callId) else startedSlot
+
+/** The account a new call goes out from: the one the screens show as the user starts it. */
+internal fun interface StartingAccount {
+    /** Its slot; null while the demo shows. */
+    fun slot(): Int?
+}
+
+internal class ShownStartingAccount
+    @Inject
+    constructor(
+        private val graphs: AccountGraphs,
+        private val demo: DemoRepository,
+    ) : StartingAccount {
+        override fun slot(): Int? = if (demo.isDemo.value) null else graphs.activeSlot.value
+    }
+
+/** The slot of the account call [callId] belongs to; null without a call id yet, and for the demo's calls. */
+internal fun accountSlot(callId: Int?): Int? = callId?.let(CallIds::slotOf)?.takeUnless { it == CallIds.DEMO_SLOT }
 
 /** Every account's calls as one [CallRepository] ([AllAccountsCallRepository]), which [CallManager] runs. */
 @Qualifier
@@ -186,8 +204,8 @@ internal class AllAccountsCallRepository
     }
 
 /**
- * Each account's users, for the person of a call of any account ([ActiveCall.slot]); the shown account's for a call
- * without an account yet, and for one whose account left.
+ * Each account's users, for the person of a call of any account ([ActiveCall.slot]); what the screens show now for
+ * a call without an account (the demo's), and for one whose account left.
  */
 internal fun interface CallUsers {
     fun of(slot: Int?): UserRepository
@@ -197,7 +215,9 @@ internal class AccountCallUsers
     @Inject
     constructor(
         private val graphs: AccountGraphs,
-        private val shown: UserRepository,
+        // The shown graph's, asked at each use: it changes with a switch of accounts and with the demo.
+        private val shown: Provider<UserRepository>,
     ) : CallUsers {
-        override fun of(slot: Int?): UserRepository = slot?.let { graphs.repositories(it)?.userRepository() } ?: shown
+        override fun of(slot: Int?): UserRepository =
+            slot?.let { graphs.repositories(it)?.userRepository() } ?: shown.get()
     }

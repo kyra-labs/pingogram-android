@@ -14,16 +14,18 @@ sealed interface BubbleTranscript {
 
     /**
      * The transcript: [text] (empty where no words were heard), made automatically ([isAutomatic]); the first one made
-     * on this device says "On this phone" ([showsNotice]); a long one shows whole once [isExpanded].
+     * on this device says "On this phone" ([showsNotice]); a long one shows whole once [isExpanded]; [languages] where
+     * it can be made again in another.
      */
     data class Shown(
         val text: String,
         val isAutomatic: Boolean = false,
         val showsNotice: Boolean = false,
         val isExpanded: Boolean = false,
+        val languages: TranscriptLanguages? = null,
     ) : BubbleTranscript
 
-    /** No speech language for it is ready on the device: a link to Android's language settings. */
+    /** No speech language is ready on the device: a link to the page that downloads one. */
     data object LanguageUnavailable : BubbleTranscript
 
     /** It could not be made: "Try again". */

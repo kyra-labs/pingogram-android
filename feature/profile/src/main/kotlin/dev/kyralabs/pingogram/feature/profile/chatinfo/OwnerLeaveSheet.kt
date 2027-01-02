@@ -27,7 +27,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SecureTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
@@ -45,7 +44,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -62,6 +60,9 @@ import dev.kyralabs.pingogram.core.domain.model.MessageSender
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.DelayedLoadingIndicator
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.component.RowRadioButton
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.errorText
 import dev.kyralabs.pingogram.core.ui.text.resolve
@@ -255,7 +256,7 @@ private fun AutoRow(
     }
 }
 
-/** A row of the radio group: its picture, its text, and the radio button at its end; `large` when chosen. */
+/** A row of the radio group: its picture, its text, and the radio button at its end; `large` when chosen, ticking. */
 @Suppress("LongParameterList") // A row's parts.
 @Composable
 private fun ChoiceRow(
@@ -267,21 +268,26 @@ private fun ChoiceRow(
     isUserContent: Boolean,
     leading: @Composable () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
     val body = MaterialTheme.typography.bodyLarge
     val textStyle = if (isUserContent) body.userContent else body
+    val haptics = LocalAppHaptics.current
     ListItem(
         modifier =
             Modifier
                 .clip(MaterialTheme.shapes.large)
-                .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick),
+                .selectable(selected = selected, enabled = enabled, role = Role.RadioButton) {
+                    haptics.performChoice(isChosen = selected)
+                    onClick()
+                },
         supportingContent = supporting?.let { { Text(it) } },
         leadingContent = leading,
-        trailingContent = { RadioButton(selected = selected, onClick = null, enabled = enabled) },
+        trailingContent = { RowRadioButton(selected = selected, enabled = enabled) },
         colors =
-            ListItemDefaults.colors(
-                containerColor = if (selected) colors.secondaryContainer else Color.Transparent,
-            ),
+            if (selected) {
+                ListItemDefaults.colors().asSelected()
+            } else {
+                ListItemDefaults.colors(containerColor = Color.Transparent)
+            },
     ) {
         Text(headline, maxLines = 2, overflow = TextOverflow.Ellipsis, style = textStyle)
     }
@@ -295,7 +301,7 @@ private fun PasswordStep(
     focus: Boolean,
 ) {
     val name = (sheet.chosenItem?.name?.resolve() ?: "").bidiIsolated()
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val requester = remember { FocusRequester() }
     // The password is what the step asks for: its field takes the focus, and the keyboard comes up.
     LaunchedEffect(requester) { if (focus) requester.requestFocus() }

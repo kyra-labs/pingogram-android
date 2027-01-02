@@ -40,7 +40,8 @@ import javax.inject.Inject
 
 /**
  * [TranscriptRepository] in a small file of the account's TDLib directory (`transcripts.txt`), which the account
- * leaving the device deletes with the rest of it (`AccountStorage`). The demo keeps its transcripts in memory only.
+ * leaving the device deletes with the rest of it (`AccountStorage`): a line per transcript, and one per chat with a
+ * language of its own. The demo keeps them in memory only.
  *
  * - **Read** once, on the [io] dispatcher, the first time a chat's transcripts are asked for; then kept in memory.
  * - **Written** whole after each change, through a temporary file, so a write cut short leaves the last good one. At
@@ -73,8 +74,8 @@ class FileTranscriptRepository internal constructor(
         io = io,
     )
 
-    /** Every transcript, in the order they were made; null until read. */
-    private val transcripts = MutableStateFlow<PersistentMap<MessageKey, Transcript>?>(null)
+    /** What the file holds; null until read. */
+    private val kept = MutableStateFlow<Kept?>(null)
 
     /** Serializes reading, writing and deleting the file. */
     private val mutex = Mutex()
@@ -88,8 +89,8 @@ class FileTranscriptRepository internal constructor(
         flow {
             load()
             emitAll(
-                transcripts.filterNotNull().map { all ->
-                    all.entries
+                kept.filterNotNull().map { all ->
+                    all.transcripts.entries
                         .filter { it.key.chatId == chatId }
                         .associate { it.key.messageId to it.value }
                         .toImmutableMap()
@@ -102,15 +103,28 @@ class FileTranscriptRepository internal constructor(
         messageId: Long,
         transcript: Transcript,
     ): Outcome<Unit> =
+        change { all ->
+            val key = MessageKey(chatId, messageId)
+            val next = all.transcripts.removing(key).putting(key, transcript)
+            val oldest = next.keys.take(maxOf(next.size - MAX_TRANSCRIPTS, 0))
+            all.copy(transcripts = oldest.fold(next) { rest, gone -> rest.removing(gone) })
+        }
+
+    override fun language(chatId: Long): Flow<String?> =
+        flow {
+            load()
+            emitAll(kept.filterNotNull().map { it.languages[chatId] })
+        }.distinctUntilChanged()
+
+    override suspend fun setLanguage(
+        chatId: Long,
+        language: String,
+    ): Outcome<Unit> = change { it.copy(languages = it.languages.putting(chatId, language)) }
+
+    private suspend fun change(change: (Kept) -> Kept): Outcome<Unit> =
         mutex.withLock {
-            val all =
-                loadLocked()
-                    .removing(
-                        MessageKey(chatId, messageId),
-                    ).putting(MessageKey(chatId, messageId), transcript)
-            val kept = if (all.size > MAX_TRANSCRIPTS) all.entries.drop(all.size - MAX_TRANSCRIPTS) else all.entries
-            val next = kept.associate { it.key to it.value }.toPersistentMap()
-            transcripts.value = next
+            val next = change(loadLocked())
+            kept.value = next
             try {
                 write(next)
                 Outcome.Success(Unit)
@@ -120,36 +134,41 @@ class FileTranscriptRepository internal constructor(
         }
 
     private suspend fun load() {
-        if (transcripts.value == null) mutex.withLock { loadLocked() }
+        if (kept.value == null) mutex.withLock { loadLocked() }
     }
 
-    /** The transcripts, read from the file the first time; with [mutex] held. */
-    private suspend fun loadLocked(): PersistentMap<MessageKey, Transcript> =
-        transcripts.value ?: withContext(io) { read() }.also { transcripts.value = it }
+    /** What the file holds, read the first time; with [mutex] held. */
+    private suspend fun loadLocked(): Kept = kept.value ?: withContext(io) { read() }.also { kept.value = it }
 
     private suspend fun clear() {
         mutex.withLock {
-            transcripts.value = persistentMapOf()
+            kept.value = Kept()
             withContext(io) { file?.delete() }
         }
     }
 
-    private fun read(): PersistentMap<MessageKey, Transcript> {
+    private fun read(): Kept {
         val lines =
             try {
                 file?.takeIf { it.isFile }?.readLines().orEmpty()
             } catch (_: IOException) {
                 emptyList()
             }
-        return lines.mapNotNull(::decode).toMap().toPersistentMap()
+        return Kept(
+            transcripts = lines.mapNotNull(::decode).toMap().toPersistentMap(),
+            languages = lines.mapNotNull(::decodeLanguage).toMap().toPersistentMap(),
+        )
     }
 
-    private suspend fun write(all: Map<MessageKey, Transcript>) {
+    private suspend fun write(all: Kept) {
         val target = file ?: return
         withContext(io) {
             target.parentFile?.mkdirs()
             val temporary = File(target.parentFile, "$FILE_NAME.tmp")
-            temporary.writeText(all.entries.joinToString(separator = "") { (key, value) -> encode(key, value) + "\n" })
+            val lines =
+                all.languages.map { (chatId, language) -> "$chatId\t$language" } +
+                    all.transcripts.map { (key, transcript) -> encode(key, transcript) }
+            temporary.writeText(lines.joinToString(separator = "") { it + "\n" })
             if (!temporary.renameTo(target)) throw IOException("Could not replace $FILE_NAME")
         }
     }
@@ -162,6 +181,12 @@ class FileTranscriptRepository internal constructor(
     }
 }
 
+/** Every transcript, in the order they were made, and the language chosen for a chat, by chat. */
+private data class Kept(
+    val transcripts: PersistentMap<MessageKey, Transcript> = persistentMapOf(),
+    val languages: PersistentMap<Long, String> = persistentMapOf(),
+)
+
 /** A message of the account, by its chat. */
 private data class MessageKey(
     val chatId: Long,
@@ -170,21 +195,32 @@ private data class MessageKey(
 
 private const val FLAG_AUTOMATIC = 1
 private const val FLAG_FIRST = 2
-private const val FIELDS = 4
+private const val FIELDS_WITHOUT_LANGUAGE = 4
 private const val TEXT_FIELD = 3
+private const val LANGUAGE_FIELD = 4
+private const val CHAT_LANGUAGE_FIELDS = 2
 
-/** One line: the chat, the message, the flags and the text, tab-separated, the text escaped. */
+/**
+ * One line: the chat, the message, the flags, the text (escaped) and, where it is known, the language, tab-separated.
+ */
 private fun encode(
     key: MessageKey,
     transcript: Transcript,
 ): String {
     val flags = (if (transcript.isAutomatic) FLAG_AUTOMATIC else 0) or (if (transcript.isFirst) FLAG_FIRST else 0)
-    return "${key.chatId}\t${key.messageId}\t$flags\t${escape(transcript.text)}"
+    val language = transcript.language?.let { "\t$it" }.orEmpty()
+    return "${key.chatId}\t${key.messageId}\t$flags\t${escape(transcript.text)}$language"
+}
+
+/** A line with the language chosen for a chat: the chat and the language; null for any other. */
+private fun decodeLanguage(line: String): Pair<Long, String>? {
+    val fields = line.split('\t').takeIf { it.size == CHAT_LANGUAGE_FIELDS } ?: return null
+    return fields[0].toLongOrNull()?.let { it to fields[1] }
 }
 
 /** [encode]'s line back; null for one that is not (a file cut short). */
 private fun decode(line: String): Pair<MessageKey, Transcript>? {
-    val fields = line.split('\t', limit = FIELDS).takeIf { it.size == FIELDS } ?: return null
+    val fields = line.split('\t').takeIf { it.size >= FIELDS_WITHOUT_LANGUAGE } ?: return null
     val chatId = fields[0].toLongOrNull()
     val messageId = fields[1].toLongOrNull()
     val flags = fields[2].toIntOrNull()
@@ -194,6 +230,7 @@ private fun decode(line: String): Pair<MessageKey, Transcript>? {
                 text = unescape(fields[TEXT_FIELD]),
                 isAutomatic = flags and FLAG_AUTOMATIC != 0,
                 isFirst = flags and FLAG_FIRST != 0,
+                language = fields.getOrNull(LANGUAGE_FIELD),
             )
     } else {
         null

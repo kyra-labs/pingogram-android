@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -29,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.VoiceEvent
@@ -38,7 +38,7 @@ import kotlin.math.abs
  * A paused voice recording's whole waveform with its trim (`docs/DESIGN_SYSTEM.md` §6 Composer, "Trimming"): bars as
  * the live waveform's, the part that will be sent in `primary` and the parts cut away in `onSurfaceVariant` at 38%,
  * between two handles in `onSurface`, twice a bar's width and as tall as the waveform. A horizontal drag moves the
- * handle nearer the finger (mirrored right to left), keeping at least a second between them, with a `TextHandleMove`
+ * handle nearer the finger (mirrored right to left), keeping at least a second between them, with a `SegmentTick`
  * haptic as it starts; the trim goes to the recorder ([VoiceEvent.Trim]) as the finger lifts. Drawn in the draw phase
  * from the drag's own state. Screen readers hear what is kept ("Trim: keeps 0:02 to 0:09 of 0:15") and move each end
  * a second at a time through custom actions.
@@ -51,7 +51,7 @@ internal fun TrimWaveform(
 ) {
     val sizes = MaterialTheme.sizes
     val colors = MaterialTheme.colorScheme
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val draft = remember(trim) { TrimDraft(trim.startMillis, trim.endMillis) }
     val currentOnEvent by rememberUpdatedState(onEvent)
@@ -74,7 +74,7 @@ internal fun TrimWaveform(
                     durationMillis = trim.durationMillis,
                     draft = draft,
                     rtl = rtl,
-                    onStart = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) },
+                    onStart = { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) },
                     onEnd = { currentOnEvent(VoiceEvent.Trim(draft.start, draft.end)) },
                 )
             }.drawBehind {

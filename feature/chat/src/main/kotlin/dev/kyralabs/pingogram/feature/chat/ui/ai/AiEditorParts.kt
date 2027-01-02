@@ -30,8 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -48,6 +46,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import dev.kyralabs.pingogram.core.domain.model.DiffKind
 import dev.kyralabs.pingogram.core.domain.model.DiffText
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
@@ -67,7 +67,7 @@ internal fun StyleChips(
     canKeep: Boolean,
     onSelect: (String?) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
         Text(
             text = stringResource(R.string.ai_editor_style),
@@ -90,7 +90,7 @@ internal fun StyleChips(
                 FilterChip(
                     selected = name == selected,
                     onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        haptics.performChoice(isChosen = name == selected)
                         onSelect(name)
                     },
                     label = { Text(label, style = MaterialTheme.typography.labelLarge.userContent) },

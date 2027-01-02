@@ -7,6 +7,7 @@ import dev.kyralabs.pingogram.core.domain.model.FileState
 import dev.kyralabs.pingogram.core.domain.model.Message
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.core.domain.model.Transcript
+import dev.kyralabs.pingogram.core.domain.model.TranscriptionLanguages
 import dev.kyralabs.pingogram.core.domain.model.TranscriptionResult
 import dev.kyralabs.pingogram.core.domain.model.TranscriptionSettings
 import dev.kyralabs.pingogram.core.domain.model.VoiceNote
@@ -16,6 +17,7 @@ import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.chat
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.history
 import dev.kyralabs.pingogram.feature.chat.ui.ChatFixtures.message
 import dev.kyralabs.pingogram.feature.chat.ui.transcription.BubbleTranscript
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -91,7 +93,10 @@ class ChatTranscriptsTest : ChatViewModelHarness() {
                 BubbleTranscript.Shown(TEXT, isAutomatic = false, showsNotice = true),
                 viewModel.bubble(1).transcript,
             )
-            assertEquals(Transcript(TEXT, isFirst = true), transcripts.saved.value[PRIVATE_CHAT]?.get(1))
+            assertEquals(
+                Transcript(TEXT, isFirst = true, language = "en-US"),
+                transcripts.saved.value[PRIVATE_CHAT]?.get(1),
+            )
             assertTrue(transcriptionSettings.settings.value.noticeShown)
 
             send(viewModel, TranscriptionEvent.Transcribe(2))
@@ -138,7 +143,7 @@ class ChatTranscriptsTest : ChatViewModelHarness() {
         }
 
     @Test
-    fun `a language the device has no speech language for links to Android's settings`() =
+    fun `a language the device has no speech language for links to the page that downloads one`() =
         runViewModelTest {
             transcriber.result = TranscriptionResult.LanguageUnavailable
             val viewModel = conversation()
@@ -147,10 +152,146 @@ class ChatTranscriptsTest : ChatViewModelHarness() {
             assertEquals(BubbleTranscript.LanguageUnavailable, viewModel.bubble(1).transcript)
 
             viewModel.effects.test {
-                send(viewModel, TranscriptionEvent.OpenLanguageSettings)
-                assertEquals(TranscriptionEffect.OpenLanguageSettings, awaitItem())
+                send(viewModel, TranscriptionEvent.OpenLanguages(1))
+                assertEquals(TranscriptionEffect.OpenLanguages, awaitItem())
             }
         }
+
+    @Test
+    fun `back from the languages with one ready, the message that led there is transcribed, others have the button`() =
+        runViewModelTest {
+            val viewModel = withoutLanguage(1, 2)
+
+            leaveForLanguages(viewModel, messageId = 2)
+            languageIsReady()
+            assertEquals(BubbleTranscript.LanguageUnavailable, viewModel.bubble(2).transcript)
+            send(viewModel, ChatEvent.Started)
+
+            assertEquals(BubbleTranscript.Shown(TEXT, showsNotice = true), viewModel.bubble(2).transcript)
+            assertNull(viewModel.bubble(1).transcript)
+            assertTrue(viewModel.state.canTranscribe)
+            assertEquals(listOf("/files/voice2.ogg"), transcriber.transcribed)
+        }
+
+    @Test
+    fun `back from the languages with none ready, the messages wait for the next time`() =
+        runViewModelTest {
+            val viewModel = withoutLanguage(1, 2)
+
+            leaveForLanguages(viewModel, messageId = 1)
+            send(viewModel, ChatEvent.Started)
+            assertEquals(BubbleTranscript.LanguageUnavailable, viewModel.bubble(1).transcript)
+            assertEquals(BubbleTranscript.LanguageUnavailable, viewModel.bubble(2).transcript)
+
+            languageIsReady()
+            send(viewModel, ChatEvent.Stopped, ChatEvent.Started)
+            assertTrue(viewModel.bubble(1).transcript is BubbleTranscript.Shown)
+            assertNull(viewModel.bubble(2).transcript)
+        }
+
+    @Test
+    fun `a language Android only scheduled gives the message its text once it is there and the chat in front again`() =
+        runViewModelTest {
+            val viewModel = withoutLanguage(1, 2)
+
+            leaveForLanguages(viewModel, messageId = 2)
+            transcriber.languages = TranscriptionLanguages(pending = persistentListOf("hi-IN"))
+            transcriber.transcribed.clear()
+            send(viewModel, ChatEvent.Started)
+            assertEquals(BubbleTranscript.LanguageUnavailable, viewModel.bubble(2).transcript)
+            assertTrue(transcriber.transcribed.isEmpty())
+
+            send(viewModel, ChatEvent.Stopped)
+            languageIsReady()
+            send(viewModel, ChatEvent.Started)
+            assertEquals(BubbleTranscript.Shown(TEXT, showsNotice = true), viewModel.bubble(2).transcript)
+            assertNull(viewModel.bubble(1).transcript)
+            assertEquals(listOf("/files/voice2.ogg"), transcriber.transcribed)
+        }
+
+    @Test
+    fun `the languages are asked for only as the chat comes to the front, and only where a message needs one`() =
+        runViewModelTest {
+            val viewModel = conversation()
+            send(viewModel, ChatEvent.Started, ChatEvent.Stopped, ChatEvent.Started)
+            assertEquals(0, transcriber.languagesAsked)
+
+            transcriber.languages = TranscriptionLanguages()
+            transcriber.result = TranscriptionResult.LanguageUnavailable
+            send(viewModel, TranscriptionEvent.Transcribe(1), ChatEvent.MessagesVisible(setOf(1, 2)))
+            leaveForLanguages(viewModel, messageId = 1)
+            assertEquals(0, transcriber.languagesAsked)
+
+            send(viewModel, ChatEvent.Started)
+            assertEquals(1, transcriber.languagesAsked)
+        }
+
+    @Test
+    fun `the languages are asked for after a transcription under way, never beside it`() =
+        runViewModelTest {
+            val viewModel = withoutLanguage(1)
+            leaveForLanguages(viewModel, messageId = 1)
+            languageIsReady()
+            val gate = CompletableDeferred<Unit>()
+            transcriber.gate = gate
+
+            send(viewModel, TranscriptionEvent.Transcribe(2), ChatEvent.Started)
+            assertEquals(0, transcriber.languagesAsked)
+
+            gate.complete(Unit)
+            runCurrent()
+            assertEquals(1, transcriber.languagesAsked)
+            assertTrue(viewModel.bubble(1).transcript is BubbleTranscript.Shown)
+        }
+
+    @Test
+    fun `a message whose text was hidden meanwhile is not transcribed`() =
+        runViewModelTest {
+            val viewModel = withoutLanguage(1, 2)
+
+            send(viewModel, TranscriptionEvent.OpenLanguages(1), TranscriptionEvent.Hide(1), ChatEvent.Stopped)
+            languageIsReady()
+            send(viewModel, ChatEvent.Started)
+
+            assertNull(viewModel.bubble(1).transcript)
+            assertTrue(transcriber.transcribed.isEmpty())
+        }
+
+    @Test
+    fun `automatic transcription takes the messages on screen again once a language is ready`() =
+        runViewModelTest {
+            transcriptionSettings.settings.value = TranscriptionSettings(automatic = true)
+            val viewModel = withoutLanguage()
+            send(viewModel, ChatEvent.MessagesVisible(setOf(1, 3)), ChatEvent.Stopped)
+
+            languageIsReady()
+            send(viewModel, ChatEvent.Started)
+
+            assertEquals(true, (viewModel.bubble(1).transcript as BubbleTranscript.Shown).isAutomatic)
+            assertEquals(listOf("/files/voice1.ogg"), transcriber.transcribed)
+        }
+
+    /** A conversation in front in which [messageIds] were asked for while no speech language is ready. */
+    private fun TestScope.withoutLanguage(vararg messageIds: Long): ChatViewModel {
+        transcriber.languages = TranscriptionLanguages()
+        transcriber.result = TranscriptionResult.LanguageUnavailable
+        val viewModel = conversation()
+        send(viewModel, ChatEvent.Started)
+        messageIds.forEach { send(viewModel, TranscriptionEvent.Transcribe(it)) }
+        return viewModel
+    }
+
+    private fun TestScope.leaveForLanguages(
+        viewModel: ChatViewModel,
+        messageId: Long,
+    ) = send(viewModel, TranscriptionEvent.OpenLanguages(messageId), ChatEvent.Stopped)
+
+    /** A language was downloaded; what the recognizer was asked before is forgotten. */
+    private fun languageIsReady() {
+        transcriber.languages = TranscriptionLanguages(ready = persistentListOf("hi-IN"))
+        transcriber.result = TranscriptionResult.Recognized(TEXT, "hi-IN")
+        transcriber.transcribed.clear()
+    }
 
     @Test
     fun `a failure offers Try again, which transcribes again`() =
@@ -161,7 +302,7 @@ class ChatTranscriptsTest : ChatViewModelHarness() {
             send(viewModel, TranscriptionEvent.Transcribe(1))
             assertEquals(BubbleTranscript.Failed, viewModel.bubble(1).transcript)
 
-            transcriber.result = TranscriptionResult.Recognized(TEXT)
+            transcriber.result = TranscriptionResult.Recognized(TEXT, "en-US")
             send(viewModel, TranscriptionEvent.Transcribe(1))
             assertTrue(viewModel.bubble(1).transcript is BubbleTranscript.Shown)
         }
@@ -177,7 +318,7 @@ class ChatTranscriptsTest : ChatViewModelHarness() {
                 assertEquals(TranscriptionEffect.ExplainMicrophone, awaitItem())
                 assertNull(viewModel.bubble(1).transcript)
 
-                transcriber.result = TranscriptionResult.Recognized(TEXT)
+                transcriber.result = TranscriptionResult.Recognized(TEXT, "en-US")
                 send(viewModel, TranscriptionEvent.PermissionAnswered(granted = true))
                 assertTrue(viewModel.bubble(1).transcript is BubbleTranscript.Shown)
             }

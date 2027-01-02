@@ -48,13 +48,11 @@ class GroupCallManagerTest {
 
     private fun TestScope.manager() =
         GroupCallManager(
-            repository,
-            conferences,
+            groupCallAccounts(repository, conferences, "Book club"),
             engine,
             system,
             foreground,
             clock,
-            { "Book club" },
             line,
             { FakeNetworkRepository() },
             backgroundScope,
@@ -158,13 +156,11 @@ class GroupCallManagerTest {
             val free = CallLine()
             val other =
                 GroupCallManager(
-                    repository,
-                    conferences,
+                    groupCallAccounts(repository, conferences, ""),
                     engine,
                     system,
                     foreground,
                     clock,
-                    { "" },
                     free,
                     { FakeNetworkRepository() },
                     backgroundScope,
@@ -229,6 +225,7 @@ class GroupCallManagerTest {
             assertTrue(session.closed)
             assertFalse(line.isBusy)
             assertEquals(GroupCallPhase.Ended(GroupCallEndReason.Left), manager.call.value?.phase)
+            assertEquals(true, manager.call.value?.isLeftHere)
             assertEquals(SystemEndCause.Local, system.calls.single().ended)
             // The service stops itself once it sees the voice chat end.
             assertEquals(serviceEvents, foreground.events)
@@ -263,6 +260,7 @@ class GroupCallManagerTest {
 
             assertEquals(listOf(CALL_ID), repository.ended)
             assertEquals(GroupCallPhase.Ended(GroupCallEndReason.Ended), manager.call.value?.phase)
+            assertEquals(true, manager.call.value?.isLeftHere)
         }
 
     @Test

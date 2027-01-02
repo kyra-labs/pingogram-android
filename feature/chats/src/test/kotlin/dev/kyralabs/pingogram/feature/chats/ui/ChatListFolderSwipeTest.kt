@@ -20,6 +20,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.LayoutDirection
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chats.ui.preview.ChatListPreviewData
 import kotlinx.collections.immutable.persistentListOf
@@ -48,6 +50,7 @@ class ChatListFolderSwipeTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val events = mutableListOf<ChatListEvent>()
+    private val haptics = RecordingHaptics()
 
     // Work, between "All chats" and Family.
     private var state by mutableStateOf(ChatListPreviewData.contentWithFolders.copy(selectedFolderId = WORK))
@@ -80,6 +83,7 @@ class ChatListFolderSwipeTest {
         swipe { swipeRight() }
 
         assertEquals(listOf(null), selectedFolders())
+        assertEquals(listOf(AppHapticEffect.Threshold), haptics.played)
     }
 
     @Test
@@ -127,6 +131,7 @@ class ChatListFolderSwipeTest {
         swipe { swipeLeft(startX = centerX, endX = centerX - width * SHORT_SWIPE) }
 
         assertEquals(emptyList<Int?>(), selectedFolders())
+        assertEquals(emptyList<Any>(), haptics.played)
     }
 
     @Test
@@ -254,6 +259,7 @@ class ChatListFolderSwipeTest {
         changesFolder: Boolean = true,
     ) = composeRule.setContent {
         CompositionLocalProvider(
+            *haptics.provided(),
             LocalLayoutDirection provides layoutDirection,
             LocalChatSwipes provides ChatSwipes(changesFolder = changesFolder),
         ) {

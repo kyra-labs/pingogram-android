@@ -4,6 +4,8 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.ui.geometry.Offset
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightHold
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlightKey
@@ -172,6 +174,29 @@ class ProfilePhotoPullTest {
         assertEquals(held.offset, flight.hold.offset)
         assertEquals(1, closed)
     }
+
+    @Test
+    fun `the finger feels the line where letting go closes a photo, and a pull that a second finger ended is over`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val haptics = RecordingHaptics()
+            val state = DismissState(haptics).also { it.photoPull = pull }
+
+            fun pullBy(heights: Float) = state.onPulled(touch, Offset(0f, heights * HEIGHT), HEIGHT)
+            state.onDragStarted()
+            pullBy(0.12f)
+            assertEquals(emptyList<Any>(), haptics.played)
+            pullBy(0.02f)
+            assertEquals(listOf(AppHapticEffect.Threshold), haptics.played)
+
+            // The photo springs back, whatever its place, and the next pull starts before the line again.
+            val clock = BroadcastFrameClock()
+            val settling = launch(clock) { state.onPullStopped(Offset.Zero, SPRING, this, mayClose = false) {} }
+            var time = 0L
+            while (settling.isActive) clock.sendFrame(FRAME_NANOS * time++)
+            state.onDragStarted()
+            pullBy(0.05f)
+            assertEquals(1, haptics.played.size)
+        }
 
     @Test
     fun `a photo whose place is not on the screen keeps its corners`() {

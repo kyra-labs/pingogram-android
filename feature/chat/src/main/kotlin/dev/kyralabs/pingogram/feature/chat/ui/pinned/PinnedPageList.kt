@@ -56,7 +56,7 @@ internal fun PinnedPageList(
     onEvent: (PinnedPageEvent) -> Unit,
     transfers: ChatTransfers = ChatTransfers.None,
     states: (LazyListScope.() -> Unit)? = null,
-    resources: BubbleResources = rememberPinnedBubbleResources(state.canCopy),
+    resources: BubbleResources = rememberPinnedBubbleResources(state),
 ) {
     val spacing = MaterialTheme.spacing
     val motionScheme = MaterialTheme.motionScheme
@@ -87,20 +87,21 @@ internal fun PinnedPageList(
 }
 
 /**
- * The conversation's bubble resources as the page draws its pins: "Copy" where the chat allows it ([canCopy]), group
- * bubbles as Appearance's "Group bubbles" says, as in the chat, the jump button in the share button's place, and the
- * long press lifting its message for the menu ([lift]).
+ * The conversation's bubble resources as the page draws its pins: "Copy" and "Update Pingogram" where [state] offers
+ * them, group bubbles as Appearance's "Group bubbles" says, as in the chat, the jump button in the share button's
+ * place, and the long press lifting its message for the menu ([lift]).
  */
 @Composable
 internal fun rememberPinnedBubbleResources(
-    canCopy: Boolean,
+    state: PinnedPageUiState,
     lift: MessageLiftState = remember { MessageLiftState() },
 ): BubbleResources =
     rememberBubbleResources(
         rememberMessageJumpState(),
-        remember(canCopy) { MessageShortcuts(canCopy = canCopy) },
+        remember(state.canCopy) { MessageShortcuts(canCopy = state.canCopy) },
         lift = lift,
         groupBubbles = MaterialTheme.chatStyle.groupBubbles,
+        showsUpdateLink = state.showsUpdateLink,
         share = rememberJumpButtonStyle(),
     )
 

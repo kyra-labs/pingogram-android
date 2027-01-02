@@ -1,6 +1,7 @@
 package dev.kyralabs.pingogram.feature.chats.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -365,6 +366,7 @@ private fun BoxScope.ChatsFolderBar(
 internal fun ChatList(
     items: ImmutableList<ChatListItemModel>,
     pinnedCount: Int,
+    refusedPinnedOrders: Int,
     communities: ImmutableList<CommunityEntry>,
     archive: (() -> ArchiveEntry?)?,
     hasLockedChats: Boolean,
@@ -381,6 +383,8 @@ internal fun ChatList(
     val inset = listRowInset()
     val maxWidth = MaterialTheme.sizes.contentMaxWidth - inset * 2
     val rowMotion = MaterialTheme.motionScheme
+    val otherRow: LazyItemScope.() -> Modifier = { Modifier.listRow(this, maxWidth, rowMotion) }
+    val moves = rememberPinnedMoves(items, pinnedCount, refusedPinnedOrders, listState, onEvent)
     LazyColumn(
         modifier = modifier.testTag(CHAT_LIST_TEST_TAG).rowFocusList(LocalChatRowFocus.current, listState, active),
         state = listState,
@@ -388,37 +392,38 @@ internal fun ChatList(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val archiveRow = archive?.let { ArchiveRowSlot(it, enabled = selection == null) }
-        leadingRows(stories, archiveRow, hasPinned = pinnedCount > 0, onEvent) {
-            Modifier.listRow(this, maxWidth, rowMotion)
-        }
+        leadingRows(stories, archiveRow, hasPinned = pinnedCount > 0, onEvent, otherRow)
         val row: @Composable LazyItemScope.(
             ChatListItemModel,
             RowSegment?,
             Modifier,
         ) -> Unit = { item, segment, extra ->
-            ChatRow(
-                item = item,
-                selected = selection?.chatIds?.contains(item.id) == true,
-                selectionMode = selection != null,
-                open = selection == null && item.id == openChatId,
-                onEvent = onEvent,
-                segment = segment,
-                modifier = Modifier.listRow(this, maxWidth, rowMotion).rowFocus(item.id).then(extra),
-            )
+            moves.CarriedRow(item.id) { pinned, interactions ->
+                val row = Modifier.listRow(this, maxWidth, rowMotion, isPlacedByHand = pinned?.isMoving == true)
+                ChatRow(
+                    item = item,
+                    selected = selection?.chatIds?.contains(item.id) == true,
+                    selectionMode = selection != null,
+                    open = selection == null && item.id == openChatId,
+                    onEvent = onEvent,
+                    segment = segment,
+                    pinned = pinned,
+                    interactions = interactions,
+                    modifier = row.movedByHand(pinned, interactions, selection == null).rowFocus(item.id).then(extra),
+                )
+            }
         }
         chatsWithCommunities(
-            items = items,
+            items = moves.shown(items),
             communities = communities,
             enabled = selection == null,
             onEvent = onEvent,
-            rowModifier = { Modifier.listRow(this, maxWidth, rowMotion) },
+            rowModifier = otherRow,
             chatRows = { rows, firstIndex ->
                 itemsIndexed(rows, key = { _, item -> item.id }, contentType = { _, _ -> CHAT_ROW }) { offset, item ->
-                    val index = firstIndex + offset
-                    val segment = if (index < pinnedCount) RowSegment(index, pinnedCount) else null
                     row(
                         item,
-                        segment,
+                        pinnedSegment(firstIndex + offset, pinnedCount),
                         if (item.isSavedMessages) Modifier.testTag(SAVED_MESSAGES_TEST_TAG) else Modifier,
                     )
                 }
@@ -427,12 +432,9 @@ internal fun ChatList(
                 row(item, segment, Modifier.groupGap(top = false, bottom = isLast).communityChatInset())
             },
         )
-        if (hasLockedChats) lockedChatsRow(selection == null) { Modifier.listRow(this, maxWidth, rowMotion) }
+        if (hasLockedChats) lockedChatsRow(selection == null, otherRow)
     }
-    KeepTopShown(
-        listState,
-        firstKey = firstRowKey(stories != null, archive != null, pinnedCount, items, communities),
-    )
+    KeepTopShown(listState, firstRowKey(stories != null, archive != null, pinnedCount, items, communities))
     ReportNearEnd(listState, folderId, active, onEvent)
     ReportShownRows(listState, active, onEvent)
 }
@@ -465,11 +467,15 @@ private fun ReportNearEnd(
     }
 }
 
-/** A row of [scope] at most [maxWidth] wide, animating as the list changes on the [motionScheme]'s springs. */
+/**
+ * A row of [scope] at most [maxWidth] wide, animating as the list changes on the [motionScheme]'s springs; not its
+ * place while a finger moves it there ([isPlacedByHand]).
+ */
 private fun Modifier.listRow(
     scope: LazyItemScope,
     maxWidth: Dp,
     motionScheme: MotionScheme,
+    isPlacedByHand: Boolean = false,
 ): Modifier =
     with(scope) {
         this@listRow
@@ -477,7 +483,7 @@ private fun Modifier.listRow(
             .fillMaxWidth()
             .animateItem(
                 fadeInSpec = motionScheme.defaultEffectsSpec(),
-                placementSpec = motionScheme.defaultSpatialSpec(),
+                placementSpec = if (isPlacedByHand) null else motionScheme.defaultSpatialSpec(),
                 fadeOutSpec = motionScheme.fastEffectsSpec(),
             )
     }

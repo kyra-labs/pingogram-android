@@ -9,11 +9,8 @@ import dev.kyralabs.pingogram.core.domain.model.ConferenceJoinParameters
 import dev.kyralabs.pingogram.core.domain.model.ConferenceTarget
 import dev.kyralabs.pingogram.core.domain.model.GroupCall
 import dev.kyralabs.pingogram.core.domain.model.GroupCallParticipant
-import dev.kyralabs.pingogram.core.domain.model.GroupCallParticipantVideo
 import dev.kyralabs.pingogram.core.domain.model.MessageSender
-import dev.kyralabs.pingogram.core.domain.model.NetworkStatus
 import dev.kyralabs.pingogram.core.domain.model.NetworkType
-import dev.kyralabs.pingogram.core.domain.repository.ConferenceCallRepository
 import dev.kyralabs.pingogram.core.domain.repository.GroupCallRepository
 import dev.kyralabs.pingogram.core.domain.repository.NetworkRepository
 import dev.kyralabs.pingogram.feature.calls.engine.CallCamera
@@ -26,7 +23,6 @@ import dev.kyralabs.pingogram.feature.calls.engine.StreamRequest
 import dev.kyralabs.pingogram.feature.calls.engine.VideoFrameSink
 import dev.kyralabs.pingogram.feature.calls.engine.VideoQuality
 import dev.kyralabs.pingogram.feature.calls.system.CallSystem
-import dev.kyralabs.pingogram.feature.calls.system.SystemCall
 import dev.kyralabs.pingogram.feature.calls.system.SystemCallListener
 import dev.kyralabs.pingogram.feature.calls.system.SystemCallRequest
 import kotlinx.collections.immutable.toImmutableList
@@ -40,8 +36,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -73,16 +71,14 @@ import kotlin.time.Duration.Companion.seconds
 )
 class GroupCallManager
     @Inject
-    // Injected: TDLib's group calls, engine, Telecom, service, clock, titles, line, network.
+    // Injected: each account's group calls, engine, Telecom, service, clock, line, network.
     @Suppress("LongParameterList")
     internal constructor(
-        private val repository: GroupCallRepository,
-        private val conferences: ConferenceCallRepository,
+        private val accounts: GroupCallAccounts,
         private val engine: CallEngine,
         private val system: CallSystem,
         private val foreground: CallForeground,
         private val clock: CallClock,
-        private val titles: ChatTitles,
         private val line: CallLine,
         // Lazy, as in CallManager: made only once a camera turns on, off the main thread.
         @param:CallNetwork private val network: dagger.Lazy<NetworkRepository>,
@@ -100,30 +96,34 @@ class GroupCallManager
 
         private val mutex = Mutex()
 
-        @Volatile private var live: Live? = null
+        @Volatile private var live: LiveGroupCall? = null
         private var clearEnded: Job? = null
 
         /**
          * Joins chat [chatId]'s voice chat, muted. [JoinResult.Busy] while the user is in another call (the screen
          * shows that one), [JoinResult.NoVoiceChat] if the chat has none.
          */
+        suspend fun join(chatId: Long): JoinResult = join(chatId, accounts.of(null) ?: return JoinResult.NoVoiceChat)
+
         @Suppress("ReturnCount") // Guards under the lock: this voice chat already, another call, no voice chat.
-        suspend fun join(chatId: Long): JoinResult {
+        private suspend fun join(
+            chatId: Long,
+            account: GroupCallAccount,
+        ): JoinResult {
             mutex.withLock {
                 live?.let { current ->
-                    return if (current.chatId == chatId && current.phase !is GroupCallPhase.Ended) {
-                        JoinResult.Joining
-                    } else {
-                        JoinResult.Busy
-                    }
+                    // The same chat id in another account is another voice chat.
+                    val same = current.chatId == chatId && current.account.isSame(account)
+                    return if (same && current.phase !is GroupCallPhase.Ended) JoinResult.Joining else JoinResult.Busy
                 }
                 if (line.isBusy) return JoinResult.Busy
             }
-            val videoChat = repository.videoChat(chatId).first() ?: return JoinResult.NoVoiceChat
+            val videoChat = account.groupCalls.videoChat(chatId).first() ?: return JoinResult.NoVoiceChat
             val call =
                 mutex.withLock {
                     if (live != null || !line.take(this)) return JoinResult.Busy
-                    Live(chatId, videoChat.groupCallId, videoChat.defaultParticipant, callScope()).also { start(it) }
+                    LiveGroupCall(account, chatId, videoChat.groupCallId, videoChat.defaultParticipant, callScope())
+                        .also { start(it) }
                 }
             joinInBackground(call)
             return JoinResult.Joining
@@ -133,19 +133,23 @@ class GroupCallManager
          * Watches chat [chatId]'s live story, its group call [groupCallId] (board 12), muted, as a listener.
          * [JoinResult.Busy] while the user is in another call; [JoinResult.Joining] when it is this one already.
          */
-        @Suppress("ReturnCount") // Guards under the lock: this live story already, another call.
+        @Suppress("ReturnCount") // Guards under the lock: no account, this live story already, another call.
         suspend fun joinLiveStory(
             chatId: Long,
             groupCallId: Int,
         ): JoinResult {
+            val account = accounts.of(null) ?: return JoinResult.NoVoiceChat
             val call =
                 mutex.withLock {
                     live?.let { current ->
-                        val same = current.groupCallId == groupCallId && current.phase !is GroupCallPhase.Ended
-                        return if (same) JoinResult.Joining else JoinResult.Busy
+                        // Each account's TDLib counts its group calls on its own.
+                        val same = current.groupCallId == groupCallId && current.account.isSame(account)
+                        val joining = same && current.phase !is GroupCallPhase.Ended
+                        return if (joining) JoinResult.Joining else JoinResult.Busy
                     }
                     if (!line.take(this)) return JoinResult.Busy
-                    Live(chatId, groupCallId, joinAs = null, scope = callScope(), isLiveStory = true).also { start(it) }
+                    LiveGroupCall(account, chatId, groupCallId, joinAs = null, scope = callScope(), isLiveStory = true)
+                        .also { start(it) }
                 }
             joinInBackground(call)
             return JoinResult.Joining
@@ -160,15 +164,28 @@ class GroupCallManager
             target: ConferenceTarget,
             muted: Boolean = true,
             from: Any? = null,
+            slot: Int? = null,
         ): JoinResult {
+            val account = accounts.of(slot)
             val call =
                 mutex.withLock {
-                    if (live != null || !takeLine(from)) return JoinResult.Busy
-                    Live(chatId = 0, groupCallId = 0, joinAs = null, scope = callScope(), conference = target)
-                        .also {
-                            it.muted = muted
-                            start(it)
-                        }
+                    val free = account != null && live == null && takeLine(from)
+                    if (account == null ||
+                        !free
+                    ) {
+                        return if (account == null) JoinResult.NoVoiceChat else JoinResult.Busy
+                    }
+                    LiveGroupCall(
+                        account,
+                        chatId = 0,
+                        groupCallId = 0,
+                        joinAs = null,
+                        scope = callScope(),
+                        conference = target,
+                    ).also {
+                        it.muted = muted
+                        start(it)
+                    }
                 }
             joinInBackground(call)
             return JoinResult.Joining
@@ -183,15 +200,24 @@ class GroupCallManager
         suspend fun startConference(
             from: Any?,
             muted: Boolean,
+            slot: Int? = null,
         ): Outcome<String> {
+            val account = accounts.of(slot)
             val call =
                 mutex.withLock {
-                    if (live != null || !takeLine(from)) return Outcome.Failure(DomainError.NotFound)
-                    Live(chatId = 0, groupCallId = 0, joinAs = null, scope = callScope(), startsConference = true)
-                        .also {
-                            it.muted = muted
-                            start(it)
-                        }
+                    // No account: the one-to-one call's was signed out meanwhile.
+                    if (account == null || live != null || !takeLine(from)) return Outcome.Failure(DomainError.NotFound)
+                    LiveGroupCall(
+                        account,
+                        0,
+                        groupCallId = 0,
+                        joinAs = null,
+                        scope = callScope(),
+                        startsConference = true,
+                    ).also {
+                        it.muted = muted
+                        start(it)
+                    }
                 }
             joinInBackground(call).join()
             val ended = mutex.withLock { call.phase as? GroupCallPhase.Ended }
@@ -200,10 +226,9 @@ class GroupCallManager
                     null
                 } else {
                     withTimeoutOrNull(LINK_TIMEOUT) {
-                        repository
-                            .groupCall(
-                                call.groupCallId,
-                            ).mapNotNull { it?.inviteLink?.takeIf(String::isNotEmpty) }
+                        call.tdlib
+                            .groupCall(call.groupCallId)
+                            .mapNotNull { it?.inviteLink?.takeIf(String::isNotEmpty) }
                             .first()
                     }
                 }
@@ -234,17 +259,19 @@ class GroupCallManager
 
         /** Starts a voice chat in chat [chatId], as an administrator who may, and joins it. */
         suspend fun startVoiceChat(chatId: Long): Outcome<JoinResult> {
-            if (line.isBusy) return Outcome.Success(JoinResult.Busy)
-            return when (val started = repository.startVideoChat(chatId)) {
+            // One account for the start and the join, whatever the screens show by then.
+            val account = accounts.of(null)
+            if (account == null || line.isBusy) return Outcome.Success(JoinResult.Busy)
+            return when (val started = account.groupCalls.startVideoChat(chatId)) {
                 is Outcome.Failure -> {
                     started
                 }
 
                 is Outcome.Success -> {
                     // TDLib announces the chat's voice chat with the answer; wait for it rather than race it.
-                    val announced =
-                        withTimeoutOrNull(ANNOUNCE_TIMEOUT) { repository.videoChat(chatId).filterNotNull().first() }
-                    Outcome.Success(if (announced == null) JoinResult.NoVoiceChat else join(chatId))
+                    val voiceChat = account.groupCalls.videoChat(chatId).filterNotNull()
+                    val announced = withTimeoutOrNull(ANNOUNCE_TIMEOUT) { voiceChat.first() }
+                    Outcome.Success(if (announced == null) JoinResult.NoVoiceChat else join(chatId, account))
                 }
             }
         }
@@ -256,7 +283,8 @@ class GroupCallManager
                 if (call.phase is GroupCallPhase.Ended) return
                 val id = call.groupCallId
                 // A conference call still joining has no id yet: connect() leaves it once TDLib answers.
-                if (id != 0) scope.launch { repository.leave(id) }
+                if (id != 0) scope.launch { call.tdlib.leave(id) }
+                call.leftHere = true
                 finish(call, GroupCallEndReason.Left)
             }
         }
@@ -275,7 +303,7 @@ class GroupCallManager
             val refused = mutableListOf<Long>()
             var error: DomainError? = null
             for (userId in userIds) {
-                when (val result = conferences.invite(call.groupCallId, userId, isVideo = call.wantsCamera)) {
+                when (val result = call.conferences.invite(call.groupCallId, userId, isVideo = call.wantsCamera)) {
                     is Outcome.Success -> {
                         when (result.value) {
                             is ConferenceInviteResult.Invited, ConferenceInviteResult.AlreadyParticipant -> invited++
@@ -301,8 +329,13 @@ class GroupCallManager
         suspend fun endForEveryone(): Outcome<Unit> {
             val call =
                 mutex.withLock { live?.takeIf { it.phase !is GroupCallPhase.Ended } } ?: return Outcome.Success(Unit)
-            val result = repository.end(call.groupCallId)
-            if (result is Outcome.Success) mutex.withLock { if (live === call) finish(call, GroupCallEndReason.Ended) }
+            // Before Telegram answers: its word that the voice chat is over can come first.
+            call.leftHere = true
+            val result = call.tdlib.end(call.groupCallId)
+            mutex.withLock {
+                call.leftHere = result is Outcome.Success
+                if (result is Outcome.Success && live === call) finish(call, GroupCallEndReason.Ended)
+            }
             return result
         }
 
@@ -324,7 +357,7 @@ class GroupCallManager
         suspend fun setHandRaised(raised: Boolean) {
             val (call, self) = mutex.withLock { live?.let { it to it.self?.participant } } ?: return
             if (self == null) return
-            repository.setHandRaised(call.groupCallId, self, raised)
+            call.tdlib.setHandRaised(call.groupCallId, self, raised)
         }
 
         fun selectRoute(route: AudioRoute) {
@@ -351,7 +384,7 @@ class GroupCallManager
                 call.wantsCamera = on
                 if (on) followNetwork(call)
                 applyCamera(call)
-                call.scope.launch { repository.setMyVideoEnabled(call.groupCallId, on) }
+                call.scope.launch { call.tdlib.setMyVideoEnabled(call.groupCallId, on) }
             }
         }
 
@@ -381,7 +414,7 @@ class GroupCallManager
             if (!foreground.setScreenCapture(true)) return
             val presentation = session.startPresentation()
             val joined =
-                presentation?.let { repository.startScreenSharing(call.groupCallId, it.audioSourceId, it.payload) }
+                presentation?.let { call.tdlib.startScreenSharing(call.groupCallId, it.audioSourceId, it.payload) }
             if (joined is Outcome.Success) {
                 session.connectPresentation(joined.value, call.videoQuality())
                 mutex.withLock {
@@ -404,7 +437,7 @@ class GroupCallManager
                     }
                 } ?: return
             call.session?.stopPresentation()
-            repository.endScreenSharing(call.groupCallId)
+            call.tdlib.endScreenSharing(call.groupCallId)
             foreground.setScreenCapture(false)
         }
 
@@ -441,7 +474,7 @@ class GroupCallManager
         // Transitions; all under the mutex unless said.
 
         /** Makes [call] the user's call and tells Android about it. */
-        private fun start(call: Live) {
+        private fun start(call: LiveGroupCall) {
             clearEnded?.cancel()
             live = call
             publish()
@@ -449,7 +482,7 @@ class GroupCallManager
             call.microphoneStarted = !call.muted
             foreground.start(withMicrophone = !call.muted)
             call.scope.launch {
-                val title = titles.title(call.chatId)
+                val title = call.account.titles.title(call.chatId)
                 val request =
                     if (call.isConference) {
                         SystemCallRequest.conference(title)
@@ -470,17 +503,30 @@ class GroupCallManager
                     }
                 }
             }
+            call.scope.launch {
+                // Signed out or removed (the demo: left) while the call runs: it ends here, and nobody is asked.
+                val gone =
+                    call.account.present
+                        .dropWhile { !it }
+                        .firstOrNull { !it }
+                mutex.withLock {
+                    if (gone != null && live === call) {
+                        call.leftHere = true
+                        finish(call, GroupCallEndReason.Failed(DomainError.Unauthorized))
+                    }
+                }
+            }
             // A conference call's id comes with its join: it is followed from there (connect).
             if (!call.isConference) follow(call)
         }
 
         /** Follows [call]'s group call and participants as TDLib announces them. */
-        private fun follow(call: Live) {
+        private fun follow(call: LiveGroupCall) {
             call.scope.launch {
-                repository.groupCall(call.groupCallId).collect { info -> mutex.withLock { onGroupCall(call, info) } }
+                call.tdlib.groupCall(call.groupCallId).collect { info -> mutex.withLock { onGroupCall(call, info) } }
             }
             call.scope.launch {
-                repository.participants(call.groupCallId).collect { participants ->
+                call.tdlib.participants(call.groupCallId).collect { participants ->
                     mutex.withLock {
                         if (live === call) {
                             call.participants = participants
@@ -496,10 +542,10 @@ class GroupCallManager
          * [connect]s [call] in the manager's scope, not the caller's: a screen that closes while it joins (the engine's
          * session, TDLib's join) neither leaves the call stuck joining nor drops the session it opened.
          */
-        private fun joinInBackground(call: Live): Job = scope.launch { connect(call) }
+        private fun joinInBackground(call: LiveGroupCall): Job = scope.launch { connect(call) }
 
         /** Creates the engine's call, joins through TDLib, then connects; not under the mutex. */
-        private suspend fun connect(call: Live) {
+        private suspend fun connect(call: LiveGroupCall) {
             val session =
                 if (call.isConference) {
                     createConferenceOrNull(call)
@@ -532,14 +578,14 @@ class GroupCallManager
                 is Outcome.Success -> {
                     // Left while TDLib joined: the leave sent then came too early, and the account would stay in.
                     val left = mutex.withLock { live !== call || call.phase is GroupCallPhase.Ended }
-                    if (left) repository.leave(call.groupCallId) else connectJoined(call, session, joined.value)
+                    if (left) call.tdlib.leave(call.groupCallId) else connectJoined(call, session, joined.value)
                 }
             }
         }
 
         /** Connects the engine's [session] of [call], which TDLib joined, with TDLib's answer ([params]). */
         private suspend fun connectJoined(
-            call: Live,
+            call: LiveGroupCall,
             session: GroupCallSession,
             params: String,
         ) {
@@ -560,11 +606,11 @@ class GroupCallManager
                 call.scope.launch { session.unknownSources.collect { mutex.withLock { mapSources(call, it) } } }
             }
             session.connect(params)
-            repository.loadParticipants(call.groupCallId, PARTICIPANTS_PAGE)
+            call.tdlib.loadParticipants(call.groupCallId, PARTICIPANTS_PAGE)
         }
 
         private fun onMedia(
-            call: Live,
+            call: LiveGroupCall,
             media: CallMediaState,
         ) {
             if (live !== call || call.phase is GroupCallPhase.Ended) return
@@ -589,7 +635,7 @@ class GroupCallManager
                 }
 
                 CallMediaState.Failed -> {
-                    scope.launch { repository.leave(call.groupCallId) }
+                    scope.launch { call.tdlib.leave(call.groupCallId) }
                     finish(call, GroupCallEndReason.Disconnected)
                 }
 
@@ -599,7 +645,7 @@ class GroupCallManager
         }
 
         private fun onMode(
-            call: Live,
+            call: LiveGroupCall,
             mode: GroupCallMode?,
         ) {
             if (live !== call) return
@@ -608,7 +654,7 @@ class GroupCallManager
         }
 
         private fun onGroupCall(
-            call: Live,
+            call: LiveGroupCall,
             info: GroupCall?,
         ) {
             if (live !== call || info == null || call.phase is GroupCallPhase.Ended) return
@@ -627,7 +673,7 @@ class GroupCallManager
         }
 
         private fun onSelf(
-            call: Live,
+            call: LiveGroupCall,
             self: GroupCallParticipant?,
         ) {
             if (live !== call || self == null) return
@@ -638,7 +684,7 @@ class GroupCallManager
         }
 
         private fun applyMuted(
-            call: Live,
+            call: LiveGroupCall,
             muted: Boolean,
             tellTdlib: Boolean,
         ) {
@@ -652,13 +698,13 @@ class GroupCallManager
             call.session?.let { session -> call.scope.launch { session.setMuted(muted) } }
             val self = call.self?.participant
             if (tellTdlib && self != null) {
-                call.scope.launch { repository.setMuted(call.groupCallId, self, muted) }
+                call.scope.launch { call.tdlib.setMuted(call.groupCallId, self, muted) }
             }
             publish()
         }
 
         private fun updateAudio(
-            call: Live,
+            call: LiveGroupCall,
             audio: CallAudio,
         ) {
             if (live !== call) return
@@ -668,21 +714,21 @@ class GroupCallManager
 
         /** Answers what a live stream asks for from TDLib; not under the mutex, as segments come one after another. */
         private fun answer(
-            call: Live,
+            call: LiveGroupCall,
             session: GroupCallSession,
             request: StreamRequest,
         ) {
             call.scope.launch {
                 when (request) {
                     StreamRequest.Time -> {
-                        val streams = repository.streams(call.groupCallId)
+                        val streams = call.tdlib.streams(call.groupCallId)
                         val time = (streams as? Outcome.Success)?.value?.maxOfOrNull { it.timeOffset } ?: 0L
                         session.sendTime(time)
                     }
 
                     is StreamRequest.Segment -> {
                         val segment =
-                            repository.streamSegment(
+                            call.tdlib.streamSegment(
                                 call.groupCallId,
                                 timeOffset = request.timeMs,
                                 scale = SEGMENT_SCALE,
@@ -695,7 +741,7 @@ class GroupCallManager
             }
         }
 
-        private fun listener(call: Live) =
+        private fun listener(call: LiveGroupCall) =
             object : SystemCallListener {
                 // A voice chat is never answered: the user joins it.
                 override fun onAnswer() = Unit
@@ -718,7 +764,7 @@ class GroupCallManager
             }
 
         private fun finish(
-            call: Live,
+            call: LiveGroupCall,
             reason: GroupCallEndReason,
         ) {
             if (call.phase is GroupCallPhase.Ended) return
@@ -749,7 +795,7 @@ class GroupCallManager
          * order (`docs/adr/0024-video-in-voice-chats.md`, `docs/adr/0026-screen-sharing.md`); none in a stream.
          * Publishes.
          */
-        private fun chooseVideos(call: Live) {
+        private fun chooseVideos(call: LiveGroupCall) {
             val speaking =
                 call.info
                     ?.recentSpeakers
@@ -784,13 +830,13 @@ class GroupCallManager
         }
 
         /** The camera [call] should send now and how much: none while held or not wanted. */
-        private fun applyCamera(call: Live) {
+        private fun applyCamera(call: LiveGroupCall) {
             call.camera.value = call.sendingCamera()?.let { CameraSource(it, call.videoQuality()) }
             publish()
         }
 
         /** Follows the network once the camera first turns on, for the most it sends. */
-        private fun followNetwork(call: Live) {
+        private fun followNetwork(call: LiveGroupCall) {
             if (call.followsNetwork) return
             call.followsNetwork = true
             call.scope.launch {
@@ -806,7 +852,7 @@ class GroupCallManager
         }
 
         /** Asks the engine for the device's cameras once per voice chat; not under the mutex. */
-        private suspend fun loadCameras(call: Live) {
+        private suspend fun loadCameras(call: LiveGroupCall) {
             if (call.camerasLoaded) return
             val cameras = camerasOrEmpty()
             mutex.withLock {
@@ -837,18 +883,19 @@ class GroupCallManager
          * followed from there.
          */
         private suspend fun join(
-            call: Live,
+            call: LiveGroupCall,
             session: GroupCallSession,
         ): Outcome<String> {
             val target = call.conference
             if (!call.isConference) {
                 return if (call.isLiveStory) {
-                    repository.joinLiveStory(call.groupCallId, session.audioSourceId, session.joinPayload)
+                    call.tdlib.joinLiveStory(call.groupCallId, session.audioSourceId, session.joinPayload)
                 } else {
-                    repository.join(call.groupCallId, call.joinAs, session.audioSourceId, session.joinPayload, true)
+                    call.tdlib.join(call.groupCallId, call.joinAs, session.audioSourceId, session.joinPayload, true)
                 }
             }
             val parameters = ConferenceJoinParameters(session.audioSourceId, session.joinPayload, call.muted, false)
+            val conferences = call.conferences
             val joined = if (target != null) conferences.join(target, parameters) else conferences.create(parameters)
             return joined.map { joined ->
                 mutex.withLock {
@@ -868,7 +915,7 @@ class GroupCallManager
          * announced; those it does not know yet are asked for again by the engine.
          */
         private suspend fun mapSources(
-            call: Live,
+            call: LiveGroupCall,
             ssrcs: List<Int>,
         ) {
             val session = call.session ?: return
@@ -883,8 +930,8 @@ class GroupCallManager
 
         /** The engine's conference call; null as for [createSessionOrNull]. */
         @Suppress("TooGenericExceptionCaught", "SwallowedException") // Any failure ends the call with a reason.
-        private suspend fun createConferenceOrNull(call: Live): GroupCallSession? {
-            val encryption = TdlibConferenceEncryption(conferences)
+        private suspend fun createConferenceOrNull(call: LiveGroupCall): GroupCallSession? {
+            val encryption = TdlibConferenceEncryption(call.conferences)
             call.encryption = encryption
             return try {
                 engine.createConference(muted = call.muted, encryption = encryption)
@@ -911,132 +958,6 @@ class GroupCallManager
 
         private fun callScope() = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
 
-        /** The voice chat the user is in, as the manager keeps it. */
-        private class Live(
-            /** The voice chat's chat; 0 for a conference call, which has none. */
-            val chatId: Long,
-            /** TDLib's id of the call; a conference call's once its join answered, 0 before. */
-            var groupCallId: Int,
-            /** Whom the user joins as: the chat's default (TDLib's choice for null). */
-            val joinAs: MessageSender?,
-            /** Everything of this voice chat runs in it; cancelled when it ends. */
-            val scope: CoroutineScope,
-            /** How a conference call is reached; null for a chat's voice chat and a call [startsConference]. */
-            val conference: ConferenceTarget? = null,
-            /** A new conference call, which the user starts (`createGroupCall`) as a one-to-one call becomes it. */
-            val startsConference: Boolean = false,
-            /** A chat's live story (board 12), joined with `joinLiveStory` to watch it. */
-            val isLiveStory: Boolean = false,
-        ) {
-            /** A conference call: end-to-end encrypted, outside any chat. */
-            val isConference: Boolean get() = conference != null || startsConference
-
-            /** A conference call's encryption, which needs the call's id once it is known. */
-            var encryption: TdlibConferenceEncryption? = null
-
-            var phase: GroupCallPhase = GroupCallPhase.Joining
-            var muted = true
-            var microphoneStarted = false
-            var audio = CallAudio()
-            var connectedAt: Long? = null
-            var streamed = false
-            var info: GroupCall? = null
-            var self: GroupCallParticipant? = null
-            var system: SystemCall? = null
-            var session: GroupCallSession? = null
-            val sink = MutableStateFlow(SinkHolder(null))
-            val selfSink = MutableStateFlow(SinkHolder(null))
-            var onHold = false
-
-            /** The user wants the camera on (it sends once the engine connects, and not while held). */
-            var wantsCamera = false
-            var facingFront = true
-            var cameras: List<CallCamera> = emptyList()
-            var camerasLoaded = false
-            var network: NetworkStatus? = null
-            var followsNetwork = false
-            var reconnected = false
-            val camera = MutableStateFlow<CameraSource?>(null)
-
-            /** The user's screen goes out as the presentation. */
-            var sharingScreen = false
-
-            /** Everyone TDLib announced, in its order. */
-            var participants: List<GroupCallParticipant> = emptyList()
-
-            /** The participant the user pinned on this device. */
-            var pinned: MessageSender? = null
-
-            /** The others' videos received, in the order they show. */
-            var shownVideos: List<ShownVideo> = emptyList()
-            val incoming = MutableStateFlow<List<IncomingVideo>>(emptyList())
-            val videoSinks = MutableStateFlow<Map<String, VideoFrameSink>>(emptyMap())
-
-            val isStream: Boolean get() = streamed || info?.isRtmpStream == true
-
-            fun canSendVideo(): Boolean = !isStream && info?.canEnableVideo == true
-
-            fun videoQuality(): VideoQuality = VideoQuality.forNetwork(network, reconnected)
-
-            fun sendingCamera(): CallCamera? =
-                if (!wantsCamera || onHold) {
-                    null
-                } else {
-                    cameras.firstOrNull { it.isFront == facingFront } ?: cameras.firstOrNull()
-                }
-
-            /** A conference call that is joined and not over: people can be invited into it. */
-            fun canInvite(): Boolean = isConference && groupCallId != 0 && phase !is GroupCallPhase.Ended
-
-            /** Not muted by an administrator, or allowed to unmute: a stream has nothing to unmute. */
-            fun canUnmute(): Boolean {
-                val self = self
-                return when {
-                    isStream -> false
-                    self == null -> info?.muteNewParticipants != true
-                    else -> !self.isMutedForAllUsers || self.canUnmuteSelf
-                }
-            }
-
-            fun toActiveGroupCall() =
-                ActiveGroupCall(
-                    chatId = chatId,
-                    groupCallId = groupCallId,
-                    isConference = isConference,
-                    isLiveStory = isLiveStory,
-                    phase = phase,
-                    isStream = isStream,
-                    isMuted = muted,
-                    canUnmute = canUnmute(),
-                    isHandRaised = self?.isHandRaised == true,
-                    canEnd = info?.canBeManaged == true,
-                    canInvite = canInvite() && phase == GroupCallPhase.Connected,
-                    audio = audio,
-                    connectedAtMillis = connectedAt,
-                    video =
-                        GroupCallVideo(
-                            canSend = canSendVideo(),
-                            camera =
-                                sendingCamera()?.let { if (it.isFront) CameraFacing.Front else CameraFacing.Back }
-                                    ?: if (wantsCamera && !camerasLoaded) CameraFacing.Front else null,
-                            canSwitchCamera = cameras.any { it.isFront } && cameras.any { !it.isFront },
-                            remote =
-                                shownVideos
-                                    .map { (participant, video, isScreen) ->
-                                        RemoteParticipantVideo(
-                                            participant.participant,
-                                            video.endpointId,
-                                            video.isPaused,
-                                            isScreen,
-                                        )
-                                    }.toImmutableList(),
-                            pinned = pinned,
-                            canShareScreen = phase == GroupCallPhase.Connected && !isStream,
-                            isSharingScreen = sharingScreen,
-                        ),
-                )
-        }
-
         private companion object {
             /** How long an ended voice chat stays on screen with why it ended. */
             val ENDED_SHOWN = 2.seconds
@@ -1059,15 +980,3 @@ class GroupCallManager
             val ENGINE_FAILED = DomainError.Unknown(0, "The call engine could not start")
         }
     }
-
-/** A sink, or none: a state flow that may hold null and still tell each change apart. */
-private class SinkHolder(
-    val sink: VideoFrameSink?,
-)
-
-/** A video a voice chat receives: [participant]'s camera or shared screen ([isScreen]). */
-private data class ShownVideo(
-    val participant: GroupCallParticipant,
-    val video: GroupCallParticipantVideo,
-    val isScreen: Boolean,
-)

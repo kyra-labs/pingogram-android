@@ -37,4 +37,7 @@ interface AppearanceRepository : ChatAppearanceRepository {
 
     /** Saves whether AMOLED black is on; fails as [setThemeMode] does. */
     suspend fun setAmoled(enabled: Boolean): Outcome<Unit>
+
+    /** Saves whether touches vibrate; fails as [setThemeMode] does. */
+    suspend fun setTouchVibration(enabled: Boolean): Outcome<Unit>
 }

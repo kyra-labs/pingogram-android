@@ -19,7 +19,10 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration.Companion.seconds
 
-/** Rating a call: asked when Telegram wants it for a call that lasted, kept until rated, declined or replaced. */
+/**
+ * The end of a call: who ended it, and rating it, which is asked when Telegram wants it for a call that lasted, and
+ * kept until rated, declined or replaced.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class CallManagerRatingTest {
     private val repository = FakeCallRepository()
@@ -29,6 +32,7 @@ class CallManagerRatingTest {
     private fun TestScope.manager() =
         CallManager(
             repository,
+            { 0 },
             engine,
             FakeCallSystem(),
             FakeCallForeground(),
@@ -116,6 +120,24 @@ class CallManagerRatingTest {
             repository.update(call(CallState.Discarded(CallDiscardReason.Disconnected, needsRating = true), 9))
             runCurrent()
             assertNull(manager.rating.value)
+        }
+
+    @Test
+    fun `a call that ended says whether the user hung up here`() =
+        runTest {
+            val manager = manager()
+            val hungUp = CallState.Discarded(CallDiscardReason.HungUp, needsRating = false)
+            connectedFor(manager, 4_000)
+            repository.update(call(hungUp))
+            runCurrent()
+            assertEquals(false, manager.call.value?.isHungUpHere)
+            advanceTimeBy(3.seconds)
+
+            connectedFor(manager, 4_000, id = 8)
+            manager.hangUp()
+            repository.update(call(hungUp, 8))
+            runCurrent()
+            assertEquals(true, manager.call.value?.isHungUpHere)
         }
 
     @Test

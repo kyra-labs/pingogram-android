@@ -27,7 +27,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,6 +53,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import dev.kyralabs.pingogram.core.ui.component.ButtonPair
 import dev.kyralabs.pingogram.core.ui.component.ButtonPairLabel
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.component.RowRadioButton
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.performChoice
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.core.ui.text.resolve
 import dev.kyralabs.pingogram.core.ui.text.userContent
@@ -244,7 +246,7 @@ private fun Choices(
 
 /**
  * One choice: its symbol, its name over when it rings, and its radio button; selected in the list item's selected
- * colors and shape (`secondaryContainer`, `large`).
+ * colors and shape (`secondaryContainer`, `large`), with a `SegmentTick` haptic.
  */
 @Composable
 private fun ChoiceRow(
@@ -252,13 +254,17 @@ private fun ChoiceRow(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     ListItem(
         selected = selected,
-        onClick = onClick,
+        onClick = {
+            haptics.performChoice(isChosen = selected)
+            onClick()
+        },
         modifier = Modifier.semantics { role = Role.RadioButton },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = { Icon(painterResource(option.choice.icon), contentDescription = null) },
-        trailingContent = { RadioButton(selected = selected, onClick = null) },
+        trailingContent = { RowRadioButton(selected = selected) },
         // "Next week" carries its day and time in its name (owner decision 2026-11-16), so it has no second line.
         supportingContent =
             option.time?.takeIf { option.choice != ReminderChoice.NextWeek }?.let { time -> { Text(time.resolve()) } },

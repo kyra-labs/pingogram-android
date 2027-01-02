@@ -44,6 +44,13 @@ Options considered:
 Amendment (2026-11-10, `docs/adr/0036-posting-stories.md`): the stories being posted count too, each one TDLib has not
 given up on as an upload (`StoryPostRepository.uploads`); "Cancel" stops them (`deleteStory`, their copies deleted).
 
+Amendment (2027-01-01, `docs/adr/0031-multiple-accounts.md`): the worker, what starts it and "Cancel" count every
+account's transfers together (`AccountTransfers`, `core:notifications`: each account's `TransferRepository` added up,
+the demo's while the demo shows), as an account goes on sending and downloading after a switch and there is one
+worker and one notification. "Cancel" cancels in every account. `AccountTransfers` is a type of its own, so nothing
+injects one account's `TransferRepository` in its place; the chat list header's downloads and the weekly clean-up
+stay with one account. The notification's tap still opens the Downloads page of the shown account.
+
 ## Consequences
 
 - No new library. WorkManager initializes at the first transfer, not at start.

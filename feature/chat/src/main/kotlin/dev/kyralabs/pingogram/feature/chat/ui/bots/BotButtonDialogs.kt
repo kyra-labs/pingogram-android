@@ -39,7 +39,6 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -50,6 +49,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import dev.kyralabs.pingogram.core.ui.component.PingogramBottomSheet
+import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreview
 import dev.kyralabs.pingogram.core.ui.preview.PingogramPreviews
 import dev.kyralabs.pingogram.core.ui.text.errorText
@@ -180,12 +181,16 @@ private fun CheckboxRow(
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val haptics = LocalAppHaptics.current
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .minimumInteractiveComponentSize()
-                .toggleable(checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange),
+                .toggleable(checked, enabled = enabled, role = Role.Checkbox) {
+                    haptics.performToggle(it)
+                    onCheckedChange(it)
+                },
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -231,7 +236,7 @@ internal fun BotPasswordContent(
     onEvent: (BotButtonEvent) -> Unit,
 ) {
     val spacing = MaterialTheme.spacing
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(focus) { focus.requestFocus() }
     LaunchedEffect(dialog.error) {

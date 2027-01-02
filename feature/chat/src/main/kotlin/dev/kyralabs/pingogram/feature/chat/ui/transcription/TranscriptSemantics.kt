@@ -1,16 +1,13 @@
 package dev.kyralabs.pingogram.feature.chat.ui.transcription
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import android.content.res.Resources
-import android.provider.Settings
 import dev.kyralabs.pingogram.core.domain.model.MessageContent
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.ChatEvent
 import dev.kyralabs.pingogram.feature.chat.ui.ChatItem
 import dev.kyralabs.pingogram.feature.chat.ui.TranscriptionEffect
 import dev.kyralabs.pingogram.feature.chat.ui.TranscriptionEvent
+import dev.kyralabs.pingogram.feature.chat.ui.ai.languageName
 
 /** The text screen readers hear of [transcript], in the bubble's description. */
 internal fun transcriptDescription(
@@ -23,14 +20,11 @@ internal fun transcriptDescription(
         }
 
         is BubbleTranscript.Shown -> {
-            resources.getString(
-                R.string.transcription_a11y_text,
-                transcript.text.ifEmpty { resources.getString(R.string.transcription_no_words) },
-            )
+            shownDescription(resources, transcript)
         }
 
         BubbleTranscript.LanguageUnavailable -> {
-            resources.getString(R.string.transcription_unavailable)
+            resources.getString(R.string.transcription_no_language_ready)
         }
 
         BubbleTranscript.Failed -> {
@@ -38,10 +32,48 @@ internal fun transcriptDescription(
         }
     }
 
+/** The text, with the language it was made in where another can be chosen, and how making it in another one goes. */
+private fun shownDescription(
+    resources: Resources,
+    transcript: BubbleTranscript.Shown,
+): String {
+    val locale = resources.configuration.locales[0]
+    val text = transcript.text.ifEmpty { resources.getString(R.string.transcription_no_words) }
+    val made = transcript.languages?.made
+    val retry =
+        transcript.languages?.run {
+            working?.let { resources.getString(R.string.transcription_a11y_transcribing_in, languageName(it, locale)) }
+                ?: failed?.let { resources.getString(R.string.transcription_failed_in, languageName(it, locale)) }
+        }
+    val spoken =
+        if (made == null) {
+            resources.getString(R.string.transcription_a11y_text, text)
+        } else {
+            resources.getString(R.string.transcription_a11y_text_in, languageName(made, locale), text)
+        }
+    return listOfNotNull(retry, spoken).joinToString(separator = "\n")
+}
+
+/**
+ * What the language of [bubble]'s transcript offers screen readers, any number of them: "Transcribe in Hindi (India)"
+ * for each language ready but the one it is in or is being made in.
+ */
+internal fun languageActions(
+    resources: Resources,
+    bubble: ChatItem.Bubble,
+): List<Pair<String, ChatEvent>> {
+    val languages = (bubble.transcript as? BubbleTranscript.Shown)?.languages ?: return emptyList()
+    val locale = resources.configuration.locales[0]
+    return languages.ready.filter { it != (languages.working ?: languages.made) }.map { language ->
+        resources.getString(R.string.transcription_transcribe_in, languageName(language, locale)) to
+            TranscriptionEvent.ChooseLanguage(bubble.id, language)
+    }
+}
+
 /**
  * The custom actions of a voice or round video [bubble] for screen readers, where the device can transcribe
- * ([canTranscribe]): "Transcribe voice message" or "Hide text", and "Android language settings" or "Try again" where
- * the transcript failed; as label and event pairs.
+ * ([canTranscribe]): "Transcribe voice message" or "Hide text", and "Download a language" or "Try again" where the
+ * transcript failed; as label and event pairs.
  */
 internal fun transcriptActions(
     resources: Resources,
@@ -61,7 +93,8 @@ internal fun transcriptActions(
     val more =
         when (transcript) {
             BubbleTranscript.LanguageUnavailable -> {
-                resources.getString(R.string.transcription_language_settings) to TranscriptionEvent.OpenLanguageSettings
+                resources.getString(R.string.transcription_download_language) to
+                    TranscriptionEvent.OpenLanguages(bubble.id)
             }
 
             BubbleTranscript.Failed -> {
@@ -76,12 +109,13 @@ internal fun transcriptActions(
 }
 
 /**
- * The snackbar of [effect]: why the microphone permission is asked for, or that it was refused; Android's speech
- * language settings opened (or, where none, that the phone has no such page).
+ * The snackbar of [effect]: why the microphone permission is asked for, or that it was refused. The page of speech
+ * languages opens without one ([openLanguages]).
  */
-internal fun Context.transcriptionNotice(
+internal fun transcriptionNotice(
     effect: TranscriptionEffect,
     resources: Resources,
+    openLanguages: () -> Unit,
 ): String =
     when (effect) {
         TranscriptionEffect.ExplainMicrophone -> {
@@ -92,18 +126,8 @@ internal fun Context.transcriptionNotice(
             resources.getString(R.string.transcription_permission_denied)
         }
 
-        TranscriptionEffect.OpenLanguageSettings -> {
-            if (openSpeechSettings()) "" else resources.getString(R.string.transcription_no_settings)
-        }
-    }
-
-/** Android's page of speech languages (its voice input settings), else its language settings; whether one opened. */
-private fun Context.openSpeechSettings(): Boolean =
-    listOf(Settings.ACTION_VOICE_INPUT_SETTINGS, Settings.ACTION_LOCALE_SETTINGS).any { action ->
-        try {
-            startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
+        TranscriptionEffect.OpenLanguages -> {
+            openLanguages()
+            ""
         }
     }

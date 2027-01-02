@@ -3,9 +3,6 @@ package dev.kyralabs.pingogram.feature.chat.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.hapticfeedback.HapticFeedback
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -13,7 +10,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
 import dev.kyralabs.pingogram.core.testing.assertAccessible
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.preview.ChatPreviewData
@@ -42,7 +41,7 @@ class NextChannelScreenTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private val events = mutableListOf<ChatEvent>()
-    private val haptics = mutableListOf<HapticFeedbackType>()
+    private val haptics = RecordingHaptics()
     private val next = NextChannelPreviewData.next
 
     private fun string(
@@ -51,15 +50,9 @@ class NextChannelScreenTest {
     ) = RuntimeEnvironment.getApplication().getString(id, *args)
 
     private fun setScreen(nextChannel: NextChannel? = next) {
-        val feedback =
-            object : HapticFeedback {
-                override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
-                    haptics += hapticFeedbackType
-                }
-            }
         composeRule.setContent {
             PingogramTheme(dynamicColor = false) {
-                CompositionLocalProvider(LocalHapticFeedback provides feedback) {
+                CompositionLocalProvider(*haptics.provided()) {
                     ChatScreen(
                         state = ChatPreviewData.channel,
                         onEvent = { events += it },
@@ -78,7 +71,7 @@ class NextChannelScreenTest {
     ) = pullNextChannel(composeRule, distance, release)
 
     @Test
-    fun `a long pull opens the next channel with a haptic at the threshold`() {
+    fun `a long pull opens the next channel with a haptic at the threshold, after the grain`() {
         setScreen()
 
         pullUp(LONG_PULL)
@@ -87,7 +80,8 @@ class NextChannelScreenTest {
             listOf(ChatEvent.OpenNextChannel(next)),
             events.filterIsInstance<ChatEvent.OpenNextChannel>(),
         )
-        assertEquals(listOf(HapticFeedbackType.GestureThresholdActivate), haptics)
+        assertTrue(haptics.played.first() is AppHapticEffect.Pull)
+        assertEquals(listOf(AppHapticEffect.Threshold), haptics.played.filter { it !is AppHapticEffect.Pull })
     }
 
     @Test
@@ -97,7 +91,7 @@ class NextChannelScreenTest {
         pullUp(SHORT_PULL)
 
         assertTrue(events.filterIsInstance<ChatEvent.OpenNextChannel>().isEmpty())
-        assertTrue(haptics.isEmpty())
+        assertTrue(haptics.played.all { it is AppHapticEffect.Pull })
     }
 
     @Test

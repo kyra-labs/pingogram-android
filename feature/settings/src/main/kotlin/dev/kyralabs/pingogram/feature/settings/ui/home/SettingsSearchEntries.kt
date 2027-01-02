@@ -154,6 +154,7 @@ private fun looks(): List<HomeEntry> =
         R.string.settings_chat_type_icons,
         R.string.settings_show_stories,
         R.string.settings_holiday_decorations,
+        R.string.settings_touch_vibration,
     ) +
         settings(
             SettingsSubPage.ChatAppearance,

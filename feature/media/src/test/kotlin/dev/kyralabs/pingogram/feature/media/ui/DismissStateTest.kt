@@ -4,6 +4,8 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.ui.geometry.Offset
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackScale
 import dev.kyralabs.pingogram.core.ui.theme.predictiveBackShift
 import dev.kyralabs.pingogram.core.ui.transition.MediaFlight
@@ -39,6 +41,38 @@ class DismissStateTest {
 
         assertEquals(1, closed)
         assertTrue(state.isDismissed)
+    }
+
+    @Test
+    fun `the finger feels the line where letting go closes the viewer, both ways, and not the spring back`() {
+        val haptics = RecordingHaptics()
+        val state = DismissState(haptics)
+        state.onDragStarted(HEIGHT)
+        state.draggableState.dispatchRawDelta(HEIGHT * 0.14f)
+        assertEquals(emptyList<Any>(), haptics.played)
+
+        // Past it, further, and back.
+        listOf(0.02f, 0.3f, -0.4f).forEach { state.draggableState.dispatchRawDelta(HEIGHT * it) }
+        assertEquals(List(2) { AppHapticEffect.Threshold }, haptics.played)
+
+        state.onDragStopped(velocity = 0f, height = HEIGHT, spec = snap(), scope = scope) {}
+        assertEquals(2, haptics.played.size)
+        // The other way closes it too.
+        state.draggableState.dispatchRawDelta(-HEIGHT * 0.3f)
+        assertEquals(3, haptics.played.size)
+    }
+
+    @Test
+    fun `where only a swipe down closes, one up is not felt`() {
+        val haptics = RecordingHaptics()
+        val state = DismissState(haptics)
+        state.onDragStarted(HEIGHT, downOnly = true)
+
+        state.draggableState.dispatchRawDelta(-HEIGHT * 0.3f)
+        assertEquals(emptyList<Any>(), haptics.played)
+
+        state.draggableState.dispatchRawDelta(HEIGHT * 0.5f)
+        assertEquals(listOf(AppHapticEffect.Threshold), haptics.played)
     }
 
     @Test

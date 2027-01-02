@@ -12,8 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -99,7 +97,6 @@ private fun DirectionGroup(
     chosen: SwipeToReplyDirection,
     onChoose: (SwipeToReplyDirection) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
     val layoutDirection = LocalLayoutDirection.current
     SettingsGroup(rowsModifier = Modifier.selectableGroup()) {
         item { shapes ->
@@ -113,12 +110,7 @@ private fun DirectionGroup(
                     selected = direction == chosen,
                     enabled = true,
                     shapes = shapes,
-                    onClick = {
-                        if (direction != chosen) {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            onChoose(direction)
-                        }
-                    },
+                    onClick = { if (direction != chosen) onChoose(direction) },
                     summary = replyInstead.takeIf { direction == SwipeToReplyDirection.Off },
                 )
             }

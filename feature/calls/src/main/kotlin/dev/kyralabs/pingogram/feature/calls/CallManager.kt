@@ -84,6 +84,7 @@ class CallManager
     internal constructor(
         // Every account's calls (`docs/adr/0031-multiple-accounts.md`), with ids that carry the account (CallIds).
         @param:AllAccounts private val callRepository: CallRepository,
+        private val startingAccount: StartingAccount,
         private val engine: CallEngine,
         private val system: CallSystem,
         private val foreground: CallForeground,
@@ -165,6 +166,7 @@ class CallManager
                 mutex.withLock {
                     if (live != null || line.isBusy) return
                     Live(userId, isOutgoing = true, scope = callScope()).also {
+                        it.startedSlot = startingAccount.slot()
                         it.wantsCamera = withVideo
                         start(it)
                     }
@@ -176,15 +178,7 @@ class CallManager
                 if (live !== call) {
                     // Hung up and gone from the screen before Telegram created it: end it there too.
                     if (result is Outcome.Success) {
-                        scope.launch {
-                            callRepository.discardCall(
-                                result.value,
-                                false,
-                                Duration.ZERO,
-                                false,
-                                0,
-                            )
-                        }
+                        scope.launch { callRepository.discardCall(result.value, false, Duration.ZERO, false, 0) }
                     }
                     return
                 }
@@ -261,7 +255,15 @@ class CallManager
             val callId = call.callId ?: return
             val duration = call.connectedAt?.let { (clock.elapsedRealtimeMillis() - it).milliseconds } ?: Duration.ZERO
             val conferences = groupCalls.get()
-            when (val started = conferences.startConference(from = this, muted = call.muted)) {
+            // The conference call is the call's own account's, whichever the screens show.
+            when (
+                val started =
+                    conferences.startConference(
+                        from = this,
+                        muted = call.muted,
+                        slot = accountSlot(callId),
+                    )
+            ) {
                 is Outcome.Success -> {
                     callRepository.discardCall(callId, false, duration, call.hadVideo, 0, inviteLink = started.value)
                     if (call.wantsCamera) conferences.setCameraOn(true)
@@ -290,6 +292,7 @@ class CallManager
             mutex.withLock {
                 val call = live ?: return
                 if (call.phase is CallPhase.Ended) return
+                call.hungUpHere = true
                 if (call.callId == null) {
                     // Telegram has not created it yet: it is dropped when TDLib answers (startCall sees it ended).
                     finish(call, CallEndReason.Missed)
@@ -432,7 +435,7 @@ class CallManager
             call.scope.launch {
                 val request =
                     SystemCallRequest.user(
-                        names.name(call.callId?.let(CallIds::slotOf), call.userId),
+                        names.name(call.callId?.let(CallIds::slotOf) ?: call.startedSlot, call.userId),
                         call.userId,
                         call.isOutgoing,
                     )
@@ -779,6 +782,7 @@ class CallManager
                         ConferenceTarget.Link(link),
                         muted = call.muted,
                         from = this@CallManager,
+                        slot = accountSlot(call.callId),
                     )
                 if (joined == JoinResult.Joining) {
                     if (call.wantsCamera) conferences.setCameraOn(true)
@@ -872,6 +876,7 @@ class CallManager
             val scope: CoroutineScope,
         ) {
             var callId: Int? = null
+            var startedSlot: Int? = null
             var phase: CallPhase = CallPhase.Requesting
             var emojis: ImmutableList<String> = persistentListOf()
             var muted = false
@@ -881,6 +886,7 @@ class CallManager
             var answered = false
             var connecting = false
             var discarding = false
+            var hungUpHere = false
 
             /** Both sides can turn the call into a conference call (TDLib's `is_group_call_supported`). */
             var groupCallSupported = false
@@ -935,6 +941,8 @@ class CallManager
                     connectedAtMillis = connectedAt,
                     videoOffered = videoOffered,
                     canUpgrade = groupCallSupported && phase == CallPhase.Connected && !discarding,
+                    startedSlot = startedSlot,
+                    isHungUpHere = hungUpHere,
                     video =
                         CallVideo(
                             camera =

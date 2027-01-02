@@ -42,7 +42,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -54,8 +53,10 @@ import androidx.compose.ui.zIndex
 import dev.kyralabs.pingogram.core.domain.model.NewPoll
 import dev.kyralabs.pingogram.core.ui.component.GrowingVisibility
 import dev.kyralabs.pingogram.core.ui.component.animateItem
+import dev.kyralabs.pingogram.core.ui.component.performToggle
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
 import dev.kyralabs.pingogram.core.ui.gesture.SettlingOffset
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.numericContent
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.feature.chat.R
@@ -183,6 +184,7 @@ private fun OptionRow(
     val spacing = MaterialTheme.spacing
     val number = index + 1
     val duplicate = editor.isDuplicate(option.key)
+    val haptics = LocalAppHaptics.current
     Column(
         modifier = modifier.fillMaxWidth().padding(start = spacing.small, end = spacing.small),
         verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
@@ -193,7 +195,10 @@ private fun OptionRow(
                 val correctLabel = stringResource(R.string.poll_correct_option, number)
                 Checkbox(
                     checked = option.key in editor.correctOptions,
-                    onCheckedChange = { editor.setCorrect(option.key, it) },
+                    onCheckedChange = {
+                        haptics.performToggle(it)
+                        editor.setCorrect(option.key, it)
+                    },
                     modifier = Modifier.semantics { contentDescription = correctLabel },
                 )
             }
@@ -208,7 +213,10 @@ private fun OptionRow(
             )
             IconToggleButton(
                 checked = option.link != null,
-                onCheckedChange = { option.toggleLink() },
+                onCheckedChange = {
+                    haptics.performToggle(it)
+                    option.toggleLink()
+                },
                 shapes = IconButtonDefaults.toggleableShapes(),
             ) {
                 Icon(
@@ -258,7 +266,7 @@ private fun DragHandle(
     index: Int,
     drag: OptionDrag,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val label = stringResource(R.string.poll_reorder_option, index + 1)
     val up = stringResource(R.string.poll_move_up)
     val down = stringResource(R.string.poll_move_down)

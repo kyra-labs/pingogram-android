@@ -14,7 +14,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SnackbarHostState
@@ -27,7 +26,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -37,6 +35,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kyralabs.pingogram.core.domain.model.InviteLinkSettings
+import dev.kyralabs.pingogram.core.ui.component.RowRadioButton
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.errorMessage
 import dev.kyralabs.pingogram.core.ui.text.isDebuggable
 import dev.kyralabs.pingogram.core.ui.theme.spacing
@@ -62,7 +62,7 @@ internal fun EditInviteLinkRoute(
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val showDetails = isDebuggable()
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val currentOnSaved by rememberUpdatedState(onSaved)
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
@@ -212,7 +212,7 @@ private fun <T> ChoiceGroup(
     label: @Composable (T) -> String,
     onSelect: (T) -> Unit,
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val rows =
         choices.map { choice ->
             ProfileRow(choice.toString()) { shapes ->
@@ -222,7 +222,7 @@ private fun <T> ChoiceGroup(
                     enabled = enabled,
                     shapes = shapes,
                     onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        if (choice != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onSelect(choice)
                     },
                 )
@@ -231,7 +231,7 @@ private fun <T> ChoiceGroup(
     ProfileGroup(rows, Modifier.selectableGroup(), title = title)
 }
 
-/** One choice: the selectable segmented list item with a leading `RadioButton`, which screen readers hear as one. */
+/** One choice: the selectable segmented list item with a leading `RowRadioButton`, which screen readers hear as one. */
 @Composable
 internal fun RadioRow(
     label: String,
@@ -246,7 +246,7 @@ internal fun RadioRow(
         shapes = shapes,
         enabled = enabled,
         colors = profileRowColors(),
-        leadingContent = { RadioButton(selected = selected, onClick = null, enabled = enabled) },
+        leadingContent = { RowRadioButton(selected = selected, enabled = enabled) },
     ) {
         Text(label)
     }

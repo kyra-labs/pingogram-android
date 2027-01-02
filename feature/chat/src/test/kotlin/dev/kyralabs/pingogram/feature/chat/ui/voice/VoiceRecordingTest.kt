@@ -4,11 +4,13 @@ import android.Manifest
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -21,6 +23,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import dev.kyralabs.pingogram.core.testing.RecordingHaptics
+import dev.kyralabs.pingogram.core.ui.haptics.AppHapticEffect
 import dev.kyralabs.pingogram.core.ui.theme.PingogramTheme
 import dev.kyralabs.pingogram.feature.chat.R
 import dev.kyralabs.pingogram.feature.chat.ui.COMPACT
@@ -54,6 +58,7 @@ class VoiceRecordingTest {
 
     private val events = mutableListOf<VoiceEvent>()
     private val meter = RecordingMeter()
+    private val haptics = RecordingHaptics()
 
     private fun setComposer(granted: Boolean = true) {
         val application = RuntimeEnvironment.getApplication() as Application
@@ -65,25 +70,27 @@ class VoiceRecordingTest {
         composeRule.setContent {
             var recording by remember { mutableStateOf<VoiceRecordingUiState?>(null) }
             PingogramTheme(dynamicColor = false) {
-                ChatBottomBar(
-                    composer = ComposerUiState.Available(canSchedule = true),
-                    text = ComposerText(),
-                    onSend = {},
-                    onFocusChanged = {},
-                    recording = recording,
-                    onVoiceEvent = { event ->
-                        events += event
-                        recording =
-                            when (event) {
-                                is VoiceEvent.Start -> VoiceRecordingUiState(isLocked = event.locked, meter = meter)
-                                VoiceEvent.Lock -> recording?.copy(isLocked = true)
-                                VoiceEvent.Pause -> recording?.copy(isPaused = true)
-                                VoiceEvent.Resume -> recording?.copy(isPaused = false)
-                                VoiceEvent.Send, VoiceEvent.Cancel -> null
-                                else -> recording
-                            }
-                    },
-                )
+                CompositionLocalProvider(*haptics.provided()) {
+                    ChatBottomBar(
+                        composer = ComposerUiState.Available(canSchedule = true),
+                        text = ComposerText(),
+                        onSend = {},
+                        onFocusChanged = {},
+                        recording = recording,
+                        onVoiceEvent = { event ->
+                            events += event
+                            recording =
+                                when (event) {
+                                    is VoiceEvent.Start -> VoiceRecordingUiState(isLocked = event.locked, meter = meter)
+                                    VoiceEvent.Lock -> recording?.copy(isLocked = true)
+                                    VoiceEvent.Pause -> recording?.copy(isPaused = true)
+                                    VoiceEvent.Resume -> recording?.copy(isPaused = false)
+                                    VoiceEvent.Send, VoiceEvent.Cancel -> null
+                                    else -> recording
+                                }
+                        },
+                    )
+                }
             }
         }
     }
@@ -123,6 +130,7 @@ class VoiceRecordingTest {
         }
 
         assertEquals(listOf(VoiceEvent.Start(locked = false), VoiceEvent.Cancel), events)
+        assertEquals(listOf(HapticFeedbackType.LongPress, AppHapticEffect.Threshold), haptics.played)
     }
 
     @Test

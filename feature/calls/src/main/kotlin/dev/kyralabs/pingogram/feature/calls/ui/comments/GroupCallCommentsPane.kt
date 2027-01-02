@@ -64,7 +64,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -83,6 +82,7 @@ import androidx.compose.ui.unit.Dp
 import dev.kyralabs.pingogram.core.ui.component.Avatar
 import dev.kyralabs.pingogram.core.ui.component.animateItem
 import dev.kyralabs.pingogram.core.ui.component.rememberItemMotion
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.userContent
 import dev.kyralabs.pingogram.core.ui.theme.SenderHues
 import dev.kyralabs.pingogram.core.ui.theme.pingogramColors
@@ -90,6 +90,7 @@ import dev.kyralabs.pingogram.core.ui.theme.sizes
 import dev.kyralabs.pingogram.core.ui.theme.spacing
 import dev.kyralabs.pingogram.core.ui.transition.isReducedMotion
 import dev.kyralabs.pingogram.feature.calls.R
+import dev.kyralabs.pingogram.feature.calls.ui.LocalCallPictureAccount
 import dev.kyralabs.pingogram.feature.calls.ui.LocalStillCallAnimations
 import dev.kyralabs.pingogram.feature.calls.ui.callMotionScheme
 import kotlinx.collections.immutable.ImmutableList
@@ -275,7 +276,6 @@ private fun CommentRow(
 ) {
     val colors = MaterialTheme.colorScheme
     val spacing = MaterialTheme.spacing
-    val haptics = LocalHapticFeedback.current
     val hues = MaterialTheme.pingogramColors.senderHues
     val ink = hues[SenderHues.indexOf(-1, comment.senderId)].ink
     val name = comment.name.ifBlank { stringResource(R.string.call_someone) }
@@ -301,10 +301,7 @@ private fun CommentRow(
                     ).combinedClickable(
                         enabled = actions.isNotEmpty(),
                         onClick = {},
-                        onLongClick = {
-                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            menu = true
-                        },
+                        onLongClick = { menu = true },
                     ).padding(spacing.small)
                     .clearAndSetSemantics {
                         contentDescription =
@@ -325,6 +322,7 @@ private fun CommentRow(
                 name = comment.name,
                 id = comment.senderId,
                 size = MaterialTheme.sizes.avatarExtraSmall,
+                account = LocalCallPictureAccount.current,
             )
             CommentText(comment, name, ink, stars, failed, Modifier.weight(1f))
         }
@@ -560,7 +558,7 @@ private fun CommentField(
     val spacing = MaterialTheme.spacing
     val colors = MaterialTheme.colorScheme
     val text = rememberTextFieldState()
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     val send = {
         val typed = text.text.toString()
         if (typed.isNotBlank()) {
@@ -609,7 +607,7 @@ private fun CommentField(
 @Composable
 private fun ReactionButton(onEvent: (CommentEvent) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     Box {
         IconButton(onClick = { open = true }, shapes = IconButtonDefaults.shapes()) {
             Icon(

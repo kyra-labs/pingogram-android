@@ -3,7 +3,6 @@ package dev.kyralabs.pingogram.feature.settings.ui.network
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -13,6 +12,7 @@ import androidx.compose.ui.state.ToggleableState
 import dev.kyralabs.pingogram.core.domain.model.SavedProxy
 import dev.kyralabs.pingogram.core.ui.component.CheckSwitch
 import dev.kyralabs.pingogram.core.ui.component.performToggle
+import dev.kyralabs.pingogram.core.ui.haptics.LocalAppHaptics
 import dev.kyralabs.pingogram.core.ui.text.bidiIsolated
 import dev.kyralabs.pingogram.feature.settings.R
 import dev.kyralabs.pingogram.feature.settings.ui.PageItem
@@ -33,7 +33,7 @@ internal fun NetworkGroup(
     prefersIpv6: Boolean? = null,
     onPrefersIpv6Change: (Boolean) -> Unit = {},
 ) {
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalAppHaptics.current
     SettingsGroup(title = stringResource(R.string.settings_section_network)) {
         item { shapes ->
             val onSwitch = proxyActions.onSwitch
