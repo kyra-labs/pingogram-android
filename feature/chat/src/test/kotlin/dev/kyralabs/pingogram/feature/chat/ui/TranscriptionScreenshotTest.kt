@@ -51,7 +51,7 @@ class TranscriptionScreenshotTest(
 
     @Test
     fun rtl() {
-        assumeTrue(stateName in setOf("states", "roundVideos", "languages"))
+        assumeTrue(stateName in setOf("states", "roundVideos", "languages", "longAutomatic"))
         capture(ScreenshotVariant.Rtl)
     }
 
@@ -105,6 +105,8 @@ class TranscriptionScreenshotTest(
                 "languages" to TranscriptionPreviewData.languages,
                 "languageStates" to TranscriptionPreviewData.languageStates,
                 "languageVideo" to TranscriptionPreviewData.languageVideo,
+                "longAutomatic" to TranscriptionPreviewData.longAutomatic,
+                "longLanguages" to TranscriptionPreviewData.longLanguages,
             )
 
         @JvmStatic

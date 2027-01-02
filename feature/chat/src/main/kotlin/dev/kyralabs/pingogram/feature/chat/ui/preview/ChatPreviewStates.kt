@@ -35,6 +35,8 @@ internal class ChatPreviewStates : PreviewParameterProvider<ChatUiState> {
                 TranscriptionPreviewData.languages,
                 TranscriptionPreviewData.languageStates,
                 TranscriptionPreviewData.languageVideo,
+                TranscriptionPreviewData.longAutomatic,
+                TranscriptionPreviewData.longLanguages,
                 PollPreviewData.voting,
                 PollPreviewData.results,
                 PollPreviewData.states,

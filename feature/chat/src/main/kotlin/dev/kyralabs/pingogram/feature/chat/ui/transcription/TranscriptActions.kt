@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,45 +41,53 @@ internal fun TranscriptActions(
 ) {
     val languages = transcript.languages
     if (languages == null) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.weight(1f)) { TranscriptTag(transcript, colors) }
-            TranscriptButtons(messageId, showsMore, colors, onEvent)
-        }
+        ActionsFlow(
+            start = { TranscriptTag(transcript, colors) },
+            buttons = { TranscriptButtons(messageId, showsMore, colors, onEvent) },
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
+        )
     } else {
         TranscriptTag(transcript, colors)
         languages.failed?.let { LanguageFailed(it, colors) }
-        LanguageRow(messageId, languages, showsMore, colors, onEvent)
+        ActionsFlow(
+            start = {
+                TranscriptLanguageChoice(
+                    languages = languages,
+                    colors = colors,
+                    onChoose = { onEvent(TranscriptionEvent.ChooseLanguage(messageId, it)) },
+                )
+            },
+            buttons = { TranscriptButtons(messageId, showsMore, colors, onEvent) },
+        )
     }
 }
 
-/** The language's button at the start, the others at the end or, where they do not fit beside it, on the next line. */
+/**
+ * [start] and, at the end, the [buttons]: on one line where all of it fits, else the buttons go to the next line, and
+ * the last of them to one more where they do not fit side by side.
+ */
 @Composable
-private fun LanguageRow(
-    messageId: Long,
-    languages: TranscriptLanguages,
-    showsMore: Boolean,
-    colors: BubbleColors,
-    onEvent: (ChatEvent) -> Unit,
+private fun ActionsFlow(
+    start: @Composable () -> Unit,
+    buttons: @Composable () -> Unit,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
 ) {
     FlowRow(
+        // Full width from the start: the first line is placed before the next one widens the row, so right to left it
+        // would not start at the edge.
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
+        verticalArrangement = verticalArrangement,
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        TranscriptLanguageChoice(
-            languages = languages,
-            colors = colors,
-            onChoose = { onEvent(TranscriptionEvent.ChooseLanguage(messageId, it)) },
-        )
+        start()
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
             // As wide as the labels on one line, so the row breaks before a label does.
-            Row(
+            FlowRow(
                 modifier = Modifier.width(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall),
-                verticalAlignment = Alignment.CenterVertically,
-            ) { TranscriptButtons(messageId, showsMore, colors, onEvent) }
+                horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall, Alignment.End),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) { buttons() }
         }
     }
 }
@@ -128,7 +136,8 @@ private fun TranscriptButtons(
                     contentColor = colors.blockContent,
                 ),
         ) {
-            Text(stringResource(R.string.transcription_show_more))
+            // The arrow is measured first, so a label of two lines leaves it its room.
+            Text(stringResource(R.string.transcription_show_more), Modifier.weight(1f, fill = false))
             Icon(
                 painter = painterResource(UiR.drawable.ic_keyboard_arrow_down),
                 contentDescription = null,
